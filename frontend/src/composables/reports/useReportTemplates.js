@@ -1,12 +1,12 @@
 import { computed, ref, watch } from "vue"
 
 import {
-  mockReportTemplates,
+  defaultReportTemplates,
   REPORT_TEMPLATE_STATUS,
   REPORT_TEMPLATE_TYPES,
   REQUIRED_REPORT_COLUMN_IDS,
   REQUIRED_REPORT_FILTER_IDS,
-} from "../../data/mockReportTemplates.js"
+} from "../../data/reportCatalog.js"
 import { readJsonStorage, writeJsonStorage } from "../../services/storage/browserStorage.js"
 import { normalizeReportBehaviorOptions } from "../../utils/reports/config/reportBehaviorOptions.js"
 import { normalizeReportOutputOptions } from "../../utils/reports/config/reportOutputOptions.js"
@@ -189,7 +189,7 @@ export const mergeStoredDefaultTemplate = (template, seedTemplate) => {
 const mergeStoredReportTemplates = (storedTemplates = []) => {
   const deletedTemplateIds = readDeletedReportTemplateIds()
   const seedTemplatesById = new Map(
-    mockReportTemplates.map((template) => [String(template.id), template]),
+    defaultReportTemplates.map((template) => [String(template.id), template]),
   )
   const storedTemplateIds = new Set()
 
@@ -230,7 +230,7 @@ const mergeStoredReportTemplates = (storedTemplates = []) => {
     return mergeStoredDefaultTemplate(template, seedTemplate)
   })
 
-  const missingSeedTemplates = mockReportTemplates.filter((template) => {
+  const missingSeedTemplates = defaultReportTemplates.filter((template) => {
     const templateId = String(template.id)
 
     return !storedTemplateIds.has(templateId) && !deletedTemplateIds.has(templateId)
@@ -285,7 +285,7 @@ const getInitialReportTemplates = () => {
     return mergeStoredReportTemplates(storedTemplates)
   }
 
-  return mockReportTemplates.map(cloneReportTemplate)
+  return defaultReportTemplates.map(cloneReportTemplate)
 }
 
 const reportTemplates = ref(getInitialReportTemplates())

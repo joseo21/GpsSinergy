@@ -1,4 +1,4 @@
-import { REPORT_TEMPLATE_STATUS } from "../../../data/mockReportTemplates.js"
+import { REPORT_TEMPLATE_STATUS } from "../../../data/reportCatalog.js"
 import {
   normalizeReportTemplateEventRuleIds,
   normalizeReportTemplateStoredEventRuleIds,

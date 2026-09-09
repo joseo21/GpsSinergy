@@ -471,7 +471,7 @@ import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useReportsService } from "../services/reports/useReportsService.js"
 import SvgIcon from "../components/icons/SvgIcon.vue"
 
-import { REPORT_CATEGORIES } from "../data/mockReportTemplates.js"
+import { REPORT_CATEGORIES } from "../data/reportCatalog.js"
 import {
   REPORTS_VIEW_PAGE_SIZE,
   REPORTS_VIEW_TYPE_FILTERS,

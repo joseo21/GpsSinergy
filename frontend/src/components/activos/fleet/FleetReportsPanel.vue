@@ -613,7 +613,7 @@ import {
   isOperationalProfileReport,
 } from "../../../utils/activos/operationalProfileOptions.js"
 
-import { REPORT_CATEGORIES, REPORT_TEMPLATE_TYPES } from "../../../data/mockReportTemplates.js"
+import { REPORT_CATEGORIES, REPORT_TEMPLATE_TYPES } from "../../../data/reportCatalog.js"
 
 const loadReportExecutionModal = () => import("../../reports/ReportExecutionModal.vue")
 const loadReportEventRulesModal = () => import("../../reports/ReportEventRulesModal.vue")

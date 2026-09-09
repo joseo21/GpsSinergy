@@ -246,7 +246,13 @@ const activeAssetTags = computed(() => {
   })
 })
 
-const baseMockActivos = computed(() => {
+/**
+ * Los activos reales de la empresa activa, ya filtrados por permisos en
+ * el servidor. Se llamaba `baseMockActivos` de cuando salian de la
+ * semilla; el nombre sobrevivio a la migracion y hacia dudar de si lo
+ * que se ve en pantalla es de verdad.
+ */
+const activosDeLaEmpresa = computed(() => {
   if (!activeCompanyId.value) return []
 
   return visibleAssets.value.filter((activo) => {
@@ -339,7 +345,7 @@ const syncAssetTagAssignments = async (assetTagId, selectedAssetIds = []) => {
   const selectedAssetIdSet = new Set(normalizeAssetIds(selectedAssetIds))
   const updatedAssetIds = []
 
-  for (const activo of baseMockActivos.value) {
+  for (const activo of activosDeLaEmpresa.value) {
     const activoId = normalizeId(activo?.id)
 
     if (!activoId) continue
@@ -471,25 +477,25 @@ const currentUserId = computed(() => {
 })
 
 const cityAssetGroups = computed(() => {
-  return createCityAssetGroups(baseMockActivos.value)
+  return createCityAssetGroups(activosDeLaEmpresa.value)
 })
 
 const { selectedCityAssetGroupId, selectCityAssetGroup, filterActivosBySelectedCityGroup } =
   useAssetCityFilter({
     userId: currentUserId,
     companyId: activeCompanyId,
-    availableActivos: baseMockActivos,
+    availableActivos: activosDeLaEmpresa,
     cityGroups: cityAssetGroups,
   })
 
 const { managedVehicleGroups } = useAssetVehicleGroupManagement({
   contextId: activeCompanyId,
-  availableActivos: baseMockActivos,
+  availableActivos: activosDeLaEmpresa,
 })
 
 const vehicleAssetGroups = computed(() => {
   return createVehicleAssetGroups({
-    assets: baseMockActivos.value,
+    assets: activosDeLaEmpresa.value,
     groups: managedVehicleGroups.value,
   })
 })
@@ -501,7 +507,7 @@ const {
 } = useAssetVehicleGroupFilter({
   userId: currentUserId,
   contextId: activeCompanyId,
-  availableActivos: baseMockActivos,
+  availableActivos: activosDeLaEmpresa,
   vehicleGroups: vehicleAssetGroups,
 })
 
@@ -538,7 +544,7 @@ const abrirHistorialDeGeocerca = async (geocerca) => {
 
   await cargarHistorialGeocerca({
     geocerca,
-    activos: baseMockActivos.value,
+    activos: activosDeLaEmpresa.value,
   })
 }
 
@@ -629,7 +635,7 @@ const {
 } = filters
 
 selection = useActivosSelection({
-  baseSelectedId: getRouteSelectedActivoId() || baseMockActivos.value[0]?.id || null,
+  baseSelectedId: getRouteSelectedActivoId() || activosDeLaEmpresa.value[0]?.id || null,
   getMapActivos: () => personalMapActivos?.value || telemetrySync?.mapActivos.value || [],
   activeSidebarSection,
   refreshMapLayout,
@@ -730,7 +736,7 @@ const {
   handleUpdateActivo: handleUpdateActivoBase,
   handleDeviceAction: handleDeviceActionBase,
 } = useActivosCrud({
-  baseMockActivos,
+  activosDeLaEmpresa,
 
   getNormalizedActivos: () => telemetrySync?.normalizedActivos.value || [],
   getMapActivos: () => telemetrySync?.mapActivos.value || [],
@@ -804,7 +810,7 @@ const {
   removeActivo: async (assetId) => {
     if (!canManageAssets.value) return
 
-    const activo = baseMockActivos.value.find((item) => {
+    const activo = activosDeLaEmpresa.value.find((item) => {
       return normalizeId(item.id) === normalizeId(assetId)
     })
 

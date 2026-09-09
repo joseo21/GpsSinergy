@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { mockReportTemplates } from "../../data/mockReportTemplates.js"
+import { defaultReportTemplates } from "../../data/reportCatalog.js"
 import {
   DEFAULT_REPORT_REVERSE_GEOCODE_EXPORT_LIMIT,
   REPORT_BEHAVIOR_OPTION_IDS,
@@ -69,7 +69,7 @@ test("default report templates respect their configured widgets", () => {
 })
 
 test("outdated stored trip report restores the full seed preset", () => {
-  const tripTemplate = mockReportTemplates.find((template) => template.id === "daily-itinerary")
+  const tripTemplate = defaultReportTemplates.find((template) => template.id === "daily-itinerary")
   const storedTemplate = {
     ...tripTemplate,
     presetVersion: 1,
@@ -96,7 +96,7 @@ test("outdated stored trip report restores the full seed preset", () => {
 })
 
 test("current stored trip report keeps platform edits", () => {
-  const tripTemplate = mockReportTemplates.find((template) => template.id === "daily-itinerary")
+  const tripTemplate = defaultReportTemplates.find((template) => template.id === "daily-itinerary")
   const storedTemplate = {
     ...tripTemplate,
     columns: ["fecha", "patente", "tripStart", "tripEnd"],
@@ -118,7 +118,7 @@ test("current stored trip report keeps platform edits", () => {
 })
 
 test("default report templates can be deleted", () => {
-  const defaultTemplate = mockReportTemplates.find((template) => template.isDefault)
+  const defaultTemplate = defaultReportTemplates.find((template) => template.isDefault)
 
   assert.ok(defaultTemplate)
   assert.equal(canDeleteReportTemplate(defaultTemplate), true)
@@ -179,14 +179,14 @@ test("default report templates keep editable behavior options", () => {
 })
 
 test("default trip report is composed by movement, stop, idle and trip-end rules", () => {
-  const tripReport = mockReportTemplates.find((template) => template.id === "daily-itinerary")
+  const tripReport = defaultReportTemplates.find((template) => template.id === "daily-itinerary")
 
   assert.ok(tripReport)
   assert.deepEqual(tripReport.eventRuleIds, ["movement", "stops", "idle", "tripEnd"])
 })
 
 test("default idle-time report is based on the ralenti event rule", () => {
-  const idleReport = mockReportTemplates.find((template) => template.id === "idle-time-report")
+  const idleReport = defaultReportTemplates.find((template) => template.id === "idle-time-report")
 
   assert.ok(idleReport)
   assert.equal(idleReport.reportTypeId, "idle-time")
@@ -199,7 +199,7 @@ test("default idle-time report is based on the ralenti event rule", () => {
 })
 
 test("default stops report includes map-ready location columns", () => {
-  const stopsReport = mockReportTemplates.find((template) => template.id === "stops-report")
+  const stopsReport = defaultReportTemplates.find((template) => template.id === "stops-report")
 
   assert.ok(stopsReport)
   assert.equal(stopsReport.reportTypeId, "stops")
@@ -211,7 +211,7 @@ test("default stops report includes map-ready location columns", () => {
 })
 
 test("default geofence report includes address", () => {
-  const geofenceReport = mockReportTemplates.find((template) => template.id === "geofence-events")
+  const geofenceReport = defaultReportTemplates.find((template) => template.id === "geofence-events")
 
   assert.ok(geofenceReport)
   assert.equal(geofenceReport.reportTypeId, "geofences")
@@ -231,7 +231,7 @@ test("default geofence report includes address", () => {
 })
 
 test("default gps signal report includes satellites", () => {
-  const gpsSignalReport = mockReportTemplates.find(
+  const gpsSignalReport = defaultReportTemplates.find(
     (template) => template.id === "gps-signal-report",
   )
 
@@ -245,7 +245,7 @@ test("default alerts report is not part of the base catalog", () => {
   const { reportTemplates } = useReportTemplates()
 
   assert.equal(
-    mockReportTemplates.some((template) => template.id === "alerts-report"),
+    defaultReportTemplates.some((template) => template.id === "alerts-report"),
     false,
   )
   assert.equal(

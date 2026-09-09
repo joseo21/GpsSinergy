@@ -96,33 +96,25 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
       route,
     })
 
-  const getMaintenanceStatus = (index) => {
-    return ["current", "due", "overdue", "workshop", "unconfigured", "due"][index % 6]
-  }
-
-  const getMaintenanceType = (index) => {
-    return maintenanceTypes.value[index % maintenanceTypes.value.length]
-  }
-
   const getDefaultMaintenanceType = () => {
     return maintenanceTypes.value[0] || "Mantencion"
   }
 
-  const getWorkshop = (index) => {
-    return ["Mecanica Vivar", "Frenos del Sur", "ElectroCam", "Neumaticos Chile"][index % 4]
-  }
-
-  const getNextJob = (type, index) => {
-    return type || maintenanceTypes.value[index % maintenanceTypes.value.length]
-  }
-
-  const getNextDueLabel = (status, index) => {
-    if (status === "overdue") return `Vencida hace ${8 + index} dias`
+  /*
+   * Estos datos NO tienen de donde salir: mantenciones no tiene tablas ni
+   * endpoints. Antes se fabricaban a partir del indice de la fila --
+   * taller, responsable, VIN, anio, vencimientos como "Vencida hace 8
+   * dias" o "En taller desde 15/08/2026" -- sobre vehiculos reales y con
+   * su patente al lado. Alguien podia mandar a taller un camion porque la
+   * pantalla decia que su mantencion estaba vencida.
+   *
+   * Ahora solo se muestra lo que existe de verdad: los planes que el
+   * propio usuario cargo a mano. Lo demas queda en blanco.
+   */
+  const getNextDueLabel = (status) => {
     if (status === "unconfigured") return "Sin mantenciones configuradas"
-    if (status === "workshop") return "En taller desde 15/08/2026"
-    if (status === "due") return `${2 + index} dias restantes`
 
-    return `17/08/2026 (${1200 + index * 250} km)`
+    return "-"
   }
 
   const getMaintenanceTemplateById = (templateId) => {
@@ -256,19 +248,6 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
     return manualMaintenancePlans.value.filter((plan) => planMatchesVehicle(plan, vehicle)).length
   }
 
-  const getMaintenanceReadingSource = (index, hasHourMeter) => {
-    if (!hasHourMeter) return "Odometro"
-
-    return ["Odometro", "Horometro", "Fecha/Hora", "Valor manual"][index % 4]
-  }
-
-  const getMaintenanceIntervalLabel = (source, index) => {
-    if (source === "Horometro") return `${450 + index * 50} hrs`
-    if (source === "Fecha/Hora") return `${30 + index * 15} dias`
-    if (source === "Valor manual") return "Valor manual"
-
-    return `${2000 + index * 500} km`
-  }
 
   const buildMaintenanceItem = (asset, index) => {
     const assetName = getAssetName(asset)
@@ -282,15 +261,15 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
     }
     const manualPlan = getManualMaintenancePlan(vehicleScope)
     const manualPlanCount = getManualMaintenanceCount(vehicleScope)
-    const status = manualPlan?.status || getMaintenanceStatus(index)
-    const type = manualPlan?.type || getMaintenanceType(index)
-    const odometer = parseNumber(asset.odometro) || 82000 + index * 18670
-    const hasHourMeter = index % 5 !== 4
-    const hourMeterHours = hasHourMeter ? 6200 + index * 847 : null
-    const readingSourceLabel =
-      manualPlan?.readingSourceLabel || getMaintenanceReadingSource(index, hasHourMeter)
-    const intervalLabel =
-      manualPlan?.intervalLabel || getMaintenanceIntervalLabel(readingSourceLabel, index)
+    // Sin plan cargado a mano, un vehiculo no tiene mantencion
+    // configurada. Antes el estado salia del indice de la fila, asi que
+    // habia camiones "vencidos" por su posicion en la lista.
+    const status = manualPlan?.status || "unconfigured"
+    const type = manualPlan?.type || ""
+    const odometer = parseNumber(asset.odometro)
+    const hourMeterHours = parseNumber(asset.horometroTotal ?? asset.totalHourmeter)
+    const readingSourceLabel = manualPlan?.readingSourceLabel || "-"
+    const intervalLabel = manualPlan?.intervalLabel || "-"
 
     return {
       id,
@@ -300,55 +279,33 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
       companyId,
       companyName: getCompanyName(companyId),
       hourMeterHours,
-      hourMeterLabel: hourMeterHours === null ? "-" : `${formatNumber(hourMeterHours)} hrs`,
+      hourMeterLabel: hourMeterHours ? `${formatNumber(hourMeterHours)} hrs` : "-",
       initials: getInitials(plate || assetName),
       intervalLabel,
-      nextDueLabel: manualPlan?.summaryLabel || getNextDueLabel(status, index),
-      nextJob: manualPlan?.name || getNextJob(type, index),
+      nextDueLabel: manualPlan?.summaryLabel || getNextDueLabel(status),
+      nextJob: manualPlan?.name || type || "-",
       odometer,
-      odometerLabel: `${formatNumber(odometer)} km`,
+      odometerLabel: odometer ? `${formatNumber(odometer)} km` : "-",
       plate,
       readingSourceLabel,
-      responsible: ["Juan Vivar", "Mario Torres", "Luis Araya"][index % 3],
+      // Responsable, taller, VIN y anio no tienen de donde salir: la
+      // plataforma no los guarda en ningun lado.
+      responsible: "-",
       status,
       type,
-      vin: `VIN${String(index + 1001).padStart(4, "0")}SG`,
-      workshop: getWorkshop(index),
-      year: 2020 + (index % 5),
+      vin: asset.vin || "-",
+      workshop: "-",
+      year: asset.anio || asset.year || "-",
     }
   }
 
-  const getFallbackMaintenanceItems = () => {
-    return [
-      buildMaintenanceItem(
-        {
-          id: "fallback-1",
-          companyId: routeCompanyId.value,
-          patente: "RLSX67",
-          vehiculo: "Camion Volvo FMX 440",
-          odometro: "126.092 km",
-        },
-        0,
-      ),
-      buildMaintenanceItem(
-        {
-          id: "fallback-2",
-          companyId: routeCompanyId.value,
-          patente: "SKXB53",
-          vehiculo: "Camion Scania P 410",
-          odometro: "88.672 km",
-        },
-        1,
-      ),
-    ]
-  }
-
+  /**
+   * Sin activos no hay nada que mostrar. Antes se completaba con tres
+   * vehiculos inventados -- un "Camion Volvo FMX 440" patente RLSX67
+   * entre ellos -- que parecian flota del cliente.
+   */
   const maintenanceItems = computed(() => {
-    const items = scopedAssets.value.slice(0, 12).map(buildMaintenanceItem)
-
-    if (routeCompanyId.value) return items
-
-    return items.length ? items : getFallbackMaintenanceItems()
+    return scopedAssets.value.slice(0, 12).map(buildMaintenanceItem)
   })
 
   const {
@@ -372,7 +329,9 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
       maintenanceItems.value.find((item) => item.id === selectedVehicleId.value) ||
       filteredMaintenanceItems.value[0] ||
       maintenanceItems.value[0] ||
-      getFallbackMaintenanceItems()[0]
+      // Sin activos no hay vehiculo seleccionado. Antes caia en uno
+      // inventado para que la ficha nunca quedara vacia.
+      null
     )
   })
 
@@ -430,40 +389,6 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
     ]
   }
 
-  const getOrderStatusFromMaintenance = (status, index) => {
-    if (status === "workshop") return "in-progress"
-    if (status === "overdue") return "waiting"
-    if (status === "current") return index % 2 === 0 ? "finished" : "scheduled"
-    if (status === "unconfigured") return "cancelled"
-
-    return "scheduled"
-  }
-
-  const buildWorkOrderFromMaintenanceItem = (item, index) => ({
-    companyId: item.companyId,
-    description:
-      "Cambio de aceite de motor, revision de filtros y control general antes de cerrar la mantencion.",
-    id: `OT-${String(250 + index).padStart(3, "0")}`,
-    estimatedCost: formatCurrency(140000 + index * 58500),
-    intervalLabel: item.intervalLabel,
-    job: item.nextJob,
-    maintenancePlanId: `base-${item.id}`,
-    odometerLabel: item.odometerLabel,
-    owner: item.responsible,
-    plate: item.plate,
-    priority: item.status === "overdue" ? "Alta" : item.status === "due" ? "Media" : "Baja",
-    readingSourceLabel: item.readingSourceLabel,
-    scheduledDate: ["02/08/2026", "04/08/2026", "07/08/2026", "09/08/2026", "12/08/2026"][
-      index % 5
-    ],
-    scheduledTime: ["08:30", "09:00", "11:30", "10:00", "13:00"][index % 5],
-    status: getOrderStatusFromMaintenance(item.status, index),
-    tasks: ["Drenar aceite de motor", "Reemplazar filtro de aceite", "Revisar nivel de frenos"],
-    type: item.type,
-    vehicleId: item.id,
-    workshop: item.workshop,
-  })
-
   const applyWorkOrderOverride = (order) => {
     return {
       ...order,
@@ -471,13 +396,18 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
     }
   }
 
+  /**
+   * Solo las ordenes que existen de verdad: las que cargo el usuario.
+   *
+   * Antes se generaba una por cada activo sin plan, con numero de OT
+   * correlativo, costo estimado (`140000 + index * 58500`), fecha y hora
+   * de agenda sacadas de una lista fija, taller, responsable y hasta las
+   * tareas -- "Drenar aceite de motor", "Reemplazar filtro de aceite" --
+   * todo igual para cualquier vehiculo. Una flota recien cargada mostraba
+   * una docena de ordenes de trabajo que nadie habia creado.
+   */
   const workOrders = computed(() => {
-    const derivedOrders = maintenanceItems.value
-      .filter((item) => !getManualMaintenancePlan(item))
-      .map(buildWorkOrderFromMaintenanceItem)
-      .map(applyWorkOrderOverride)
-
-    return [...extraWorkOrders.value.map(applyWorkOrderOverride), ...derivedOrders]
+    return extraWorkOrders.value.map(applyWorkOrderOverride)
   })
 
   const {

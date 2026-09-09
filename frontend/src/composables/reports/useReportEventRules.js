@@ -1,6 +1,6 @@
 import { computed, ref } from "vue"
 
-import { REPORT_EVENT_RULES } from "../../data/mockReportTemplates.js"
+import { REPORT_EVENT_RULES } from "../../data/reportCatalog.js"
 import {
   DEFAULT_ACTIVATION,
   DEFAULT_ALERT_TYPE_BY_RULE_ID,

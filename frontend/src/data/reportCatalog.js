@@ -1,3 +1,17 @@
+/**
+ * Catalogo del modulo de reportes: que se puede filtrar, que columnas
+ * existen, que widgets se pueden poner, que reglas de evento hay y las
+ * plantillas de fabrica del producto.
+ *
+ * Se llamaba `mockReportTemplates.js` y no tenia un solo dato inventado:
+ * es configuracion del producto, igual que `reportTypeCatalog.js`. Las
+ * plantillas marcadas `isDefault` son las que trae la plataforma y se
+ * calculan sobre telemetria real; no son ejemplos de mentira.
+ *
+ * Lo que SI falta es endpoint: las plantillas que el usuario crea o edita
+ * se guardan en el navegador. Ver composables/reports/README.md.
+ */
+
 export const REPORT_TEMPLATE_TYPES = {
   DEFAULT: "default",
   CUSTOM: "custom",
@@ -501,7 +515,7 @@ export const REPORT_EVENT_RULES = [
   },
 ]
 
-export const mockReportTemplates = [
+export const defaultReportTemplates = [
   {
     id: "fleet-summary",
     reportTypeId: "mileage",

@@ -3,15 +3,6 @@ import { computed, ref, unref } from "vue"
 import { getAssetTypeOption } from "../../../utils/activos/assetTypeOptions.js"
 import { normalizeFleetAssetTagIds } from "../../../utils/activos/fleetAssetFormUtils.js"
 
-const fallbackDrivers = [
-  "Carlos Ramírez",
-  "María Gómez",
-  "Juan Pérez",
-  "Ana Torres",
-  "Luis Hidalgo",
-  "Felipe Soto",
-]
-
 const emptyValue = (value) => {
   if (value === "" || value === null || value === undefined) return "-"
 
@@ -29,7 +20,7 @@ const formatKm = (value) => {
 }
 
 export function useActivosCrud({
-  baseMockActivos,
+  activosDeLaEmpresa,
   customActivos = ref([]),
   deletedActivoIds = ref([]),
   editedActivos = ref({}),
@@ -62,7 +53,7 @@ export function useActivosCrud({
   }
 
   const getBaseActivos = () => {
-    return unref(baseMockActivos) || []
+    return unref(activosDeLaEmpresa) || []
   }
 
   const rawActivos = computed(() => {
@@ -85,9 +76,8 @@ export function useActivosCrud({
   })
 
   const baseNormalizedActivos = computed(() => {
-    return rawActivos.value.map((activo, index) => {
+    return rawActivos.value.map((activo) => {
       const estado = activo.estado || "offline"
-      const isCustomAsset = activo.source === "custom"
 
       return {
         ...activo,
@@ -101,31 +91,26 @@ export function useActivosCrud({
 
         nombrePantalla: activo.nombrePantalla || activo.displayName || activo.vehiculo || "-",
 
-        conductor: isCustomAsset
-          ? emptyValue(activo.conductor)
-          : activo.conductor || fallbackDrivers[index % fallbackDrivers.length],
+        /*
+         * Nada de esto se inventa. Antes, cuando el equipo no reportaba
+         * un valor, la tabla mostraba uno fabricado a partir del indice
+         * de la fila: un nombre de conductor sacado de una lista fija,
+         * "62 km/h" para cualquiera en movimiento, `68 - index * 2` por
+         * ciento de combustible y `125430 + index * 1820` km de
+         * odometro. Se veian exactamente igual que una lectura real y no
+         * habia forma de distinguirlos.
+         *
+         * Un equipo que no reporta un dato ahora muestra "-".
+         */
+        conductor: emptyValue(activo.conductor),
 
-        velocidad:
-          activo.velocidad ||
-          (isCustomAsset
-            ? "-"
-            : estado === "moving"
-              ? "62 km/h"
-              : estado === "idle"
-                ? "0 km/h"
-                : "-"),
+        velocidad: emptyValue(activo.velocidad),
 
-        combustible:
-          activo.combustible ||
-          activo.fuel ||
-          (isCustomAsset ? "-" : estado === "offline" ? "-" : `${68 - index * 2}%`),
+        combustible: emptyValue(activo.combustible ?? activo.fuel),
 
-        odometro:
-          activo.odometro ||
-          activo.odometer ||
-          (isCustomAsset ? "-" : `${(125430 + index * 1820).toLocaleString("es-CL")} km`),
+        odometro: emptyValue(activo.odometro ?? activo.odometer),
 
-        direccion: activo.direccion || activo.ubicacion || "Última ubicación registrada",
+        direccion: emptyValue(activo.direccion || activo.ubicacion),
 
         ignicion:
           activo.ignicion ??
@@ -159,15 +144,12 @@ export function useActivosCrud({
 
         input2: activo.input2 ?? activo.digitalInput2 ?? 0,
 
-        ibutton: isCustomAsset
-          ? emptyValue(activo.ibutton)
-          : activo.ibutton || `iButton # ${String(index + 1).padStart(3, "0")}`,
+        ibutton: emptyValue(activo.ibutton),
 
-        imei:
-          activo.imei ||
-          activo.deviceId ||
-          activo.identificador ||
-          `86812345${String(index + 1).padStart(4, "0")}`,
+        // El IMEI identifica al equipo para mandarle un comando o pedirle
+        // el historial. Inventar uno a partir del indice de la fila era
+        // arriesgar que alguien actuara sobre el equipo equivocado.
+        imei: activo.imei || activo.deviceId || activo.identificador || "",
 
         protocol: activo.protocol || "-",
 

@@ -1,7 +1,7 @@
 import { computed, ref, watch } from "vue"
 
 import {
-  mockReportTemplates,
+  defaultReportTemplates,
   REPORT_AVAILABLE_COLUMNS,
   REPORT_AVAILABLE_FILTERS,
   REPORT_AVAILABLE_WIDGETS,
@@ -10,7 +10,7 @@ import {
   REPORT_TYPE_OPTIONS,
   REQUIRED_REPORT_COLUMN_IDS,
   REQUIRED_REPORT_FILTER_IDS,
-} from "../../data/mockReportTemplates.js"
+} from "../../data/reportCatalog.js"
 import { normalizeReportBehaviorOptions } from "../../utils/reports/config/reportBehaviorOptions.js"
 import { normalizeReportOutputOptions } from "../../utils/reports/config/reportOutputOptions.js"
 import { useReportEventRules } from "./useReportEventRules.js"
@@ -43,7 +43,7 @@ const withRequiredColumns = (values) => {
 const getDefaultTemplateForReportType = (reportTypeId) => {
   const normalizedReportTypeId = String(reportTypeId || "")
 
-  return mockReportTemplates.find((template) => {
+  return defaultReportTemplates.find((template) => {
     return String(template.reportTypeId || "") === normalizedReportTypeId
   })
 }

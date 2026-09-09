@@ -1347,7 +1347,7 @@ import { useReportBuilder } from "../../composables/reports/useReportBuilder.js"
 import {
   REQUIRED_REPORT_COLUMN_IDS,
   REQUIRED_REPORT_FILTER_IDS,
-} from "../../data/mockReportTemplates.js"
+} from "../../data/reportCatalog.js"
 import {
   REPORT_BEHAVIOR_OPTION_IDS,
   REPORT_BEHAVIOR_OPTION_GROUPS,
