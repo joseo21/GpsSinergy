@@ -29,8 +29,20 @@ export const createPolygonGeofence = ({ props, points }) => {
   }
 }
 
+export const TOLERANCIA_RUTA_POR_DEFECTO = 100
+
+/**
+ * `points` es la geometria final de la ruta, que no tiene por que ser lo
+ * que la persona clickeo: si el trazado por calles esta disponible, son
+ * los cientos de puntos que devuelve OSRM siguiendo el camino real.
+ *
+ * La tolerancia sale del formulario. Antes estaba fija en 100 m y no
+ * habia forma de cambiarla desde la interfaz, asi que el ancho del
+ * corredor era el mismo para una ruta urbana y para una faena.
+ */
 export const createRouteGeofence = ({ props, points }) => {
   const options = getDraftGeofenceOptions(props, "route")
+  const tolerancia = Number(props.draftGeofenceOptions?.toleranceMeters)
 
   return {
     id: makeGeofenceId(),
@@ -38,7 +50,10 @@ export const createRouteGeofence = ({ props, points }) => {
     groupName: options.groupName,
     type: "route",
     color: options.color,
-    toleranceMeters: 100,
+    toleranceMeters:
+      Number.isFinite(tolerancia) && tolerancia > 0
+        ? Math.round(tolerancia)
+        : TOLERANCIA_RUTA_POR_DEFECTO,
     coordinates: points.map((point) => normalizePoint(point)),
     createdAt: new Date().toISOString(),
   }

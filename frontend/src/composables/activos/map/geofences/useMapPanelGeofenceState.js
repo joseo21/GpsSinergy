@@ -2,6 +2,7 @@ import { computed, ref } from "vue"
 
 import { DEFAULT_GEOFENCE_COLOR, normalizeGeofenceColor } from "../../../../utils/geofenceUtils.js"
 import { normalizeId } from "../../../../utils/idUtils.js"
+import { TOLERANCIA_RUTA_POR_DEFECTO } from "./geofenceCreation.js"
 
 export function useMapPanelGeofenceState({ props, emit }) {
   const showGeofenceModal = ref(false)
@@ -13,6 +14,7 @@ export function useMapPanelGeofenceState({ props, emit }) {
     name: "",
     groupName: "",
     color: DEFAULT_GEOFENCE_COLOR,
+    toleranceMeters: TOLERANCIA_RUTA_POR_DEFECTO,
   })
 
   const geofenceItems = computed(() => {
@@ -58,6 +60,7 @@ export function useMapPanelGeofenceState({ props, emit }) {
       name: getNextGeofenceName(type),
       groupName: "",
       color: DEFAULT_GEOFENCE_COLOR,
+      toleranceMeters: TOLERANCIA_RUTA_POR_DEFECTO,
     }
   }
 
@@ -70,6 +73,8 @@ export function useMapPanelGeofenceState({ props, emit }) {
       name: draftGeofencePreviewName.value,
       groupName: String(draftGeofenceForm.value.groupName || "").trim(),
       color: normalizeGeofenceColor(draftGeofenceForm.value.color),
+      // Solo la usa una ruta; para los otros tipos viaja y se ignora.
+      toleranceMeters: draftGeofenceForm.value.toleranceMeters,
     }
   })
 

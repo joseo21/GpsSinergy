@@ -1,3 +1,5 @@
+import { etiquetaDeAvance } from "./routeGeofenceUtils.js"
+
 const EARTH_RADIUS_METERS = 6371000
 
 const toRadians = (value) => (value * Math.PI) / 180
@@ -183,6 +185,27 @@ export const getGeofenceLocationLabelForAsset = (
   const geofence = getContainingGeofence(asset, geofences)
 
   return getGeofenceLocationLabel(geofence)
+}
+
+/**
+ * Etiqueta con avance cuando el activo esta sobre una geocerca de ruta:
+ * "Ruta Norte · 62%".
+ *
+ * Se deja aparte de getGeofenceLocationLabelForAsset a proposito. Esa
+ * etiqueta alimenta tambien la columna de direccion de los reportes, y
+ * ahi el porcentaje seria ruido; ademas prioriza el nombre del GRUPO
+ * sobre el de la geocerca, y pegarle un avance al nombre de un grupo no
+ * significa nada. Aca siempre se usa el nombre de la ruta.
+ *
+ * Devuelve "" si el activo no esta en ninguna ruta, para que quien la
+ * consuma pueda caer en la etiqueta de siempre.
+ */
+export const getRouteProgressLabelForAsset = (asset = {}, geofences = []) => {
+  const geofence = getContainingGeofence(asset, geofences)
+
+  if (geofence?.type !== "route") return ""
+
+  return etiquetaDeAvance(geofence, getAssetGeofencePoint(asset))
 }
 
 export const withGeofenceLocationAddress = (

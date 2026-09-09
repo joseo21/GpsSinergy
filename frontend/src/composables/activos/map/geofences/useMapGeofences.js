@@ -12,7 +12,18 @@ import {
   createPolygonGeofence,
   createRouteGeofence,
 } from "./geofenceCreation.js"
+import { calculateOsrmRoute } from "../../../../services/routing/osrmRouteService.js"
 import { focusGeofenceOnMap } from "./geofenceFocus.js"
+
+/**
+ * El trazado por calles usa el servidor publico de demostracion de OSRM
+ * (`router.project-osrm.org`), que no garantiza disponibilidad. El corte
+ * evita que dibujar una ruta se quede colgado esperandolo: pasado ese
+ * plazo se guarda con los puntos marcados.
+ *
+ * Para uso serio conviene apuntar VITE_OSRM_BASE_URL a un OSRM propio.
+ */
+const SNAP_TIMEOUT_MS = 8000
 
 export function createGeofenceMapController({ props, emit, getMap, layers, state }) {
   const {
@@ -207,14 +218,53 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     cancelDraw()
   }
 
-  const finishRoute = () => {
+  /**
+   * Al cerrar la ruta se pide el trazado por calles entre los puntos
+   * marcados. Sin esto la geocerca son rectas entre clic y clic: en un
+   * camino con curvas eso corta las curvas, y para que el corredor no
+   * reporte desvios falsos hay que agrandarlo tanto que deja de vigilar
+   * nada.
+   *
+   * Si el servicio de ruteo no responde se usan los puntos marcados tal
+   * cual. Es peor geometria, pero es lo que habia antes y no deja a la
+   * persona sin poder guardar lo que dibujo.
+   */
+  const finishRoute = async () => {
     if (draftRoutePoints.value.length < 2) return
+
+    const marcados = draftRoutePoints.value.map((punto) => ({
+      lat: punto.lat,
+      lng: punto.lng,
+    }))
+
+    let puntos = marcados
+
+    try {
+      const controlador = new AbortController()
+      const corte = setTimeout(() => controlador.abort(), SNAP_TIMEOUT_MS)
+
+      try {
+        const trazado = await calculateOsrmRoute({
+          points: marcados,
+          signal: controlador.signal,
+        })
+
+        if (trazado?.points?.length >= 2) puntos = trazado.points
+      } finally {
+        clearTimeout(corte)
+      }
+    } catch (error) {
+      console.warn(
+        "[geocercas] sin trazado por calles, se usan los puntos marcados:",
+        error.message,
+      )
+    }
 
     emit(
       "geofence-created",
       createRouteGeofence({
         props,
-        points: draftRoutePoints.value,
+        points: puntos,
       }),
     )
 

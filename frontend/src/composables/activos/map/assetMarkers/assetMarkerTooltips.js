@@ -1,5 +1,8 @@
 import { normalizeSignatureValue } from "../../../../utils/mapSignatureUtils.js"
-import { getGeofenceLocationLabelForAsset } from "../../../../utils/activos/geofenceMembershipUtils.js"
+import {
+  getGeofenceLocationLabelForAsset,
+  getRouteProgressLabelForAsset,
+} from "../../../../utils/activos/geofenceMembershipUtils.js"
 import {
   formatFallbackCoordinateAddress,
   getCachedReverseGeocodeAddress,
@@ -90,6 +93,13 @@ const getActivoAddressLabel = (
   geofences = [],
   { useGeofenceLocationAddress = true } = {},
 ) => {
+  // Sobre una ruta interesa mas por donde va que el nombre a secas.
+  if (useGeofenceLocationAddress) {
+    const routeProgressLabel = getRouteProgressLabelForAsset(activo, geofences)
+
+    if (routeProgressLabel) return routeProgressLabel
+  }
+
   const geofenceLocationLabel = getGeofenceLocationLabelForAsset(activo, geofences, {
     enabled: useGeofenceLocationAddress,
   })

@@ -70,6 +70,32 @@
         </div>
       </div>
 
+      <!--
+        El ancho del corredor solo aplica a una ruta. Estaba fijo en 100 m
+        y no habia forma de cambiarlo desde la interfaz, asi que una ruta
+        urbana y una faena vigilaban con el mismo margen.
+      -->
+      <label v-if="drawMode === 'route'" class="block">
+        <span class="mb-1 block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+          Ancho del corredor (m)
+        </span>
+
+        <input
+          :value="draftGeofenceForm.toleranceMeters"
+          type="number"
+          min="10"
+          max="5000"
+          step="10"
+          class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 outline-none transition focus:border-[#102372]"
+          @input="$emit('update-draft-field', 'toleranceMeters', Number($event.target.value))"
+        />
+
+        <span class="mt-1 block text-[10px] font-semibold leading-snug text-slate-400">
+          Cuanto puede alejarse del camino sin contar como desvio. El trazado sigue las calles
+          reales, asi que no hace falta un margen grande para compensar las curvas.
+        </span>
+      </label>
+
       <div class="flex items-center justify-between gap-2 rounded-lg bg-[#f8fafc] px-3 py-2">
         <div class="min-w-0">
           <p class="text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
@@ -150,6 +176,47 @@
           <p class="mt-1 text-[11px] font-black text-[#102372]">
             {{ editingTypeLabel }}
           </p>
+        </div>
+      </div>
+
+      <label v-if="editingDraft.type === 'route'" class="block">
+        <span class="mb-1 block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+          Ancho del corredor (m)
+        </span>
+
+        <input
+          :value="editingDraft.toleranceMeters || 100"
+          type="number"
+          min="10"
+          max="5000"
+          step="10"
+          class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 outline-none transition focus:border-[#102372]"
+          @change="$emit('update-editing-meta', 'toleranceMeters', Number($event.target.value))"
+          @keydown.enter.prevent="$event.target.blur()"
+        />
+      </label>
+
+      <!--
+        Largo y numero de puntos del trazado. Con la ruta pegada a las
+        calles los puntos son los del camino real y no los clics: verlos
+        es la forma de notar que el trazado se calculo y no quedaron
+        rectas entre esquinas.
+      -->
+      <div v-if="rutaResumen" class="grid grid-cols-2 gap-2 rounded-lg bg-[#f8fafc] px-3 py-2">
+        <div>
+          <span class="block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+            Largo
+          </span>
+
+          <p class="mt-0.5 text-[11px] font-black text-[#102372]">{{ rutaResumen.largoLabel }}</p>
+        </div>
+
+        <div>
+          <span class="block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
+            Puntos del trazado
+          </span>
+
+          <p class="mt-0.5 text-[11px] font-black text-[#102372]">{{ rutaResumen.puntos }}</p>
         </div>
       </div>
 
@@ -238,6 +305,7 @@
 import { computed } from "vue"
 
 import { DEFAULT_GEOFENCE_COLOR, normalizeGeofenceColor } from "../../../utils/geofenceUtils.js"
+import { resumenDeRuta } from "../../../utils/activos/routeGeofenceUtils.js"
 
 const props = defineProps({
   drawMode: {
@@ -333,6 +401,13 @@ const drawModeLabel = computed(() => {
   }
 
   return labels[props.drawMode] || "Geocerca"
+})
+
+/** Solo para rutas: el resto de los tipos no tiene trazado que resumir. */
+const rutaResumen = computed(() => {
+  if (props.editingDraft?.type !== "route") return null
+
+  return resumenDeRuta(props.editingDraft)
 })
 
 const editingTypeLabel = computed(() => {
