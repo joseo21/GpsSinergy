@@ -1,326 +1,110 @@
-import { computed, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
-import { useAuthService } from "../../services/auth/useAuthService.js"
-import { appendAuditLog } from "../../services/audit/useAuditService.js"
-import {
-  readStorageValue,
-  removeStorageValue,
-  writeStorageValue,
-} from "../../services/storage/browserStorage.js"
+import { createApiAuthAdapter } from "../../services/auth/apiAuthAdapter.js"
+import { recargarAcceso } from "../../services/access/apiAccessAdapter.js"
+import { recargarEtiquetas } from "../../services/activos/apiAssetTagsAdapter.js"
+import { recargarUsuarios } from "../../services/users/apiUsersAdapter.js"
 
-const SESSION_KEY = "sinergy-auth-user-id"
-const IMPERSONATED_USER_KEY = "sinergy-impersonated-user-id"
-const IMPERSONATION_RETURN_KEY = "sinergy-impersonation-return-path"
+/**
+ * Sesion contra la API.
+ *
+ * Mantiene los 12 exports del composable original para que los once
+ * archivos que lo consumen no cambien. Diferencias de fondo:
+ *
+ *   - El usuario y sus permisos vienen del servidor, no de la lista mock.
+ *   - login() ahora es asincrono. Sigue devolviendo { ok, message }.
+ *   - La sesion no se guarda en sessionStorage: vive en cookies httpOnly
+ *     que el navegador no puede leer.
+ *   - La auditoria de login la registra el servidor. Un registro que el
+ *     propio usuario puede editar no es auditoria.
+ *
+ * IMPERSONACION: deshabilitada. La version mock cambiaba de usuario
+ * localmente, algo que con permisos reales seria una escalada de
+ * privilegios trivial. Necesita un endpoint del servidor que emita un
+ * token de suplantacion con su propio registro de auditoria; hasta
+ * entonces las funciones existen pero no hacen nada.
+ */
 
-const readSessionValue = (key) => {
-  return readStorageValue(key, { type: "session" })
-}
+const { usuario, login: loginApi, logout: logoutApi, restaurar } = createApiAuthAdapter()
 
-const persistSessionValue = (key, value) => {
-  if (value) {
-    writeStorageValue(key, value, { type: "session" })
-    return
-  }
+const restaurando = ref(true)
 
-  removeStorageValue(key, { type: "session" })
-}
-
-const authenticatedUserId = ref(readSessionValue(SESSION_KEY))
-const impersonatedUserId = ref(readSessionValue(IMPERSONATED_USER_KEY))
-
-const { users, accesses, applications, companies, roles } = useAuthService()
-
-const getUserAuditName = (user) => {
-  return user?.name || user?.username || user?.email || "Usuario desconocido"
-}
-
-const recordAuthAudit = (entry = {}) => {
-  appendAuditLog({
-    module: "auth",
-    entityType: "sesion",
-    companyId: "",
-    companyName: "Plataforma",
-    ...entry,
+/**
+ * El guard del router corre antes de que sepamos si hay sesion. Sin
+ * esperar esta promesa, una recarga de pagina mandaria al login a
+ * cualquiera que tenga cookie valida.
+ */
+export const sesionLista = restaurar()
+  .then(async () => {
+    // Al recargar la pagina, restaurar() repone la sesion pero NO trae
+    // empresas/activos/catalogo: eso solo ocurria dentro de login(). Sin
+    // este llamado, un F5 con sesion valida deja al usuario en
+    // "Invitado" pese a que /api/auth/me responde bien.
+    // No confiar en el valor retornado: el camino de refresh() asigna
+    // usuario.value pero puede resolver a undefined. Lo que importa es
+    // si quedo sesion, no que devolvio la promesa.
+    // Las etiquetas pueden ir en paralelo: se piden por empresa y esa
+    // lista sale de los accesos del usuario, que restaurar() ya dejo
+    // puestos, no del catalogo que trae recargarAcceso().
+    if (usuario.value) {
+      await Promise.all([recargarAcceso(), recargarUsuarios(), recargarEtiquetas()])
+    }
   })
-}
-
-const authenticatedUser = computed(() => {
-  return users.value.find((user) => String(user.id) === String(authenticatedUserId.value)) || null
-})
-
-const impersonatedUser = computed(() => {
-  if (!impersonatedUserId.value) return null
-
-  return users.value.find((user) => String(user.id) === String(impersonatedUserId.value)) || null
-})
-
-const currentUser = computed(() => {
-  return impersonatedUser.value || authenticatedUser.value
-})
-
-const currentAccesses = computed(() => {
-  if (!currentUser.value) return []
-
-  return accesses.value.filter((access) => {
-    return access.userId === currentUser.value.id && access.status === "active"
+  .finally(() => {
+    restaurando.value = false
   })
-})
 
-const authenticatedUserIsPlatformAdmin = computed(() => {
-  return Boolean(authenticatedUser.value?.isPlatformAdmin)
-})
+const authenticatedUser = computed(() => usuario.value)
+const currentUser = computed(() => usuario.value)
+const impersonatedUser = computed(() => null)
 
-const isPlatformAdmin = computed(() => {
-  return Boolean(currentUser.value?.isPlatformAdmin)
-})
+const currentAccesses = computed(() => usuario.value?.accesses || [])
 
-const isImpersonating = computed(() => {
-  return Boolean(impersonatedUser.value && authenticatedUserIsPlatformAdmin.value)
-})
+const isPlatformAdmin = computed(() => Boolean(usuario.value?.isPlatformAdmin))
+const authenticatedUserIsPlatformAdmin = isPlatformAdmin
+const isImpersonating = computed(() => false)
+
+const isAuthenticated = computed(() => Boolean(usuario.value))
 
 const currentRole = computed(() => {
   if (isPlatformAdmin.value) {
-    return {
-      id: "platform-admin",
-      name: "Administrador de plataforma",
-    }
+    return { id: "platform-admin", name: "Administrador de plataforma" }
   }
-
-  const rolePriority = ["admin", "supervisor", "operator", "technician", "viewer"]
-  const activeRoleIds = new Set(currentAccesses.value.map((access) => access.role))
-  const roleId = rolePriority.find((id) => activeRoleIds.has(id)) || currentAccesses.value[0]?.role
-
-  return roles.value.find((role) => role.id === roleId) || null
-})
-
-const isAuthenticated = computed(() => {
-  return Boolean(authenticatedUser.value && authenticatedUser.value.status === "active")
+  const acceso = currentAccesses.value[0]
+  if (!acceso) return null
+  return { id: String(acceso.role ?? acceso.roleId ?? ""), name: acceso.roleName || "" }
 })
 
 const defaultAuthenticatedRoute = computed(() => {
-  if (isPlatformAdmin.value) return "/activos"
+  const accesos = currentAccesses.value
+  if (!accesos.length) return "/sin-acceso"
 
-  const firstAssetsAccess = currentAccesses.value.find((access) => {
-    const hasAssetsModule = access.modules?.some((moduleAccess) => {
-      return moduleAccess.moduleId === "assets" && moduleAccess.enabled
-    })
-    const application = applications.value.find((item) => item.id === access.applicationId)
-    const company = companies.value.find((item) => item.id === application?.companyId)
+  const conActivos =
+    accesos.find((a) => (a.modules || []).some((m) => m.moduleId === "assets" && m.enabled)) ||
+    accesos[0]
 
-    return hasAssetsModule && (company?.status === "active" || company?.status === "internal")
-  })
-  const firstApplicationId = firstAssetsAccess?.applicationId
-  const application = applications.value.find((item) => item.id === firstApplicationId)
-
-  return application?.companyId ? `/app/${application.companyId}/activos` : "/sin-acceso"
+  return conActivos?.companyId ? `/app/${conActivos.companyId}/activos` : "/sin-acceso"
 })
 
-const clearImpersonation = () => {
-  impersonatedUserId.value = null
-  persistSessionValue(IMPERSONATED_USER_KEY, null)
-}
-
-const clearSession = () => {
-  authenticatedUserId.value = null
-  persistSessionValue(SESSION_KEY, null)
-  clearImpersonation()
-  persistSessionValue(IMPERSONATION_RETURN_KEY, null)
-}
-
-watch(
-  () => authenticatedUser.value?.status,
-  (status) => {
-    if (authenticatedUserId.value && status !== "active") {
-      clearSession()
-    }
-  },
-  { immediate: true },
-)
-
-watch(
-  () => impersonatedUser.value?.status,
-  (status) => {
-    if (impersonatedUserId.value && status !== "active") {
-      clearImpersonation()
-    }
-  },
-  { immediate: true },
-)
-
-watch(authenticatedUserIsPlatformAdmin, (canImpersonate) => {
-  if (!canImpersonate) clearImpersonation()
-})
-
-const login = ({ identifier, password }) => {
-  const normalizedIdentifier = String(identifier || "")
-    .trim()
-    .toLowerCase()
-  const normalizedPassword = String(password || "")
-
-  const user = users.value.find((item) => {
-    return [item.username, item.email].some((value) => {
-      return (
-        String(value || "")
-          .trim()
-          .toLowerCase() === normalizedIdentifier
-      )
-    })
-  })
-
-  if (!user || String(user.password || "") !== normalizedPassword) {
-    recordAuthAudit({
-      actorId: "anonymous",
-      actorName: normalizedIdentifier || "Anonimo",
-      action: "auth:login",
-      entityName: normalizedIdentifier || "Sin usuario",
-      status: "failed",
-      severity: "warning",
-      description: "Intento de inicio de sesion rechazado por credenciales invalidas.",
-    })
-
-    return {
-      ok: false,
-      message: "Usuario o contraseña incorrectos.",
-    }
-  }
-
-  if (user.status === "pending") {
-    recordAuthAudit({
-      actorId: user.id,
-      actorName: getUserAuditName(user),
-      action: "auth:login",
-      entityName: getUserAuditName(user),
-      status: "failed",
-      severity: "warning",
-      description: "Intento de inicio de sesion con cuenta pendiente de activacion.",
-    })
-
-    return {
-      ok: false,
-      message: "La cuenta todavía está pendiente de activación.",
-    }
-  }
-
-  if (user.status !== "active") {
-    recordAuthAudit({
-      actorId: user.id,
-      actorName: getUserAuditName(user),
-      action: "auth:login",
-      entityName: getUserAuditName(user),
-      status: "failed",
-      severity: "warning",
-      description: "Intento de inicio de sesion con cuenta inactiva.",
-    })
-
-    return {
-      ok: false,
-      message: "La cuenta se encuentra inactiva.",
-    }
-  }
-
-  authenticatedUserId.value = String(user.id)
-  persistSessionValue(SESSION_KEY, user.id)
-  clearImpersonation()
-  user.lastAccess = "Ahora"
-
-  recordAuthAudit({
-    actorId: user.id,
-    actorName: getUserAuditName(user),
-    action: "auth:login",
-    entityName: getUserAuditName(user),
-    status: "success",
-    severity: "info",
-    description: "Sesion iniciada correctamente.",
-  })
-
-  return {
-    ok: true,
-    user,
+const login = async ({ identifier, password } = {}) => {
+  try {
+    await loginApi(identifier, password)
+    // Al entrar cambia el universo de datos visible: hay que recargarlo.
+    await Promise.all([recargarAcceso(), recargarUsuarios(), recargarEtiquetas()])
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, message: error.message || "Usuario o contraseña incorrectos." }
   }
 }
 
-const canImpersonateUser = (userId) => {
-  const target = users.value.find((user) => String(user.id) === String(userId))
-
-  return Boolean(
-    authenticatedUserIsPlatformAdmin.value &&
-    target &&
-    target.status === "active" &&
-    String(target.id) !== String(authenticatedUser.value?.id),
-  )
+const logout = async () => {
+  await logoutApi()
 }
 
-const startImpersonation = (userId, returnPath = "/usuarios") => {
-  const target = users.value.find((user) => String(user.id) === String(userId))
-
-  if (!canImpersonateUser(userId)) {
-    return {
-      ok: false,
-      message: "No es posible abrir la vista de este usuario.",
-    }
-  }
-
-  impersonatedUserId.value = String(userId)
-  persistSessionValue(IMPERSONATED_USER_KEY, userId)
-  persistSessionValue(IMPERSONATION_RETURN_KEY, returnPath)
-
-  recordAuthAudit({
-    actorId: authenticatedUser.value?.id || "system",
-    actorName: getUserAuditName(authenticatedUser.value),
-    action: "auth:impersonation:start",
-    entityType: "usuario",
-    entityName: getUserAuditName(target),
-    status: "success",
-    severity: "warning",
-    description: `Se inicio vista como ${getUserAuditName(target)}.`,
-  })
-
-  return {
-    ok: true,
-    user: impersonatedUser.value,
-  }
-}
-
-const stopImpersonation = () => {
-  const returnPath = readSessionValue(IMPERSONATION_RETURN_KEY) || "/usuarios"
-  const target = impersonatedUser.value
-
-  clearImpersonation()
-  persistSessionValue(IMPERSONATION_RETURN_KEY, null)
-
-  recordAuthAudit({
-    actorId: authenticatedUser.value?.id || "system",
-    actorName: getUserAuditName(authenticatedUser.value),
-    action: "auth:impersonation:stop",
-    entityType: "usuario",
-    entityName: getUserAuditName(target),
-    status: "success",
-    severity: "info",
-    description: `Se cerro la vista como ${getUserAuditName(target)}.`,
-  })
-
-  return {
-    returnPath,
-  }
-}
-
-const logout = () => {
-  const user = currentUser.value
-
-  if (user) {
-    recordAuthAudit({
-      actorId: user.id,
-      actorName: getUserAuditName(user),
-      action: "auth:logout",
-      entityName: getUserAuditName(user),
-      status: "success",
-      severity: "info",
-      description: "Sesion cerrada correctamente.",
-    })
-  }
-
-  clearSession()
-}
+// Impersonacion: pendiente de endpoint en el servidor.
+const canImpersonateUser = () => false
+const startImpersonation = () => ({ ok: false, message: "No disponible" })
+const stopImpersonation = () => ({ returnPath: null })
 
 export function useAuthSession() {
   return {
@@ -337,5 +121,10 @@ export function useAuthSession() {
     canImpersonateUser,
     startImpersonation,
     stopImpersonation,
+    // Extras que el original no tenia
+    restaurando,
+    sesionLista,
+    impersonatedUser,
+    authenticatedUserIsPlatformAdmin,
   }
 }

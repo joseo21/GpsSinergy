@@ -91,16 +91,16 @@ export function useActivosTelemetrySync({
   baseNormalizedActivos,
   filterActivosByCurrentState,
   replaceFleetSnapshot,
-  startMockTelemetry,
-  stopMockTelemetry,
+  startTelemetryStream,
+  stopTelemetryStream,
   appendTelemetryPulses,
   ensureSelectedActivo,
   getPriorityTelemetryIds = () => [],
   onTelemetryBatch,
   recordTelemetryReports = true,
-  mockTelemetryEnabled,
-  mockTelemetryIntervalMs,
-  mockTelemetryBatchSize,
+  telemetryStreamEnabled,
+  telemetryStreamIntervalMs,
+  telemetryStreamBatchSize,
   tableSyncIntervalMs,
 }) {
   const tableActivos = shallowRef([])
@@ -323,38 +323,38 @@ export function useActivosTelemetrySync({
     })
   }
 
-  const mockTelemetryConfig = {
-    intervalMs: mockTelemetryIntervalMs,
-    batchSize: mockTelemetryBatchSize,
+  const telemetryStreamConfig = {
+    intervalMs: telemetryStreamIntervalMs,
+    batchSize: telemetryStreamBatchSize,
     getPriorityIds: getPriorityTelemetryIds,
     onBatch: handleTelemetryBatch,
   }
 
-  const isMockTelemetryEnabled = () => {
-    return Boolean(unref(mockTelemetryEnabled))
+  const isTelemetryStreamEnabled = () => {
+    return Boolean(unref(telemetryStreamEnabled))
   }
 
-  const startTelemetryMock = () => {
-    if (isDisposed || !isMockTelemetryEnabled()) return
-    if (typeof startMockTelemetry !== "function") return
+  const startStream = () => {
+    if (isDisposed || !isTelemetryStreamEnabled()) return
+    if (typeof startTelemetryStream !== "function") return
 
-    startMockTelemetry(mockTelemetryConfig)
+    startTelemetryStream(telemetryStreamConfig)
   }
 
-  const stopTelemetryMock = () => {
-    if (typeof stopMockTelemetry !== "function") return
+  const stopStream = () => {
+    if (typeof stopTelemetryStream !== "function") return
 
-    stopMockTelemetry()
+    stopTelemetryStream()
   }
 
-  const syncMockTelemetryVisibility = () => {
-    if (!isMockTelemetryEnabled()) {
-      stopTelemetryMock()
+  const syncTelemetryStreamVisibility = () => {
+    if (!isTelemetryStreamEnabled()) {
+      stopStream()
       return
     }
 
     if (typeof document !== "undefined" && document.hidden) {
-      stopTelemetryMock()
+      stopStream()
       return
     }
 
@@ -362,7 +362,7 @@ export function useActivosTelemetrySync({
      * Siempre se entrega la configuración completa al reanudar.
      * Así no se pierde onBatch después de cambiar de pestaña.
      */
-    startTelemetryMock()
+    startStream()
   }
 
   const stopBaseSnapshotWatcher = watch(
@@ -430,14 +430,14 @@ export function useActivosTelemetrySync({
 
   stopWatchers.push(stopMapActivoIdsWatcher)
 
-  if (isMockTelemetryEnabled()) {
+  if (isTelemetryStreamEnabled()) {
     if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", syncMockTelemetryVisibility)
+      document.addEventListener("visibilitychange", syncTelemetryStreamVisibility)
 
       hasVisibilityListener = true
     }
 
-    syncMockTelemetryVisibility()
+    syncTelemetryStreamVisibility()
   }
 
   const cleanupTelemetrySync = () => {
@@ -446,7 +446,7 @@ export function useActivosTelemetrySync({
     isDisposed = true
 
     if (hasVisibilityListener && typeof document !== "undefined") {
-      document.removeEventListener("visibilitychange", syncMockTelemetryVisibility)
+      document.removeEventListener("visibilitychange", syncTelemetryStreamVisibility)
 
       hasVisibilityListener = false
     }
@@ -455,7 +455,7 @@ export function useActivosTelemetrySync({
       stopWatcher()
     })
 
-    stopTelemetryMock()
+    stopStream()
     clearTableSyncTimer()
     resetPendingTableUpdates()
 

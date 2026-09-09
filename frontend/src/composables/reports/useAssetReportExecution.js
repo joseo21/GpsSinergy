@@ -1,6 +1,9 @@
 import { computed, ref, shallowRef, watch } from "vue"
 
-import { getReportsForAsset } from "../activos/fleet/useTelemetryHistory.js"
+import {
+  crearProveedorDeHistorial,
+  precargarHistorial,
+} from "../../services/activos/apiHistoryService.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
 import {
   buildAssetReportRows,
@@ -381,6 +384,21 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     const dateFromSnapshot = dateFrom.value
     const dateToSnapshot = dateTo.value
     const generatedRows = []
+
+    // El historial se trae de /api/history antes de calcular nada: el
+    // armado de filas es sincrono y no puede esperar una promesa. Hasta
+    // ahora leia el buffer del WebSocket, que solo tiene lo llegado desde
+    // que se abrio la pestana, y por eso un rango pasado salia vacio.
+    await precargarHistorial({
+      assets: selectedAssetsSnapshot,
+      desde: dateFromSnapshot,
+      hasta: dateToSnapshot,
+    })
+
+    const getReportsForAsset = crearProveedorDeHistorial({
+      desde: dateFromSnapshot,
+      hasta: dateToSnapshot,
+    })
 
     for (
       let assetIndex = 0;

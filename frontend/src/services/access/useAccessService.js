@@ -1,5 +1,5 @@
-import { createMockAccessAdapter } from "./mockAccessAdapter.js"
+import { createApiAccessAdapter } from "./apiAccessAdapter.js"
 
 export const useAccessService = () => {
-  return createMockAccessAdapter()
+  return createApiAccessAdapter()
 }

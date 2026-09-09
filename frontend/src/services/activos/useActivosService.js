@@ -1,5 +1,5 @@
-import { createMockActivosAdapter } from "./mockActivosAdapter.js"
+import { createApiActivosAdapter } from "./apiActivosAdapter.js"
 
 export const useActivosService = () => {
-  return createMockActivosAdapter()
+  return createApiActivosAdapter()
 }

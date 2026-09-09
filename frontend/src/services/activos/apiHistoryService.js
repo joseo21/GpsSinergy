@@ -1,0 +1,154 @@
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { mapearPosicion } from "../../data/apiTelemetryStream.js"
+
+/**
+ * Historial de telemetria contra GET /api/history.
+ *
+ * Por que existe: useTelemetryHistory NO es un historial. Es un buffer en
+ * memoria que solo se llena con lo que llega por el WebSocket mientras la
+ * pestana esta abierta, con tope de 1200 puntos por activo y recorte de
+ * los mas viejos. Reportes, itinerarios y resumen del dia leian de ahi,
+ * asi que al abrir la pagina no tenian nada y un rango de ayer salia
+ * vacio aunque la base tuviera los datos.
+ *
+ * Este servicio no escribe en ese buffer a proposito. `getReportsForAsset`
+ * se pasa como parametro tanto a buildAssetReportRows como al itinerario,
+ * asi que alcanza con inyectar otro proveedor: no se toca el camino del
+ * vivo ni su tope, y un reporte de 20 activos por 5000 puntos no desaloja
+ * lo que el mapa esta mostrando.
+ *
+ * El backend identifica por IMEI y el frontend por id de activo; la
+ * traduccion de campos es la misma `mapearPosicion` que usa el stream.
+ */
+
+/** Tope duro por activo y rango. Evita que un rango largo cuelgue la pestana. */
+export const HISTORY_MAX_POINTS_PER_ASSET = 20000
+
+const normalizeId = (value) => String(value ?? "").trim()
+
+/** El IMEI es la clave del backend; se prueban los alias del activo. */
+const imeiDeActivo = (activo) => {
+  return [activo?.imei, activo?.deviceId, activo?.device?.imei].map(normalizeId).find(Boolean) || ""
+}
+
+const SOLO_FECHA = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Los selectores de reportes e itinerarios entregan "YYYY-MM-DD" armado
+ * con getFullYear/getMonth/getDate, es decir en hora LOCAL. Pasar eso a
+ * new Date() lo interpreta como UTC y en Chile corre el limite del dia
+ * tres o cuatro horas: el reporte del lunes empezaria el domingo a las
+ * 20:00. Agregar la hora explicita fuerza la lectura local.
+ *
+ * `finDeDia` cubre el otro lado: el backend filtra con `ts < hasta`, asi
+ * que para incluir el ultimo dia completo hay que pedir hasta el
+ * comienzo del dia siguiente.
+ */
+const aIso = (valor, { finDeDia = false } = {}) => {
+  if (!valor) return ""
+
+  let fecha
+
+  if (valor instanceof Date) {
+    fecha = new Date(valor.getTime())
+  } else if (SOLO_FECHA.test(String(valor).trim())) {
+    fecha = new Date(`${String(valor).trim()}T00:00:00`)
+    if (finDeDia) fecha.setDate(fecha.getDate() + 1)
+  } else {
+    fecha = new Date(valor)
+  }
+
+  return Number.isNaN(fecha.getTime()) ? "" : fecha.toISOString()
+}
+
+/**
+ * Cache por activo y rango. Volver a correr el mismo reporte, o cambiar
+ * de pestana y volver, no vuelve a pedir nada. La clave incluye el rango
+ * porque un rango distinto son datos distintos.
+ */
+const cache = new Map()
+
+const claveDeCache = (imei, desde, hasta) => `${imei}|${desde}|${hasta}`
+
+export const limpiarCacheDeHistorial = () => {
+  cache.clear()
+}
+
+/**
+ * Trae y traduce el historial de un activo. Devuelve [] si el activo no
+ * tiene IMEI o si el rango es invalido: sin datos es un resultado, no un
+ * error, y el reporte debe poder salir vacio sin romperse.
+ */
+export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
+  const imei = imeiDeActivo(activo)
+  const desdeIso = aIso(desde)
+  const hastaIso = aIso(hasta, { finDeDia: true })
+
+  if (!imei || !desdeIso || !hastaIso) return []
+
+  const clave = claveDeCache(imei, desdeIso, hastaIso)
+
+  if (cache.has(clave)) return cache.get(clave)
+
+  const consulta = new URLSearchParams({
+    imei,
+    desde: desdeIso,
+    hasta: hastaIso,
+    limite: String(HISTORY_MAX_POINTS_PER_ASSET),
+  })
+
+  try {
+    const filas = (await pedirAutenticado(`/api/history?${consulta}`)) || []
+    const activoId = normalizeId(activo?.id)
+
+    // El IMEI se reinyecta porque /api/history no lo devuelve en cada
+    // fila (se consulto por el) y mapearPosicion lo usa como deviceId.
+    const puntos = filas.map((fila) => {
+      return mapearPosicion({ ...fila, imei, patente: activo?.patente }, activoId, {
+        online: true,
+      })
+    })
+
+    cache.set(clave, puntos)
+
+    return puntos
+  } catch (e) {
+    console.error(`[historial] ${imei}: no se pudo cargar:`, e.message)
+    return []
+  }
+}
+
+/**
+ * Precarga el historial de varios activos. Se hace por tandas y no todo
+ * de una: un reporte de cien vehiculos abriria cien conexiones a la vez y
+ * el navegador las encola igual, pero el backend recibe el golpe entero.
+ */
+export const precargarHistorial = async ({ assets = [], desde, hasta, tanda = 6 }) => {
+  const pendientes = assets.filter((activo) => imeiDeActivo(activo))
+
+  for (let i = 0; i < pendientes.length; i += tanda) {
+    await Promise.all(
+      pendientes.slice(i, i + tanda).map((activo) => {
+        return traerHistorialDeActivo({ activo, desde, hasta })
+      }),
+    )
+  }
+}
+
+/**
+ * Proveedor sincrono con la firma que esperan buildAssetReportRows y el
+ * itinerario. Hay que llamar antes a precargarHistorial: el calculo de
+ * reportes es sincrono y no puede esperar una promesa.
+ */
+export const crearProveedorDeHistorial = ({ desde, hasta }) => {
+  const desdeIso = aIso(desde)
+  const hastaIso = aIso(hasta, { finDeDia: true })
+
+  return (activo) => {
+    const imei = imeiDeActivo(activo)
+
+    if (!imei) return []
+
+    return cache.get(claveDeCache(imei, desdeIso, hastaIso)) || []
+  }
+}

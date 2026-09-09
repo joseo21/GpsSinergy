@@ -271,7 +271,7 @@ const AuditDetailModal = defineAsyncComponent(loadAuditDetailModal)
 const route = useRoute()
 const { canAccessFunction } = useAccessControl()
 const { companies } = useAccessService()
-const { auditRecords } = useAuditService()
+const { auditRecords, cargarAuditoria } = useAuditService()
 
 const searchTerm = ref("")
 const selectedAction = ref("")
@@ -363,6 +363,19 @@ const severityLabels = {
 }
 
 const currentCompanyId = computed(() => String(route.params.empresaId || ""))
+
+/**
+ * La auditoria se pide al servidor al entrar y cada vez que cambia la
+ * empresa del contexto: el endpoint acota por empresa contra los accesos
+ * del usuario, asi que el conjunto cambia con la ruta.
+ */
+watch(
+  currentCompanyId,
+  (companyId) => {
+    cargarAuditoria({ companyId })
+  },
+  { immediate: true },
+)
 
 const companiesById = computed(() => {
   return new Map(companies.value.map((company) => [String(company.id), company]))
@@ -611,7 +624,7 @@ const summaryMetrics = computed(() => {
 })
 
 const canExportAudit = computed(() => {
-  return canAccessFunction("audit-export", currentCompanyId.value || null, "view")
+  return canAccessFunction("audit-view", currentCompanyId.value || null, "export")
 })
 
 const clearFilters = () => {

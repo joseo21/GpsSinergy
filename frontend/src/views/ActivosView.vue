@@ -162,7 +162,7 @@ import { useConfirmDialog } from "../composables/ui/useConfirmDialog.js"
 import { usePersistedFleetLayout } from "../composables/activos/fleet/usePersistedFleetLayout.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
-import { useMockDatabase } from "../composables/mock/useMockDatabase.js"
+import { createApiAssetTagsAdapter } from "../services/activos/apiAssetTagsAdapter.js"
 import { useActivosService } from "../services/activos/useActivosService.js"
 
 import { useActivosCrud } from "../composables/activos/view/useActivosCrud.js"
@@ -201,13 +201,20 @@ const { currentUser } = useAuthSession()
 const { visibleAssets, canAccessFunction } = useAccessControl()
 const { isRouteComparisonModalOpen } = useRouteComparisonUiState()
 
-const { assetTags, createAssetTag, updateAssetTag, deleteAssetTag } = useMockDatabase()
+const { assetTags, createAssetTag, updateAssetTag, deleteAssetTag } = createApiAssetTagsAdapter()
 
-const MOCK_TELEMETRY_ENABLED =
-  import.meta.env.DEV && import.meta.env.VITE_MOCK_TELEMETRY !== "false"
-
-const MOCK_TELEMETRY_INTERVAL_MS = 5000
-const MOCK_TELEMETRY_BATCH_SIZE = 18
+/*
+ * El stream de telemetria. Se llamaba "mock" porque hasta hace poco lo
+ * era: inventaba posiciones cada intervalo. Hoy es el WebSocket de la
+ * API, asi que apagarlo deja el mapa y la tabla congelados en lo que
+ * vino de /api/assets.
+ *
+ * intervalMs y batchSize ya no generan nada: marcan cada cuanto se
+ * vuelca a la vista lo acumulado y cuantos activos entran por vuelta.
+ */
+const TELEMETRY_STREAM_ENABLED = true
+const TELEMETRY_STREAM_INTERVAL_MS = 5000
+const TELEMETRY_STREAM_BATCH_SIZE = 18
 const TABLE_SYNC_INTERVAL_MS = 2500
 
 const {
@@ -296,7 +303,17 @@ const normalizeAssetIds = (assetIds = []) => {
   ]
 }
 
-const syncAssetTagAssignments = (assetTagId, selectedAssetIds = []) => {
+/**
+ * Aplica la lista de equipos de una etiqueta. Cada cambio es un PATCH a
+ * /api/assets, asi que se espera: mientras esto vivia en el mock la
+ * asignacion era sincrona y `updatedAssetIds` contaba promesas, que
+ * siempre son verdaderas, de modo que la auditoria informaba equipos que
+ * podian no haberse guardado.
+ *
+ * Van de a uno y en serie a proposito: son pocos por etiqueta y cada
+ * PATCH recarga el catalogo de acceso.
+ */
+const syncAssetTagAssignments = async (assetTagId, selectedAssetIds = []) => {
   const normalizedAssetTagId = String(assetTagId ?? "").trim()
 
   if (!normalizedAssetTagId) {
@@ -309,16 +326,16 @@ const syncAssetTagAssignments = (assetTagId, selectedAssetIds = []) => {
   const selectedAssetIdSet = new Set(normalizeAssetIds(selectedAssetIds))
   const updatedAssetIds = []
 
-  baseMockActivos.value.forEach((activo) => {
+  for (const activo of baseMockActivos.value) {
     const activoId = normalizeId(activo?.id)
 
-    if (!activoId) return
+    if (!activoId) continue
 
     const currentAssetTagIds = normalizeAssetTagIds(activo.assetTagIds)
     const hasAssetTag = currentAssetTagIds.includes(normalizedAssetTagId)
     const shouldHaveAssetTag = selectedAssetIdSet.has(activoId)
 
-    if (hasAssetTag === shouldHaveAssetTag) return
+    if (hasAssetTag === shouldHaveAssetTag) continue
 
     const nextAssetTagIds = shouldHaveAssetTag
       ? normalizeAssetTagIds([...currentAssetTagIds, normalizedAssetTagId])
@@ -326,14 +343,16 @@ const syncAssetTagAssignments = (assetTagId, selectedAssetIds = []) => {
           return currentAssetTagId !== normalizedAssetTagId
         })
 
-    const updatedActivo = updateActivoRecord(activo.id, {
-      assetTagIds: nextAssetTagIds,
-    })
+    try {
+      const updatedActivo = await updateActivoRecord(activo.id, {
+        assetTagIds: nextAssetTagIds,
+      })
 
-    if (updatedActivo) {
-      updatedAssetIds.push(activoId)
+      if (updatedActivo) updatedAssetIds.push(activoId)
+    } catch (error) {
+      console.error(`[etiquetas] ${activoId}: no se pudo asignar:`, error.message)
     }
-  })
+  }
 
   return {
     updatedAssetIds,
@@ -341,7 +360,7 @@ const syncAssetTagAssignments = (assetTagId, selectedAssetIds = []) => {
   }
 }
 
-const handleAssetTagCreate = (payload = {}) => {
+const handleAssetTagCreate = async (payload = {}) => {
   if (!canManageAssetTags.value || !activeCompanyId.value) return
 
   const name = String(payload.name || "").trim()
@@ -350,7 +369,7 @@ const handleAssetTagCreate = (payload = {}) => {
 
   const { assetIds = [], ...assetTagPayload } = payload
 
-  const createdTag = createAssetTag({
+  const createdTag = await createAssetTag({
     ...assetTagPayload,
     companyId: activeCompanyId.value,
     name,
@@ -358,7 +377,7 @@ const handleAssetTagCreate = (payload = {}) => {
 
   if (!createdTag) return
 
-  const assignmentResult = syncAssetTagAssignments(createdTag.id, assetIds)
+  const assignmentResult = await syncAssetTagAssignments(createdTag.id, assetIds)
 
   recordAudit({
     module: "activos",
@@ -374,21 +393,21 @@ const handleAssetTagCreate = (payload = {}) => {
   })
 }
 
-const handleAssetTagUpdate = (payload = {}) => {
+const handleAssetTagUpdate = async (payload = {}) => {
   if (!canManageAssetTags.value) return
 
   const assetTagId = payload.id
 
   if (assetTagId === null || assetTagId === undefined) return
 
-  const updatedTag = updateAssetTag(assetTagId, payload.changes || {})
+  const updatedTag = await updateAssetTag(assetTagId, payload.changes || {})
 
   if (!updatedTag) return
 
   const hasAssetAssignments = Array.isArray(payload.assetIds)
 
   const assignmentResult = hasAssetAssignments
-    ? syncAssetTagAssignments(assetTagId, payload.assetIds)
+    ? await syncAssetTagAssignments(assetTagId, payload.assetIds)
     : {
         updatedAssetIds: [],
         assignedAssetIds: [],
@@ -410,7 +429,7 @@ const handleAssetTagUpdate = (payload = {}) => {
   })
 }
 
-const handleAssetTagDelete = (assetTagId) => {
+const handleAssetTagDelete = async (assetTagId) => {
   if (!canManageAssetTags.value) return
 
   const tag = assetTags.value.find((item) => {
@@ -419,7 +438,7 @@ const handleAssetTagDelete = (assetTagId) => {
 
   if (!tag) return
 
-  deleteAssetTag(assetTagId)
+  if (!(await deleteAssetTag(assetTagId))) return
 
   recordAudit({
     module: "activos",
@@ -499,32 +518,32 @@ const { leftPanelWidth, persistPanelWidth } = usePersistedFleetLayout()
 const {
   activos: telemetryActivos,
   replaceFleetSnapshot,
-  startMockTelemetry: startFleetMockTelemetry,
-  stopMockTelemetry: stopFleetMockTelemetry,
+  startTelemetryStream: startFleetTelemetryStream,
+  stopTelemetryStream: stopFleetTelemetryStream,
 } = useFleetTelemetry([], {
-  intervalMs: MOCK_TELEMETRY_INTERVAL_MS,
-  batchSize: MOCK_TELEMETRY_BATCH_SIZE,
+  intervalMs: TELEMETRY_STREAM_INTERVAL_MS,
+  batchSize: TELEMETRY_STREAM_BATCH_SIZE,
 })
 
-let isMockTelemetryRunning = false
+let isTelemetryStreamRunning = false
 
-const startMockTelemetry = (...args) => {
-  if (!MOCK_TELEMETRY_ENABLED || isMockTelemetryRunning) return
+const startTelemetryStream = (...args) => {
+  if (!TELEMETRY_STREAM_ENABLED || isTelemetryStreamRunning) return
 
-  const result = startFleetMockTelemetry(...args)
+  const result = startFleetTelemetryStream(...args)
 
-  isMockTelemetryRunning = true
+  isTelemetryStreamRunning = true
 
   return result
 }
 
-const stopMockTelemetry = (...args) => {
-  if (!isMockTelemetryRunning) return
+const stopTelemetryStream = (...args) => {
+  if (!isTelemetryStreamRunning) return
 
   try {
-    return stopFleetMockTelemetry(...args)
+    return stopFleetTelemetryStream(...args)
   } finally {
-    isMockTelemetryRunning = false
+    isTelemetryStreamRunning = false
   }
 }
 
@@ -693,12 +712,19 @@ const {
   openFleetTerminalModal,
   refreshMapLayout,
 
-  createActivo: (activo) => {
+  // Las tres operaciones son peticiones a la API, no cambios en memoria:
+  // hay que esperarlas antes de auditar. Sin el await, `createdActivo`
+  // era la promesa y el registro salia con assetId indefinido.
+  createActivo: async (activo) => {
     if (!canCreateAssets.value) return
 
-    const createdActivo = createActivoRecord({
+    const createdActivo = await createActivoRecord({
       activo,
       companyId: activeCompanyId.value,
+    }).catch((error) => {
+      console.error("[activos] no se pudo crear:", error.message)
+
+      return null
     })
 
     if (createdActivo) {
@@ -716,10 +742,14 @@ const {
     }
   },
 
-  updateActivo: (assetId, changes) => {
+  updateActivo: async (assetId, changes) => {
     if (!canManageAssets.value) return
 
-    const updatedActivo = updateActivoRecord(assetId, changes)
+    const updatedActivo = await updateActivoRecord(assetId, changes).catch((error) => {
+      console.error("[activos] no se pudo actualizar:", error.message)
+
+      return null
+    })
 
     if (updatedActivo) {
       recordAudit({
@@ -736,14 +766,20 @@ const {
     }
   },
 
-  removeActivo: (assetId) => {
+  removeActivo: async (assetId) => {
     if (!canManageAssets.value) return
 
     const activo = baseMockActivos.value.find((item) => {
       return normalizeId(item.id) === normalizeId(assetId)
     })
 
-    deleteActivoRecord(assetId)
+    const eliminado = await deleteActivoRecord(assetId).catch((error) => {
+      console.error("[activos] no se pudo eliminar:", error.message)
+
+      return false
+    })
+
+    if (!eliminado) return
 
     recordAudit({
       module: "activos",
@@ -815,8 +851,8 @@ telemetrySync = useActivosTelemetrySync({
   statusFilter,
   sectionSearch,
   replaceFleetSnapshot,
-  startMockTelemetry,
-  stopMockTelemetry,
+  startTelemetryStream,
+  stopTelemetryStream,
   appendTelemetryPulses,
   ensureSelectedActivo,
   getPriorityTelemetryIds: () => {
@@ -830,9 +866,9 @@ telemetrySync = useActivosTelemetrySync({
     applyMapTelemetryBatch(batch)
   },
 
-  mockTelemetryEnabled: MOCK_TELEMETRY_ENABLED,
-  mockTelemetryIntervalMs: MOCK_TELEMETRY_INTERVAL_MS,
-  mockTelemetryBatchSize: MOCK_TELEMETRY_BATCH_SIZE,
+  telemetryStreamEnabled: TELEMETRY_STREAM_ENABLED,
+  telemetryStreamIntervalMs: TELEMETRY_STREAM_INTERVAL_MS,
+  telemetryStreamBatchSize: TELEMETRY_STREAM_BATCH_SIZE,
   tableSyncIntervalMs: TABLE_SYNC_INTERVAL_MS,
 })
 

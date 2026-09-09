@@ -21,7 +21,7 @@ const buildRoute = ({ asset, points }) => {
   }
 }
 
-test("useItineraryRoute keeps fallback route points when appending current location", () => {
+test("useItineraryRoute keeps fallback route points when appending current location", async () => {
   const emitted = []
   const asset = {
     id: "asset-with-current-location",
@@ -74,7 +74,7 @@ test("useItineraryRoute keeps fallback route points when appending current locat
     buildItineraryResult: buildRoute,
   })
 
-  handleGenerateRoute()
+  await handleGenerateRoute()
 
   assert.equal(formError.value, "")
   assert.equal(routeResult.value.rows.length, 3)
@@ -83,7 +83,7 @@ test("useItineraryRoute keeps fallback route points when appending current locat
   assert.equal(emitted.at(-1).event, "route-selected")
 })
 
-test("useItineraryRoute can disable fallback route points for daily summaries", () => {
+test("useItineraryRoute can disable fallback route points for daily summaries", async () => {
   const emitted = []
   const asset = {
     id: "asset-without-history",
@@ -129,7 +129,7 @@ test("useItineraryRoute can disable fallback route points for daily summaries", 
     buildItineraryResult: buildRoute,
   })
 
-  handleGenerateRoute()
+  await handleGenerateRoute()
 
   assert.equal(formError.value, "")
   assert.equal(routeResult.value.rows.length, 0)

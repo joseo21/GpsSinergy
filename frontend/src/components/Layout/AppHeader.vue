@@ -380,7 +380,7 @@ const showPersonalViewsControl = computed(() => {
     currentUser.value &&
     isActivosContext.value &&
     activeCompanyId.value &&
-    canAccessFunction("gps", activeCompanyId.value, "view"),
+    canAccessFunction("assets-view", activeCompanyId.value, "view"),
   )
 })
 
@@ -451,8 +451,7 @@ const { selectedVehicleAssetGroupId, selectVehicleAssetGroup } = useAssetVehicle
 const canManageVehicleAssetGroups = computed(() => {
   return Boolean(
     showPersonalViewsControl.value &&
-    (canAccessFunction("gps", activeCompanyId.value, "edit") ||
-      canAccessFunction("gps", activeCompanyId.value, "admin")),
+    canAccessFunction("assets-manage", activeCompanyId.value, "edit"),
   )
 })
 
@@ -577,7 +576,9 @@ const {
 
 const getAccessibleCompanyEntryPath = (company) => {
   if (canAccessModule("assets", company.id)) return getCompanyWorkspacePath(company)
-  if (canAccessFunction("reports", company.id, "view")) return `/app/${company.id}/reportes`
+  if (canAccessFunction("reports-view", company.id, "view")) {
+    return `/app/${company.id}/reportes`
+  }
   if (canAccessFunction("maintenance-view", company.id, "view")) {
     return `/app/${company.id}/mantenciones`
   }
@@ -679,17 +680,30 @@ const applyWorkspaceAssetGroup = (workspace) => {
   selectVehicleAssetGroup(workspace?.viewSettings?.selectedVehicleAssetGroupId || null)
 }
 
+/**
+ * Sin dueno o sin sesion no hay nada que persistir. Comparar los ids
+ * pelados no alcanzaba: normalizeId devuelve "" para los dos lados
+ * cuando no hay workspace activo Y no hay usuario, y ese "" === ""
+ * daba true. Con eso el guard dejaba pasar un workspace null a la
+ * comparacion de abajo, que reventaba la cabecera entera justo al
+ * restaurar la sesion o al cerrarla.
+ */
 const canPersistWorkspace = (workspace) => {
-  return normalizeId(workspace?.userId) === normalizeId(currentUserId.value)
+  const ownerId = normalizeId(workspace?.userId)
+  const userId = normalizeId(currentUserId.value)
+
+  return Boolean(ownerId) && ownerId === userId
 }
 
-const buildWorkspaceComparisonSnapshot = (workspace = {}) => {
+const buildWorkspaceComparisonSnapshot = (workspace) => {
+  // Con parametro por defecto no alcanza: solo cubre undefined, y aca
+  // lo que llega es el null de activeWorkspace.
   return {
-    routePath: workspace.routePath || "",
-    routeName: workspace.routeName || "",
-    companyId: normalizeId(workspace.companyId),
-    assetGroupId: normalizeId(workspace.assetGroupId),
-    viewSettings: workspace.viewSettings || {},
+    routePath: workspace?.routePath || "",
+    routeName: workspace?.routeName || "",
+    companyId: normalizeId(workspace?.companyId),
+    assetGroupId: normalizeId(workspace?.assetGroupId),
+    viewSettings: workspace?.viewSettings || {},
   }
 }
 

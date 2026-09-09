@@ -190,7 +190,7 @@ export const useGlobalSearch = ({
   }
 
   const getReportsPath = () => {
-    return getFirstCompanyWithFunctionPath("reports", "reportes")
+    return getFirstCompanyWithFunctionPath("reports-view", "reportes")
   }
 
   const getUserScope = (user) => {

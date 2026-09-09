@@ -138,6 +138,20 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     columnSearch.value = ""
   }
 
+  /**
+   * Reacomoda sin tocar que columnas estan elegidas: devuelve el orden
+   * del catalogo y los anchos originales, pero conserva la seleccion.
+   *
+   * Es lo que hacia falta y no existia. "Restaurar" tambien reordena,
+   * pero de paso borra la seleccion, asi que para enderezar una tabla
+   * que quedo torcida de tanto arrastrar y estirar habia que rearmar las
+   * columnas una por una.
+   */
+  const tidyColumns = () => {
+    columnOrderKeys.value = safeColumns.value.map((column) => column.key)
+    columnWidthsByKey.value = {}
+  }
+
   const getColumnPreferences = () => {
     return {
       visibleColumnKeys: [...visibleColumnKeys.value],
@@ -243,6 +257,7 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     visibleColumns,
     firstVisibleColumnKey,
     resetColumns,
+    tidyColumns,
     getColumnPreferences,
     applyColumnPreferences,
     setColumnWidth,

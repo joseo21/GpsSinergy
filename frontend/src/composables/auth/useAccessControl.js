@@ -138,7 +138,7 @@ export function useAccessControl() {
   })
 
   const canCreateUsers = computed(() => {
-    return canAccessFunction(USER_FUNCTIONS.create, null, "edit")
+    return canAccessFunction(USER_FUNCTIONS.create, null, "create")
   })
 
   const canEditUsers = computed(() => {
@@ -146,7 +146,7 @@ export function useAccessControl() {
   })
 
   const canManageUserPermissions = computed(() => {
-    return canAccessFunction(USER_FUNCTIONS.permissions, null, "admin")
+    return canAccessFunction(USER_FUNCTIONS.permissions, null, "edit")
   })
 
   const accessibleCompanyIds = computed(() => {

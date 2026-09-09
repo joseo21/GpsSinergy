@@ -35,13 +35,25 @@
             </p>
           </div>
 
-          <button
-            type="button"
-            class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-black text-[#FF6600] transition hover:bg-white hover:text-[#102372]"
-            @click="$emit('reset')"
-          >
-            Restaurar
-          </button>
+          <div class="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-black text-[#102372] transition hover:bg-white hover:text-[#FF6600]"
+              title="Devuelve el orden y el ancho originales sin cambiar que columnas estan activas"
+              @click="$emit('tidy')"
+            >
+              Acomodar
+            </button>
+
+            <button
+              type="button"
+              class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-black text-[#FF6600] transition hover:bg-white hover:text-[#102372]"
+              title="Vuelve a las columnas predeterminadas"
+              @click="$emit('reset')"
+            >
+              Restaurar
+            </button>
+          </div>
         </div>
 
         <div class="relative mt-2">
@@ -153,5 +165,5 @@ defineProps({
   },
 })
 
-defineEmits(["toggle", "reset", "update-search", "toggle-column"])
+defineEmits(["toggle", "reset", "tidy", "update-search", "toggle-column"])
 </script>

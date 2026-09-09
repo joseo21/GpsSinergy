@@ -1,6 +1,9 @@
 import { ref, unref } from "vue"
 import { parseNumberFromLabel } from "../../../utils/numberUtils.js"
-import { getReportsForAsset } from "../fleet/useTelemetryHistory.js"
+import {
+  crearProveedorDeHistorial,
+  precargarHistorial,
+} from "../../../services/activos/apiHistoryService.js"
 
 const padTimePart = (value, size = 2) => {
   return String(value).padStart(size, "0")
@@ -426,6 +429,38 @@ export function useItineraryRoute({
       .join("|")
   }
 
+  /**
+   * El proveedor se arma con el rango vigente en cada llamada: es solo
+   * un cierre sobre la cache, sale barato, y asi nunca queda apuntando a
+   * un rango viejo si el usuario cambio las fechas.
+   */
+  const getReportsForAsset = (asset) => {
+    return crearProveedorDeHistorial({
+      desde: fromDate.value,
+      hasta: toDate.value,
+    })(asset)
+  }
+
+  /**
+   * Buscar y Actualizar traen el historial del rango antes de armar la
+   * ruta. Antes se leia el buffer del WebSocket, que solo tiene lo que
+   * llego con la pestana abierta: por eso el itinerario y el resumen del
+   * dia salian vacios para cualquier fecha pasada.
+   */
+  const precargarRango = async (assets) => {
+    await precargarHistorial({
+      assets,
+      desde: fromDate.value,
+      hasta: toDate.value,
+    })
+  }
+
+  const assetsSeleccionados = () => {
+    return selectedAssets.value.length
+      ? selectedAssets.value
+      : [primarySelectedAsset.value].filter(Boolean)
+  }
+
   const getTelemetryReportsForAsset = (asset) => {
     const reports = getReportsForAsset(asset)
 
@@ -500,6 +535,9 @@ export function useItineraryRoute({
           assetDisplayName: route.asset.displayName,
           assetPatente: route.asset.patente,
           assetDeviceId: route.asset.deviceId,
+          // El modelo viaja en la fila para que la tabla sepa que
+          // variables declara el equipo sin volver a buscar el activo.
+          assetTrackerModel: route.asset.trackerModel || route.asset.modelo || "",
         }))
       })
       .sort((a, b) => {
@@ -553,9 +591,7 @@ export function useItineraryRoute({
   }
 
   const rebuildRouteResult = ({ resetSelectedPoint = false } = {}) => {
-    const assets = selectedAssets.value.length
-      ? selectedAssets.value
-      : [primarySelectedAsset.value].filter(Boolean)
+    const assets = assetsSeleccionados()
 
     const nextRouteResult = buildMultipleRouteResult(assets)
 
@@ -576,7 +612,7 @@ export function useItineraryRoute({
     emitRouteToMap()
   }
 
-  const handleGenerateRoute = () => {
+  const handleGenerateRoute = async () => {
     applyDateRange()
 
     if (!selectedAssetIds.value.length && filteredAssets.value.length) {
@@ -590,17 +626,21 @@ export function useItineraryRoute({
       return
     }
 
+    await precargarRango(assetsSeleccionados())
+
     rebuildRouteResult({
       resetSelectedPoint: true,
     })
   }
 
-  const handleRefreshRoute = () => {
+  const handleRefreshRoute = async () => {
     applyDateRange()
 
     if (!validateSearch()) {
       return
     }
+
+    await precargarRango(assetsSeleccionados())
 
     rebuildRouteResult()
   }

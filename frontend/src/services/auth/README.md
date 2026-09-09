@@ -4,9 +4,12 @@ Servicios de autenticacion.
 
 ## Archivos
 
-- `mockAuthAdapter.js`: adaptador mock de login y sesion.
-- `useAuthService.js`: servicio reactivo de autenticacion.
+- `apiAuthAdapter.js`: login, refresh, logout y `/api/auth/me`. Exporta
+  `pedirAutenticado`, que reintenta una vez tras refrescar el token; el resto de
+  los adaptadores pide por ahi.
 
 ## Regla de mantenimiento
 
-Evitar que componentes conozcan credenciales mock. La sustitucion por backend debe ocurrir dentro de esta carpeta.
+La sesion vive en cookies httpOnly: el frontend no la lee ni la guarda. La
+impersonacion esta deshabilitada hasta que exista un endpoint que emita el token
+con su propia auditoria.
