@@ -135,9 +135,21 @@ export const snapOsrmPointToRoad = async ({
   return parseOsrmNearestPoint(payload, radiusMeters)
 }
 
+/**
+ * `snapRadiusMeters` acota cuanto puede alejarse cada punto pedido de una
+ * calle. Con un valor chico, un punto que caiga lejos de todo camino hace
+ * fallar la peticion ENTERA con `NoSegment`, no solo ese punto.
+ *
+ * Sirve en el editor de rutas planificadas, donde se hace clic con
+ * precision sobre una calle y conviene que avise si el clic no calza.
+ * Para dibujar una geocerca es lo contrario: se hace clic donde sea y al
+ * zoom que sea, asi que hay que pasar `null` y dejar que OSRM busque el
+ * camino mas cercano sin limite.
+ */
 export const calculateOsrmRoute = async ({
   points = [],
   profile = DEFAULT_PROFILE,
+  snapRadiusMeters = DEFAULT_SNAP_RADIUS_METERS,
   signal,
 } = {}) => {
   const routePoints = points.map(normalizePoint).filter(hasValidCoordinates)
@@ -154,7 +166,10 @@ export const calculateOsrmRoute = async ({
   url.searchParams.set("geometries", "geojson")
   url.searchParams.set("steps", "false")
   url.searchParams.set("annotations", "false")
-  url.searchParams.set("radiuses", buildRadiusesParam(routePoints))
+
+  if (snapRadiusMeters !== null) {
+    url.searchParams.set("radiuses", buildRadiusesParam(routePoints, snapRadiusMeters))
+  }
 
   const response = await fetch(url.toString(), {
     signal,

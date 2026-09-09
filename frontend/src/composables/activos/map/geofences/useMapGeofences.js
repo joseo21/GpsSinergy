@@ -246,6 +246,11 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
       try {
         const trazado = await calculateOsrmRoute({
           points: marcados,
+          // Sin limite de ajuste: al dibujar una geocerca se hace clic
+          // donde sea y al zoom que sea. Con el radio por defecto de 80 m,
+          // un clic lejos de un camino hacia fallar la peticion entera con
+          // NoSegment y la ruta quedaba en rectas.
+          snapRadiusMeters: null,
           signal: controlador.signal,
         })
 

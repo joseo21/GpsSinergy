@@ -152,3 +152,58 @@ test("snapOsrmPointToRoad rejects points too far from an allowed street", async 
     globalThis.fetch = originalFetch
   }
 })
+
+/**
+ * El radio de ajuste sirve en el editor de rutas planificadas, donde se
+ * hace clic sobre una calle y conviene que avise si el clic no calza.
+ * Al dibujar una geocerca es lo contrario: se hace clic donde sea, y con
+ * el radio puesto un punto lejos de un camino hacia fallar la peticion
+ * entera con NoSegment, dejando la ruta en rectas.
+ */
+test("el radio de ajuste se puede quitar para no rechazar puntos lejos de una calle", async () => {
+  const originalFetch = globalThis.fetch
+  const urls = []
+
+  globalThis.fetch = async (url) => {
+    urls.push(String(url))
+
+    return {
+      ok: true,
+      async json() {
+        return {
+          code: "Ok",
+          routes: [
+            {
+              distance: 1000,
+              duration: 120,
+              geometry: {
+                coordinates: [
+                  [-70.66, -33.45],
+                  [-70.65, -33.44],
+                ],
+              },
+            },
+          ],
+        }
+      },
+    }
+  }
+
+  const puntos = [
+    { lat: -33.45, lng: -70.66 },
+    { lat: -33.44, lng: -70.65 },
+  ]
+
+  try {
+    await calculateOsrmRoute({ points: puntos })
+    assert.match(urls[0], /radiuses=/, "por defecto se sigue acotando el ajuste")
+
+    await calculateOsrmRoute({ points: puntos, snapRadiusMeters: null })
+    assert.ok(!urls[1].includes("radiuses="), "con null no se manda el parametro")
+
+    await calculateOsrmRoute({ points: puntos, snapRadiusMeters: 500 })
+    assert.match(urls[2], /radiuses=500%3B500|radiuses=500;500/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
