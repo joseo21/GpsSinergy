@@ -1,23 +1,32 @@
-import { computed, ref, unref, watch } from "vue"
+import { computed, unref } from "vue"
 
-import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
+import { createApiGeofencesAdapter } from "../../../services/activos/apiGeofencesAdapter.js"
 import { getGeofenceColor, removeLegacyGeofenceColorFields } from "../../../utils/geofenceUtils.js"
 
-const STORAGE_KEY = "sinergy-activos-geofences"
-const STORAGE_VERSION = 2
+/**
+ * Geocercas de la vista de Activos.
+ *
+ * Las geocercas viven en el servidor, no en el navegador. Hasta ahora
+ * este composable las guardaba en localStorage bajo la clave
+ * `sinergy-activos-geofences` y nunca hablaba con la API, aunque el
+ * backend ya tenia los endpoints: lo que alguien dibujaba quedaba solo
+ * en su maquina, no lo veia nadie mas, y el calculo de eventos de
+ * geocerca del servidor no tenia contra que comparar.
+ *
+ * Lo que sigue aca es la normalizacion y el armado de grupos, que es
+ * logica de presentacion: la API entrega los grupos declarados y los
+ * derivados (nombres que alguna geocerca menciona), y este composable
+ * los junta con su conteo y su color para dibujar el panel.
+ *
+ * Las operaciones son asincronas porque cada una es una peticion. Las
+ * vistas que las llaman esperan el resultado antes de auditar o de
+ * refrescar el mapa.
+ */
 
 const VALID_GEOFENCE_TYPES = new Set(["circle", "polygon", "route"])
 
 const normalizeGeofenceId = (id) => {
   return String(id ?? "")
-}
-
-const createGeofenceId = () => {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `geofence-${crypto.randomUUID()}`
-  }
-
-  return `geofence-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 const createGeofenceGroupId = () => {
@@ -246,105 +255,45 @@ const normalizeGeofenceGroups = (groups = []) => {
   return Array.from(groupsByKey.values())
 }
 
-const readStoredPayload = () => {
-  return readJsonStorage(STORAGE_KEY, null)
-}
-
-const readStoredGeofences = () => {
-  const payload = readStoredPayload()
-
-  if (!payload) return []
-
-  // Formato viejo:
-  // [
-  //   { id, type, ... }
-  // ]
-  if (Array.isArray(payload)) {
-    return normalizeGeofences(payload)
-  }
-
-  // Formato nuevo:
-  // {
-  //   version: 1 | 2,
-  //   geofences: []
-  // }
-  if (payload.version === 1 || payload.version === STORAGE_VERSION) {
-    return normalizeGeofences(payload.geofences)
-  }
-
-  return []
-}
-
-const readStoredGeofenceGroups = () => {
-  const payload = readStoredPayload()
-
-  if (!payload || Array.isArray(payload)) return []
-
-  if (payload.version === 1 || payload.version === STORAGE_VERSION) {
-    return normalizeGeofenceGroups(payload.groups)
-  }
-
-  return []
-}
-
-const persistGeofenceState = ({ geofences, groups }) => {
-  writeJsonStorage(STORAGE_KEY, {
-    version: STORAGE_VERSION,
-    geofences: normalizeGeofences(geofences),
-    groups: normalizeGeofenceGroups(groups),
-  })
-}
+const {
+  geocercas,
+  grupos,
+  cargando,
+  error,
+  crearGeocerca,
+  actualizarGeocerca,
+  eliminarGeocerca,
+  importarGeocercas,
+  crearGrupo,
+  renombrarGrupo,
+  eliminarGrupo,
+} = createApiGeofencesAdapter()
 
 export function useGeofences({ companyId = "general" } = {}) {
-  const allGeofences = ref(readStoredGeofences())
-  const allGeofenceGroups = ref(readStoredGeofenceGroups())
   const resolvedCompanyId = computed(() => String(unref(companyId) || "general"))
 
-  persistGeofenceState({
-    geofences: allGeofences.value,
-    groups: allGeofenceGroups.value,
-  })
-
-  const migrateLegacyGeofencesToCompany = () => {
-    const currentCompanyId = resolvedCompanyId.value
-
-    if (!currentCompanyId || currentCompanyId === "general") return
-
-    let migrated = false
-
-    const nextGeofences = normalizeGeofences(
-      allGeofences.value.map((geofence) => {
-        if (String(geofence.companyId || "")) return geofence
-
-        migrated = true
-
-        return (
-          normalizeGeofence({
-            ...geofence,
-            companyId: currentCompanyId,
-          }) || geofence
-        )
-      }),
-    )
-
-    if (migrated || nextGeofences.length !== allGeofences.value.length) {
-      allGeofences.value = nextGeofences
-    }
-  }
-
   const geofences = computed(() => {
-    if (resolvedCompanyId.value === "general") return allGeofences.value
+    const normalizadas = normalizeGeofences(geocercas.value)
 
-    return allGeofences.value.filter((geofence) => {
+    if (resolvedCompanyId.value === "general") return normalizadas
+
+    return normalizadas.filter((geofence) => {
       return String(geofence.companyId || "") === resolvedCompanyId.value
     })
   })
 
+  /**
+   * Junta los grupos declarados en el servidor con los que solo existen
+   * porque alguna geocerca los nombra, y le pone a cada uno su conteo y
+   * su color. La API ya marca estos ultimos con `derived: true`, pero se
+   * recalculan igual: una geocerca creada en esta sesion todavia no
+   * aparece en la respuesta del catalogo.
+   */
   const geofenceGroups = computed(() => {
     const currentCompanyId = resolvedCompanyId.value
     const groupsByName = new Map()
 
-    allGeofenceGroups.value
+    normalizeGeofenceGroups(grupos.value)
       .filter((group) => {
         return currentCompanyId === "general" || String(group.companyId || "") === currentCompanyId
       })
@@ -365,7 +314,7 @@ export function useGeofences({ companyId = "general" } = {}) {
       const existingGroup =
         groupsByName.get(groupKey) ||
         normalizeGeofenceGroup({
-          id: `derived-${currentCompanyId}-${groupKey}`,
+          id: `derived-${groupName}`,
           companyId: currentCompanyId,
           name: groupName,
         })
@@ -386,305 +335,145 @@ export function useGeofences({ companyId = "general" } = {}) {
     })
   })
 
-  const createGeofenceGroup = (groupName) => {
+  const buscarGrupo = (groupIdOrName) => {
+    return (
+      geofenceGroups.value.find((group) => {
+        return (
+          normalizeGeofenceId(group.id) === normalizeGeofenceId(groupIdOrName) ||
+          normalizeGroupNameKey(group.name) === normalizeGroupNameKey(groupIdOrName)
+        )
+      }) || null
+    )
+  }
+
+  const createGeofence = async (geofence) => {
+    // Se valida antes de salir a la red: una geocerca sin geometria
+    // suficiente la rechaza igual el servidor, pero asi el usuario no
+    // espera un viaje de ida y vuelta para saberlo.
+    if (!normalizeGeofence({ ...geofence, id: geofence?.id || "temporal" })) return null
+
+    const creada = await crearGeocerca(geofence, resolvedCompanyId.value)
+
+    return creada ? normalizeGeofence(creada) : null
+  }
+
+  const updateGeofence = async (updatedGeofence) => {
+    if (!updatedGeofence?.id) return null
+
+    const existe = geofences.value.some((geofence) => {
+      return normalizeGeofenceId(geofence.id) === normalizeGeofenceId(updatedGeofence.id)
+    })
+
+    if (!existe) return null
+
+    const { id, companyId: _companyId, dbId: _dbId, ...cambios } = updatedGeofence
+    const actualizada = await actualizarGeocerca(id, cambios)
+
+    return actualizada ? normalizeGeofence(actualizada) : null
+  }
+
+  const deleteGeofences = async (geofenceIds = []) => {
+    if (!Array.isArray(geofenceIds) || !geofenceIds.length) return []
+
+    const visibles = new Set(
+      geofences.value.map((geofence) => normalizeGeofenceId(geofence.id)).filter(Boolean),
+    )
+
+    const borrados = []
+
+    // En serie y no en paralelo: son pocas por operacion y cada DELETE
+    // toca la misma lista compartida.
+    for (const geofenceId of geofenceIds) {
+      const id = normalizeGeofenceId(geofenceId)
+
+      if (!id || !visibles.has(id)) continue
+
+      if (await eliminarGeocerca(id)) borrados.push(id)
+    }
+
+    return borrados
+  }
+
+  const deleteGeofence = async (geofenceId) => {
+    return (await deleteGeofences([geofenceId])).length > 0
+  }
+
+  const importGeofences = async (importedGeofences = []) => {
+    if (!Array.isArray(importedGeofences) || !importedGeofences.length) return []
+
+    const validas = importedGeofences
+      .map((geofence) => normalizeGeofence({ ...geofence, id: geofence?.id || "temporal" }))
+      .filter(Boolean)
+
+    if (!validas.length) return []
+
+    return normalizeGeofences(await importarGeocercas(validas, resolvedCompanyId.value))
+  }
+
+  const createGeofenceGroup = async (groupName) => {
     const name = normalizeGeofenceGroupName(groupName)
 
     if (!name) return null
 
-    const currentCompanyId = resolvedCompanyId.value
-    const groupKey = normalizeGroupNameKey(name)
-    const existingGroup = geofenceGroups.value.find((group) => {
-      return normalizeGroupNameKey(group.name) === groupKey
-    })
+    const existente = buscarGrupo(name)
 
-    if (existingGroup) return existingGroup
+    if (existente) return existente
 
-    const nextGroup = normalizeGeofenceGroup({
-      companyId: currentCompanyId,
-      name,
-    })
+    const creado = await crearGrupo(name, resolvedCompanyId.value)
 
-    if (!nextGroup) return null
-
-    allGeofenceGroups.value = normalizeGeofenceGroups([...allGeofenceGroups.value, nextGroup])
-
-    return (
-      geofenceGroups.value.find((group) => {
-        return normalizeGroupNameKey(group.name) === groupKey
-      }) || nextGroup
-    )
+    return creado ? buscarGrupo(name) || creado : null
   }
 
-  const deleteGeofenceGroup = (groupIdOrName) => {
-    const targetGroup = geofenceGroups.value.find((group) => {
-      return (
-        normalizeGeofenceId(group.id) === normalizeGeofenceId(groupIdOrName) ||
-        normalizeGroupNameKey(group.name) === normalizeGroupNameKey(groupIdOrName)
-      )
-    })
-
-    if (!targetGroup) return false
-
-    const targetGroupNameKey = normalizeGroupNameKey(targetGroup.name)
-    const currentCompanyId = resolvedCompanyId.value
-
-    allGeofenceGroups.value = allGeofenceGroups.value.filter((group) => {
-      const isSameCompany =
-        currentCompanyId === "general" || String(group.companyId || "") === currentCompanyId
-      const isSameGroup =
-        normalizeGeofenceId(group.id) === normalizeGeofenceId(targetGroup.id) ||
-        normalizeGroupNameKey(group.name) === targetGroupNameKey
-
-      return !(isSameCompany && isSameGroup)
-    })
-
-    allGeofences.value = normalizeGeofences(
-      allGeofences.value.map((geofence) => {
-        const isSameCompany =
-          currentCompanyId === "general" || String(geofence.companyId || "") === currentCompanyId
-
-        if (!isSameCompany || normalizeGroupNameKey(geofence) !== targetGroupNameKey) {
-          return geofence
-        }
-
-        return {
-          ...geofence,
-          groupName: "",
-        }
-      }),
-    )
-
-    return true
-  }
-
-  const renameGeofenceGroup = ({ groupIdOrName, name: nextGroupName } = {}) => {
+  const renameGeofenceGroup = async ({ groupIdOrName, name: nextGroupName } = {}) => {
     const nextName = normalizeGeofenceGroupName(nextGroupName)
 
     if (!nextName) return null
 
-    const targetGroup = geofenceGroups.value.find((group) => {
-      return (
-        normalizeGeofenceId(group.id) === normalizeGeofenceId(groupIdOrName) ||
-        normalizeGroupNameKey(group.name) === normalizeGroupNameKey(groupIdOrName)
-      )
-    })
+    const targetGroup = buscarGrupo(groupIdOrName)
 
     if (!targetGroup) return null
 
-    const currentCompanyId = resolvedCompanyId.value
-    const previousGroupNameKey = normalizeGroupNameKey(targetGroup.name)
-    const nextGroupNameKey = normalizeGroupNameKey(nextName)
+    const previousKey = normalizeGroupNameKey(targetGroup.name)
+    const nextKey = normalizeGroupNameKey(nextName)
 
-    if (previousGroupNameKey === nextGroupNameKey) return targetGroup
+    if (previousKey === nextKey) return targetGroup
 
-    const duplicatedGroup = geofenceGroups.value.some((group) => {
+    // Dos grupos con el mismo nombre no se distinguirian en el panel.
+    const duplicado = geofenceGroups.value.some((group) => {
       return (
         normalizeGeofenceId(group.id) !== normalizeGeofenceId(targetGroup.id) &&
-        normalizeGroupNameKey(group.name) === nextGroupNameKey
+        normalizeGroupNameKey(group.name) === nextKey
       )
     })
 
-    if (duplicatedGroup) return null
+    if (duplicado) return null
 
-    let groupWasPersisted = false
+    const renombrado = await renombrarGrupo(targetGroup.id, nextName, resolvedCompanyId.value)
 
-    allGeofenceGroups.value = normalizeGeofenceGroups([
-      ...allGeofenceGroups.value.map((group) => {
-        const isSameCompany =
-          currentCompanyId === "general" || String(group.companyId || "") === currentCompanyId
-        const isSameGroup =
-          normalizeGeofenceId(group.id) === normalizeGeofenceId(targetGroup.id) ||
-          normalizeGroupNameKey(group.name) === previousGroupNameKey
-
-        if (!isSameCompany || !isSameGroup) return group
-
-        groupWasPersisted = true
-
-        return {
-          ...group,
-          name: nextName,
-        }
-      }),
-      ...(groupWasPersisted
-        ? []
-        : [
-            {
-              companyId: currentCompanyId,
-              name: nextName,
-            },
-          ]),
-    ])
-
-    allGeofences.value = normalizeGeofences(
-      allGeofences.value.map((geofence) => {
-        const isSameCompany =
-          currentCompanyId === "general" || String(geofence.companyId || "") === currentCompanyId
-
-        if (!isSameCompany || normalizeGroupNameKey(geofence) !== previousGroupNameKey) {
-          return geofence
-        }
-
-        return {
-          ...geofence,
-          groupName: nextName,
-        }
-      }),
-    )
-
-    return (
-      geofenceGroups.value.find((group) => {
-        return normalizeGroupNameKey(group.name) === nextGroupNameKey
-      }) || null
-    )
+    return renombrado ? buscarGrupo(nextName) : null
   }
 
-  const updateGeofence = (updatedGeofence) => {
-    if (!updatedGeofence?.id) return null
+  const deleteGeofenceGroup = async (groupIdOrName) => {
+    const targetGroup = buscarGrupo(groupIdOrName)
 
-    const visibleGeofenceExists = geofences.value.some((geofence) => {
-      return normalizeGeofenceId(geofence.id) === normalizeGeofenceId(updatedGeofence.id)
-    })
+    if (!targetGroup) return false
 
-    if (!visibleGeofenceExists) return null
-
-    allGeofences.value = normalizeGeofences(
-      allGeofences.value.map((geofence) => {
-        if (normalizeGeofenceId(geofence.id) !== normalizeGeofenceId(updatedGeofence.id)) {
-          return geofence
-        }
-
-        const mergedGeofence = {
-          ...geofence,
-          ...updatedGeofence,
-        }
-
-        return normalizeGeofence(mergedGeofence) || geofence
-      }),
-    )
-
-    return (
-      geofences.value.find((geofence) => {
-        return normalizeGeofenceId(geofence.id) === normalizeGeofenceId(updatedGeofence.id)
-      }) || null
-    )
+    return eliminarGrupo(targetGroup.id, resolvedCompanyId.value)
   }
 
-  const createGeofence = (geofence) => {
-    const normalizedGeofence = normalizeGeofence({
-      ...geofence,
-      companyId: resolvedCompanyId.value,
-    })
-
-    if (!normalizedGeofence) return null
-
-    const exists = geofences.value.some((item) => {
-      return normalizeGeofenceId(item.id) === normalizeGeofenceId(normalizedGeofence.id)
-    })
-
-    if (exists) {
-      return updateGeofence(normalizedGeofence)
-    }
-
-    allGeofences.value = normalizeGeofences([...allGeofences.value, normalizedGeofence])
-
-    return (
-      geofences.value.find((item) => {
-        return normalizeGeofenceId(item.id) === normalizeGeofenceId(normalizedGeofence.id)
-      }) || null
-    )
+  /**
+   * Borra todas las geocercas visibles de la empresa activa. No hay
+   * endpoint masivo: van una por una, y se devuelve lo que si se borro.
+   */
+  const clearGeofences = async () => {
+    return deleteGeofences(geofences.value.map((geofence) => geofence.id))
   }
-
-  const importGeofences = (importedGeofences = []) => {
-    if (!Array.isArray(importedGeofences) || !importedGeofences.length) return []
-
-    const existingIds = new Set(
-      allGeofences.value.map((geofence) => normalizeGeofenceId(geofence.id)).filter(Boolean),
-    )
-
-    const normalizedImportedGeofences = importedGeofences
-      .map((geofence) => {
-        let nextId = normalizeGeofenceId(geofence?.id)
-
-        if (!nextId || existingIds.has(nextId)) {
-          nextId = createGeofenceId()
-        }
-
-        existingIds.add(nextId)
-
-        return normalizeGeofence({
-          ...geofence,
-          id: nextId,
-          companyId: resolvedCompanyId.value,
-        })
-      })
-      .filter(Boolean)
-
-    if (!normalizedImportedGeofences.length) return []
-
-    allGeofences.value = normalizeGeofences([...allGeofences.value, ...normalizedImportedGeofences])
-
-    return normalizedImportedGeofences.filter((importedGeofence) => {
-      return geofences.value.some((geofence) => {
-        return normalizeGeofenceId(geofence.id) === normalizeGeofenceId(importedGeofence.id)
-      })
-    })
-  }
-
-  const deleteGeofences = (geofenceIds = []) => {
-    if (!Array.isArray(geofenceIds) || !geofenceIds.length) return []
-
-    const requestedIds = new Set(geofenceIds.map((id) => normalizeGeofenceId(id)).filter(Boolean))
-
-    if (!requestedIds.size) return []
-
-    const removableIds = new Set()
-
-    geofences.value.forEach((geofence) => {
-      const geofenceId = normalizeGeofenceId(geofence.id)
-
-      if (requestedIds.has(geofenceId)) {
-        removableIds.add(geofenceId)
-      }
-    })
-
-    if (!removableIds.size) return []
-
-    allGeofences.value = allGeofences.value.filter((geofence) => {
-      return !removableIds.has(normalizeGeofenceId(geofence.id))
-    })
-
-    return Array.from(removableIds)
-  }
-
-  const deleteGeofence = (geofenceId) => {
-    deleteGeofences([geofenceId])
-  }
-
-  const clearGeofences = () => {
-    if (resolvedCompanyId.value === "general") {
-      allGeofences.value = []
-      return
-    }
-
-    allGeofences.value = allGeofences.value.filter((geofence) => {
-      return String(geofence.companyId || "") !== resolvedCompanyId.value
-    })
-  }
-
-  watch([allGeofences, allGeofenceGroups], ([nextGeofences, nextGroups]) => {
-    persistGeofenceState({
-      geofences: nextGeofences,
-      groups: nextGroups,
-    })
-  })
-
-  watch(resolvedCompanyId, migrateLegacyGeofencesToCompany, {
-    immediate: true,
-  })
 
   return {
     geofences,
     geofenceGroups,
+    cargando,
+    error,
     createGeofence,
     createGeofenceGroup,
     updateGeofence,

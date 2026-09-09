@@ -1,0 +1,288 @@
+import { ref } from "vue"
+
+import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
+
+/**
+ * Geocercas contra /api/geofences y /api/geofence-groups.
+ *
+ * Antes vivian en localStorage, bajo la clave
+ * `sinergy-activos-geofences`. Ningun archivo del modulo llamaba a la
+ * API, aunque el backend ya tenia los endpoints y el esquema
+ * (`geofences`, `geofence_groups`, `geofence_devices`, `geofence_events`
+ * particionada por mes). Consecuencia: lo que alguien dibujaba quedaba
+ * solo en su navegador. No lo veia otro usuario, no aparecia desde otro
+ * equipo, y se perdia al limpiar los datos del sitio. El calculo de
+ * eventos de geocerca del servidor tampoco tenia contra que comparar.
+ *
+ * El contrato de ida y vuelta ya es el que espera la vista: la API
+ * devuelve `{id, type, name, color, groupName, companyId, assetIds}` mas
+ * `center`/`radius` o `coordinates`, que es la misma forma que producia
+ * el normalizador local.
+ */
+
+const { usuario, pedirAutenticado } = createApiAuthAdapter()
+
+const geocercas = ref([])
+const grupos = ref([])
+const cargando = ref(false)
+const error = ref(null)
+
+const normalizeKey = (value) => String(value ?? "")
+
+const empresasDelUsuario = () => {
+  return [
+    ...new Set(
+      (usuario.value?.accesses || [])
+        .map((acceso) => normalizeKey(acceso?.companyId))
+        .filter(Boolean),
+    ),
+  ]
+}
+
+const consulta = (companyId) => `?companyId=${encodeURIComponent(companyId)}`
+
+/**
+ * Las geocercas y los grupos se piden por empresa, igual que las
+ * etiquetas: el endpoint valida el tenant contra los accesos del usuario.
+ *
+ * Una empresa que falle no vacia las demas. Si fallan todas se conserva
+ * lo que ya estaba en pantalla: un corte de red no debe hacer
+ * desaparecer del mapa geocercas que existen.
+ */
+export const recargarGeocercas = async () => {
+  const empresas = empresasDelUsuario()
+
+  if (!empresas.length) {
+    geocercas.value = []
+    grupos.value = []
+
+    return { geocercas: geocercas.value, grupos: grupos.value }
+  }
+
+  cargando.value = true
+  error.value = null
+
+  const respuestas = await Promise.allSettled(
+    empresas.flatMap((companyId) => [
+      pedirAutenticado(`/api/geofences${consulta(companyId)}`),
+      pedirAutenticado(`/api/geofence-groups${consulta(companyId)}`),
+    ]),
+  )
+
+  const proximasGeocercas = []
+  const proximosGrupos = []
+  const fallos = []
+
+  empresas.forEach((companyId, indice) => {
+    const listaGeocercas = respuestas[indice * 2]
+    const listaGrupos = respuestas[indice * 2 + 1]
+
+    if (listaGeocercas.status === "fulfilled") {
+      proximasGeocercas.push(...(listaGeocercas.value || []))
+    } else {
+      fallos.push(`${companyId}: ${listaGeocercas.reason?.message || listaGeocercas.reason}`)
+    }
+
+    if (listaGrupos.status === "fulfilled") {
+      // El grupo no trae companyId; se le pone el de la consulta para
+      // que el panel pueda filtrar por empresa como hace con todo lo demas.
+      proximosGrupos.push(...(listaGrupos.value || []).map((grupo) => ({ ...grupo, companyId })))
+    }
+  })
+
+  if (fallos.length === empresas.length) {
+    error.value = fallos.join(" | ")
+    console.error("[geocercas] no se pudieron cargar:", error.value)
+  } else {
+    if (fallos.length) console.warn("[geocercas] empresas sin cargar:", fallos.join(" | "))
+    geocercas.value = proximasGeocercas
+    grupos.value = proximosGrupos
+  }
+
+  cargando.value = false
+
+  return { geocercas: geocercas.value, grupos: grupos.value }
+}
+
+/** Solo los campos que acepta la API; el resto es estado de la vista. */
+const cuerpoDeGeocerca = (geocerca = {}, companyId) => {
+  const cuerpo = {
+    name: String(geocerca.name || "").trim() || "Geocerca sin nombre",
+    type: geocerca.type,
+    color: geocerca.color || null,
+    groupName: geocerca.groupName || "",
+    assetIds: Array.isArray(geocerca.assetIds) ? geocerca.assetIds : [],
+    companyId,
+  }
+
+  if (geocerca.type === "circle") {
+    cuerpo.center = geocerca.center
+    cuerpo.radius = geocerca.radius
+  } else {
+    cuerpo.coordinates = geocerca.coordinates || []
+    if (geocerca.type === "route") {
+      cuerpo.toleranceMeters = geocerca.toleranceMeters ?? 100
+    }
+  }
+
+  return cuerpo
+}
+
+const reemplazar = (id, geocerca) => {
+  const buscado = normalizeKey(id)
+  const resto = geocercas.value.filter((item) => normalizeKey(item.id) !== buscado)
+
+  geocercas.value = geocerca ? [...resto, geocerca] : resto
+
+  return geocerca || null
+}
+
+const fallar = (accion, e) => {
+  error.value = e.message
+  console.error(`[geocercas] no se pudo ${accion}:`, e)
+
+  return null
+}
+
+export const createApiGeofencesAdapter = () => {
+  const crearGeocerca = async (geocerca, companyId) => {
+    try {
+      return reemplazar(
+        null,
+        await pedirAutenticado("/api/geofences", {
+          method: "POST",
+          body: JSON.stringify(cuerpoDeGeocerca(geocerca, companyId)),
+        }),
+      )
+    } catch (e) {
+      return fallar("crear la geocerca", e)
+    }
+  }
+
+  const actualizarGeocerca = async (id, cambios) => {
+    try {
+      const actualizada = await pedirAutenticado(`/api/geofences/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(cambios),
+      })
+
+      return reemplazar(actualizada.id, actualizada)
+    } catch (e) {
+      return fallar("actualizar la geocerca", e)
+    }
+  }
+
+  /**
+   * La baja es logica en el servidor: los eventos historicos siguen
+   * apuntando a la geocerca. Aca solo se saca de la lista.
+   */
+  const eliminarGeocerca = async (id) => {
+    try {
+      await pedirAutenticado(`/api/geofences/${id}`, { method: "DELETE" })
+      reemplazar(id, null)
+
+      return true
+    } catch (e) {
+      fallar("eliminar la geocerca", e)
+
+      return false
+    }
+  }
+
+  /**
+   * La importacion va en una sola peticion. El servidor informa las
+   * invalidas sin abortar el resto: un archivo de doscientas geocercas
+   * no debe fallar entero por una mal formada.
+   */
+  const importarGeocercas = async (lista, companyId) => {
+    try {
+      const resultado = await pedirAutenticado("/api/geofences/import", {
+        method: "POST",
+        body: JSON.stringify({
+          companyId,
+          geofences: lista.map((geocerca) => cuerpoDeGeocerca(geocerca, companyId)),
+        }),
+      })
+
+      const creadas = resultado?.geofences || []
+
+      geocercas.value = [...geocercas.value, ...creadas]
+
+      if (resultado?.errores?.length) {
+        console.warn("[geocercas] importacion con errores:", resultado.errores)
+      }
+
+      return creadas
+    } catch (e) {
+      fallar("importar las geocercas", e)
+
+      return []
+    }
+  }
+
+  const crearGrupo = async (name, companyId) => {
+    try {
+      const grupo = await pedirAutenticado("/api/geofence-groups", {
+        method: "POST",
+        body: JSON.stringify({ name, companyId }),
+      })
+
+      grupos.value = [...grupos.value, { ...grupo, companyId }]
+
+      return grupo
+    } catch (e) {
+      return fallar("crear el grupo", e)
+    }
+  }
+
+  /**
+   * Renombrar arrastra a las geocercas del grupo en el servidor, asi que
+   * despues hay que recargar: si no, el panel seguiria mostrando el
+   * nombre viejo en cada geocerca.
+   */
+  const renombrarGrupo = async (groupId, name, companyId) => {
+    try {
+      await pedirAutenticado(`/api/geofence-groups/${encodeURIComponent(groupId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name, companyId }),
+      })
+      await recargarGeocercas()
+
+      return { id: groupId, name }
+    } catch (e) {
+      return fallar("renombrar el grupo", e)
+    }
+  }
+
+  /** Borra el grupo, no las geocercas: quedan sin grupo. */
+  const eliminarGrupo = async (groupId, companyId) => {
+    try {
+      await pedirAutenticado(
+        `/api/geofence-groups/${encodeURIComponent(groupId)}${consulta(companyId)}`,
+        { method: "DELETE" },
+      )
+      await recargarGeocercas()
+
+      return true
+    } catch (e) {
+      fallar("eliminar el grupo", e)
+
+      return false
+    }
+  }
+
+  return {
+    geocercas,
+    grupos,
+    cargando,
+    error,
+    recargarGeocercas,
+    crearGeocerca,
+    actualizarGeocerca,
+    eliminarGeocerca,
+    importarGeocercas,
+    crearGrupo,
+    renombrarGrupo,
+    eliminarGrupo,
+  }
+}

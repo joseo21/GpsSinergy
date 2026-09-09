@@ -3,6 +3,7 @@ import { computed, ref } from "vue"
 import { createApiAuthAdapter } from "../../services/auth/apiAuthAdapter.js"
 import { recargarAcceso } from "../../services/access/apiAccessAdapter.js"
 import { recargarEtiquetas } from "../../services/activos/apiAssetTagsAdapter.js"
+import { recargarGeocercas } from "../../services/activos/apiGeofencesAdapter.js"
 import { recargarUsuarios } from "../../services/users/apiUsersAdapter.js"
 
 /**
@@ -47,7 +48,12 @@ export const sesionLista = restaurar()
     // lista sale de los accesos del usuario, que restaurar() ya dejo
     // puestos, no del catalogo que trae recargarAcceso().
     if (usuario.value) {
-      await Promise.all([recargarAcceso(), recargarUsuarios(), recargarEtiquetas()])
+      await Promise.all([
+        recargarAcceso(),
+        recargarUsuarios(),
+        recargarEtiquetas(),
+        recargarGeocercas(),
+      ])
     }
   })
   .finally(() => {
@@ -90,7 +96,12 @@ const login = async ({ identifier, password } = {}) => {
   try {
     await loginApi(identifier, password)
     // Al entrar cambia el universo de datos visible: hay que recargarlo.
-    await Promise.all([recargarAcceso(), recargarUsuarios(), recargarEtiquetas()])
+    await Promise.all([
+      recargarAcceso(),
+      recargarUsuarios(),
+      recargarEtiquetas(),
+      recargarGeocercas(),
+    ])
     return { ok: true }
   } catch (error) {
     return { ok: false, message: error.message || "Usuario o contraseña incorrectos." }

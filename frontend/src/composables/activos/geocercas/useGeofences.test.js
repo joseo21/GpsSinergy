@@ -1,267 +1,332 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import { createApiAuthAdapter } from "../../../services/auth/apiAuthAdapter.js"
+import { recargarGeocercas } from "../../../services/activos/apiGeofencesAdapter.js"
 import { useGeofences } from "./useGeofences.js"
 
-const createMemoryStorage = () => {
-  const values = new Map()
+const { usuario } = createApiAuthAdapter()
 
-  return {
-    getItem(key) {
-      return values.has(String(key)) ? values.get(String(key)) : null
-    },
-    setItem(key, value) {
-      values.set(String(key), String(value))
-    },
-    removeItem(key) {
-      values.delete(String(key))
-    },
-  }
-}
+const COMPANY = "company-001"
 
-const createCircle = (index) => ({
+const circulo = (index, extra = {}) => ({
   id: `geofence-${index}`,
   name: `Geocerca ${index}`,
   type: "circle",
+  companyId: COMPANY,
+  color: "#FF6600",
+  groupName: "",
+  assetIds: [],
   center: {
     lat: -33.44 + index * 0.001,
     lng: -70.66 + index * 0.001,
   },
   radius: 100 + index,
+  ...extra,
 })
 
-test("createGeofence stores more than three geofences for the active company", () => {
-  const previousWindow = globalThis.window
-
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
+/**
+ * Servidor de mentira con estado: guarda geocercas y grupos, y responde
+ * como la API real. Asi las pruebas ejercitan el camino completo del
+ * composable -- normalizar, mandar, releer -- en vez de un fetch mudo.
+ */
+const conServidor = async (inicial, prueba) => {
+  const fetchOriginal = globalThis.fetch
+  const estado = {
+    geocercas: [...(inicial?.geocercas || [])],
+    grupos: [...(inicial?.grupos || [])],
+    peticiones: [],
   }
 
+  let siguienteId = 100
+
+  globalThis.fetch = async (ruta, opciones = {}) => {
+    const metodo = opciones.method || "GET"
+    const cuerpo = opciones.body ? JSON.parse(opciones.body) : null
+
+    estado.peticiones.push({ ruta, metodo, cuerpo })
+
+    const json = (valor, status = 200) => ({ ok: true, status, json: async () => valor })
+
+    if (ruta.includes("/api/geofences/import")) {
+      const creadas = (cuerpo.geofences || []).map((g) => ({
+        ...g,
+        id: `geofence-${(siguienteId += 1)}`,
+        companyId: COMPANY,
+      }))
+      estado.geocercas.push(...creadas)
+
+      return json({ creadas: creadas.length, errores: [], geofences: creadas })
+    }
+
+    if (ruta.includes("/api/geofence-groups")) {
+      if (metodo === "GET") return json(estado.grupos)
+
+      if (metodo === "POST") {
+        const grupo = { id: `group-${(siguienteId += 1)}`, name: cuerpo.name, order: 0 }
+        estado.grupos.push(grupo)
+
+        return json(grupo, 201)
+      }
+
+      const id = decodeURIComponent(ruta.split("/api/geofence-groups/")[1].split("?")[0])
+
+      if (metodo === "PATCH") {
+        const grupo = estado.grupos.find((g) => g.id === id)
+        const anterior = grupo?.name || id.replace("derived-", "")
+
+        if (grupo) grupo.name = cuerpo.name
+        estado.geocercas = estado.geocercas.map((g) =>
+          g.groupName === anterior ? { ...g, groupName: cuerpo.name } : g,
+        )
+
+        return json({ ok: true, name: cuerpo.name })
+      }
+
+      // DELETE: se va el grupo, las geocercas quedan sin grupo.
+      const grupo = estado.grupos.find((g) => g.id === id)
+      const nombre = grupo?.name || id.replace("derived-", "")
+
+      estado.grupos = estado.grupos.filter((g) => g.id !== id)
+      estado.geocercas = estado.geocercas.map((g) =>
+        g.groupName === nombre ? { ...g, groupName: "" } : g,
+      )
+
+      return { ok: true, status: 204, json: async () => null }
+    }
+
+    if (ruta.includes("/api/geofences")) {
+      if (metodo === "GET") return json(estado.geocercas)
+
+      if (metodo === "POST") {
+        const creada = { ...cuerpo, id: `geofence-${(siguienteId += 1)}`, companyId: COMPANY }
+        estado.geocercas.push(creada)
+
+        return json(creada, 201)
+      }
+
+      const id = ruta.split("/api/geofences/")[1].split("?")[0]
+
+      if (metodo === "PATCH") {
+        const i = estado.geocercas.findIndex((g) => g.id === id)
+        estado.geocercas[i] = { ...estado.geocercas[i], ...cuerpo }
+
+        return json(estado.geocercas[i])
+      }
+
+      estado.geocercas = estado.geocercas.filter((g) => g.id !== id)
+
+      return { ok: true, status: 204, json: async () => null }
+    }
+
+    return json([])
+  }
+
+  usuario.value = { accesses: [{ companyId: COMPANY }] }
+
   try {
-    const { geofences, createGeofence } = useGeofences({ companyId: "company-001" })
+    await recargarGeocercas()
+    await prueba(estado)
+  } finally {
+    globalThis.fetch = fetchOriginal
+    usuario.value = null
+    await recargarGeocercas()
+  }
+}
+
+test("createGeofence guarda en el servidor y aparece en la empresa activa", async () => {
+  await conServidor(null, async (estado) => {
+    const { geofences, createGeofence } = useGeofences({ companyId: COMPANY })
 
     for (let index = 1; index <= 4; index += 1) {
-      const createdGeofence = createGeofence(createCircle(index))
-
-      assert.equal(createdGeofence?.id, `geofence-${index}`)
+      assert.ok(await createGeofence(circulo(index)))
     }
 
     assert.equal(geofences.value.length, 4)
+    assert.equal(estado.geocercas.length, 4)
+    assert.equal(estado.peticiones.filter((p) => p.metodo === "POST").length, 4)
+  })
+})
+
+/**
+ * El id lo asigna el servidor. Antes lo inventaba el navegador, asi que
+ * dos personas podian crear geocercas distintas con el mismo id.
+ */
+test("el id de una geocerca nueva lo pone el servidor", async () => {
+  await conServidor(null, async () => {
+    const { createGeofence } = useGeofences({ companyId: COMPANY })
+
+    const creada = await createGeofence(circulo(1, { id: "inventado-por-el-cliente" }))
+
+    assert.notEqual(creada.id, "inventado-por-el-cliente")
+    assert.match(creada.id, /^geofence-\d+$/)
+  })
+})
+
+test("una geocerca sin geometria valida no sale a la red", async () => {
+  await conServidor(null, async (estado) => {
+    const { createGeofence } = useGeofences({ companyId: COMPANY })
+
+    const antes = estado.peticiones.length
+
+    assert.equal(await createGeofence({ type: "circle", name: "Sin centro" }), null)
+    assert.equal(await createGeofence({ type: "polygon", coordinates: [{ lat: 1, lng: 1 }] }), null)
+    assert.equal(estado.peticiones.length, antes)
+  })
+})
+
+test("createGeofence conserva el nombre del grupo", async () => {
+  await conServidor(null, async () => {
+    const { geofences, geofenceGroups, createGeofence } = useGeofences({ companyId: COMPANY })
+
+    await createGeofence(circulo(1, { groupName: "Faena Norte" }))
+
+    assert.equal(geofences.value[0].groupName, "Faena Norte")
     assert.deepEqual(
-      geofences.value.map((geofence) => geofence.id),
-      ["geofence-1", "geofence-2", "geofence-3", "geofence-4"],
+      geofenceGroups.value.map((g) => g.name),
+      ["Faena Norte"],
     )
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
+    assert.equal(geofenceGroups.value[0].count, 1)
+  })
 })
 
-test("createGeofence preserves geofence group names", () => {
-  const previousWindow = globalThis.window
+test("deleteGeofences borra solo las pedidas", async () => {
+  await conServidor({ geocercas: [circulo(1), circulo(2), circulo(3)] }, async (estado) => {
+    const { geofences, deleteGeofences } = useGeofences({ companyId: COMPANY })
 
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
-  }
+    const borradas = await deleteGeofences(["geofence-1", "geofence-3"])
 
-  try {
-    const { geofences, createGeofence, updateGeofence } = useGeofences({ companyId: "company-001" })
-
-    const createdGeofence = createGeofence({
-      ...createCircle(1),
-      groupName: "PEAJE",
-    })
-
-    assert.equal(createdGeofence?.groupName, "PEAJE")
-    assert.equal(geofences.value[0]?.groupName, "PEAJE")
-
-    const updatedGeofence = updateGeofence({
-      ...createdGeofence,
-      groupName: "BODEGA",
-    })
-
-    assert.equal(updatedGeofence?.groupName, "BODEGA")
-    assert.equal(geofences.value[0]?.groupName, "BODEGA")
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
-})
-
-test("deleteGeofences removes only selected geofences from the active company", () => {
-  const previousWindow = globalThis.window
-
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
-  }
-
-  try {
-    const { geofences, createGeofence, deleteGeofences } = useGeofences({
-      companyId: "company-001",
-    })
-
-    createGeofence(createCircle(1))
-    createGeofence(createCircle(2))
-    createGeofence(createCircle(3))
-
-    const deletedIds = deleteGeofences(["geofence-1", "missing-geofence", "geofence-3"])
-
-    assert.deepEqual(deletedIds, ["geofence-1", "geofence-3"])
+    assert.deepEqual(borradas, ["geofence-1", "geofence-3"])
     assert.deepEqual(
-      geofences.value.map((geofence) => geofence.id),
+      geofences.value.map((g) => g.id),
       ["geofence-2"],
     )
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
+    assert.equal(estado.geocercas.length, 1)
+  })
 })
 
-test("createGeofenceGroup stores empty groups for the active company", () => {
-  const previousWindow = globalThis.window
+test("no se pide el borrado de una geocerca que no esta a la vista", async () => {
+  await conServidor({ geocercas: [circulo(1)] }, async (estado) => {
+    const { deleteGeofences } = useGeofences({ companyId: COMPANY })
 
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
-  }
+    const antes = estado.peticiones.length
 
-  try {
-    const { geofenceGroups, createGeofenceGroup } = useGeofences({ companyId: "company-001" })
-
-    const createdGroup = createGeofenceGroup("Zonas norte")
-
-    assert.equal(createdGroup?.name, "Zonas norte")
-    assert.equal(geofenceGroups.value.length, 1)
-    assert.equal(geofenceGroups.value[0]?.count, 0)
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
+    assert.deepEqual(await deleteGeofences(["geofence-999"]), [])
+    assert.equal(estado.peticiones.length, antes)
+  })
 })
 
-test("deleteGeofenceGroup keeps geofences and clears their group", () => {
-  const previousWindow = globalThis.window
+test("createGeofenceGroup crea grupos vacios", async () => {
+  await conServidor(null, async (estado) => {
+    const { geofenceGroups, createGeofenceGroup } = useGeofences({ companyId: COMPANY })
 
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
-  }
+    const grupo = await createGeofenceGroup("Faena Sur")
 
-  try {
-    const { geofences, geofenceGroups, createGeofence, createGeofenceGroup, deleteGeofenceGroup } =
-      useGeofences({ companyId: "company-001" })
-
-    const createdGroup = createGeofenceGroup("Bodegas")
-    const createdGeofence = createGeofence({
-      ...createCircle(1),
-      groupName: "Bodegas",
-    })
-
-    assert.equal(createdGeofence?.groupName, "Bodegas")
-    assert.equal(geofenceGroups.value[0]?.count, 1)
-
-    const deleted = deleteGeofenceGroup(createdGroup.id)
-
-    assert.equal(deleted, true)
-    assert.equal(geofences.value.length, 1)
-    assert.equal(geofences.value[0]?.groupName, "")
-    assert.equal(geofenceGroups.value.length, 0)
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
-})
-
-test("renameGeofenceGroup updates grouped geofences", () => {
-  const previousWindow = globalThis.window
-
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
-  }
-
-  try {
-    const { geofences, geofenceGroups, createGeofence, createGeofenceGroup, renameGeofenceGroup } =
-      useGeofences({ companyId: "company-001" })
-
-    const createdGroup = createGeofenceGroup("Bodegas")
-
-    createGeofence({
-      ...createCircle(1),
-      groupName: "Bodegas",
-    })
-
-    const renamedGroup = renameGeofenceGroup({
-      groupIdOrName: createdGroup.id,
-      name: "Bodegas norte",
-    })
-
-    assert.equal(renamedGroup?.name, "Bodegas norte")
-    assert.equal(geofences.value[0]?.groupName, "Bodegas norte")
+    assert.equal(grupo.name, "Faena Sur")
+    assert.equal(estado.grupos.length, 1)
     assert.deepEqual(
-      geofenceGroups.value.map((group) => group.name),
-      ["Bodegas norte"],
+      geofenceGroups.value.map((g) => g.name),
+      ["Faena Sur"],
     )
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
+    assert.equal(geofenceGroups.value[0].count, 0)
+  })
 })
 
-test("importGeofences adds imported geofences to the active company", () => {
-  const previousWindow = globalThis.window
+test("un grupo que ya existe no se crea dos veces", async () => {
+  await conServidor(null, async (estado) => {
+    const { createGeofenceGroup } = useGeofences({ companyId: COMPANY })
 
-  globalThis.window = {
-    localStorage: createMemoryStorage(),
-  }
+    await createGeofenceGroup("Faena Sur")
+    const posts = estado.peticiones.filter((p) => p.metodo === "POST").length
 
-  try {
-    const { geofences, importGeofences } = useGeofences({ companyId: "company-001" })
-    const importedGeofences = importGeofences([
-      {
-        id: "imported-zone",
-        name: "Zona importada",
-        type: "polygon",
-        coordinates: [
-          {
-            lat: -33.44,
-            lng: -70.66,
-          },
-          {
-            lat: -33.45,
-            lng: -70.66,
-          },
-          {
-            lat: -33.45,
-            lng: -70.65,
-          },
-        ],
-      },
-    ])
+    await createGeofenceGroup("faena sur")
 
-    assert.equal(importedGeofences.length, 1)
-    assert.equal(geofences.value.length, 1)
-    assert.equal(geofences.value[0]?.companyId, "company-001")
-  } finally {
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
-  }
+    assert.equal(estado.peticiones.filter((p) => p.metodo === "POST").length, posts)
+    assert.equal(estado.grupos.length, 1)
+  })
+})
+
+/**
+ * Borrar un grupo no puede llevarse las geocercas: dibujarlas es el
+ * trabajo caro y no habria como recuperarlo.
+ */
+test("deleteGeofenceGroup conserva las geocercas y las deja sin grupo", async () => {
+  await conServidor(
+    { geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2)] },
+    async (estado) => {
+      const { geofences, geofenceGroups, deleteGeofenceGroup } = useGeofences({
+        companyId: COMPANY,
+      })
+
+      assert.equal(await deleteGeofenceGroup("Faena Norte"), true)
+
+      assert.equal(estado.geocercas.length, 2)
+      assert.equal(geofences.value.length, 2)
+      assert.deepEqual(
+        geofences.value.map((g) => g.groupName),
+        ["", ""],
+      )
+      assert.deepEqual(geofenceGroups.value, [])
+    },
+  )
+})
+
+test("renameGeofenceGroup arrastra a las geocercas del grupo", async () => {
+  await conServidor(
+    { geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2, { groupName: "Otro" })] },
+    async () => {
+      const { geofences, renameGeofenceGroup } = useGeofences({ companyId: COMPANY })
+
+      const renombrado = await renameGeofenceGroup({
+        groupIdOrName: "Faena Norte",
+        name: "Faena Sur",
+      })
+
+      assert.equal(renombrado.name, "Faena Sur")
+      assert.deepEqual(geofences.value.map((g) => g.groupName).sort(), ["Faena Sur", "Otro"])
+    },
+  )
+})
+
+test("no se permite renombrar un grupo al nombre de otro", async () => {
+  await conServidor(
+    { geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2, { groupName: "Otro" })] },
+    async (estado) => {
+      const { renameGeofenceGroup } = useGeofences({ companyId: COMPANY })
+
+      const antes = estado.peticiones.length
+
+      assert.equal(await renameGeofenceGroup({ groupIdOrName: "Faena Norte", name: "Otro" }), null)
+      assert.equal(estado.peticiones.length, antes)
+    },
+  )
+})
+
+test("importGeofences manda todo en una sola peticion", async () => {
+  await conServidor(null, async (estado) => {
+    const { geofences, importGeofences } = useGeofences({ companyId: COMPANY })
+
+    const importadas = await importGeofences([circulo(1), circulo(2), circulo(3)])
+
+    assert.equal(importadas.length, 3)
+    assert.equal(geofences.value.length, 3)
+    assert.equal(
+      estado.peticiones.filter((p) => p.ruta.includes("/api/geofences/import")).length,
+      1,
+    )
+  })
+})
+
+test("las geocercas de otra empresa no se muestran", async () => {
+  await conServidor(
+    { geocercas: [circulo(1), { ...circulo(2), companyId: "company-002" }] },
+    async () => {
+      const { geofences } = useGeofences({ companyId: COMPANY })
+
+      assert.deepEqual(
+        geofences.value.map((g) => g.id),
+        ["geofence-1"],
+      )
+    },
+  )
 })

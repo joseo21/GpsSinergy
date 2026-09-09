@@ -70,7 +70,7 @@ export function useActivosGeofenceActions({
   const handleGeofenceCreated = async (geofence) => {
     if (!unref(canEditGeofences)) return
 
-    const createdGeofence = createGeofence(geofence)
+    const createdGeofence = await createGeofence(geofence)
 
     if (!createdGeofence) return
 
@@ -91,10 +91,10 @@ export function useActivosGeofenceActions({
     await refreshMapLayout(true)
   }
 
-  const handleGeofenceUpdated = (updatedGeofence) => {
+  const handleGeofenceUpdated = async (updatedGeofence) => {
     if (!unref(canEditGeofences)) return
 
-    const geofence = updateGeofence(updatedGeofence)
+    const geofence = await updateGeofence(updatedGeofence)
 
     if (!geofence) return
 
@@ -118,7 +118,15 @@ export function useActivosGeofenceActions({
       return normalizeId(item.id) === normalizeId(geofenceId)
     })
 
-    deleteGeofence(geofenceId)
+    const borrada = await deleteGeofence(geofenceId)
+
+    // El mapa ya quito la capa al emitir el evento, sin esperar al
+    // servidor. Si el borrado fallo hay que redibujar, o la geocerca
+    // desaparece de la vista y reaparece sola en la proxima recarga.
+    if (!borrada) {
+      await refreshMapLayout(true)
+      return
+    }
 
     recordAudit({
       module: "geocercas",
@@ -153,13 +161,9 @@ export function useActivosGeofenceActions({
 
     if (!targetGeofences.length) return
 
-    const deletedIds =
-      typeof deleteGeofences === "function"
-        ? deleteGeofences(targetIds)
-        : targetIds.filter((geofenceId) => {
-            deleteGeofence(geofenceId)
-            return true
-          })
+    // deleteGeofences devuelve solo lo que el servidor confirmo: si
+    // alguna falla, no se audita como borrada.
+    const deletedIds = await deleteGeofences(targetIds)
 
     const deletedIdSet = new Set(deletedIds.map((geofenceId) => normalizeId(geofenceId)))
     const deletedGeofences = targetGeofences.filter((geofence) => {
@@ -189,10 +193,10 @@ export function useActivosGeofenceActions({
     await refreshMapLayout(true)
   }
 
-  const handleGeofenceGroupCreated = (groupName) => {
+  const handleGeofenceGroupCreated = async (groupName) => {
     if (!unref(canEditGeofences) || typeof createGeofenceGroup !== "function") return null
 
-    const group = createGeofenceGroup(groupName)
+    const group = await createGeofenceGroup(groupName)
 
     if (!group) return null
 
@@ -220,7 +224,7 @@ export function useActivosGeofenceActions({
       return normalizeId(item.id) === normalizeId(groupIdOrName) || item.name === groupIdOrName
     })
 
-    const deleted = deleteGeofenceGroup(groupIdOrName)
+    const deleted = await deleteGeofenceGroup(groupIdOrName)
 
     if (!deleted) return
 
@@ -247,7 +251,7 @@ export function useActivosGeofenceActions({
       return normalizeId(item.id) === normalizeId(groupIdOrName) || item.name === groupIdOrName
     })
 
-    const renamedGroup = renameGeofenceGroup({
+    const renamedGroup = await renameGeofenceGroup({
       groupIdOrName,
       name,
     })
@@ -298,7 +302,7 @@ export function useActivosGeofenceActions({
       return
     }
 
-    const importedGeofences = importGeofences(payload)
+    const importedGeofences = await importGeofences(payload)
 
     if (!importedGeofences.length) {
       onResult?.({
