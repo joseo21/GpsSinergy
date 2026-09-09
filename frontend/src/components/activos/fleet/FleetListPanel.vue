@@ -60,6 +60,7 @@
       @clear-route="$emit('clear-route', $event)"
       @select-geofence="handleGeofenceSelect"
       @edit-geofence="handleGeofenceEdit"
+      @geofence-history="$emit('geofence-history', $event)"
       @delete-geofence="confirmDeleteGeofence"
       @delete-geofences="confirmDeleteGeofences"
       @export-geofences="$emit('geofence-export', $event)"
@@ -234,6 +235,7 @@ const emit = defineEmits([
   "device-action",
   "geofence-selected",
   "geofence-edit",
+  "geofence-history",
   "geofence-delete",
   "geofence-delete-many",
   "geofence-export",

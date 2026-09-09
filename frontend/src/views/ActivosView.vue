@@ -43,6 +43,7 @@
           @device-action="handleDeviceAction"
           @geofence-selected="handleSidebarGeofenceSelected"
           @geofence-edit="handleSidebarGeofenceEdit"
+          @geofence-history="abrirHistorialDeGeocerca"
           @geofence-delete="handleGeofenceDeleted"
           @geofence-delete-many="handleGeofencesDeleted"
           @geofence-export="handleGeofenceExported"
@@ -131,6 +132,13 @@
       @send-command="handleTerminalCommand"
     />
 
+    <GeofenceHistoryModal
+      v-if="historialGeocercaAbierto"
+      v-model="historialGeocercaAbierto"
+      :geofence="historialGeocerca"
+      :events="historialEventos"
+    />
+
     <ConfirmDialog
       v-model="confirmDialog.isOpen"
       :title="confirmDialog.title"
@@ -146,7 +154,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from "vue"
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import { normalizeId } from "../utils/idUtils.js"
@@ -159,6 +167,7 @@ import { useFleetTelemetry } from "../composables/activos/fleet/useFleetTelemetr
 import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
 import { useConfirmDialog } from "../composables/ui/useConfirmDialog.js"
+import { useGeofenceHistory } from "../composables/activos/geocercas/useGeofenceHistory.js"
 import { usePersistedFleetLayout } from "../composables/activos/fleet/usePersistedFleetLayout.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
@@ -183,6 +192,10 @@ import { useRouteComparisonUiState } from "../composables/activos/routes/useRout
 import { useWorkspaceViewState } from "../composables/workspaces/useWorkspaceViewState.js"
 import { createCityAssetGroups } from "../utils/activos/assetCityUtils.js"
 import { createVehicleAssetGroups } from "../utils/activos/assetVehicleGroupUtils.js"
+
+const GeofenceHistoryModal = defineAsyncComponent(
+  () => import("../components/activos/geocercas/GeofenceHistoryModal.vue"),
+)
 
 const ActivosMapPanel = defineAsyncComponent(
   () => import("../components/activos/map/ActivosMapPanel.vue"),
@@ -506,6 +519,28 @@ const {
 } = useGeofences({
   companyId: activeCompanyId,
 })
+
+const historialGeocercaAbierto = ref(false)
+const historialGeocerca = ref(null)
+
+const { eventos: historialEventos, cargar: cargarHistorialGeocerca } = useGeofenceHistory()
+
+/**
+ * El historial se calcula sobre el rango que ya tiene pedido el activo,
+ * no sobre lo que quedo en memoria del WebSocket: por eso pasa por
+ * /api/history y no por el buffer del vivo.
+ */
+const abrirHistorialDeGeocerca = async (geocerca) => {
+  if (!geocerca?.id || !canViewGeofences.value) return
+
+  historialGeocerca.value = geocerca
+  historialGeocercaAbierto.value = true
+
+  await cargarHistorialGeocerca({
+    geocerca,
+    activos: baseMockActivos.value,
+  })
+}
 
 const permittedGeofences = computed(() => {
   return activeCompanyId.value && canViewGeofences.value ? geofences.value : []

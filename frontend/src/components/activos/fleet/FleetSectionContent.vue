@@ -58,6 +58,7 @@
     @update:search="emit('update:search', $event)"
     @select-geofence="emit('select-geofence', $event)"
     @edit-geofence="emit('edit-geofence', $event)"
+    @geofence-history="emit('geofence-history', $event)"
     @delete-geofence="emit('delete-geofence', $event)"
     @delete-geofences="emit('delete-geofences', $event)"
     @export-geofences="emit('export-geofences', $event)"
@@ -251,6 +252,7 @@ const emit = defineEmits([
   "clear-route",
   "select-geofence",
   "edit-geofence",
+  "geofence-history",
   "delete-geofence",
   "delete-geofences",
   "export-geofences",

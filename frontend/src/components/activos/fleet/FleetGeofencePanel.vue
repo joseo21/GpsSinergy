@@ -981,8 +981,23 @@
                           {{ getGeofenceMeta(geofence) }}
                         </span>
 
-                        <div v-if="canEditGeofences" class="flex shrink-0 items-center gap-1">
+                        <div class="flex shrink-0 items-center gap-1">
+                          <!--
+                            Ver el historial no modifica nada, asi que no
+                            depende del permiso de edicion.
+                          -->
                           <button
+                            type="button"
+                            class="h-8 rounded-lg px-2.5 text-[10px] font-black text-slate-500 transition hover:bg-[#102372]/10 hover:text-[#102372]"
+                            title="Entradas, salidas y desvios"
+                            aria-label="Historial de la geocerca"
+                            @click.stop="emit('geofence-history', geofence)"
+                          >
+                            Historial
+                          </button>
+
+                          <button
+                            v-if="canEditGeofences"
                             type="button"
                             class="h-8 rounded-lg px-2.5 text-[10px] font-black text-[#102372] transition hover:bg-[#102372]/10"
                             title="Editar geocerca"
@@ -993,6 +1008,7 @@
                           </button>
 
                           <button
+                            v-if="canEditGeofences"
                             type="button"
                             class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
                             title="Eliminar geocerca"
@@ -1090,6 +1106,7 @@ const props = defineProps({
 const emit = defineEmits([
   "select-geofence",
   "edit-geofence",
+  "geofence-history",
   "delete-geofence",
   "delete-geofences",
   "export-geofences",

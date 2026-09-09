@@ -69,3 +69,25 @@ OSRM propio.
 **Sin backend todavia:** la evaluacion en vivo con alertas. Requiere
 correr en el servidor; hacerla en el navegador repetiria el problema de
 las geocercas guardadas en localStorage.
+
+## Historial de una geocerca
+
+`useGeofenceHistory.js` arma quien entro, quien salio y quien se desvio, a
+partir de las posiciones de `/api/history`. El panel que lo muestra
+(`GeofenceHistoryModal`) ya estaba construido entero y no lo abria nadie:
+su unica fuente era `buildMockGeofenceHistory`, que inventaba seis
+eventos con vehiculos al azar y fecha fija de mayo.
+
+Que se detecta, en `utils/activos/geofenceEventUtils.js`:
+
+- **circulo y poligono**: entradas y salidas, con el tiempo que estuvo
+  adentro. El evento sale en el CAMBIO de estado, no en cada posicion: un
+  vehiculo estacionado adentro reportando cada 15 segundos generaria
+  cientos de entradas.
+- **ruta**: los tramos de desvio, uno por episodio y no uno por posicion
+  fuera del corredor, con duracion y alejamiento maximo.
+
+**LIMITE: no es evaluacion continua.** Muestra lo que paso en el rango que
+se consulta. Los eventos en vivo tienen que calcularse en el servidor: la
+tabla `geofence_events` esta declarada en `schema_plataforma.sql` pero
+nadie la escribe todavia.

@@ -15,7 +15,6 @@ Configuraciones estaticas y lo que queda de datos de demo.
   sobre los puntos que reciba, y hoy los recibe de `/api/history`. Se llamaba
   `mockItineraryData.js` mientras convivia con un generador que inventaba
   recorridos completos; ese generador ya no existe.
-- `mockGeofenceHistoryData.js`: historial de geocercas de demo.
 - `mockPlannedRoutes.js`: rutas planificadas de demo.
 - `mockReportTemplates.js`: plantillas de reportes. Sin endpoint todavia: la
   plantilla de detenciones incluye columnas de ubicacion y coordenadas para
