@@ -164,6 +164,9 @@ export function useItineraryTableRows({
   }
 
   const getCellValue = (row, column) => {
+    // Las columnas dinamicas traen su propio formateo.
+    if (typeof column.formatter === "function") return column.formatter(row)
+
     if (column.key === "timestamp") return getRowTimeLabel(row)
     if (column.key === "status") return statusLabel(row.status)
     if (column.key === "speed") return row.speedLabel || `${row.speed || 0} km/h`

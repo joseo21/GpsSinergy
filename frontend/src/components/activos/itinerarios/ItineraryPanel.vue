@@ -429,12 +429,7 @@ import { useItineraryRoute } from "../../../composables/activos/itinerarios/useI
 import { usePlannedRouteCatalog } from "../../../composables/activos/routes/usePlannedRouteCatalog.js"
 import { useRouteComparisonUiState } from "../../../composables/activos/routes/useRouteComparisonUiState.js"
 
-import {
-  addDays,
-  buildItineraryResult,
-  filterItineraryPoints,
-  mockItineraryAssets,
-} from "../../../data/mockItineraryData"
+import { addDays, buildItineraryResult } from "../../../data/itineraryData.js"
 
 const ItineraryCharts = defineAsyncComponent(() => import("./ItineraryCharts.vue"))
 const RouteComparisonModal = defineAsyncComponent(
@@ -565,7 +560,6 @@ const {
   searchTerm,
   formError,
   normalizeText,
-  mockItineraryAssets,
 })
 
 const {
@@ -589,7 +583,6 @@ const {
   formError,
   applyDateRange,
   allowFallbackPoints: false,
-  filterItineraryPoints,
   buildItineraryResult,
 })
 

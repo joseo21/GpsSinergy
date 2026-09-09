@@ -21,6 +21,7 @@
       @open-add-activo="$emit('open-add-activo')"
       @toggle-columns="toggleColumnsDropdown"
       @reset-columns="handleResetColumns"
+      @tidy-columns="handleTidyColumns"
       @update-column-search="columnSearch = $event"
       @toggle-column-key="toggleColumnKey"
     />
@@ -118,6 +119,16 @@ import {
   getCellValue,
   normalizeText,
 } from "../../../utils/activos/fleetTelemetryColumns.js"
+import {
+  analyzeReportedVariables,
+  buildDeviceVariableColumns,
+} from "../../../utils/activos/deviceVariableColumns.js"
+import {
+  cargarDefinicionesIo,
+  definicionesDeModelo,
+  normalizarModelo,
+  useIoDefinitions,
+} from "../../../services/activos/apiIoDefinitionsService.js"
 
 const props = defineProps({
   activos: {
@@ -270,7 +281,60 @@ const handleSearchUpdate = (value) => {
   emit("update:search", value)
 }
 
-const fleetColumns = computed(() => FLEET_TELEMETRY_COLUMNS)
+// Igual que en el itinerario: el selector ofrecia solo campos derivados
+// y ya formateados, no las variables que reporta el equipo.
+const { definiciones: ioDefinitions } = useIoDefinitions()
+
+onMounted(() => {
+  cargarDefinicionesIo()
+})
+
+/**
+ * Aca cada fila es un activo con su ultimo estado, no una serie de
+ * puntos: "presente" significa que ese equipo lo reporto en su ultimo
+ * aviso, y "util" que al menos uno de los equipos listados lo trae con
+ * algo distinto de 0/false.
+ */
+const deviceVariableColumns = computed(() => {
+  const filas = props.activos || []
+
+  if (!filas.length) return []
+
+  const modelos = Array.from(
+    new Set(filas.map((activo) => normalizarModelo(activo?.trackerModel)).filter(Boolean)),
+  )
+  const porModelo = modelos.flatMap((modelo) => definicionesDeModelo(modelo))
+  const fuente = porModelo.length
+    ? porModelo
+    : ioDefinitions.value.filter((definicion) => !definicion.column)
+
+  const porNombre = new Map()
+
+  fuente.forEach((definicion) => {
+    const previa = porNombre.get(definicion.name)
+
+    if (!previa) {
+      porNombre.set(definicion.name, definicion)
+      return
+    }
+
+    // Unidad distinta entre modelos: mejor sin unidad que con una mal.
+    if (previa.unit !== definicion.unit) {
+      porNombre.set(definicion.name, { ...previa, unit: null })
+    }
+  })
+
+  const { presentes, utiles } = analyzeReportedVariables(filas)
+
+  return buildDeviceVariableColumns({
+    definitions: Array.from(porNombre.values()),
+    presentes: filas.length > 1 ? utiles : presentes,
+  })
+})
+
+const fleetColumns = computed(() => {
+  return [...FLEET_TELEMETRY_COLUMNS, ...deviceVariableColumns.value]
+})
 
 const {
   columnSearch,
@@ -280,6 +344,7 @@ const {
   visibleColumns,
   firstVisibleColumnKey,
   resetColumns,
+  tidyColumns,
   getColumnPreferences,
   applyColumnPreferences,
   setColumnWidth,
@@ -391,6 +456,13 @@ const emitColumnPreferences = () => {
 
 const handleResetColumns = () => {
   resetColumns()
+  emitColumnPreferences()
+}
+
+// Reacomoda conservando la seleccion; hay que persistir igual, porque el
+// orden y los anchos tambien viajan en las preferencias guardadas.
+const handleTidyColumns = () => {
+  tidyColumns()
   emitColumnPreferences()
 }
 

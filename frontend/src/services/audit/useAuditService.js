@@ -1,66 +1,34 @@
 import { computed, ref } from "vue"
 
-import { readJsonStorage, writeJsonStorage } from "../storage/browserStorage.js"
+import { asegurarAuditoria, createApiAuditAdapter, recargarAuditoria } from "./apiAuditAdapter.js"
 
-export const AUDIT_LOG_STORAGE_KEY = "sinergy-audit-log"
+/**
+ * Auditoria de la plataforma.
+ *
+ * Antes esto era una lista en localStorage con registros semilla: la vista
+ * mostraba eventos inventados de usuarios y empresas inexistentes, y lo
+ * que el propio usuario puede editar desde la consola del navegador no es
+ * auditoria. Ahora la lista viene de /api/audit, que es donde el servidor
+ * viene registrando logins, altas de usuario y empresa, cambios de
+ * geocerca y comandos al equipo.
+ *
+ * appendAuditLog se conserva porque hay eventos que solo existen en el
+ * cliente (guardar o renombrar un espacio de trabajo) y el servidor no
+ * tiene endpoint para registrarlos. Se muestran en la sesion actual pero
+ * NO se persisten: al recargar quedan solo los del servidor. Fingir que
+ * se guardaron seria volver al problema anterior.
+ */
 
-const MAX_AUDIT_RECORDS = 700
+const { registros, cargando, error } = createApiAuditAdapter()
+
+/** Eventos de la sesion en curso que el servidor no conoce. */
+const registrosLocales = ref([])
+
+const MAX_REGISTROS_LOCALES = 100
 
 const createAuditId = () => {
-  return `audit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  return `audit-local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
-
-const minutesAgo = (minutes) => {
-  return new Date(Date.now() - minutes * 60 * 1000).toISOString()
-}
-
-const initialAuditRecords = [
-  {
-    id: "audit-seed-001",
-    timestamp: minutesAgo(8),
-    actorId: "user-001",
-    actorName: "Administrador Principal",
-    companyId: "company-003",
-    companyName: "Constructora Norte",
-    module: "activos",
-    action: "workspace:update",
-    entityType: "espacio de trabajo",
-    entityName: "Vista operacion norte",
-    status: "success",
-    severity: "info",
-    description: "Se actualizo la configuracion visual del espacio de trabajo.",
-  },
-  {
-    id: "audit-seed-002",
-    timestamp: minutesAgo(34),
-    actorId: "user-003",
-    actorName: "Supervisor Territorial",
-    companyId: "company-001",
-    companyName: "Transportes San Pedro",
-    module: "reportes",
-    action: "report:generate",
-    entityType: "reporte",
-    entityName: "Reporte de viajes",
-    status: "success",
-    severity: "info",
-    description: "Se genero un reporte operativo para la flota seleccionada.",
-  },
-  {
-    id: "audit-seed-003",
-    timestamp: minutesAgo(92),
-    actorId: "user-001",
-    actorName: "Administrador Principal",
-    companyId: "company-001",
-    companyName: "Transportes San Pedro",
-    module: "usuarios",
-    action: "permissions:update",
-    entityType: "usuario",
-    entityName: "Supervisor Territorial",
-    status: "success",
-    severity: "warning",
-    description: "Se modificaron permisos de acceso a funciones del sistema.",
-  },
-]
 
 const normalizeText = (value, fallback = "") => {
   const text = String(value ?? "").trim()
@@ -84,55 +52,43 @@ const normalizeAuditRecord = (entry = {}) => {
     severity: normalizeText(entry.severity, "info"),
     description: normalizeText(entry.description, "Actividad registrada."),
     metadata: entry.metadata && typeof entry.metadata === "object" ? entry.metadata : {},
+    // Marca para que quede claro que este no vino del servidor.
+    local: true,
   }
 }
 
-const readAuditRecords = () => {
-  const storedRecords = readJsonStorage(AUDIT_LOG_STORAGE_KEY, null)
-
-  if (Array.isArray(storedRecords)) {
-    return storedRecords.map(normalizeAuditRecord)
-  }
-
-  return initialAuditRecords.map(normalizeAuditRecord)
-}
-
-const auditRecords = ref(readAuditRecords())
-
-const persistAuditRecords = () => {
-  writeJsonStorage(AUDIT_LOG_STORAGE_KEY, auditRecords.value)
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (event) => {
-    if (event.key !== AUDIT_LOG_STORAGE_KEY) return
-
-    auditRecords.value = readAuditRecords()
+const auditRecords = computed(() => {
+  return [...registrosLocales.value, ...registros.value].sort((primero, segundo) => {
+    return String(segundo.timestamp).localeCompare(String(primero.timestamp))
   })
-}
+})
 
 export const appendAuditLog = (entry = {}) => {
   const record = normalizeAuditRecord(entry)
 
-  auditRecords.value = [record, ...auditRecords.value].slice(0, MAX_AUDIT_RECORDS)
-  persistAuditRecords()
+  registrosLocales.value = [record, ...registrosLocales.value].slice(0, MAX_REGISTROS_LOCALES)
 
   return record
 }
 
+/** Limpia solo lo local: el registro del servidor no se borra desde aca. */
 export const clearAuditLog = () => {
-  auditRecords.value = []
-  persistAuditRecords()
+  registrosLocales.value = []
 }
 
 export const resetAuditLog = () => {
-  auditRecords.value = initialAuditRecords.map(normalizeAuditRecord)
-  persistAuditRecords()
+  registrosLocales.value = []
+
+  return recargarAuditoria()
 }
 
 export const useAuditService = () => {
   return {
-    auditRecords: computed(() => auditRecords.value),
+    auditRecords,
+    cargando,
+    error,
+    cargarAuditoria: asegurarAuditoria,
+    recargarAuditoria,
     appendAuditLog,
     clearAuditLog,
     resetAuditLog,

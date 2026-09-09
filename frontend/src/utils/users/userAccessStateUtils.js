@@ -152,7 +152,7 @@ export const createDefaultModuleAccess = (modules = []) => {
 
 export const createDefaultFunctionAccess = (moduleFunctions = []) => {
   return moduleFunctions.map((moduleFunction) => {
-    const isDefaultFunction = moduleFunction.id === "gps"
+    const isDefaultFunction = moduleFunction.id === "assets-view"
 
     return {
       functionId: moduleFunction.id,

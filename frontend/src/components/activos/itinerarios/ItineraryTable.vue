@@ -81,6 +81,7 @@
           button-title="Configurar columnas de itinerario"
           @toggle="showColumns = !showColumns"
           @reset="resetColumns"
+          @tidy="tidyColumns"
           @update-search="columnSearch = $event"
           @toggle-column="toggleColumnKey"
         />
@@ -236,7 +237,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
 import { useFleetColumns } from "../../../composables/activos/fleet/useFleetColumns"
@@ -245,6 +246,16 @@ import {
   itineraryTableColumns,
   normalizeItineraryTableText,
 } from "../../../utils/activos/itineraryTableColumns.js"
+import {
+  analyzeReportedVariables,
+  buildDeviceVariableColumns,
+} from "../../../utils/activos/deviceVariableColumns.js"
+import {
+  cargarDefinicionesIo,
+  definicionesDeModelo,
+  normalizarModelo,
+  useIoDefinitions,
+} from "../../../services/activos/apiIoDefinitionsService.js"
 
 const props = defineProps({
   rows: {
@@ -266,6 +277,79 @@ defineEmits(["select-point"])
 const showColumns = ref(false)
 const draggedColumnKey = ref("")
 
+// El catalogo de variables se pide una vez y queda cacheado en el
+// servicio; sin el, el selector solo puede ofrecer los campos derivados.
+const { definiciones: ioDefinitions } = useIoDefinitions()
+
+onMounted(() => {
+  cargarDefinicionesIo()
+})
+
+/** Modelos de equipo presentes en las filas cargadas. */
+const trackerModels = computed(() => {
+  return Array.from(
+    new Set(props.rows.map((row) => normalizarModelo(row?.assetTrackerModel)).filter(Boolean)),
+  )
+})
+
+const reportedVariables = computed(() => {
+  const { presentes, utiles } = analyzeReportedVariables(props.rows)
+
+  // Con una sola fila todo parece constante, asi que ahi no se filtra:
+  // el criterio necesita al menos dos puntos para significar algo.
+  return props.rows.length > 1 ? utiles : presentes
+})
+
+/**
+ * El filtro por modelo importa aunque despues se filtre por lo reportado:
+ * una misma variable puede traer unidades distintas segun el equipo
+ * (battery_current viene en A en el FMC130 y en mA en el FMC650), asi que
+ * tomar la definicion del modelo equivocado etiquetaria mal la columna.
+ *
+ * Si no se pudo determinar el modelo se cae al catalogo completo
+ * deduplicado por nombre; como igual solo sobreviven las variables que
+ * los equipos reportaron, la lista sigue siendo corta.
+ */
+const deviceVariableDefinitions = computed(() => {
+  const modelos = trackerModels.value
+  const porModelo = modelos.flatMap((modelo) => definicionesDeModelo(modelo))
+  const fuente = porModelo.length
+    ? porModelo
+    : ioDefinitions.value.filter((definicion) => !definicion.column)
+
+  const porNombre = new Map()
+
+  fuente.forEach((definicion) => {
+    const previa = porNombre.get(definicion.name)
+
+    if (!previa) {
+      porNombre.set(definicion.name, definicion)
+      return
+    }
+
+    // Misma variable con unidad distinta entre los modelos seleccionados
+    // (battery_current es A en el FMC130 y mA en el FMC650). Quedarse con
+    // la primera etiquetaria mal la mitad de las filas, asi que se
+    // muestra sin unidad antes que con una equivocada.
+    if (previa.unit !== definicion.unit) {
+      porNombre.set(definicion.name, { ...previa, unit: null })
+    }
+  })
+
+  return Array.from(porNombre.values())
+})
+
+const deviceVariableColumns = computed(() => {
+  return buildDeviceVariableColumns({
+    definitions: deviceVariableDefinitions.value,
+    presentes: reportedVariables.value,
+  })
+})
+
+const allColumns = computed(() => {
+  return [...itineraryTableColumns, ...deviceVariableColumns.value]
+})
+
 let resizeState = null
 
 const {
@@ -275,16 +359,17 @@ const {
   filteredConfigurableColumns,
   visibleColumns,
   resetColumns,
+  tidyColumns,
   setColumnWidth,
   moveColumn,
 } = useFleetColumns({
-  columns: itineraryTableColumns,
+  columns: allColumns,
   normalizeText: normalizeItineraryTableText,
 })
 
 const columnsByKey = computed(() => {
   return new Map(
-    itineraryTableColumns.map((column) => {
+    allColumns.value.map((column) => {
       return [column.key, column]
     }),
   )

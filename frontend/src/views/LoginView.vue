@@ -241,7 +241,7 @@ const handleSubmit = async () => {
   isSubmitting.value = true
 
   try {
-    const result = login({
+    const result = await login({
       identifier: identifier.value,
       password: password.value,
       rememberSession: rememberSession.value,

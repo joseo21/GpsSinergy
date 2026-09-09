@@ -1,0 +1,155 @@
+/**
+ * Calculo de itinerarios: resumen de un recorrido a partir de sus puntos.
+ *
+ * `buildItineraryResult` es una funcion pura sobre los puntos que reciba,
+ * y hoy los recibe de `/api/history` via `apiHistoryService`. Se llamaba
+ * `mockItineraryData.js` porque convivia con un generador que inventaba
+ * recorridos: perfiles de ruta por activo, plantillas de trayecto y
+ * `filterItineraryPoints`, que fabricaba posiciones, velocidades y
+ * odometro para cualquier fecha. Eso se elimino. Un rango sin datos
+ * ahora sale vacio, que es lo que corresponde.
+ *
+ * `useItineraryRoute` conserva `filterItineraryPoints` como parametro
+ * inyectable, pero ya no se le pasa ninguna implementacion real: el
+ * hueco existe para los tests, no para rellenar huecos de telemetria.
+ */
+
+export const addDays = (dateString, amount) => {
+  const date = new Date(`${dateString}T00:00:00`)
+  date.setDate(date.getDate() + amount)
+  return date.toISOString().slice(0, 10)
+}
+
+const formatDateLabel = (timestamp) => {
+  if (!timestamp) return "-"
+
+  const date = new Date(timestamp)
+
+  return new Intl.DateTimeFormat("es-CL", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+  }).format(date)
+}
+
+const formatTimeLabel = (timestamp) => {
+  if (!timestamp) return "-"
+
+  const date = new Date(timestamp)
+
+  return new Intl.DateTimeFormat("es-CL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date)
+}
+
+const formatMinutes = (minutes) => {
+  if (!Number.isFinite(minutes) || minutes <= 0) return "0 min"
+
+  // Se redondea el total ANTES de partirlo. Redondeando el resto por
+  // separado, 5819.78 min daba "96 h 60 min": el resto sube a 60 pero
+  // la hora ya estaba calculada con Math.floor.
+  const total = Math.round(minutes)
+  const hours = Math.floor(total / 60)
+  const mins = total % 60
+
+  if (!hours) return `${mins} min`
+  if (!mins) return `${hours} h`
+
+  return `${hours} h ${mins} min`
+}
+
+const haversineDistanceKm = (pointA, pointB) => {
+  if (!pointA || !pointB) return 0
+
+  const earthRadiusKm = 6371
+  const toRad = (value) => (value * Math.PI) / 180
+
+  const dLat = toRad(pointB.lat - pointA.lat)
+  const dLng = toRad(pointB.lng - pointA.lng)
+
+  const lat1 = toRad(pointA.lat)
+  const lat2 = toRad(pointB.lat)
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+
+  return earthRadiusKm * c
+}
+
+export const buildItineraryResult = ({ asset, points }) => {
+  const sortedPoints = [...points].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+
+  let accumulatedDistanceKm = 0
+  let movingMinutes = 0
+  let stoppedMinutes = 0
+
+  const rows = sortedPoints.map((point, index) => {
+    const previousPoint = sortedPoints[index - 1]
+    const nextPoint = sortedPoints[index + 1]
+
+    if (previousPoint) {
+      accumulatedDistanceKm += haversineDistanceKm(previousPoint, point)
+    }
+
+    if (nextPoint) {
+      const currentTime = new Date(point.timestamp).getTime()
+      const nextTime = new Date(nextPoint.timestamp).getTime()
+      const diffMinutes = Math.max(0, (nextTime - currentTime) / 60000)
+
+      if (point.speed > 0 || nextPoint.speed > 0) {
+        movingMinutes += diffMinutes
+      } else {
+        stoppedMinutes += diffMinutes
+      }
+    }
+
+    return {
+      ...point,
+      index: index + 1,
+      dateLabel: formatDateLabel(point.timestamp),
+      timeLabel: formatTimeLabel(point.timestamp),
+      speedLabel: `${point.speed} km/h`,
+      accumulatedDistanceKm,
+      accumulatedDistanceLabel: `${accumulatedDistanceKm.toFixed(1)} km`,
+      status: point.speed > 0 ? "moving" : "stopped",
+    }
+  })
+
+  const movingPoints = rows.filter((point) => point.speed > 0)
+  const stops = rows.filter((point) => point.speed === 0)
+  const averageSpeed = movingPoints.length
+    ? movingPoints.reduce((sum, point) => sum + point.speed, 0) / movingPoints.length
+    : 0
+
+  const firstPoint = rows[0] || null
+  const lastPoint = rows[rows.length - 1] || null
+
+  return {
+    id: `route-${asset?.id || "unknown"}`,
+    asset,
+    rows,
+    points: rows,
+    routeLine: rows.map((point) => [point.lat, point.lng]),
+    summary: {
+      distanceKm: accumulatedDistanceKm,
+      distanceLabel: `${accumulatedDistanceKm.toFixed(1)} km`,
+      movingMinutes,
+      movingLabel: formatMinutes(movingMinutes),
+      stoppedMinutes,
+      stoppedLabel: formatMinutes(stoppedMinutes),
+      averageSpeed,
+      averageSpeedLabel: `${averageSpeed.toFixed(0)} km/h`,
+      stopsCount: stops.length,
+      pointsCount: rows.length,
+      firstReport: firstPoint?.timeLabel || "-",
+      lastReport: lastPoint?.timeLabel || "-",
+      startAddress: firstPoint?.address || "-",
+      endAddress: lastPoint?.address || "-",
+    },
+  }
+}

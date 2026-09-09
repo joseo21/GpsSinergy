@@ -8,20 +8,20 @@ import {
   clearTelemetryHistory,
 } from "./useTelemetryHistory.js"
 
-const DEFAULT_MOCK_INTERVAL_MS = 1000
-const DEFAULT_MOCK_BATCH_SIZE = 25
+const DEFAULT_STREAM_INTERVAL_MS = 1000
+const DEFAULT_STREAM_BATCH_SIZE = 25
 const APPLY_TELEMETRY_BATCH_MEASURE = "applyTelemetryBatch"
 
-let mockTelemetryStreamLoader = null
+let telemetryStreamLoader = null
 
-const loadMockTelemetryStreamFactory = async () => {
-  if (!mockTelemetryStreamLoader) {
-    mockTelemetryStreamLoader = import("../../../data/mockTelemetryStream.js").then((module) => {
-      return module.createMockTelemetryStream
+const loadTelemetryStreamFactory = async () => {
+  if (!telemetryStreamLoader) {
+    telemetryStreamLoader = import("../../../data/apiTelemetryStream.js").then((module) => {
+      return module.createApiTelemetryStream
     })
   }
 
-  return mockTelemetryStreamLoader
+  return telemetryStreamLoader
 }
 
 const LIVE_TELEMETRY_FIELDS = [
@@ -431,7 +431,7 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
 
   const indexById = new Map()
 
-  let mockTelemetryStream = null
+  let telemetryStream = null
 
   const activeCount = computed(() => {
     return assetOrderIds.value.length
@@ -469,8 +469,8 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
     activos.value = snapshot
     rebuildIndexes(snapshot)
 
-    if (mockTelemetryStream) {
-      mockTelemetryStream.updateSnapshot(snapshot)
+    if (telemetryStream) {
+      telemetryStream.updateSnapshot(snapshot)
     }
   }
 
@@ -625,31 +625,31 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
     return activoIndex === undefined ? null : activos.value[activoIndex] || null
   }
 
-  const stopMockTelemetry = () => {
-    mockTelemetryRunId += 1
+  const stopTelemetryStream = () => {
+    telemetryStreamRunId += 1
 
-    if (!mockTelemetryStream) return
+    if (!telemetryStream) return
 
-    mockTelemetryStream.stop()
-    mockTelemetryStream = null
+    telemetryStream.stop()
+    telemetryStream = null
   }
 
-  let mockTelemetryRunId = 0
+  let telemetryStreamRunId = 0
 
-  const startMockTelemetry = async ({
-    intervalMs = options.intervalMs || DEFAULT_MOCK_INTERVAL_MS,
-    batchSize = options.batchSize || DEFAULT_MOCK_BATCH_SIZE,
+  const startTelemetryStream = async ({
+    intervalMs = options.intervalMs || DEFAULT_STREAM_INTERVAL_MS,
+    batchSize = options.batchSize || DEFAULT_STREAM_BATCH_SIZE,
     getPriorityIds = null,
     onBatch,
   } = {}) => {
-    stopMockTelemetry()
+    stopTelemetryStream()
 
-    const runId = mockTelemetryRunId
-    const createMockTelemetryStream = await loadMockTelemetryStreamFactory()
+    const runId = telemetryStreamRunId
+    const createApiTelemetryStream = await loadTelemetryStreamFactory()
 
-    if (runId !== mockTelemetryRunId) return null
+    if (runId !== telemetryStreamRunId) return null
 
-    mockTelemetryStream = createMockTelemetryStream({
+    telemetryStream = createApiTelemetryStream({
       activos: activos.value,
       intervalMs,
       batchSize,
@@ -663,16 +663,16 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
       },
     })
 
-    mockTelemetryStream.start()
+    telemetryStream.start()
 
-    return mockTelemetryStream
+    return telemetryStream
   }
 
   replaceFleetSnapshot(initialSnapshot)
 
   if (getCurrentInstance()) {
     onBeforeUnmount(() => {
-      stopMockTelemetry()
+      stopTelemetryStream()
     })
   }
 
@@ -688,7 +688,7 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
     removeActivo,
     getActivoById,
 
-    startMockTelemetry,
-    stopMockTelemetry,
+    startTelemetryStream,
+    stopTelemetryStream,
   }
 }

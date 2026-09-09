@@ -7,7 +7,8 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
 
   const canManageAssets = computed(() => {
     return Boolean(
-      activeCompanyId.value && canAccessFunction("gps", permissionCompanyId.value, "edit"),
+      activeCompanyId.value &&
+      canAccessFunction("assets-manage", permissionCompanyId.value, "edit"),
     )
   })
 
@@ -17,7 +18,7 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
 
   const canViewGps = computed(() => {
     return Boolean(
-      activeCompanyId.value && canAccessFunction("gps", permissionCompanyId.value, "view"),
+      activeCompanyId.value && canAccessFunction("assets-view", permissionCompanyId.value, "view"),
     )
   })
 
@@ -31,13 +32,14 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
 
   const canViewReports = computed(() => {
     return Boolean(
-      activeCompanyId.value && canAccessFunction("reports", permissionCompanyId.value, "view"),
+      activeCompanyId.value && canAccessFunction("reports-view", permissionCompanyId.value, "view"),
     )
   })
 
   const canViewItineraries = computed(() => {
     return Boolean(
-      activeCompanyId.value && canAccessFunction("itineraries", permissionCompanyId.value, "view"),
+      activeCompanyId.value &&
+      canAccessFunction("assets-itinerary", permissionCompanyId.value, "view"),
     )
   })
 
@@ -50,13 +52,15 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
 
   const canViewGeofences = computed(() => {
     return Boolean(
-      activeCompanyId.value && canAccessFunction("geofences", permissionCompanyId.value, "view"),
+      activeCompanyId.value &&
+      canAccessFunction("geofences-view", permissionCompanyId.value, "view"),
     )
   })
 
   const canEditGeofences = computed(() => {
     return Boolean(
-      activeCompanyId.value && canAccessFunction("geofences", permissionCompanyId.value, "edit"),
+      activeCompanyId.value &&
+      canAccessFunction("geofences-manage", permissionCompanyId.value, "edit"),
     )
   })
 

@@ -156,7 +156,7 @@ import UserManagementHeader from "../components/users/UserManagementHeader.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
-import { useMockDatabase } from "../composables/mock/useMockDatabase.js"
+import { createApiAssetTagsAdapter } from "../services/activos/apiAssetTagsAdapter.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useUserAccessManagement } from "../composables/users/useUserAccessManagement.js"
 
@@ -170,7 +170,7 @@ const router = useRouter()
 const { canImpersonateUser, startImpersonation, defaultAuthenticatedRoute } = useAuthSession()
 
 const { canAccessFunction } = useAccessControl()
-const { assetTags } = useMockDatabase()
+const { assetTags } = createApiAssetTagsAdapter()
 
 const showUserDrawer = ref(false)
 
@@ -341,7 +341,7 @@ const recordAccessAudit = ({ access, description, metadata = {} }) => {
 }
 
 const canCreateUsersForRoute = computed(() => {
-  return canAccessFunction("users-create", routeCompanyId.value, "edit")
+  return canAccessFunction("users-create", routeCompanyId.value, "create")
 })
 
 const canEditUsersForRoute = computed(() => {
@@ -349,7 +349,7 @@ const canEditUsersForRoute = computed(() => {
 })
 
 const canManageUserPermissionsForRoute = computed(() => {
-  return canAccessFunction("users-permissions", routeCompanyId.value, "admin")
+  return canAccessFunction("users-permissions", routeCompanyId.value, "edit")
 })
 
 const canManageSelectedUserPermissionsForRoute = computed(() => {

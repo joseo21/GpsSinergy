@@ -1,5 +1,5 @@
-import { createMockCompaniesAdapter } from "./mockCompaniesAdapter.js"
+import { createApiCompaniesAdapter } from "./apiCompaniesAdapter.js"
 
 export const useCompaniesService = () => {
-  return createMockCompaniesAdapter()
+  return createApiCompaniesAdapter()
 }

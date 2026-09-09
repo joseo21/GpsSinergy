@@ -341,7 +341,7 @@ const reportsNavigationItem = computed(() => {
 
   if (!fallbackCompany) return null
 
-  if (!canAccessFunction("reports", fallbackCompany.id, "view")) {
+  if (!canAccessFunction("reports-view", fallbackCompany.id, "view")) {
     return null
   }
 

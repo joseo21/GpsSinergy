@@ -161,6 +161,7 @@
         :search="columnSearch"
         @toggle="$emit('toggle-columns')"
         @reset="$emit('reset-columns')"
+        @tidy="$emit('tidy-columns')"
         @update-search="$emit('update-column-search', $event)"
         @toggle-column="$emit('toggle-column-key', $event)"
       />
@@ -235,6 +236,7 @@ const emit = defineEmits([
   "open-add-activo",
   "toggle-columns",
   "reset-columns",
+  "tidy-columns",
   "update-column-search",
   "toggle-column-key",
 ])

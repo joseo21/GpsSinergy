@@ -1,5 +1,5 @@
-import { createMockUsersAdapter } from "./mockUsersAdapter.js"
+import { createApiUsersAdapter } from "./apiUsersAdapter.js"
 
 export const useUsersService = () => {
-  return createMockUsersAdapter()
+  return createApiUsersAdapter()
 }

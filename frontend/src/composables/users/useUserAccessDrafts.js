@@ -156,7 +156,7 @@ export function useUserAccessDrafts({
     })
 
     const hasUsersPermissions = selfAccesses.some((access) => {
-      return accessHasFunctionPermission(access, USER_PERMISSIONS_FUNCTION_ID, "admin")
+      return accessHasFunctionPermission(access, USER_PERMISSIONS_FUNCTION_ID, "edit")
     })
 
     return hasUsersView && hasUsersPermissions

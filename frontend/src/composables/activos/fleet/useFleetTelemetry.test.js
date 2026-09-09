@@ -2,8 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { computed } from "vue"
 
-import { buildItineraryResult } from "../../../data/mockItineraryData.js"
-import { createMockTelemetryStream } from "../../../data/mockTelemetryStream.js"
+import { buildItineraryResult } from "../../../data/itineraryData.js"
 import { getCellValue } from "../../../utils/activos/fleetTelemetryColumns.js"
 import { itineraryTableColumns } from "../../../utils/activos/itineraryTableColumns.js"
 import { useFleetTelemetry } from "./useFleetTelemetry.js"
@@ -155,30 +154,6 @@ test("telemetry history trims oldest reports per asset after the bounded window"
   assert.equal(getReportsForAsset("device-1").length, TELEMETRY_HISTORY_MAX_REPORTS_PER_ASSET)
 
   clearTelemetryHistory()
-})
-
-test("mock telemetry stream always includes priority ids in the next batch", () => {
-  const activos = Array.from({ length: 24 }, (_, index) => ({
-    id: `asset-${index + 1}`,
-    lat: -33.45 + index * 0.001,
-    lng: -70.66,
-    estado: "Movimiento",
-  }))
-  const stream = createMockTelemetryStream({
-    activos,
-    batchSize: 3,
-    getPriorityIds: () => ["asset-19"],
-  })
-
-  for (let index = 0; index < 10; index += 1) {
-    const batch = stream.generateBatch()
-
-    assert.equal(batch.length, 3)
-    assert.ok(
-      batch.some((pulse) => pulse.id === "asset-19"),
-      "expected priority asset to be included in every generated batch",
-    )
-  }
 })
 
 test("itinerary rows preserve and display the same realtime telemetry variables", () => {

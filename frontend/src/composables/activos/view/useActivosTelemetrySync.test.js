@@ -77,7 +77,7 @@ const createSyncHarness = (overrides = {}) => {
   const terminalBatches = []
   const ensureSelectedCalls = []
   let startedMockConfig = null
-  let stopMockTelemetryCalls = 0
+  let stopTelemetryStreamCalls = 0
 
   const sync = useActivosTelemetrySync({
     telemetryActivos,
@@ -91,11 +91,11 @@ const createSyncHarness = (overrides = {}) => {
       replacedSnapshots.push(snapshot)
       telemetryActivos.value = snapshot.map((activo) => ({ ...activo }))
     },
-    startMockTelemetry: (config) => {
+    startTelemetryStream: (config) => {
       startedMockConfig = config
     },
-    stopMockTelemetry: () => {
-      stopMockTelemetryCalls += 1
+    stopTelemetryStream: () => {
+      stopTelemetryStreamCalls += 1
     },
     appendTelemetryPulses: (batch) => {
       terminalBatches.push(batch)
@@ -107,9 +107,9 @@ const createSyncHarness = (overrides = {}) => {
     onTelemetryBatch: (batch) => {
       telemetryBatches.push(batch)
     },
-    mockTelemetryEnabled: overrides.mockTelemetryEnabled ?? false,
-    mockTelemetryIntervalMs: 1000,
-    mockTelemetryBatchSize: 3,
+    telemetryStreamEnabled: overrides.telemetryStreamEnabled ?? false,
+    telemetryStreamIntervalMs: 1000,
+    telemetryStreamBatchSize: 3,
     tableSyncIntervalMs: overrides.tableSyncIntervalMs ?? 1,
   })
 
@@ -123,8 +123,8 @@ const createSyncHarness = (overrides = {}) => {
     get startedMockConfig() {
       return startedMockConfig
     },
-    get stopMockTelemetryCalls() {
-      return stopMockTelemetryCalls
+    get stopTelemetryStreamCalls() {
+      return stopTelemetryStreamCalls
     },
     sync,
   }
@@ -184,7 +184,7 @@ test("activos telemetry sync passes priority ids to mock telemetry and propagate
   clearTelemetryHistory()
 
   const harness = createSyncHarness({
-    mockTelemetryEnabled: true,
+    telemetryStreamEnabled: true,
     getPriorityTelemetryIds: () => ["terminal-asset"],
   })
 
@@ -223,7 +223,7 @@ test("activos telemetry sync cleanup stops timers, watchers and mock telemetry",
 
   try {
     const harness = createSyncHarness({
-      mockTelemetryEnabled: true,
+      telemetryStreamEnabled: true,
     })
 
     await nextTick()
@@ -241,7 +241,7 @@ test("activos telemetry sync cleanup stops timers, watchers and mock telemetry",
     })
 
     harness.sync.cleanupTelemetrySync()
-    assert.equal(harness.stopMockTelemetryCalls, 1)
+    assert.equal(harness.stopTelemetryStreamCalls, 1)
     assert.equal(timerApi.runNextTimer(), false)
 
     const tableSpeedAfterCleanup = harness.sync.tableActivos.value[0].speed

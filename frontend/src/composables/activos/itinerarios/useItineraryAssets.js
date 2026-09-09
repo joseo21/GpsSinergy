@@ -58,20 +58,29 @@ const areStringArraysEqual = (firstArray = [], secondArray = []) => {
   })
 }
 
-export function useItineraryAssets({
-  props,
-  searchTerm,
-  formError,
-  normalizeText,
-  mockItineraryAssets,
-}) {
+export function useItineraryAssets({ props, searchTerm, formError, normalizeText }) {
   const selectedAssetIds = ref([])
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 120)
 
+  /**
+   * Normaliza los activos que entrega la vista y nada mas.
+   *
+   * Antes hacia dos cosas de mas. Si no habia activos, caia en una lista
+   * de vehiculos de demo; y a cada activo real le mezclaba encima
+   * (`...itineraryAsset`) el de demo que calzara por id, patente o IMEI,
+   * rellenando posicion, odometro y hora del ultimo reporte con datos
+   * inventados. Un equipo sin reportar aparecia ubicado y con
+   * kilometraje. Sin activos ahora la lista queda vacia, que es la
+   * verdad, y cada campo sale del propio activo.
+   *
+   * Se conserva el activo original completo bajo los campos
+   * normalizados: la tabla de itinerarios lee variables del equipo
+   * (`io:*`, CAN, entradas digitales) que no estan en esta lista corta.
+   */
   const normalizedAssets = computed(() => {
-    const sourceAssets = props.activos?.length ? props.activos : mockItineraryAssets
+    const sourceAssets = props.activos || []
 
-    const fromProps = sourceAssets.map((activo) => {
+    return sourceAssets.map((activo) => {
       const id = normalizeAssetId(activo)
       const timestamp = normalizeTimestamp(activo)
       const speedValue = parseNumberFromLabel(
@@ -79,6 +88,8 @@ export function useItineraryAssets({
       )
 
       return {
+        ...activo,
+
         id,
         activoId: getFirstDefined(activo.activoId, activo.id, id),
 
@@ -115,81 +126,6 @@ export function useItineraryAssets({
         odometro: getFirstDefined(activo.odometro, activo.odometer, activo.kilometraje),
 
         telemetryReports: normalizeTelemetryReports(activo.telemetryReports),
-      }
-    })
-
-    return fromProps.map((currentAsset) => {
-      const itineraryAsset = mockItineraryAssets.find((asset) => {
-        const sameId = String(asset.id) === String(currentAsset.id)
-        const sameActivoId = String(asset.id) === String(currentAsset.activoId)
-        const samePatente = normalizeText(asset.patente) === normalizeText(currentAsset.patente)
-        const sameDevice = normalizeText(asset.deviceId) === normalizeText(currentAsset.deviceId)
-
-        return sameId || sameActivoId || samePatente || sameDevice
-      })
-
-      const timestamp = getFirstDefined(
-        currentAsset.timestamp,
-        currentAsset.lastReport,
-        currentAsset.reportedAt,
-        currentAsset.lastReportAt,
-        currentAsset.updatedAt,
-        currentAsset.datosUlt,
-        itineraryAsset?.timestamp,
-        itineraryAsset?.lastReport,
-        itineraryAsset?.last_report,
-      )
-
-      const speedValue = parseNumberFromLabel(
-        getFirstDefined(
-          currentAsset.speed,
-          currentAsset.velocidad_kmh,
-          currentAsset.velocidad,
-          itineraryAsset?.speed,
-          itineraryAsset?.velocidad_kmh,
-          itineraryAsset?.velocidad,
-          0,
-        ),
-      )
-
-      return {
-        ...itineraryAsset,
-
-        id: currentAsset.id,
-        activoId: currentAsset.activoId,
-
-        displayName: currentAsset.displayName || itineraryAsset?.displayName,
-        patente: currentAsset.patente || itineraryAsset?.patente,
-        deviceId: currentAsset.deviceId || itineraryAsset?.deviceId,
-        conductor: currentAsset.conductor || itineraryAsset?.conductor,
-        estado: currentAsset.estado || itineraryAsset?.estado || "offline",
-
-        lat: currentAsset.lat ?? itineraryAsset?.lat,
-        lng: currentAsset.lng ?? itineraryAsset?.lng,
-
-        speed: speedValue,
-        velocidad: currentAsset.velocidad || `${speedValue} km/h`,
-        velocidad_kmh: speedValue,
-
-        direccion: currentAsset.direccion || itineraryAsset?.direccion,
-        address: currentAsset.address || currentAsset.direccion || itineraryAsset?.direccion,
-
-        timestamp,
-        lastReport: timestamp,
-        last_report: currentAsset.last_report || itineraryAsset?.last_report,
-
-        reportedAt: currentAsset.reportedAt || timestamp,
-        lastReportAt: currentAsset.lastReportAt || timestamp,
-        fechaHora: currentAsset.fechaHora || itineraryAsset?.fechaHora,
-        fechaUltimoReporte: currentAsset.fechaUltimoReporte || itineraryAsset?.fechaUltimoReporte,
-        updated_at: currentAsset.updated_at || itineraryAsset?.updated_at,
-        updatedAt: currentAsset.updatedAt || timestamp,
-        datosUlt: currentAsset.datosUlt || itineraryAsset?.datosUlt,
-
-        odometer: currentAsset.odometer ?? itineraryAsset?.odometer,
-        odometro: currentAsset.odometro ?? itineraryAsset?.odometro ?? itineraryAsset?.odometer,
-
-        telemetryReports: normalizeTelemetryReports(currentAsset.telemetryReports),
       }
     })
   })

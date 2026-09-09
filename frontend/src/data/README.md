@@ -1,19 +1,28 @@
 # Data
 
-Datos mock y configuraciones estaticas usadas por el prototipo.
+Configuraciones estaticas y lo que queda de datos de demo.
 
 ## Archivos
 
-- `mockDatabase.js`: base mock principal. Incluye usuarios, accesos y scopes operativos. El alcance editable de flota se modela por toda la flota, activos especificos o etiquetas de activos; los ejemplos no deben volver a crear scopes por sucursal.
-- `mockGeofenceHistoryData.js`: historial mock de geocercas.
-- `mockItineraryData.js`: datos mock de itinerarios.
-- `mockPlannedRoutes.js`: rutas planificadas mock.
-- `mockReportTemplates.js`: plantillas mock de reportes. La plantilla de detenciones incluye columnas de ubicacion y coordenadas para que el prototipo pueda generar mapa en preview/PDF/Excel. La plantilla de geocercas incluye columnas de hora de entrada y hora de salida para que la regla de entradas/salidas tenga campos visibles al crear o editar el reporte.
-- `mockTelemetryStream.js`: stream mock de telemetria. La simulacion favorece mas transiciones a `stopped` para que mapas e informes de detenciones tengan paradas suficientes en demo.
+- `apiTelemetryStream.js`: stream de telemetria en vivo por WebSocket. Traduce
+  cada posicion del servidor a la forma que consumen mapa y tabla (`mapearUpdate`,
+  `mapearPosicion`), y aplana las variables del equipo como `io:<nombre>`.
+  Reemplazo del antiguo `mockTelemetryStream.js`, que inventaba posiciones.
+- `reportTypeCatalog.js`: catalogo de tipos de reporte del producto. No es dato
+  de servidor: cambia con el codigo que calcula cada reporte.
 - `reportEventRuleConfig.js`: configuracion base de reglas de evento.
+- `itineraryData.js`: calculo de itinerarios. `buildItineraryResult` es puro
+  sobre los puntos que reciba, y hoy los recibe de `/api/history`. Se llamaba
+  `mockItineraryData.js` mientras convivia con un generador que inventaba
+  recorridos completos; ese generador ya no existe.
+- `mockGeofenceHistoryData.js`: historial de geocercas de demo.
+- `mockPlannedRoutes.js`: rutas planificadas de demo.
+- `mockReportTemplates.js`: plantillas de reportes. Sin endpoint todavia: la
+  plantilla de detenciones incluye columnas de ubicacion y coordenadas para
+  generar mapa en preview/PDF/Excel, y la de geocercas horas de entrada y salida.
 
 ## Regla de mantenimiento
 
-Estos archivos no deben crecer como base de datos real. Para produccion, los datos deben venir desde backend y estos mocks quedar como fixtures de demo o tests.
-
-`mockDatabase.js` incluye el modulo `maintenance` y sus funciones `maintenance-view`, `maintenance-orders` y `maintenance-plans` solo para permisos y navegacion del prototipo. La vista actual de mantenciones no persiste ordenes reales ni planes reales.
+Empresas, usuarios, accesos, activos, etiquetas de flota, auditoria y geocercas
+ya vienen de la API: no volver a modelarlos aca. Lo que queda con prefijo `mock`
+es demo o carece de endpoint, y cada archivo dice cual de las dos cosas es.

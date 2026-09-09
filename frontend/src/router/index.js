@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
-import { useAuthSession } from "../composables/auth/useAuthSession.js"
+import { useAuthSession, sesionLista } from "../composables/auth/useAuthSession.js"
 import {
   readStorageValue,
   removeStorageValue,
@@ -282,7 +282,7 @@ const routes = [
     meta: {
       preloadKey: "reports",
       requiresFunction: {
-        id: "reports",
+        id: "reports-view",
         permission: "view",
       },
     },
@@ -394,7 +394,10 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
+  // Sin esto, recargar la pagina manda al login a alguien con
+  // cookie valida: el guard corre antes de saber si hay sesion.
+  await sesionLista
   const { isAuthenticated, isPlatformAdmin, defaultAuthenticatedRoute } = useAuthSession()
   const {
     accessibleCompanies,

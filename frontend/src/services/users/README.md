@@ -4,7 +4,7 @@ Servicios de usuarios.
 
 ## Archivos
 
-- `mockUsersAdapter.js`: adaptador mock de usuarios.
+- `apiUsersAdapter.js`: usuarios, accesos y permisos contra `/api/users` y `/api/catalog`.
 - `useUsersService.js`: servicio reactivo de usuarios.
 
 ## Regla de mantenimiento

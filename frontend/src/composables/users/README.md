@@ -11,7 +11,7 @@ Estado del modulo de usuarios.
 
 `UserManagementView.vue` consume `useUserAccessManagement({ routeCompanyId })` y entrega estado a componentes presentacionales. El composable mantiene `selectedCompany`, `selectedStatus`, `selectedRole`, `selectedApplication` y `searchTerm`.
 
-Los usuarios con `isPlatformAdmin` reciben desde `useMockDatabase.js` accesos `admin` a todas las aplicaciones. Por eso el modulo de usuarios no debe crear accesos manuales por empresa para el administrador principal.
+Los usuarios con `isPlatformAdmin` reciben del servidor un acceso sintetico con permisos completos por cada empresa activa (`_datos_usuario` en la API). Por eso el modulo de usuarios no debe crear accesos manuales por empresa para el administrador principal.
 
 Cuando el usuario seleccionado es `isPlatformAdmin`, `useUserAccessDrafts.js`
 bloquea mutaciones sobre accesos, roles, estado de accesos, modulos, funciones,

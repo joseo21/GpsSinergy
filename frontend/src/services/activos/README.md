@@ -4,9 +4,15 @@ Servicios de datos de activos.
 
 ## Archivos
 
-- `mockActivosAdapter.js`: adaptador mock para activos.
+- `apiActivosAdapter.js`: alta, edicion y baja de activos contra `/api/assets`.
+- `apiAssetTagsAdapter.js`: catalogo de etiquetas de flota contra `/api/asset-tags`.
+  Es el mismo `asset_tags` con el que la base resuelve el alcance por etiquetas.
+- `apiHistoryService.js`: historial de posiciones desde `/api/history`, con cache
+  por activo y rango. Alimenta reportes e itinerarios sin tocar el buffer del vivo.
+- `apiIoDefinitionsService.js`: catalogo de variables por modelo de equipo.
 - `useActivosService.js`: servicio reactivo de activos.
 
 ## Regla de mantenimiento
 
-El servicio debe ocultar si la fuente es mock, local o backend.
+El servicio debe ocultar de donde viene el dato. Si un endpoint no existe, el
+adaptador avisa en vez de fingir que guardo.
