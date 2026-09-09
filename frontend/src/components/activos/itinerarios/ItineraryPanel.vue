@@ -400,6 +400,7 @@
       :current-route-points="routePlanCurrentRoutePoints"
       :current-route-asset="routePlanCurrentAsset"
       :current-route-label="activeRangeLabel"
+      :corridors="corredoresDisponibles"
       @save="handleSavePlannedRoutes"
       @select-route="handleSelectPlannedRoute"
     />
@@ -418,6 +419,9 @@
 
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { useRoute } from "vue-router"
+
+import { useGeofences } from "../../../composables/activos/geocercas/useGeofences.js"
 
 import ItineraryDaySummary from "./ItineraryDaySummary.vue"
 import ItinerarySummary from "./ItinerarySummary.vue"
@@ -443,7 +447,22 @@ const itineraryChartsRef = ref(null)
 const showExportMenu = ref(false)
 const isRouteComparisonOpen = ref(false)
 const isRoutePlanConfiguratorOpen = ref(false)
-const { plannedRoutes, savePlannedRoutes } = usePlannedRouteCatalog()
+// La empresa activa sale de la ruta del router, igual que en ActivosView.
+// Se lee aca y no como prop para no atravesar tres componentes con un
+// dato que ya esta en la URL.
+const rutaActual = useRoute()
+const empresaActiva = computed(() => String(rutaActual.params.empresaId || ""))
+
+const { plannedRoutes, savePlannedRoutes } = usePlannedRouteCatalog({
+  companyId: empresaActiva,
+})
+
+const { geofences } = useGeofences({ companyId: empresaActiva })
+
+/** Solo las de tipo ruta sirven como corredor de una ruta esperada. */
+const corredoresDisponibles = computed(() => {
+  return geofences.value.filter((geocerca) => geocerca.type === "route")
+})
 const { setRouteComparisonModalOpen } = useRouteComparisonUiState()
 const selectedPlannedRouteId = ref("")
 const routePlanAssetId = ref("")

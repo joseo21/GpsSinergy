@@ -97,7 +97,21 @@
                     <span class="text-[10px] font-black uppercase text-slate-400">
                       Tolerancia
                     </span>
+                    <!--
+                      Con un corredor elegido el ancho es el de la
+                      geocerca: tener dos tolerancias para el mismo
+                      camino era parte de la confusion.
+                    -->
+                    <p
+                      v-if="activeCorridor"
+                      class="mt-1 flex h-9 items-center rounded-lg border border-[#d8dee8] bg-slate-50 px-3 text-[11px] font-black text-slate-500"
+                      :title="`Se edita en la geocerca ${activeCorridor.name}`"
+                    >
+                      {{ activeRoute.toleranceMeters }} m
+                    </p>
+
                     <select
+                      v-else
                       v-model.number="activeRoute.toleranceMeters"
                       class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                     >
@@ -109,13 +123,44 @@
                   </label>
                 </div>
 
+                <!--
+                  El corredor ya no se describe con texto libre ni se
+                  vuelve a dibujar aca: se elige entre las geocercas de
+                  ruta de la empresa, que es donde se dibujan los caminos.
+                  Asi el mismo corredor sirve para vigilar en el mapa y
+                  para comparar un itinerario, y vive en el servidor en
+                  vez de en este navegador.
+                -->
                 <label class="mt-2 block">
                   <span class="text-[10px] font-black uppercase text-slate-400">Corredor</span>
-                  <input
-                    v-model="activeRoute.corridorLabel"
-                    type="text"
+                  <select
+                    :value="activeRoute.geofenceId"
                     class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-                  />
+                    @change="handleSelectCorridor($event.target.value)"
+                  >
+                    <option v-if="!activeRoute.geofenceId" value="">
+                      {{ corridors.length ? "Elegir corredor" : "No hay geocercas de ruta" }}
+                    </option>
+
+                    <option v-for="corridor in corridors" :key="corridor.id" :value="corridor.id">
+                      {{ corridor.name }}
+                    </option>
+                  </select>
+
+                  <span class="mt-1 block text-[10px] font-semibold leading-snug text-slate-400">
+                    <template v-if="activeCorridor">
+                      {{ activeCorridorSummary }}
+                    </template>
+
+                    <template v-else-if="isLegacyRoute">
+                      Trazado propio, de antes de que los corredores fueran geocercas. Elegi uno
+                      para que quede en el servidor y lo vea el resto del equipo.
+                    </template>
+
+                    <template v-else>
+                      Se dibujan en Activos, panel Geocercas: Herramientas, Geocerca, Crear, Ruta.
+                    </template>
+                  </span>
                 </label>
 
                 <div class="mt-3 flex flex-wrap gap-2">
@@ -319,8 +364,16 @@
         <footer
           class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 bg-white px-4 py-3"
         >
-          <p class="text-[10px] font-semibold text-slate-500">
-            Esta configuracion queda guardada en este navegador.
+          <!--
+            El aviso ahora distingue las dos mitades: el corredor esta en
+            el servidor porque es una geocerca, el plan no porque todavia
+            no tiene endpoint. Decir "esta configuracion" a secas era
+            impreciso desde que el corredor dejo de ser local.
+          -->
+          <p class="text-[10px] font-semibold leading-snug text-slate-500">
+            El corredor es una geocerca y queda en el servidor.
+            <br />
+            Las paradas y el vehiculo se guardan solo en este navegador.
           </p>
 
           <div class="flex flex-wrap gap-2">
@@ -357,6 +410,7 @@ import {
   normalizePlannedRoutes,
 } from "../../../composables/activos/routes/usePlannedRouteCatalog.js"
 import { usePlannedRouteMapEditor } from "../../../composables/activos/routes/usePlannedRouteMapEditor.js"
+import { resumenDeRuta } from "../../../utils/activos/routeGeofenceUtils.js"
 import {
   buildRoutingStopsSignature,
   calculateOsrmRoute,
@@ -376,6 +430,11 @@ const props = defineProps({
   selectedRouteId: {
     type: String,
     default: "",
+  },
+  /** Geocercas de ruta de la empresa: son los corredores disponibles. */
+  corridors: {
+    type: Array,
+    default: () => [],
   },
   currentRoutePoints: {
     type: Array,
@@ -489,6 +548,59 @@ const plannedRouteMapDraftStopsSignature = computed(() => {
 const canCaptureCurrentRoute = computed(() => {
   return props.currentRoutePoints.filter(hasValidCoordinates).length >= 2
 })
+
+/** La geocerca que le da el corredor a la ruta activa, si tiene una. */
+const activeCorridor = computed(() => {
+  const geofenceId = String(activeRoute.value?.geofenceId || "")
+
+  if (!geofenceId) return null
+
+  return props.corridors.find((corridor) => String(corridor.id) === geofenceId) || null
+})
+
+/**
+ * Una ruta guardada antes de este cambio: geometria propia y ningun
+ * corredor asociado. Se sigue pudiendo usar, pero se avisa.
+ */
+const isLegacyRoute = computed(() => {
+  return Boolean(activeRoute.value && !activeRoute.value.geofenceId)
+})
+
+const activeCorridorSummary = computed(() => {
+  if (!activeCorridor.value) return ""
+
+  const resumen = resumenDeRuta(activeCorridor.value)
+
+  return `${resumen.largoLabel} - corredor de ${resumen.toleranciaMetros} m`
+})
+
+/**
+ * Al elegir un corredor, la geometria y el ancho vienen de la geocerca:
+ * son suyos. La ruta esperada aporta las paradas, el vehiculo y contra
+ * que recorrido real se compara.
+ */
+const handleSelectCorridor = (geofenceId) => {
+  if (!activeRoute.value) return
+
+  const corridor = props.corridors.find((item) => String(item.id) === String(geofenceId))
+
+  if (!corridor) return
+
+  abortRouteCalculation()
+  clearRouteCalculationTimer()
+
+  activeRoute.value.geofenceId = String(corridor.id)
+  activeRoute.value.corridorLabel = corridor.name
+  activeRoute.value.toleranceMeters = Number(corridor.toleranceMeters) || 100
+  activeRoute.value.routePoints = (corridor.coordinates || []).map((punto) => ({ ...punto }))
+  activeRoute.value.routingProvider = "geofence"
+  activeRoute.value.routingStopsSignature = ""
+
+  routeRoutingStatus.value = "idle"
+  routeRoutingMessage.value = ""
+
+  syncActiveRouteRoutePointsToMap()
+}
 
 const activeRouteHasStreetRoute = computed(() => {
   return (activeRoute.value?.routePoints || []).filter(hasValidCoordinates).length >= 2
@@ -638,6 +750,17 @@ const scheduleActiveRouteCalculation = ({ immediate = false } = {}) => {
   clearRouteCalculationTimer()
 
   const route = activeRoute.value
+
+  // Con un corredor elegido, la geometria es la de la geocerca y no se
+  // recalcula desde las paradas: mover una parada cambia el plan, no el
+  // camino. El camino se cambia editando la geocerca.
+  if (route?.geofenceId) {
+    routeRoutingStatus.value = "ready"
+    routeRoutingMessage.value = ""
+    syncActiveRouteRoutePointsToMap()
+    return
+  }
+
   const stops = getRouteStopsSnapshot(route)
 
   if (!route || stops.length < 2) {

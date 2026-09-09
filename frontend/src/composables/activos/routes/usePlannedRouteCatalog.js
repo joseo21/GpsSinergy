@@ -1,10 +1,38 @@
-import { ref } from "vue"
+import { computed, ref, unref } from "vue"
 
-import { mockPlannedRoutes } from "../../../data/mockPlannedRoutes.js"
 import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
+import { TOLERANCIA_RUTA_POR_DEFECTO } from "../map/geofences/geofenceCreation.js"
+
+/**
+ * Rutas esperadas: el PLAN. Que paradas, en que orden, con que vehiculo.
+ *
+ * El CORREDOR -- por donde debe ir -- ya no vive aca: es una geocerca de
+ * ruta, guardada en el servidor, con permisos y auditoria. Una ruta
+ * esperada la referencia por `geofenceId` y aporta lo unico que la
+ * geocerca no sabe: el orden de las paradas, a que vehiculo aplica y
+ * contra que recorrido real se compara.
+ *
+ * Antes cada una tenia su propia geometria y su propio trazado por
+ * calles, de modo que dibujar un camino se hacia en dos lugares
+ * distintos de la aplicacion y nadie sabia cual usar.
+ *
+ * Las rutas anteriores a este cambio no tienen `geofenceId` y siguen
+ * funcionando con su geometria propia: se marcan como heredadas en vez
+ * de romperlas.
+ *
+ * Sigue en localStorage porque no hay endpoint para el plan. Lo que si
+ * se corrigio es que ahora guarda `companyId`: antes la lista era una
+ * sola para todas las empresas del navegador.
+ */
 
 const ROUTE_PLAN_STORAGE_KEY = "activos.planned-routes.v1"
-const DEFAULT_TOLERANCE_METERS = 300
+
+/**
+ * El mismo valor que usa una geocerca de ruta. Antes eran dos: 300 m
+ * aca y 100 m alla, para la misma idea y sin nada que explicara la
+ * diferencia.
+ */
+const DEFAULT_TOLERANCE_METERS = TOLERANCIA_RUTA_POR_DEFECTO
 const ROUTE_POINT_SAMPLE_LIMIT = 8
 const ROUTE_GEOMETRY_POINT_LIMIT = 900
 const DEFAULT_ROUTE_CENTER = {
@@ -87,6 +115,12 @@ export const normalizePlannedRoute = (route = {}, index = 0) => {
   return {
     id: route.id || createId(`planned-route-${index + 1}`),
     name: String(route.name || `Ruta esperada ${index + 1}`).trim(),
+    // Sin empresa, la misma lista aparecia en todas: son datos de una
+    // empresa, no del navegador.
+    companyId: String(route.companyId || "").trim(),
+    // Corredor tomado de una geocerca de ruta. Vacio = ruta heredada,
+    // con geometria propia.
+    geofenceId: String(route.geofenceId || "").trim(),
     corridorLabel: String(route.corridorLabel || "Corredor operativo").trim(),
     toleranceMeters: Number.isFinite(toleranceMeters) ? toleranceMeters : DEFAULT_TOLERANCE_METERS,
     assetId,
@@ -119,6 +153,8 @@ export const createEmptyPlannedRoute = ({
   asset = null,
   assetId = "",
   assetLabel = "",
+  companyId = "",
+  geofenceId = "",
 } = {}) => {
   const origin = getRouteSeedPoint(centerPoint)
   const destination = {
@@ -129,6 +165,8 @@ export const createEmptyPlannedRoute = ({
   return {
     id: createId("planned-route"),
     name: "Nueva ruta esperada",
+    companyId: String(companyId || "").trim(),
+    geofenceId: String(geofenceId || "").trim(),
     corridorLabel: "Corredor operativo",
     toleranceMeters: DEFAULT_TOLERANCE_METERS,
     assetId: firstText(assetId, getAssetId(asset)),
@@ -208,30 +246,51 @@ export const createPlannedRouteFromPoints = ({
   }
 }
 
-const loadPlannedRoutes = () => {
-  const storedRoutes = normalizePlannedRoutes(readJsonStorage(ROUTE_PLAN_STORAGE_KEY, []))
+/**
+ * Todas las rutas guardadas, de todas las empresas. La vista siempre
+ * trabaja con `plannedRoutes`, que ya viene filtrado.
+ */
+const todasLasRutas = ref(normalizePlannedRoutes(readJsonStorage(ROUTE_PLAN_STORAGE_KEY, [])))
 
-  if (storedRoutes.length) return storedRoutes
-
-  return clonePlannedRoutes(mockPlannedRoutes)
+const mismaEmpresa = (ruta, companyId) => {
+  // Una ruta guardada antes de que existiera el campo no tiene empresa:
+  // se muestra en la activa en vez de desaparecer.
+  return !ruta.companyId || ruta.companyId === companyId
 }
 
-const plannedRoutes = ref(loadPlannedRoutes())
+export const usePlannedRouteCatalog = ({ companyId = "" } = {}) => {
+  const empresaActiva = computed(() => String(unref(companyId) || ""))
 
-export const usePlannedRouteCatalog = () => {
+  const plannedRoutes = computed(() => {
+    if (!empresaActiva.value) return todasLasRutas.value
+
+    return todasLasRutas.value.filter((ruta) => mismaEmpresa(ruta, empresaActiva.value))
+  })
+
+  /**
+   * Guarda la lista de la empresa activa sin tocar la de las demas.
+   *
+   * Una lista vacia se guarda vacia. Antes se reemplazaba por tres rutas
+   * de ejemplo de Santiago, asi que borrarlas todas las resucitaba y no
+   * habia forma de quedarse sin ninguna.
+   */
   const savePlannedRoutes = (routes = []) => {
-    const normalizedRoutes = normalizePlannedRoutes(routes)
+    const deLaEmpresa = normalizePlannedRoutes(routes).map((ruta) => ({
+      ...ruta,
+      companyId: ruta.companyId || empresaActiva.value,
+    }))
 
-    plannedRoutes.value = normalizedRoutes.length
-      ? normalizedRoutes
-      : clonePlannedRoutes(mockPlannedRoutes)
+    const deOtrasEmpresas = empresaActiva.value
+      ? todasLasRutas.value.filter((ruta) => !mismaEmpresa(ruta, empresaActiva.value))
+      : []
 
-    writeJsonStorage(ROUTE_PLAN_STORAGE_KEY, plannedRoutes.value)
+    todasLasRutas.value = [...deOtrasEmpresas, ...deLaEmpresa]
+
+    writeJsonStorage(ROUTE_PLAN_STORAGE_KEY, todasLasRutas.value)
   }
 
   const resetPlannedRoutes = () => {
-    plannedRoutes.value = clonePlannedRoutes(mockPlannedRoutes)
-    writeJsonStorage(ROUTE_PLAN_STORAGE_KEY, plannedRoutes.value)
+    savePlannedRoutes([])
   }
 
   return {

@@ -220,6 +220,7 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
+import { useRoute } from "vue-router"
 
 import RouteComparisonMap from "./RouteComparisonMap.vue"
 import RouteDeviationList from "./RouteDeviationList.vue"
@@ -258,7 +259,11 @@ const props = defineProps({
 
 const emit = defineEmits(["update:modelValue", "open-route-configurator"])
 
-const { plannedRoutes } = usePlannedRouteCatalog()
+const rutaActual = useRoute()
+
+const { plannedRoutes } = usePlannedRouteCatalog({
+  companyId: computed(() => String(rutaActual.params.empresaId || "")),
+})
 
 const {
   isGeneratingDeviationDocument,
