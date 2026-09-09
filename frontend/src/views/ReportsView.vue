@@ -544,17 +544,43 @@ const activeEventRuleIds = computed(() => {
  */
 const { generarPendientes } = useScheduledReportRuns()
 
-onMounted(async () => {
-  await generarPendientes({
-    templates: reportTemplates.value,
-    eventRulesById: new Map(reportEventRules.value.map((regla) => [regla.id, regla])),
-    assets: reportAssets.value,
-    companyNameById: new Map(
-      companyRecords.value.map((empresa) => [String(empresa.id), empresa.name]),
-    ),
-    geofences: geofences.value,
-  })
+/*
+ * Se espera a que haya datos en vez de correr en onMounted.
+ *
+ * Las programaciones y los activos los carga la sesion de forma
+ * asincrona. Al montar esta vista pueden no haber llegado todavia, y
+ * como onMounted corre una sola vez, que los reportes programados se
+ * generaran o no dependia de si la red llego a tiempo. Fallaba en
+ * silencio y de forma intermitente.
+ */
+const listoParaGenerar = computed(() => {
+  return Boolean(reportAssets.value.length && reportTemplates.value.length)
 })
+
+// Una sola vez por visita. No sirve detener el watcher desde adentro:
+// con `immediate` el callback corre durante la propia llamada a watch(),
+// cuando la variable que lo detiene todavia no existe.
+let yaSeGeneraron = false
+
+watch(
+  listoParaGenerar,
+  async (listo) => {
+    if (!listo || yaSeGeneraron) return
+
+    yaSeGeneraron = true
+
+    await generarPendientes({
+      templates: reportTemplates.value,
+      eventRulesById: new Map(reportEventRules.value.map((regla) => [regla.id, regla])),
+      assets: reportAssets.value,
+      companyNameById: new Map(
+        companyRecords.value.map((empresa) => [String(empresa.id), empresa.name]),
+      ),
+      geofences: geofences.value,
+    })
+  },
+  { immediate: true },
+)
 
 const { recordAudit } = useAuditTrail({
   companyId: currentCompanyId,
