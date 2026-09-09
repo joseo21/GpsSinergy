@@ -620,12 +620,51 @@
           </header>
 
           <div class="grid gap-3 bg-[#f8fafc] p-4">
-            <p
-              class="rounded-lg border border-[#d8dee8] bg-white px-3 py-2 text-[11px] font-bold leading-relaxed text-slate-600"
+            <!--
+              El texto anterior decia "usa el boton + del mapa". En el mapa
+              no hay ningun + a la vista: el punto de entrada es el boton
+              de herramientas y el + aparece recien dos niveles adentro.
+              Quien seguia la instruccion no encontraba donde dibujar.
+            -->
+            <ol
+              class="grid gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-3 py-2 text-[11px] font-bold leading-relaxed text-slate-600"
             >
-              Usa el boton + del mapa, elige circular, ruta o poligono y luego asigna el grupo desde
-              el formulario de geocerca.
-            </p>
+              <li class="flex items-center gap-2">
+                <span
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#d8dee8] text-[12px] font-black text-[#102372]"
+                >
+                  &#9776;
+                </span>
+                <span>Abre <b>Herramientas</b>, arriba a la izquierda del mapa.</span>
+              </li>
+
+              <li class="flex items-center gap-2">
+                <span
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#d8dee8] text-[12px] font-black text-[#102372]"
+                >
+                  &#11039;
+                </span>
+                <span>Elige <b>Geocerca</b>.</span>
+              </li>
+
+              <li class="flex items-center gap-2">
+                <span
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#d8dee8] text-[12px] font-black text-[#102372]"
+                >
+                  +
+                </span>
+                <span>Pulsa <b>Crear</b> y elige circular, ruta o poligono.</span>
+              </li>
+
+              <li class="flex items-center gap-2">
+                <span
+                  class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-[#d8dee8] text-[12px] font-black text-[#102372]"
+                >
+                  &#9998;
+                </span>
+                <span>Dibuja sobre el mapa y asigna el grupo en el formulario.</span>
+              </li>
+            </ol>
 
             <button
               type="button"
