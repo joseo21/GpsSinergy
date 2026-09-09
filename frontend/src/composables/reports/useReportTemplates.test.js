@@ -211,7 +211,9 @@ test("default stops report includes map-ready location columns", () => {
 })
 
 test("default geofence report includes address", () => {
-  const geofenceReport = defaultReportTemplates.find((template) => template.id === "geofence-events")
+  const geofenceReport = defaultReportTemplates.find(
+    (template) => template.id === "geofence-events",
+  )
 
   assert.ok(geofenceReport)
   assert.equal(geofenceReport.reportTypeId, "geofences")

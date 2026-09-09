@@ -7,7 +7,8 @@ import {
   REQUIRED_REPORT_COLUMN_IDS,
   REQUIRED_REPORT_FILTER_IDS,
 } from "../../data/reportCatalog.js"
-import { readJsonStorage, writeJsonStorage } from "../../services/storage/browserStorage.js"
+import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
+import { empresaActiva } from "../../services/reports/empresaActiva.js"
 import { normalizeReportBehaviorOptions } from "../../utils/reports/config/reportBehaviorOptions.js"
 import { normalizeReportOutputOptions } from "../../utils/reports/config/reportOutputOptions.js"
 import { normalizeReportWidgets } from "../../utils/reports/config/reportWidgetUtils.js"
@@ -17,8 +18,7 @@ import {
   useReportEventRules,
 } from "./useReportEventRules.js"
 
-const REPORT_TEMPLATES_STORAGE_KEY = "sinergy-report-templates"
-const REPORT_DELETED_TEMPLATE_IDS_STORAGE_KEY = "sinergy-report-deleted-template-ids"
+const { plantillas, guardarPlantilla, eliminarPlantilla } = createApiReportsAdapter()
 const DEPRECATED_REPORT_TEMPLATE_IDS = new Set(["alerts-report"])
 const DAILY_ITINERARY_TEMPLATE_ID = "daily-itinerary"
 const GEOFENCE_EVENTS_TEMPLATE_ID = "geofence-events"
@@ -187,7 +187,9 @@ export const mergeStoredDefaultTemplate = (template, seedTemplate) => {
 }
 
 const mergeStoredReportTemplates = (storedTemplates = []) => {
-  const deletedTemplateIds = readDeletedReportTemplateIds()
+  // Las ocultas ya vienen filtradas por el servidor: `hidden` reemplazo a
+  // la lista de ids borrados que se guardaba en el navegador.
+  const deletedTemplateIds = new Set()
   const seedTemplatesById = new Map(
     defaultReportTemplates.map((template) => [String(template.id), template]),
   )
@@ -258,37 +260,67 @@ const createReportId = (name = "reporte") => {
   return `${normalizedName || "reporte"}-${suffix}`
 }
 
-const readStoredReportTemplates = () => {
-  const parsedTemplates = readJsonStorage(REPORT_TEMPLATES_STORAGE_KEY, null)
+/**
+ * Traduce una plantilla del servidor a la forma que usa la vista.
+ *
+ * `origen` distingue las dos cosas que guarda el servidor: una plantilla
+ * propia de la empresa, o la version editada de una de fabrica -- que
+ * conserva el id del catalogo, para poder reconocerla.
+ */
+const desdeElServidor = (plantilla) => ({
+  id: plantilla.id,
+  name: plantilla.name,
+  description: plantilla.description || "",
+  reportTypeId: plantilla.reportTypeId,
+  category: plantilla.category,
+  module: plantilla.module,
+  type:
+    plantilla.origin === "fabrica" ? REPORT_TEMPLATE_TYPES.DEFAULT : REPORT_TEMPLATE_TYPES.CUSTOM,
+  isDefault: plantilla.origin === "fabrica",
+  status: plantilla.status || REPORT_TEMPLATE_STATUS.ACTIVE,
+  filters: plantilla.filters || [],
+  columns: plantilla.columns || [],
+  widgets: plantilla.widgets || [],
+  eventRuleIds: plantilla.eventRuleIds || [],
+  outputOptions: plantilla.outputOptions || {},
+  behaviorOptions: plantilla.behaviorOptions || {},
+  createdAt: plantilla.createdAt,
+  updatedAt: plantilla.updatedAt,
+})
 
-  return Array.isArray(parsedTemplates) ? parsedTemplates : null
+/**
+ * Lo que se ve es la mezcla de dos fuentes: las plantillas de fabrica,
+ * que define el producto, y lo que la empresa guardo en el servidor.
+ *
+ * Una de fabrica editada pisa a la del catalogo porque comparte el id.
+ * Una marcada `hidden` es una de fabrica que la empresa decidio no ver:
+ * borrarla de verdad no serviria, volveria a aparecer en la proxima
+ * carga porque la define el codigo.
+ */
+const mezclarConElCatalogo = (delServidor = []) => {
+  const ocultas = new Set(delServidor.filter((item) => item.hidden).map((item) => String(item.id)))
+  const guardadas = delServidor.filter((item) => !item.hidden).map(desdeElServidor)
+  const guardadasPorId = new Map(guardadas.map((item) => [String(item.id), item]))
+
+  const deFabrica = defaultReportTemplates
+    .filter((item) => !ocultas.has(String(item.id)) && !guardadasPorId.has(String(item.id)))
+    .map(cloneReportTemplate)
+
+  return [...deFabrica, ...guardadas].filter((template) => {
+    return normalizeReportTemplateStoredEventRuleIds(template).length > 0
+  })
 }
 
-const readDeletedReportTemplateIds = () => {
-  const parsedTemplateIds = readJsonStorage(REPORT_DELETED_TEMPLATE_IDS_STORAGE_KEY, [])
+const reportTemplates = ref(defaultReportTemplates.map(cloneReportTemplate))
 
-  return new Set(Array.isArray(parsedTemplateIds) ? parsedTemplateIds.map(String) : [])
-}
-
-const persistDeletedReportTemplateIds = (templateIds) => {
-  writeJsonStorage(REPORT_DELETED_TEMPLATE_IDS_STORAGE_KEY, Array.from(templateIds).map(String))
-}
-
-const persistReportTemplates = (templates) => {
-  writeJsonStorage(REPORT_TEMPLATES_STORAGE_KEY, templates)
-}
-
-const getInitialReportTemplates = () => {
-  const storedTemplates = readStoredReportTemplates()
-
-  if (storedTemplates?.length) {
-    return mergeStoredReportTemplates(storedTemplates)
-  }
-
-  return defaultReportTemplates.map(cloneReportTemplate)
-}
-
-const reportTemplates = ref(getInitialReportTemplates())
+// El servidor manda: cada vez que llega la lista se rearma la vista.
+watch(
+  plantillas,
+  (lista) => {
+    reportTemplates.value = mezclarConElCatalogo(lista)
+  },
+  { immediate: true },
+)
 let hasStartedEventRuleSync = false
 
 const getTemplateCollectionSignature = (templates = []) => {
@@ -325,7 +357,6 @@ const syncReportTemplatesWithSeed = () => {
   }
 
   reportTemplates.value = mergedTemplates
-  persistReportTemplates(reportTemplates.value)
 }
 
 const normalizeTemplatePayload = (payload = {}) => {
@@ -376,15 +407,34 @@ export function useReportTemplates() {
 
   const templates = computed(() => reportTemplates.value)
 
+  /** Solo los campos que guarda el servidor. */
+  const aFormatoDeServidor = (template) => ({
+    id: template.id,
+    name: template.name,
+    description: template.description,
+    reportTypeId: template.reportTypeId,
+    category: template.category,
+    module: template.module,
+    origin: template.isDefault ? "fabrica" : "propia",
+    status: template.status,
+    hidden: false,
+    filters: template.filters,
+    columns: template.columns,
+    widgets: template.widgets,
+    eventRuleIds: template.eventRuleIds,
+    outputOptions: template.outputOptions,
+    behaviorOptions: template.behaviorOptions,
+  })
+
+  // Copia local optimista: el servidor confirma con la recarga.
   const setReportTemplates = (templatesList) => {
     reportTemplates.value = templatesList
       .filter((template) => !isDeprecatedReportTemplate(template))
       .map(cloneReportTemplate)
       .filter((template) => normalizeReportTemplateStoredEventRuleIds(template).length > 0)
-    persistReportTemplates(reportTemplates.value)
   }
 
-  const createReportTemplate = (payload = {}) => {
+  const createReportTemplate = async (payload = {}) => {
     const nextTemplate = normalizeTemplatePayload({
       ...payload,
       type: payload.type || REPORT_TEMPLATE_TYPES.CUSTOM,
@@ -394,11 +444,12 @@ export function useReportTemplates() {
     if (!nextTemplate.eventRuleIds.length) return null
 
     setReportTemplates([nextTemplate, ...reportTemplates.value])
+    await guardarPlantilla(aFormatoDeServidor(nextTemplate), empresaActiva())
 
     return nextTemplate
   }
 
-  const updateReportTemplate = (templateId, changes = {}) => {
+  const updateReportTemplate = async (templateId, changes = {}) => {
     let updatedTemplate = null
 
     const nextTemplates = reportTemplates.value.map((template) => {
@@ -424,28 +475,40 @@ export function useReportTemplates() {
 
     setReportTemplates(nextTemplates)
 
+    if (updatedTemplate) {
+      await guardarPlantilla(aFormatoDeServidor(updatedTemplate), empresaActiva())
+    }
+
     return updatedTemplate
   }
 
-  const deleteReportTemplate = (templateId) => {
+  const deleteReportTemplate = async (templateId) => {
     const targetTemplate = reportTemplates.value.find((template) => {
       return String(template.id) === String(templateId)
     })
 
     if (!canDeleteReportTemplate(targetTemplate)) return false
 
-    if (targetTemplate.isDefault || targetTemplate.type === REPORT_TEMPLATE_TYPES.DEFAULT) {
-      const deletedTemplateIds = readDeletedReportTemplateIds()
-
-      deletedTemplateIds.add(String(targetTemplate.id))
-      persistDeletedReportTemplateIds(deletedTemplateIds)
-    }
-
     setReportTemplates(
       reportTemplates.value.filter((template) => {
         return String(template.id) !== String(templateId)
       }),
     )
+
+    /*
+     * Una de fabrica nunca estuvo en el servidor hasta que alguien la
+     * toco, asi que primero hay que guardarla marcada como oculta; el
+     * DELETE despues la deja en ese estado. Borrarla de verdad no
+     * serviria: la define el codigo y volveria en la proxima carga.
+     */
+    if (targetTemplate.isDefault || targetTemplate.type === REPORT_TEMPLATE_TYPES.DEFAULT) {
+      await guardarPlantilla(
+        { ...aFormatoDeServidor(targetTemplate), hidden: true },
+        empresaActiva(),
+      )
+    }
+
+    await eliminarPlantilla(templateId)
 
     return true
   }

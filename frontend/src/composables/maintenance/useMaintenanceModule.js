@@ -248,7 +248,6 @@ export const useMaintenanceModule = ({ assets, companies, route }) => {
     return manualMaintenancePlans.value.filter((plan) => planMatchesVehicle(plan, vehicle)).length
   }
 
-
   const buildMaintenanceItem = (asset, index) => {
     const assetName = getAssetName(asset)
     const plate = getAssetPlate(asset)

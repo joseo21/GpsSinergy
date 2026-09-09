@@ -4,6 +4,7 @@ import { createApiAuthAdapter } from "../../services/auth/apiAuthAdapter.js"
 import { recargarAcceso } from "../../services/access/apiAccessAdapter.js"
 import { recargarEtiquetas } from "../../services/activos/apiAssetTagsAdapter.js"
 import { recargarGeocercas } from "../../services/activos/apiGeofencesAdapter.js"
+import { recargarReportes } from "../../services/reports/apiReportsAdapter.js"
 import { recargarUsuarios } from "../../services/users/apiUsersAdapter.js"
 
 /**
@@ -53,6 +54,7 @@ export const sesionLista = restaurar()
         recargarUsuarios(),
         recargarEtiquetas(),
         recargarGeocercas(),
+        recargarReportes(),
       ])
     }
   })
@@ -101,6 +103,7 @@ const login = async ({ identifier, password } = {}) => {
       recargarUsuarios(),
       recargarEtiquetas(),
       recargarGeocercas(),
+      recargarReportes(),
     ])
     return { ok: true }
   } catch (error) {

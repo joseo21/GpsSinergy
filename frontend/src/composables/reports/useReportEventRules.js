@@ -1,4 +1,4 @@
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { REPORT_EVENT_RULES } from "../../data/reportCatalog.js"
 import {
@@ -9,7 +9,8 @@ import {
   REPORT_EVENT_RULE_ALERT_TYPE_OPTIONS,
   REPORT_EVENT_RULE_NOTIFICATION_OPTIONS,
 } from "../../data/reportEventRuleConfig.js"
-import { readJsonStorage, writeJsonStorage } from "../../services/storage/browserStorage.js"
+import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
+import { empresaActiva } from "../../services/reports/empresaActiva.js"
 
 export {
   REPORT_EVENT_RULE_ALERT_TYPE_OPTIONS,
@@ -20,7 +21,7 @@ export {
   REPORT_EVENT_RULE_WEEKDAY_OPTIONS,
 } from "../../data/reportEventRuleConfig.js"
 
-const REPORT_EVENT_RULES_STORAGE_KEY = "sinergy-report-event-rules"
+const { reglas, guardarRegla, eliminarRegla } = createApiReportsAdapter()
 
 const normalizeRuleIdKey = (value) => {
   return String(value || "")
@@ -251,16 +252,6 @@ const normalizeEventRule = (rule = {}) => {
   }
 }
 
-const readStoredRules = () => {
-  const parsedRules = readJsonStorage(REPORT_EVENT_RULES_STORAGE_KEY, null)
-
-  return Array.isArray(parsedRules) ? parsedRules : null
-}
-
-const persistRules = (rules) => {
-  writeJsonStorage(REPORT_EVENT_RULES_STORAGE_KEY, rules)
-}
-
 const mergeStoredRulesWithSeed = (storedRules = []) => {
   const storedRulesById = new Map(
     storedRules.map((rule) => [normalizeRuleId(rule.id), normalizeEventRule(rule)]),
@@ -289,19 +280,31 @@ const mergeStoredRulesWithSeed = (storedRules = []) => {
   return [...mergedSeedRules, ...customRules]
 }
 
-const getInitialRules = () => {
-  const storedRules = readStoredRules()
+/** El servidor guarda `config`; el resto de los campos son columnas. */
+const desdeElServidor = (regla) => ({
+  ...(regla.config || regla),
+  id: regla.id,
+  label: regla.name ?? regla.label,
+  description: regla.description || "",
+  active: regla.active !== false,
+  source: "custom",
+})
 
-  if (storedRules?.length) return mergeStoredRulesWithSeed(storedRules)
+const reportEventRules = ref(seedRules)
 
-  return seedRules
-}
+// Las reglas de fabrica las define el producto; el servidor solo guarda
+// las propias de la empresa y las de fabrica que alguien edito.
+watch(
+  reglas,
+  (lista) => {
+    reportEventRules.value = mergeStoredRulesWithSeed(lista.map(desdeElServidor))
+  },
+  { immediate: true },
+)
 
-const reportEventRules = ref(getInitialRules())
-
+// Copia local optimista: el servidor confirma con la recarga.
 const setRules = (rules) => {
   reportEventRules.value = rules.map(normalizeEventRule)
-  persistRules(reportEventRules.value)
 }
 
 export const getActiveReportEventRulesSnapshot = () => {
@@ -317,11 +320,18 @@ export function useReportEventRules() {
     return reportEventRules.value.filter((rule) => rule.active !== false)
   })
 
+  /** Nombre, descripcion y activo son columnas; lo demas es config. */
+  const aFormatoDeServidor = (rule) => {
+    const { id, label, description, active, source: _source, ...config } = rule
+
+    return { id, name: label, description, active, ...config }
+  }
+
   const eventRulesById = computed(() => {
     return new Map(reportEventRules.value.map((rule) => [rule.id, rule]))
   })
 
-  const createEventRule = (payload = {}) => {
+  const createEventRule = async (payload = {}) => {
     const nextRule = normalizeEventRule({
       id: createRuleId(payload.label || "regla"),
       label: payload.label || "Nueva regla",
@@ -345,11 +355,12 @@ export function useReportEventRules() {
     })
 
     setRules([...reportEventRules.value, nextRule])
+    await guardarRegla(aFormatoDeServidor(nextRule), empresaActiva())
 
     return nextRule
   }
 
-  const updateEventRule = (ruleId, changes = {}) => {
+  const updateEventRule = async (ruleId, changes = {}) => {
     let updatedRule = null
     const normalizedChanges =
       changes.vehicleGroupIds === undefined && changes.groupIds !== undefined
@@ -371,10 +382,14 @@ export function useReportEventRules() {
 
     setRules(nextRules)
 
+    if (updatedRule) {
+      await guardarRegla(aFormatoDeServidor(updatedRule), empresaActiva())
+    }
+
     return updatedRule
   }
 
-  const deleteEventRule = (ruleId) => {
+  const deleteEventRule = async (ruleId) => {
     const normalizedRuleId = normalizeRuleId(ruleId)
     const rule = eventRulesById.value.get(normalizedRuleId)
 
@@ -385,6 +400,8 @@ export function useReportEventRules() {
         return normalizeRuleId(eventRule.id) !== normalizedRuleId
       }),
     )
+
+    await eliminarRegla(normalizedRuleId)
 
     return true
   }

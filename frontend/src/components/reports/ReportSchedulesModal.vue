@@ -190,6 +190,7 @@ import {
   getReportScheduleWeekdayLabel,
   normalizeScheduleRecipients,
 } from "../../utils/reports/schedules/reportScheduleUtils.js"
+import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
 
 const loadReportScheduleFormModal = () => import("./ReportScheduleFormModal.vue")
 
@@ -227,7 +228,17 @@ const isFormOpen = ref(false)
 const editingScheduleId = ref("")
 const selectedTemplateForForm = ref(null)
 const hasOpenedSelectedTemplate = ref(false)
-const visualSchedules = ref([])
+/*
+ * Las programaciones vivian en un `ref` local de este modal, que se monta
+ * con v-if. Al cerrar el dialogo se perdian todas, y quedaba registrado
+ * en auditoria que se habian creado: la interfaz confirmaba una accion
+ * que no tenia ningun efecto.
+ *
+ * Ahora vienen del servidor y quedan guardadas.
+ */
+const { programaciones, guardarProgramacion, eliminarProgramacion } = createApiReportsAdapter()
+
+const visualSchedules = programaciones
 
 const scopedSchedules = computed(() => {
   const companyId = String(props.companyId || "")
@@ -296,29 +307,22 @@ function openEditForm(schedule) {
   isFormOpen.value = true
 }
 
-function saveSchedule(payload) {
+async function saveSchedule(payload) {
   const isEditing = Boolean(editingScheduleId.value)
   const nextSchedule = createVisualSchedule({
     ...payload,
     companyId: payload.companyId || props.companyId,
   })
-  let savedSchedule = nextSchedule
 
-  if (editingScheduleId.value) {
-    visualSchedules.value = visualSchedules.value.map((schedule) => {
-      if (String(schedule.id) !== String(editingScheduleId.value)) return schedule
+  // El id se conserva al editar para que el servidor actualice la misma
+  // fila en vez de crear una nueva.
+  const savedSchedule = await guardarProgramacion(
+    isEditing ? { ...nextSchedule, id: editingScheduleId.value } : nextSchedule,
+    props.companyId,
+  )
 
-      savedSchedule = {
-        ...schedule,
-        ...nextSchedule,
-        id: schedule.id,
-      }
-
-      return savedSchedule
-    })
-  } else {
-    visualSchedules.value = [nextSchedule, ...visualSchedules.value]
-  }
+  // Si el servidor rechazo, no se audita como guardada.
+  if (!savedSchedule) return
 
   recordAudit({
     companyId: savedSchedule.companyId || props.companyId,
@@ -340,7 +344,7 @@ function saveSchedule(payload) {
   selectedTemplateForForm.value = null
 }
 
-function deleteSchedule(schedule) {
+async function deleteSchedule(schedule) {
   if (!schedule?.id) return
 
   const confirmed =
@@ -348,9 +352,7 @@ function deleteSchedule(schedule) {
 
   if (!confirmed) return
 
-  visualSchedules.value = visualSchedules.value.filter((item) => {
-    return String(item.id) !== String(schedule.id)
-  })
+  if (!(await eliminarProgramacion(schedule.id))) return
 
   recordAudit({
     companyId: schedule.companyId || props.companyId,
