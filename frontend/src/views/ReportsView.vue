@@ -465,6 +465,7 @@ import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useReportEventRules } from "../composables/reports/useReportEventRules.js"
+import { useScheduledReportRuns } from "../composables/reports/useScheduledReportRuns.js"
 import { useReportTemplates } from "../composables/reports/useReportTemplates.js"
 import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
@@ -534,6 +535,25 @@ const activeEventRuleIds = computed(() => {
       .filter((rule) => String(rule.id) !== "all")
       .map((rule) => String(rule.id)),
   )
+})
+
+/**
+ * Los reportes programados que ya vencieron se generan al entrar a esta
+ * vista y quedan guardados para descargar. El motor de calculo vive en
+ * el navegador, asi que aca es donde puede correr; ver el composable.
+ */
+const { generarPendientes } = useScheduledReportRuns()
+
+onMounted(async () => {
+  await generarPendientes({
+    templates: reportTemplates.value,
+    eventRulesById: new Map(reportEventRules.value.map((regla) => [regla.id, regla])),
+    assets: reportAssets.value,
+    companyNameById: new Map(
+      companyRecords.value.map((empresa) => [String(empresa.id), empresa.name]),
+    ),
+    geofences: geofences.value,
+  })
 })
 
 const { recordAudit } = useAuditTrail({

@@ -56,6 +56,27 @@ El servidor guarda y sirve las corridas (`/api/report-runs`), no las
 genera. Portar ese calculo a Python seria mantener la misma logica dos
 veces y arriesgar dos respuestas distintas para el mismo reporte.
 
-Consecuencia: **un reporte programado no se genera solo todavia**. La
-programacion queda guardada y el dia que exista un proceso agendado hay
-que decidir primero donde corre el calculo.
+## Los reportes programados
+
+`useScheduledReportRuns.js` genera los que ya vencieron al entrar a la
+vista de Reportes, y los deja guardados en `/api/report-runs` para
+descargar.
+
+Corre en el navegador porque ahi vive el motor. Como lo pedido es que el
+reporte quede disponible en la plataforma y no que se envie por correo,
+alcanza con generarlo cuando alguien entra: el reporte existe para que
+una persona lo lea, y si nadie entro, nadie lo necesitaba todavia.
+
+**LIMITE, y es real**: si nadie abre la plataforma no se genera nada. Una
+programacion vencida hace tres dias se genera recien cuando alguien entra,
+y cubre el rango relativo a ESE momento, no al que le tocaba.
+
+Para independizarlo de que alguien entre hace falta un proceso del
+servidor. El motor es JavaScript puro -- no toca document, window ni
+fetch -- asi que un worker en Node podria importarlo tal cual, sin
+reescribir nada. Lo que falta decidir es como se autentica ese worker
+contra la API. El modelo de datos ya lo contempla:
+`report_runs.estado = 'pendiente'`.
+
+`reportScheduleRunUtils.js` calcula vencimiento y rango como funciones
+puras, para que ese worker pueda usar las mismas reglas.
