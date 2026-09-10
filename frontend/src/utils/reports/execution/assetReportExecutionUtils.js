@@ -11,6 +11,7 @@ import { buildReportRow, buildRuleReportRow } from "./assetReportRowBuilderUtils
 import {
   addAccumulatedRouteMetrics,
   dedupeReportRows,
+  dedupeRowsWithSameValues,
   filterInvalidSpeedingRows,
   getAggregatedHistoryRuleKey,
   getAggregatedHistoryRuleKeys,
@@ -777,10 +778,14 @@ const buildAssetReportRowsFromHistory = ({
       })
     })
 
-    if (!isStopsReportTemplate(template)) return assetRows
+    // Dos reglas que miran el mismo dato emitian la misma lectura dos
+    // veces. Ver dedupeRowsWithSameValues.
+    const assetRowsUnicas = dedupeRowsWithSameValues(assetRows)
+
+    if (!isStopsReportTemplate(template)) return assetRowsUnicas
 
     return attachStopsRouteTripContext({
-      rows: assetRows,
+      rows: assetRowsUnicas,
       routeTrip: buildStopsRouteTrip({
         asset,
         reportTimeline,

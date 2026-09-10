@@ -98,6 +98,41 @@ export const dedupeReportRows = (rows = []) => {
   return Array.from(rowsByKey.values())
 }
 
+/**
+ * Colapsa filas que muestran exactamente lo mismo.
+ *
+ * Las filas se generan por REGLA: por cada regla de la plantilla se
+ * recorre la linea de tiempo entera y se emite una fila por cada punto
+ * que coincida. Una plantilla con dos reglas que miran el mismo dato --
+ * "Combustible" mira `fuel` y `can`, "Horas motor" mira `engine`,
+ * `ignition` y `can` -- emitia la misma lectura dos o tres veces: mismo
+ * vehiculo, mismo instante, mismos valores, repetida en la tabla y en la
+ * exportacion.
+ *
+ * No se puede deduplicar por regla (`dedupeReportRows` lo hace, y por eso
+ * no sirve aca): hay plantillas donde cada regla produce filas
+ * legitimamente distintas -- un viaje, una detencion y un ralenti del
+ * mismo recorrido. Esas no colapsan porque sus valores difieren.
+ *
+ * Se compara lo que el usuario ve, no la fila entera: dos filas iguales
+ * en pantalla siguen teniendo `id` y `ruleId` distintos.
+ */
+export const dedupeRowsWithSameValues = (rows = []) => {
+  if (!Array.isArray(rows) || rows.length < 2) return rows || []
+
+  const vistas = new Set()
+
+  return rows.filter((row) => {
+    const clave = [getAssetHistoryId(row?.asset || {}), JSON.stringify(row?.values || {})].join("|")
+
+    if (vistas.has(clave)) return false
+
+    vistas.add(clave)
+
+    return true
+  })
+}
+
 export const getAggregatedHistoryRuleKey = ({ asset, ruleId }) => {
   return [getAssetHistoryId(asset || {}), normalizeReportId(ruleId)]
     .map((value) => String(value ?? ""))

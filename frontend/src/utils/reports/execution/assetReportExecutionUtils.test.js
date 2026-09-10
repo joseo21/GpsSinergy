@@ -12,6 +12,7 @@ import {
   exportAssetReportPdf,
 } from "../export/assetReportExportUtils.js"
 import { getRouteTripMapRoutes } from "../route-map/routeTripMapRouteUtils.js"
+import { dedupeRowsWithSameValues } from "./assetReportRowPostProcessingUtils.js"
 
 test("asset report columns respect the selected template variables", () => {
   const reportColumns = createReportColumns({
@@ -3026,4 +3027,67 @@ test("asset report PDF keeps compacted columns in an additional detail table", a
     }),
   )
   assert.ok(textPlacements.includes("Detalle adicional"))
+})
+
+/**
+ * Las filas se generan por regla: por cada regla de la plantilla se
+ * recorre la linea de tiempo y se emite una fila por punto que coincida.
+ * Una plantilla que mira el mismo dato con dos reglas -- "Combustible"
+ * usa `fuel` y `can` -- emitia cada lectura dos veces.
+ */
+test("una plantilla con dos reglas no repite la misma lectura", () => {
+  const asset = { id: "asset-1", patente: "TEST-01", vehiculo: "Camion", companyId: "company-001" }
+  const reports = [
+    { id: "r1", assetId: "asset-1", timestamp: "2026-09-09T12:00:00.000Z", fuelPercent: 40 },
+    { id: "r2", assetId: "asset-1", timestamp: "2026-09-09T12:10:00.000Z", fuelPercent: 39 },
+  ]
+
+  const template = {
+    id: "combustible",
+    reportTypeId: "fuel",
+    eventRuleIds: ["fuel", "can"],
+    columns: ["patente", "combustible"],
+  }
+
+  const eventRulesById = new Map([
+    ["fuel", { id: "fuel", label: "Combustible", active: true }],
+    ["can", { id: "can", label: "CAN", active: true }],
+  ])
+
+  const rows = buildAssetReportRows({
+    selectedAssets: [asset],
+    reportColumns: createReportColumns(template),
+    companyNameById: new Map([["company-001", "Sinergy"]]),
+    dateFrom: "2026-09-09",
+    dateTo: "2026-09-09",
+    getReportsForAsset: () => reports,
+    getReportEventsForAsset: () => [],
+    template,
+    eventRulesById,
+    geofences: [],
+  })
+
+  const firmas = rows.map((row) => JSON.stringify(row.values))
+
+  assert.equal(new Set(firmas).size, firmas.length, "no puede haber dos filas identicas")
+  assert.ok(
+    rows.length <= reports.length,
+    `se esperaba una fila por lectura, salieron ${rows.length}`,
+  )
+})
+
+/**
+ * El otro lado: cuando cada regla produce algo distinto -- un viaje, una
+ * detencion -- las filas NO se colapsan aunque vengan de la misma
+ * posicion.
+ */
+test("filas de reglas distintas con valores distintos se conservan", () => {
+  const asset = { id: "asset-1" }
+  const filas = [
+    { asset, ruleId: "stops", values: { duracion: "8 h" } },
+    { asset, ruleId: "idle", values: { duracion: "20 seg" } },
+    { asset, ruleId: "can", values: { duracion: "8 h" } },
+  ]
+
+  assert.equal(dedupeRowsWithSameValues(filas).length, 2)
 })
