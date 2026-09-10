@@ -497,6 +497,14 @@ const activeContextName = computed(() => {
     return "Gestión de usuarios"
   }
 
+  // Reportes de plataforma es una vista de TODAS las empresas, no una
+  // sin empresa: el menu lateral manda ahi a proposito cuando el usuario
+  // es administrador. Sin este caso el encabezado decia "Selecciona una
+  // empresa", que invita a elegir algo que esta vista no pide.
+  if (route.name === "Reports") {
+    return "Reportes"
+  }
+
   if (route.name === "Audit" || route.name === "AppAudit") {
     return "Auditoria"
   }

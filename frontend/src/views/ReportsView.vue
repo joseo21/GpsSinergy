@@ -545,6 +545,24 @@ const activeEventRuleIds = computed(() => {
 const { generarPendientes } = useScheduledReportRuns()
 
 /*
+ * `reportAssets` va ANTES de `listoParaGenerar`, no despues.
+ *
+ * El watcher de abajo es `immediate`, asi que su fuente se evalua
+ * durante el propio setup. Declarado despues, `reportAssets` todavia
+ * esta en su zona muerta temporal y leerlo tira "Cannot access
+ * 'reportAssets' before initialization": el setup corta, el componente
+ * no monta y el modulo Reportes queda en blanco -- con el menu lateral
+ * marcandolo activo, porque el error es de la vista y no de la ruta.
+ */
+const reportAssets = computed(() => {
+  const assets = visibleAssets.value || []
+
+  if (!currentCompanyId.value) return assets
+
+  return assets.filter((asset) => String(asset.companyId || "") === currentCompanyId.value)
+})
+
+/*
  * Se espera a que haya datos en vez de correr en onMounted.
  *
  * Las programaciones y los activos los carga la sesion de forma
@@ -584,14 +602,6 @@ watch(
 
 const { recordAudit } = useAuditTrail({
   companyId: currentCompanyId,
-})
-
-const reportAssets = computed(() => {
-  const assets = visibleAssets.value || []
-
-  if (!currentCompanyId.value) return assets
-
-  return assets.filter((asset) => String(asset.companyId || "") === currentCompanyId.value)
 })
 
 const eventRuleGroups = computed(() => {
