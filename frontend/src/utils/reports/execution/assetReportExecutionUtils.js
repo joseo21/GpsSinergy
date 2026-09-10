@@ -58,6 +58,7 @@ export {
   createReportColumns,
   normalizeReportId,
 } from "./assetReportColumnUtils.js"
+import { resumirPorDia, valoresDelDia } from "./assetReportDailySummaryUtils.js"
 export { getCurrentDateOnly, toDateInputValue } from "./assetReportDateUtils.js"
 export { sortAssetReportRowsByVehicle } from "./assetReportRowPostProcessingUtils.js"
 
@@ -420,6 +421,70 @@ const isRouteHistoryReportTemplate = (template = {}) => {
   return normalizeReportId(template.reportTypeId) === ROUTE_HISTORY_REPORT_TYPE_ID
 }
 
+/**
+ * El reporte de kilometraje. Se reconoce por el tipo y no por sus
+ * reglas: la regla `movement` la usan tambien viajes y detenciones, que
+ * si necesitan el detalle punto a punto.
+ */
+const isMileageReportTemplate = (template = {}) => {
+  return String(template?.reportTypeId || "") === "mileage"
+}
+
+/**
+ * Una fila por dia con lo recorrido, la velocidad maxima y el tiempo en
+ * movimiento. Las columnas que la plantilla pida y que no sean del
+ * resumen -- patente, vehiculo, empresa -- salen del propio activo.
+ */
+const buildDailyMileageRows = ({
+  asset,
+  reportTimeline,
+  dateFrom,
+  dateTo,
+  reportColumns,
+  companyNameById,
+}) => {
+  const reportes = reportTimeline.map((item) => item.report).filter(Boolean)
+  const dias = resumirPorDia({ reportes, desde: dateFrom, hasta: dateTo })
+
+  if (!dias.length) return []
+
+  const ultimo = reportes[reportes.length - 1]
+  const odometroFinal = ultimo?.odometer ?? ultimo?.odometro ?? null
+
+  return dias.map((resumen, index) => {
+    /*
+     * Cada dia lleva SU propio reporte, no el ultimo de todos. La clave
+     * con que se deduplican las filas es [activo, regla, reporte de
+     * origen]: con el mismo reporte para los siete dias, seis filas se
+     * descartaban y el reporte mostraba una sola.
+     */
+    const base = buildReportRow({
+      asset,
+      report: resumen.ultimoReporteCrudo || ultimo,
+      index,
+      reportColumns,
+      companyNameById,
+      dateTo,
+    })
+
+    const delDia = valoresDelDia(resumen, odometroFinal)
+
+    return {
+      ...base,
+      id: `${base.id}-${resumen.dia}`,
+      timestamp: resumen.ultimoReporte?.toISOString?.() || base.timestamp,
+      // Solo se pisan las columnas que el resumen sabe calcular: el resto
+      // (patente, vehiculo, empresa) ya vino del activo.
+      values: Object.fromEntries(
+        Object.entries(base.values || {}).map(([clave, valor]) => {
+          return [clave, clave in delDia ? delDia[clave] : valor]
+        }),
+      ),
+      resumenDiario: resumen,
+    }
+  })
+}
+
 const isStopsReportTemplate = (template = {}) => {
   return normalizeReportId(template.reportTypeId) === STOPS_REPORT_TYPE_ID
 }
@@ -690,6 +755,25 @@ const buildAssetReportRowsFromHistory = ({
       asset,
       referenceDate,
     })
+
+    /*
+     * Kilometraje: una fila por vehiculo y por dia, no una por posicion.
+     *
+     * Emitia 1680 filas para un vehiculo en una semana, y la columna
+     * `odometro` traia el odometro absoluto del equipo en vez de lo
+     * recorrido. Un reporte que se llama "Kilometraje por activo" tiene
+     * que decir cuanto anduvo.
+     */
+    if (isMileageReportTemplate(template)) {
+      return buildDailyMileageRows({
+        asset,
+        reportTimeline,
+        dateFrom,
+        dateTo,
+        reportColumns,
+        companyNameById,
+      })
+    }
 
     if (isRouteHistoryReportTemplate(template)) {
       return buildRouteHistoryTripRows({

@@ -3091,3 +3091,81 @@ test("filas de reglas distintas con valores distintos se conservan", () => {
 
   assert.equal(dedupeRowsWithSameValues(filas).length, 2)
 })
+
+/**
+ * El reporte de kilometraje emitia una fila por posicion -- 1680 para un
+ * vehiculo en una semana -- y la columna `odometro` traia el odometro
+ * absoluto del equipo en vez de lo recorrido.
+ */
+test("el reporte de kilometraje da una fila por dia con lo recorrido", () => {
+  const asset = { id: "asset-1", patente: "TEST-01", vehiculo: "Camion", companyId: "company-001" }
+
+  // Dos dias, con un tramo medible cada uno.
+  const reports = [
+    {
+      id: "a",
+      assetId: "asset-1",
+      lat: -33.45,
+      lng: -70.7,
+      speed: 60,
+      timestamp: new Date(2026, 8, 8, 10).toISOString(),
+    },
+    {
+      id: "b",
+      assetId: "asset-1",
+      lat: -33.45,
+      lng: -70.6,
+      speed: 60,
+      timestamp: new Date(2026, 8, 8, 11).toISOString(),
+    },
+    {
+      id: "c",
+      assetId: "asset-1",
+      lat: -33.45,
+      lng: -70.6,
+      speed: 60,
+      timestamp: new Date(2026, 8, 9, 10).toISOString(),
+    },
+    {
+      id: "d",
+      assetId: "asset-1",
+      lat: -33.45,
+      lng: -70.5,
+      speed: 60,
+      timestamp: new Date(2026, 8, 9, 11).toISOString(),
+    },
+  ]
+
+  const template = {
+    id: "km",
+    reportTypeId: "mileage",
+    eventRuleIds: ["movement"],
+    columns: ["patente", "odometro"],
+  }
+
+  const rows = buildAssetReportRows({
+    selectedAssets: [asset],
+    reportColumns: createReportColumns(template),
+    companyNameById: new Map([["company-001", "Sinergy"]]),
+    dateFrom: "2026-09-08",
+    dateTo: "2026-09-09",
+    getReportsForAsset: () => reports,
+    getReportEventsForAsset: () => [],
+    template,
+    eventRulesById: new Map([["movement", { id: "movement", label: "Movimiento", active: true }]]),
+    geofences: [],
+  })
+
+  /*
+   * Dos filas y no una: las filas se deduplican por [activo, regla,
+   * reporte de origen], asi que si todos los dias comparten el mismo
+   * reporte de origen se descartan todos menos uno.
+   */
+  assert.equal(rows.length, 2, `se esperaba una fila por dia, salieron ${rows.length}`)
+
+  const porFecha = new Map(rows.map((row) => [row.values.fecha, row.values.odometro]))
+
+  assert.deepEqual([...porFecha.keys()].sort(), ["2026-09-08", "2026-09-09"])
+  // ~9,3 km por dia: no puede ser el odometro absoluto del equipo.
+  for (const km of porFecha.values()) assert.match(km, /^9,\d km$/)
+})
