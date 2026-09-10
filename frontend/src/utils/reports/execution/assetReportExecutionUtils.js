@@ -56,6 +56,7 @@ export {
   REPORT_AUTO_COLUMN_KEYS,
   REPORT_REALTIME_COLUMN_KEYS,
   createReportColumns,
+  dropUnconfiguredAssetColumns,
   normalizeReportId,
 } from "./assetReportColumnUtils.js"
 import { resumirPorDia, valoresDelDia } from "./assetReportDailySummaryUtils.js"

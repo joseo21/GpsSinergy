@@ -245,6 +245,46 @@ export const createReportColumns = (template) => {
     }))
 }
 
+/*
+ * Patente y conductor son datos de ficha, no del GPS: los carga alguien
+ * al dar de alta el equipo. Si nadie los cargo, el equipo no los va a
+ * mandar nunca y la columna sale con un guion en todas las filas.
+ *
+ * Una columna que solo repite "-" no informa que el dato falta: hace
+ * dudar de si fallo el reporte. Y ocupa ancho, que en el PDF es ancho
+ * que le falta a origen, destino y kilometraje.
+ *
+ * Alcanza con que UN activo del reporte la tenga configurada para que
+ * la columna valga: ahi el guion si dice algo, que a ese equipo le
+ * falta la ficha.
+ */
+const OPTIONAL_ASSET_COLUMN_FIELDS = {
+  patente: ["patente", "patent"],
+  assetPatente: ["patente", "patent"],
+  conductor: ["conductor", "driver", "driverName", "conductorNombre"],
+}
+
+const hasConfiguredAssetField = (assets, fields) => {
+  return assets.some((asset) => {
+    return fields.some((field) => {
+      const value = String(asset?.[field] ?? "").trim()
+
+      return value !== "" && value !== "-"
+    })
+  })
+}
+
+export const dropUnconfiguredAssetColumns = (reportColumns = [], assets = []) => {
+  if (!Array.isArray(reportColumns)) return []
+  if (!Array.isArray(assets) || !assets.length) return reportColumns
+
+  return reportColumns.filter((column) => {
+    const fields = OPTIONAL_ASSET_COLUMN_FIELDS[column?.key]
+
+    return !fields || hasConfiguredAssetField(assets, fields)
+  })
+}
+
 export const getPdfVisibleReportColumns = (reportColumns = []) => {
   if (!Array.isArray(reportColumns)) return []
 

@@ -494,6 +494,9 @@ export const getExcelColumnWidth = (column) => {
   if (column?.key === "ultimoDato") return 26
   if (column?.key === "vehiculo") return 24
   if (column?.key === "conductor") return 24
+  // Origen y destino son direcciones: con el ancho del titulo ("Origen"
+  // son seis letras) la celda parte la calle en cinco lineas.
+  if (column?.key === "tripOrigin" || column?.key === "tripDestination") return 32
 
   return Math.min(36, Math.max(14, labelWidth))
 }

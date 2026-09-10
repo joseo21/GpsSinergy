@@ -85,6 +85,27 @@ const STOPS_DETAIL_COLUMNS = [
   },
 ]
 
+/*
+ * La tabla de activos del PDF arrastra el mismo problema que las
+ * columnas del reporte: si nadie cargo patente ni conductor en la
+ * ficha, quedan dos columnas de guiones. Se caen igual, y el ancho que
+ * liberan se reparte entre las que si tienen dato.
+ */
+const OPTIONAL_ASSET_TABLE_COLUMN_KEYS = new Set(["patent", "driver"])
+const EMPTY_ASSET_TABLE_VALUES = new Set(["", "-", "sin conductor", "sin patente", "sin dato"])
+
+export const getReportAssetTableColumns = (assets = []) => {
+  if (!Array.isArray(assets) || !assets.length) return REPORT_ASSET_TABLE_COLUMNS
+
+  return REPORT_ASSET_TABLE_COLUMNS.filter((column) => {
+    if (!OPTIONAL_ASSET_TABLE_COLUMN_KEYS.has(column.key)) return true
+
+    return assets.some((asset) => {
+      return !EMPTY_ASSET_TABLE_VALUES.has(normalizeReportText(asset?.[column.key]))
+    })
+  })
+}
+
 const metricColorKeys = ["navy", "teal", "orange", "blue"]
 const ITINERARY_CELL_KEYS = new Set([
   "asset",
@@ -656,13 +677,28 @@ export const buildAssetReportRenderModel = ({
   const sourcePreviewRows = Array.isArray(previewRows) ? previewRows : sourceRows
   const isPdf = format === ASSET_REPORT_PREVIEW_FORMAT_IDS.pdf
   const isExcel = !isPdf
-  const visibleReportColumns = isPdf
+  const isRouteHistoryReport = isRouteHistoryReportTemplate(template)
+  /*
+   * El corte compacto del PDF deja las primeras columnas en la tabla y
+   * baja el resto a "Detalle adicional". Sirve para los reportes que
+   * arrastran telemetria: identifican la fila arriba y el detalle abajo.
+   *
+   * En Viajes se comia el reporte. Sus columnas no son telemetria
+   * suelta -- origen, destino, kilometraje y eventos SON el viaje -- y
+   * quedaba una tabla de Fecha, Patente, Activo, Inicio, Fin y Duracion
+   * que no dice adonde fue el vehiculo ni cuanto recorrio. La tabla del
+   * PDF ya achica la letra sola cuando pasa de diez columnas, asi que
+   * entran las doce.
+   */
+  const shouldCompactPdfColumns = isPdf && !isRouteHistoryReport
+  const visibleReportColumns = shouldCompactPdfColumns
     ? getPdfVisibleReportColumns(exportReportColumns)
     : exportReportColumns
-  const hiddenPdfColumns = isPdf ? getPdfHiddenReportColumns(exportReportColumns) : []
+  const hiddenPdfColumns = shouldCompactPdfColumns
+    ? getPdfHiddenReportColumns(exportReportColumns)
+    : []
   const itineraryRows = buildItineraryRowsFromReport(sourceRows)
   const assets = buildItineraryAssetsFromReport({ reportRows: sourceRows, itineraryRows })
-  const isRouteHistoryReport = isRouteHistoryReportTemplate(template)
   const isStopsReport = isStopsReportTemplate(template)
   const isRouteMapReport = isRouteMapReportTemplate(template)
   const rowsLabel = isRouteHistoryReport ? "viajes" : isStopsReport ? "detenciones" : "eventos"
@@ -780,8 +816,10 @@ export const buildAssetReportRenderModel = ({
     columns: {
       all: exportReportColumns,
       visible: previewColumns,
-      pdfVisible: getPdfVisibleReportColumns(exportReportColumns),
-      pdfHidden: getPdfHiddenReportColumns(exportReportColumns),
+      pdfVisible: isRouteHistoryReport
+        ? exportReportColumns
+        : getPdfVisibleReportColumns(exportReportColumns),
+      pdfHidden: isRouteHistoryReport ? [] : getPdfHiddenReportColumns(exportReportColumns),
       hiddenPdfDetail: hiddenPdfDetailColumns,
     },
     hiddenPdfColumnCount: hiddenPdfColumns.length,
@@ -813,7 +851,7 @@ export const buildAssetReportRenderModel = ({
           image: routeMapImageDataUrl,
         }
       : null,
-    assetColumns: REPORT_ASSET_TABLE_COLUMNS,
+    assetColumns: getReportAssetTableColumns(assets),
     assets,
   }
 }

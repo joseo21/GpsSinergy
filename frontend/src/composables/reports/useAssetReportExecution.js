@@ -9,6 +9,7 @@ import { variablesNoReportadas } from "../../utils/reports/execution/assetReport
 import {
   buildAssetReportRows,
   createReportColumns,
+  dropUnconfiguredAssetColumns,
   getAssetLabel,
   getAssetSearchText,
   normalizeReportId,
@@ -90,10 +91,6 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return new Map(
       (companies.value || []).map((company) => [normalizeReportId(company.id), company.name]),
     )
-  })
-
-  const reportColumns = computed(() => {
-    return createReportColumns(template.value)
   })
 
   const activeEventRuleIds = computed(() => {
@@ -280,6 +277,15 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
   const selectedAssetCount = computed(() => {
     return selectedAssets.value.length
+  })
+
+  /*
+   * Las columnas dependen tambien de los activos elegidos: patente y
+   * conductor se caen si ninguno de ellos las tiene en su ficha. Ver
+   * `dropUnconfiguredAssetColumns`.
+   */
+  const reportColumns = computed(() => {
+    return dropUnconfiguredAssetColumns(createReportColumns(template.value), selectedAssets.value)
   })
 
   const reportSummary = computed(() => {

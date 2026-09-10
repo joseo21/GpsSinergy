@@ -514,10 +514,13 @@
                   <table class="min-w-full border-collapse text-left text-[10px]">
                     <thead class="bg-[#102372] text-white">
                       <tr>
-                        <th class="whitespace-nowrap px-3 py-2 font-black">Vehiculo</th>
-                        <th class="whitespace-nowrap px-3 py-2 font-black">Patente</th>
-                        <th class="whitespace-nowrap px-3 py-2 font-black">GPS / IMEI</th>
-                        <th class="whitespace-nowrap px-3 py-2 font-black">Conductor</th>
+                        <th
+                          v-for="column in excelPreviewAssetColumns"
+                          :key="column.key"
+                          class="whitespace-nowrap px-3 py-2 font-black"
+                        >
+                          {{ column.label }}
+                        </th>
                       </tr>
                     </thead>
 
@@ -527,19 +530,13 @@
                         :key="asset.key"
                         class="border-b border-[#d8dee8] odd:bg-white even:bg-[#f3f4f6]"
                       >
-                        <td class="whitespace-nowrap px-3 py-2 font-black text-[#102372]">
-                          {{ asset.name }}
-                        </td>
                         <td
-                          class="whitespace-nowrap bg-[#fff7ed] px-3 py-2 font-black text-[#ff6600]"
+                          v-for="column in excelPreviewAssetColumns"
+                          :key="column.key"
+                          class="whitespace-nowrap px-3 py-2"
+                          :class="getAssetCellClass(column)"
                         >
-                          {{ asset.patent }}
-                        </td>
-                        <td class="whitespace-nowrap px-3 py-2 font-semibold text-slate-700">
-                          {{ asset.deviceId }}
-                        </td>
-                        <td class="whitespace-nowrap px-3 py-2 font-semibold text-slate-700">
-                          {{ asset.driver }}
+                          {{ asset[column.key] ?? "-" }}
                         </td>
                       </tr>
                     </tbody>
@@ -1093,6 +1090,24 @@ const reportPreviewRangeLabel = computed(() => {
 const excelPreviewAssetRows = computed(() => {
   return reportRenderModel.value.assets
 })
+
+/*
+ * Las columnas de esta tabla venian escritas a mano y por eso Patente y
+ * Conductor salian aunque ningun activo del reporte los tuviera en su
+ * ficha. Ahora las decide el modelo, igual que en el PDF y en Excel.
+ */
+const excelPreviewAssetColumns = computed(() => {
+  return reportRenderModel.value.assetColumns
+})
+
+const ASSET_PREVIEW_CELL_CLASSES = {
+  name: "font-black text-[#102372]",
+  patent: "bg-[#fff7ed] font-black text-[#ff6600]",
+}
+
+const getAssetCellClass = (column = {}) => {
+  return ASSET_PREVIEW_CELL_CLASSES[column.key] || "font-semibold text-slate-700"
+}
 
 const reportPreviewDetails = computed(() => {
   return reportRenderModel.value.details

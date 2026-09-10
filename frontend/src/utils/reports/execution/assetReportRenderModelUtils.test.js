@@ -6,6 +6,7 @@ import {
   ASSET_REPORT_PREVIEW_FORMAT_IDS,
   buildAssetReportRenderModel,
   buildItineraryCompatibleReport,
+  getReportAssetTableColumns,
   getReportRenderCellValue,
 } from "./assetReportRenderModelUtils.js"
 
@@ -110,6 +111,19 @@ test("asset report render model feeds preview and export with the same report me
   )
 })
 
+test("the asset table drops patente and conductor when no asset has them configured", () => {
+  const configured = getReportAssetTableColumns([
+    { name: "Camion A", patent: "AA-10", deviceId: "DEV-1", driver: "Ana Torres" },
+  ]).map((column) => column.key)
+  const unconfigured = getReportAssetTableColumns([
+    { name: "Camion A", patent: "-", deviceId: "DEV-1", driver: "Sin conductor" },
+    { name: "Camion B", patent: "-", deviceId: "DEV-2", driver: "Sin conductor" },
+  ]).map((column) => column.key)
+
+  assert.deepEqual(configured, ["name", "patent", "deviceId", "driver"])
+  assert.deepEqual(unconfigured, ["name", "deviceId"])
+})
+
 test("asset report render model keeps Excel complete and PDF compact from the same columns", () => {
   const template = {
     name: "Datos CAN",
@@ -152,6 +166,47 @@ test("asset report render model keeps Excel complete and PDF compact from the sa
   )
   assert.equal(getReportRenderCellValue(reportRow, { key: "duration" }, 0), "2 min")
   assert.equal(getReportRenderCellValue(reportRow, { key: "index" }, 0), 1)
+})
+
+test("the trip report PDF keeps kilometraje and the rest of its columns in the table", () => {
+  const template = {
+    name: "Reporte de viajes",
+    reportTypeId: "route-history",
+    eventRuleIds: ["movement", "stops", "idle", "tripEnd"],
+  }
+  const reportColumns = createReportColumns({
+    reportTypeId: "route-history",
+    columns: [
+      "fecha",
+      "patente",
+      "vehiculo",
+      "tripStart",
+      "tripEnd",
+      "tripDuration",
+      "tripOrigin",
+      "tripDestination",
+      "tripDistanceKm",
+      "tripMaxSpeed",
+      "tripStops",
+      "tripEvents",
+    ],
+  })
+  const [reportRow] = buildReportRows()
+  const pdfModel = buildAssetReportRenderModel({
+    template,
+    reportColumns,
+    reportRows: [reportRow],
+    format: ASSET_REPORT_PREVIEW_FORMAT_IDS.pdf,
+    generatedAt: "Al exportar",
+  })
+  const visibleColumnKeys = pdfModel.columns.visible.map((column) => column.key)
+
+  assert.equal(visibleColumnKeys.includes("tripDistanceKm"), true)
+  assert.equal(visibleColumnKeys.includes("tripOrigin"), true)
+  assert.equal(visibleColumnKeys.includes("tripDestination"), true)
+  assert.equal(pdfModel.columns.visible.length, reportColumns.length + 1)
+  assert.equal(pdfModel.hiddenPdfColumnCount, 0)
+  assert.deepEqual(pdfModel.columns.hiddenPdfDetail, [])
 })
 
 test("asset report render model accepts builder columns that only provide id", () => {

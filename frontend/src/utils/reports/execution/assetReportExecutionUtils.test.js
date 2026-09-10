@@ -6,7 +6,11 @@ import {
   createReportColumns,
   REPORT_REALTIME_COLUMN_KEYS,
 } from "../execution/assetReportExecutionUtils.js"
-import { getPdfHiddenReportColumns, getPdfVisibleReportColumns } from "./assetReportColumnUtils.js"
+import {
+  dropUnconfiguredAssetColumns,
+  getPdfHiddenReportColumns,
+  getPdfVisibleReportColumns,
+} from "./assetReportColumnUtils.js"
 import {
   createAssetReportExcelBuffer,
   exportAssetReportPdf,
@@ -24,6 +28,40 @@ test("asset report columns respect the selected template variables", () => {
   assert.equal(reportColumnKeys.includes("deviceId"), false)
   assert.equal(reportColumnKeys.includes("canRpm"), false)
   assert.equal(reportColumnKeys.includes("address"), false)
+})
+
+test("patente and conductor drop out when no selected asset has them configured", () => {
+  const reportColumns = createReportColumns({
+    columns: ["patente", "vehiculo", "conductor", "velocidad"],
+  })
+  const assets = [
+    { id: "1", nombrePantalla: "Camion 1", deviceId: "DEV-1" },
+    { id: "2", nombrePantalla: "Camion 2", deviceId: "DEV-2", patente: "  ", conductor: "-" },
+  ]
+  const columnKeys = dropUnconfiguredAssetColumns(reportColumns, assets).map((column) => column.key)
+
+  assert.deepEqual(columnKeys, ["fecha", "vehiculo", "velocidad"])
+})
+
+test("patente stays when at least one selected asset has it configured", () => {
+  const reportColumns = createReportColumns({
+    columns: ["patente", "vehiculo", "conductor"],
+  })
+  const assets = [
+    { id: "1", nombrePantalla: "Camion 1", deviceId: "DEV-1" },
+    { id: "2", nombrePantalla: "Camion 2", deviceId: "DEV-2", patente: "AA-10" },
+  ]
+  const columnKeys = dropUnconfiguredAssetColumns(reportColumns, assets).map((column) => column.key)
+
+  assert.deepEqual(columnKeys, ["fecha", "patente", "vehiculo"])
+})
+
+test("columns are left untouched when there are no assets to judge", () => {
+  const reportColumns = createReportColumns({
+    columns: ["patente", "vehiculo", "conductor"],
+  })
+
+  assert.deepEqual(dropUnconfiguredAssetColumns(reportColumns, []), reportColumns)
 })
 
 test("pdf report columns keep a compact readable subset", () => {
