@@ -6,9 +6,11 @@
       <UserManagementHeader
         :summary-items="summaryItems"
         :can-create-users="canCreateUsersForRoute"
+        :can-manage-permissions="canManageUserPermissionsForRoute"
         :selected-status="selectedStatus"
         @create-user="handleOpenCreateUserModal"
         @select-status="selectedStatus = $event"
+        @manage-roles="showRoleManager = true"
       />
 
       <!-- VISTA PRINCIPAL -->
@@ -147,6 +149,21 @@
       @close="closeEditorModal"
       @save="handleSaveUserFromModal"
     />
+
+    <RoleManagerModal
+      v-if="showRoleManager"
+      v-model="showRoleManager"
+      :roles="manageableRoleRecords"
+      :accesses="accesses"
+      :modules="modules"
+      :module-functions="moduleFunctions"
+      :permissions="permissions"
+      :company-id="routeCompanyId"
+      :is-platform-admin="isPlatformAdmin"
+      @create-role="handleCreateRole"
+      @update-role="handleUpdateRole"
+      @delete-role="handleDeleteRole"
+    />
   </section>
 </template>
 
@@ -158,6 +175,9 @@ import UserAccessDetail from "../components/users/UserAccessDetail.vue"
 import UserFiltersBar from "../components/users/UserFiltersBar.vue"
 import UserListPanel from "../components/users/UserListPanel.vue"
 import UserManagementHeader from "../components/users/UserManagementHeader.vue"
+const RoleManagerModal = defineAsyncComponent(
+  () => import("../components/users/RoleManagerModal.vue"),
+)
 
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
@@ -174,11 +194,17 @@ const UserEditorModal = defineAsyncComponent(loadUserEditorModal)
 const route = useRoute()
 const router = useRouter()
 
-const { canImpersonateUser, startImpersonation, defaultAuthenticatedRoute } = useAuthSession()
+const { canImpersonateUser, isPlatformAdmin, startImpersonation, defaultAuthenticatedRoute } =
+  useAuthSession()
 
 const { canAccessFunction } = useAccessControl()
 const { assetTags } = createApiAssetTagsAdapter()
-const { createRole } = createApiRolesAdapter()
+/*
+ * Los roles del gestor salen de /api/roles y no del catalogo del acceso:
+ * ese trae solo id y nombre, y el editor necesita ademas que permisos da
+ * cada uno. Se renombra porque `roles` ya esta tomado mas abajo.
+ */
+const { roles: manageableRoleRecords, createRole, updateRole, deleteRole } = createApiRolesAdapter()
 
 // Los roles se piden una vez por sesion, igual que el resto del catalogo.
 asegurarRoles()
@@ -518,6 +544,40 @@ const handleRemoveApplicationAccess = (accessId) => {
     access,
     description: "Se elimino acceso de aplicacion a un usuario.",
   })
+}
+
+const showRoleManager = ref(false)
+
+const conResultado = async (accion, control) => {
+  try {
+    const resultado = await accion()
+
+    control?.resolve?.(resultado)
+
+    return resultado
+  } catch (e) {
+    control?.reject?.(e)
+
+    throw e
+  }
+}
+
+const handleCreateRole = (datos, control) => {
+  if (!canManageUserPermissionsForRoute.value) return
+
+  return conResultado(() => createRole(datos), control).catch(() => {})
+}
+
+const handleUpdateRole = (roleId, cambios, control) => {
+  if (!canManageUserPermissionsForRoute.value) return
+
+  return conResultado(() => updateRole(roleId, cambios), control).catch(() => {})
+}
+
+const handleDeleteRole = (roleId, control) => {
+  if (!canManageUserPermissionsForRoute.value) return
+
+  return conResultado(() => deleteRole(roleId), control).catch(() => {})
 }
 
 /*
