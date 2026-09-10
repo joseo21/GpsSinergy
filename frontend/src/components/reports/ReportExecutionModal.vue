@@ -665,7 +665,9 @@
                   </div>
 
                   <p class="mt-3 text-[13px] font-black text-[#102372]">
-                    {{ emptyReportTitle }}
+                    {{
+                      reportEmptyReason ? "Este reporte no puede detectar nada" : emptyReportTitle
+                    }}
                   </p>
 
                   <p class="mt-1 text-[11px] font-semibold leading-relaxed text-slate-500">
@@ -924,8 +926,13 @@ const emptyReportTitle = computed(() => {
   return emptyReportContext.value.title
 })
 
+/**
+ * Si el reporte quedo vacio porque el equipo no reporta la variable, eso
+ * es lo que hay que decir: explica por que nunca va a aparecer nada, en
+ * vez de dejar creer que el periodo estuvo tranquilo.
+ */
 const emptyReportDetail = computed(() => {
-  return emptyReportContext.value.detail
+  return reportEmptyReason.value || emptyReportContext.value.detail
 })
 
 const isReportBusy = computed(() => {
@@ -965,6 +972,7 @@ const {
   filteredAssets,
   reportColumns,
   reportRows,
+  reportEmptyReason,
   reportSummary,
   hasReport,
   hasExecutedReport,

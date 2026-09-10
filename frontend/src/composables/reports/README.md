@@ -80,3 +80,42 @@ contra la API. El modelo de datos ya lo contempla:
 
 `reportScheduleRunUtils.js` calcula vencimiento y rango como funciones
 puras, para que ese worker pueda usar las mismas reglas.
+
+## Que muestra cada reporte
+
+Varios reportes volcaban una fila por cada posicion recibida -- 3097 para
+un vehiculo en una semana -- repitiendo el mismo valor cientos de veces.
+El nombre prometia una cosa y la tabla mostraba otra.
+
+| Reporte | Que muestra ahora |
+|---|---|
+| Kilometraje | una fila por vehiculo y por dia, con los km recorridos |
+| Senal GPS | huecos sin reportar y caidas de satelites |
+| Combustible | cargas y caidas bruscas, con el nivel resultante |
+| Datos CAN | codigos de falla, bateria baja, temperatura alta |
+
+Ver `utils/reports/execution/assetReportDailySummaryUtils.js` y
+`assetReportEventUtils.js`. Los umbrales estan como constantes exportadas
+al principio de cada modulo, con el motivo de cada valor.
+
+### Un cero no es un dato
+
+Muchos equipos no reportan ciertas variables y mandan 0 en su lugar. El
+FMC130 de la flota manda 0 en temperatura de motor, presion de aceite y
+codigos de falla, siempre. Tratar ese cero como lectura daria "presion de
+aceite en cero" en cada punto: cientos de fallas graves inventadas.
+
+Por eso una variable solo se evalua si el equipo la reporto distinta de
+cero alguna vez en el periodo, y por eso `variablesNoReportadas()`
+existe: un reporte vacio tiene dos causas muy distintas -- no ocurrio
+nada, o el equipo no mide eso -- y la interfaz las separa. Sin la
+distincion, alguien puede esperar meses una alerta de temperatura que su
+equipo jamas va a mandar.
+
+### La distancia se mide sumando posiciones
+
+No restando odometros: el odometro se resetea, llega con huecos y a veces
+no viene. Sumar posiciones da un numero que siempre existe y que se puede
+explicar mirando el mapa. Se descartan los saltos imposibles -- mas de
+5 km entre dos reportes separados por menos de 5 minutos -- porque un
+rebote de GPS sumaria kilometros que el vehiculo no hizo.

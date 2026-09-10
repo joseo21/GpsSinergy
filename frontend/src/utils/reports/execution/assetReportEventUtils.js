@@ -318,6 +318,43 @@ export const eventosCan = (reportes = []) => {
   return eventos
 }
 
+/**
+ * Que variables necesita cada reporte de eventos, con el nombre que
+ * entiende una persona.
+ */
+const VARIABLES_POR_REPORTE = {
+  "gps-signal": [["gpsSatellites", "satelites"]],
+  fuel: [["fuelPercent", "nivel de combustible"]],
+  can: [
+    ["canDtcCount", "codigos de falla"],
+    ["canBatteryVoltage", "voltaje de bateria"],
+    ["canEngineTemp", "temperatura de motor"],
+  ],
+}
+
+/**
+ * Que variables NO reporta el equipo, de las que este reporte necesita.
+ *
+ * Un reporte vacio tiene dos causas muy distintas y la interfaz tiene que
+ * poder separarlas: "no paso nada" -- que es una buena noticia -- y "el
+ * equipo no mide esto", que explica por que nunca va a pasar nada. Sin la
+ * distincion, alguien puede esperar meses a que aparezca una alerta de
+ * temperatura que su equipo jamas va a mandar.
+ */
+export const variablesNoReportadas = (reportTypeId, reportes = []) => {
+  const necesarias = VARIABLES_POR_REPORTE[String(reportTypeId || "")]
+
+  if (!necesarias || !reportes.length) return []
+
+  const items = ordenados(reportes)
+
+  if (!items.length) return []
+
+  return necesarias
+    .filter(([campo]) => !reportaLaVariable(items, campo))
+    .map(([, etiqueta]) => etiqueta)
+}
+
 /** Que constructor le toca a cada tipo de reporte. */
 export const CONSTRUCTORES_DE_EVENTOS = {
   "gps-signal": eventosDeSenal,

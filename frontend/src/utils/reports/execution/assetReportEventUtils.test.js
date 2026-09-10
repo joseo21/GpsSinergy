@@ -216,3 +216,35 @@ test("una carga muestra el nivel resultante en la columna", () => {
 
   assert.equal(carga.combustible, "75%")
 })
+
+/**
+ * Un reporte vacio tiene dos causas muy distintas: "no paso nada" -- que
+ * es una buena noticia -- y "el equipo no mide esto", que explica por que
+ * nunca va a pasar nada.
+ */
+test("se distingue lo que el equipo no mide de lo que no ocurrio", async () => {
+  const { variablesNoReportadas } = await import("./assetReportEventUtils.js")
+
+  // Un FMC130: manda 0 en todo lo de motor, pero si mide bateria.
+  const fmc130 = [
+    enMinuto(0, { canDtcCount: 0, canEngineTemp: 0, canBatteryVoltage: 12.4 }),
+    enMinuto(1, { canDtcCount: 0, canEngineTemp: 0, canBatteryVoltage: 12.6 }),
+  ]
+
+  assert.deepEqual(variablesNoReportadas("can", fmc130), [
+    "codigos de falla",
+    "temperatura de motor",
+  ])
+
+  // Un equipo completo: no falta nada, el reporte vacio significa que no
+  // ocurrio ningun evento.
+  const completo = [
+    enMinuto(0, { canDtcCount: 1, canEngineTemp: 88, canBatteryVoltage: 12.4 }),
+    enMinuto(1, { canDtcCount: 1, canEngineTemp: 90, canBatteryVoltage: 12.6 }),
+  ]
+
+  assert.deepEqual(variablesNoReportadas("can", completo), [])
+
+  // Un reporte que no depende de variables del equipo.
+  assert.deepEqual(variablesNoReportadas("stops", fmc130), [])
+})

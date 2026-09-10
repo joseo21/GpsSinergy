@@ -5,6 +5,7 @@ import {
   precargarHistorial,
 } from "../../services/activos/apiHistoryService.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
+import { variablesNoReportadas } from "../../utils/reports/execution/assetReportEventUtils.js"
 import {
   buildAssetReportRows,
   createReportColumns,
@@ -32,6 +33,23 @@ const waitForReportBatch = () => {
   })
 }
 
+/**
+ * Texto que explica un reporte vacio cuando la causa es que el equipo no
+ * reporta las variables que ese reporte necesita.
+ */
+const describirVariablesFaltantes = (reportTypeId, reportes) => {
+  const faltantes = variablesNoReportadas(reportTypeId, reportes)
+
+  if (!faltantes.length) return ""
+
+  const lista =
+    faltantes.length === 1
+      ? faltantes[0]
+      : `${faltantes.slice(0, -1).join(", ")} ni ${faltantes.at(-1)}`
+
+  return `Los equipos seleccionados no reportan ${lista}, asi que este reporte no puede detectar nada. No es que no haya ocurrido: el dato no llega.`
+}
+
 export function useAssetReportExecution({ template, assets, companies, geofences, groups }) {
   const { eventRulesById } = useReportEventRules()
 
@@ -50,6 +68,16 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   const selectedVehicleGroupId = ref("all")
   const selectedAssetIds = ref([])
   const executedAt = ref(null)
+
+  /**
+   * Por que quedo vacio un reporte de eventos.
+   *
+   * Un reporte vacio tiene dos causas muy distintas: no ocurrio nada --
+   * que es una buena noticia -- o el equipo no mide esa variable, que
+   * explica por que nunca va a ocurrir nada. Sin la distincion, alguien
+   * puede esperar meses una alerta que su equipo jamas va a mandar.
+   */
+  const reportEmptyReason = ref("")
 
   /*
    * El reporte es un snapshot.
@@ -314,6 +342,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   const clearReportPreview = () => {
     reportExecutionRunId += 1
     executedAt.value = null
+    reportEmptyReason.value = ""
     reportRows.value = []
   }
 
@@ -444,6 +473,13 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportRows.value = sortAssetReportRowsByVehicle(generatedRows)
 
     executedAt.value = new Date().toISOString()
+
+    reportEmptyReason.value = reportRows.value.length
+      ? ""
+      : describirVariablesFaltantes(
+          templateSnapshot.reportTypeId,
+          selectedAssetsSnapshot.flatMap((asset) => getReportsForAsset(asset) || []),
+        )
 
     return reportRows.value
   }
@@ -581,6 +617,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     filteredAssets,
     reportColumns,
     reportRows,
+    reportEmptyReason,
     reportSummary,
     hasReport,
     hasExecutedReport,
