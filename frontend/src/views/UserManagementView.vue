@@ -195,6 +195,7 @@ import {
 import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
 import { useReportTemplates } from "../composables/reports/useReportTemplates.js"
 import { useReportEventRules } from "../composables/reports/useReportEventRules.js"
+import { createApiReportsAdapter } from "../services/reports/apiReportsAdapter.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useUserAccessManagement } from "../composables/users/useUserAccessManagement.js"
 
@@ -235,6 +236,7 @@ asegurarObjetosAcotables()
 const { geofences } = useGeofences({ companyId: routeCompanyId })
 const { reportTemplates } = useReportTemplates()
 const { reportEventRules } = useReportEventRules()
+const { programaciones: reportSchedules } = createApiReportsAdapter()
 
 const scopeItemsByObject = computed(() => {
   const porNombre = (primero, segundo) => {
@@ -246,6 +248,12 @@ const scopeItemsByObject = computed(() => {
     name: geocerca.name || geocerca.nombre || `Geocerca ${geocerca.id}`,
   }))
 
+  /*
+   * Los grupos se identifican por NOMBRE, no por id, igual que en el
+   * servidor: un grupo puede ser fila de `geofence_groups` o existir
+   * solo porque alguna geocerca lo nombra. El nombre es lo unico que los
+   * dos tienen, y es lo que la geocerca guarda.
+   */
   const grupos = [
     ...new Set(
       (geofences.value || [])
@@ -255,6 +263,9 @@ const scopeItemsByObject = computed(() => {
   ].map((nombre) => ({ id: nombre, name: nombre }))
 
   return {
+    "asset-tags": (assetTags.value || [])
+      .map((etiqueta) => ({ id: String(etiqueta.id), name: etiqueta.name }))
+      .sort(porNombre),
     geofences: geocercas.sort(porNombre),
     "geofence-groups": grupos.sort(porNombre),
     "report-templates": (reportTemplates.value || [])
@@ -262,6 +273,12 @@ const scopeItemsByObject = computed(() => {
       .sort(porNombre),
     "report-event-rules": (reportEventRules.value || [])
       .map((regla) => ({ id: String(regla.id), name: regla.label || regla.name || regla.id }))
+      .sort(porNombre),
+    "report-schedules": (reportSchedules.value || [])
+      .map((programacion) => ({
+        id: String(programacion.id),
+        name: programacion.name || `Programación ${programacion.id}`,
+      }))
       .sort(porNombre),
   }
 })
