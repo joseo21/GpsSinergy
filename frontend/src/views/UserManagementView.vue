@@ -193,6 +193,7 @@ import {
   createApiScopableObjectsAdapter,
 } from "../services/users/apiScopableObjectsAdapter.js"
 import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
+import { useAssetVehicleGroupManagement } from "../composables/activos/fleet/useAssetVehicleGroupManagement.js"
 import { useReportTemplates } from "../composables/reports/useReportTemplates.js"
 import { useReportEventRules } from "../composables/reports/useReportEventRules.js"
 import { createApiReportsAdapter } from "../services/reports/apiReportsAdapter.js"
@@ -234,6 +235,10 @@ asegurarObjetosAcotables()
  * que se guarda como item del alcance.
  */
 const { geofences } = useGeofences({ companyId: routeCompanyId })
+const { managedVehicleGroups } = useAssetVehicleGroupManagement({
+  contextId: routeCompanyId,
+  availableActivos: assets,
+})
 const { reportTemplates } = useReportTemplates()
 const { reportEventRules } = useReportEventRules()
 const { programaciones: reportSchedules } = createApiReportsAdapter()
@@ -263,6 +268,9 @@ const scopeItemsByObject = computed(() => {
   ].map((nombre) => ({ id: nombre, name: nombre }))
 
   return {
+    "vehicle-groups": (managedVehicleGroups.value || [])
+      .map((grupo) => ({ id: String(grupo.id), name: grupo.name }))
+      .sort(porNombre),
     "asset-tags": (assetTags.value || [])
       .map((etiqueta) => ({ id: String(etiqueta.id), name: etiqueta.name }))
       .sort(porNombre),

@@ -1,36 +1,28 @@
-import { computed, ref, unref } from "vue"
+import { computed, unref, watch } from "vue"
 
-import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
+import {
+  asegurarGruposVehiculares,
+  createApiVehicleGroupsAdapter,
+} from "../../../services/activos/apiVehicleGroupsAdapter.js"
 import { getVehicleAssetGroupSourceId } from "../../../utils/activos/assetVehicleGroupUtils.js"
 import { normalizeId } from "../../../utils/idUtils.js"
 
-const VEHICLE_GROUPS_STORAGE_KEY = "sinergy-vehicle-asset-groups"
-const PERSIST_DEBOUNCE_MS = 200
+/**
+ * Grupos vehiculares de una empresa.
+ *
+ * Vivian en `localStorage`: se perdian al cambiar de maquina y dos
+ * personas de la misma empresa veian grupos distintos para la misma
+ * flota. Como ademas son un filtro de los reportes, el mismo reporte
+ * daba resultados distintos segun quien lo corriera. Ahora estan en el
+ * servidor, con permisos y auditoria como el resto.
+ *
+ * La firma no cambio: las tres operaciones ahora devuelven promesas
+ * porque cada una es una peticion. Quien las llamaba sin esperar el
+ * resultado sigue funcionando -- la lista se refresca sola al volver la
+ * respuesta.
+ */
 
-let persistTimer = null
-
-const vehicleGroupsByFleetContext = ref(readJsonStorage(VEHICLE_GROUPS_STORAGE_KEY, {}))
-
-const schedulePersist = () => {
-  if (typeof window === "undefined") return
-
-  if (persistTimer) {
-    window.clearTimeout(persistTimer)
-  }
-
-  persistTimer = window.setTimeout(() => {
-    persistTimer = null
-    writeJsonStorage(VEHICLE_GROUPS_STORAGE_KEY, vehicleGroupsByFleetContext.value)
-  }, PERSIST_DEBOUNCE_MS)
-}
-
-const createVehicleGroupId = (contextId) => {
-  return `group-${normalizeId(contextId)}-${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
-
-const normalizeText = (value) => {
-  return String(value ?? "").trim()
-}
+const normalizeText = (value) => String(value ?? "").trim()
 
 const normalizeAssetIds = (assetIds = []) => {
   if (!Array.isArray(assetIds)) return []
@@ -44,43 +36,31 @@ const getAssetIdSet = (assets = []) => {
   )
 }
 
-const getFleetContextGroups = (contextId) => {
-  const normalizedContextId = normalizeId(contextId)
-
-  if (!normalizedContextId) return []
-
-  return Array.isArray(vehicleGroupsByFleetContext.value[normalizedContextId])
-    ? vehicleGroupsByFleetContext.value[normalizedContextId]
-    : []
-}
-
-const updateFleetContextGroups = (contextId, updater) => {
-  const normalizedContextId = normalizeId(contextId)
-
-  if (!normalizedContextId) return null
-
-  const currentGroups = getFleetContextGroups(normalizedContextId)
-  const nextGroups = updater(currentGroups)
-
-  vehicleGroupsByFleetContext.value = {
-    ...vehicleGroupsByFleetContext.value,
-    [normalizedContextId]: nextGroups,
-  }
-
-  schedulePersist()
-
-  return nextGroups
-}
-
 export function useAssetVehicleGroupManagement({ contextId, availableActivos }) {
+  const { getCompanyGroups, createGroup, updateGroup, deleteGroup } =
+    createApiVehicleGroupsAdapter()
+
   const resolvedFleetContextId = computed(() => normalizeId(unref(contextId)))
 
   const authorizedAssetIds = computed(() => {
     return getAssetIdSet(unref(availableActivos) || [])
   })
 
+  watch(
+    resolvedFleetContextId,
+    (empresa) => {
+      if (empresa) asegurarGruposVehiculares(empresa)
+    },
+    { immediate: true },
+  )
+
+  /*
+   * Los activos del grupo se filtran contra los que el usuario puede
+   * ver. El grupo es de la empresa, pero dos personas con alcances
+   * distintos no tienen por que ver los mismos equipos dentro de el.
+   */
   const managedVehicleGroups = computed(() => {
-    return getFleetContextGroups(resolvedFleetContextId.value)
+    return getCompanyGroups(resolvedFleetContextId.value)
       .map((group) => ({
         ...group,
         assetIds: normalizeAssetIds(group.assetIds).filter((assetId) => {
@@ -94,88 +74,52 @@ export function useAssetVehicleGroupManagement({ contextId, availableActivos }) 
   })
 
   const createVehicleAssetGroup = ({ name, description = "", assetIds = [] } = {}) => {
-    const normalizedFleetContextId = resolvedFleetContextId.value
-    const normalizedName = normalizeText(name)
+    const empresa = resolvedFleetContextId.value
+    const nombre = normalizeText(name)
 
-    if (!normalizedFleetContextId || !normalizedName) return null
+    if (!empresa || !nombre) return Promise.resolve(null)
 
-    const now = new Date().toISOString()
-    const availableAssetIds = authorizedAssetIds.value
-    const group = {
-      id: createVehicleGroupId(normalizedFleetContextId),
-      name: normalizedName,
+    const disponibles = authorizedAssetIds.value
+
+    return createGroup({
+      companyId: empresa,
+      name: nombre,
       description: normalizeText(description),
-      assetIds: normalizeAssetIds(assetIds).filter((assetId) => availableAssetIds.has(assetId)),
-      active: true,
-      managed: true,
-      createdAt: now,
-      updatedAt: now,
-    }
-
-    updateFleetContextGroups(normalizedFleetContextId, (groups) => [...groups, group])
-
-    return group
+      assetIds: normalizeAssetIds(assetIds).filter((assetId) => disponibles.has(assetId)),
+    })
   }
 
   const updateVehicleAssetGroup = (groupId, changes = {}) => {
-    const normalizedFleetContextId = resolvedFleetContextId.value
+    const empresa = resolvedFleetContextId.value
     const sourceGroupId = getVehicleAssetGroupSourceId(groupId)
 
-    if (!normalizedFleetContextId || !sourceGroupId) return null
+    if (!empresa || !sourceGroupId) return Promise.resolve(null)
 
-    let updatedGroup = null
-    const availableAssetIds = authorizedAssetIds.value
+    const disponibles = authorizedAssetIds.value
+    const cambios = {
+      ...(changes.name !== undefined ? { name: normalizeText(changes.name) } : {}),
+      ...(changes.description !== undefined
+        ? { description: normalizeText(changes.description) }
+        : {}),
+      ...(Array.isArray(changes.assetIds)
+        ? {
+            assetIds: normalizeAssetIds(changes.assetIds).filter((assetId) => {
+              return disponibles.has(assetId)
+            }),
+          }
+        : {}),
+    }
 
-    updateFleetContextGroups(normalizedFleetContextId, (groups) => {
-      return groups.map((group) => {
-        if (normalizeId(group.id) !== sourceGroupId) return group
-
-        updatedGroup = {
-          ...group,
-          ...(changes.name !== undefined ? { name: normalizeText(changes.name) } : {}),
-          ...(changes.description !== undefined
-            ? { description: normalizeText(changes.description) }
-            : {}),
-          ...(Array.isArray(changes.assetIds)
-            ? {
-                assetIds: normalizeAssetIds(changes.assetIds).filter((assetId) => {
-                  return availableAssetIds.has(assetId)
-                }),
-              }
-            : {}),
-          updatedAt: new Date().toISOString(),
-        }
-
-        return updatedGroup
-      })
-    })
-
-    return updatedGroup
+    return updateGroup(sourceGroupId, cambios, empresa)
   }
 
   const deleteVehicleAssetGroup = (groupId) => {
-    const normalizedFleetContextId = resolvedFleetContextId.value
+    const empresa = resolvedFleetContextId.value
     const sourceGroupId = getVehicleAssetGroupSourceId(groupId)
 
-    if (!normalizedFleetContextId || !sourceGroupId) return false
+    if (!empresa || !sourceGroupId) return Promise.resolve(false)
 
-    let deleted = false
-
-    updateFleetContextGroups(normalizedFleetContextId, (groups) => {
-      const nextGroups = groups.filter((group) => {
-        const shouldKeep = normalizeId(group.id) !== sourceGroupId
-
-        if (!shouldKeep) {
-          deleted = true
-        }
-
-        return shouldKeep
-      })
-
-      return nextGroups
-    })
-
-    return deleted
+    return deleteGroup(sourceGroupId, empresa).then(() => true)
   }
 
   return {
