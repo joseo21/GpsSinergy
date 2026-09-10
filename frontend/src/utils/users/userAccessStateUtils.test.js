@@ -110,3 +110,38 @@ test("normalizeAccess migrates legacy sucursal scope before permissions use it",
   assert.deepEqual(access.scope.sucursalIds, [])
   assert.deepEqual(access.scope.assetIds, ["asset-001"])
 })
+
+test("normalizeAccess keeps every action the function declares, not a fixed trio", () => {
+  const access = normalizeAccess({
+    access: {
+      id: "access-001",
+      userId: "user-001",
+      applicationId: "app-001",
+      role: "4",
+      functions: [
+        {
+          functionId: "reports-execute",
+          enabled: true,
+          permissions: { view: true, execute: true, export: true },
+        },
+      ],
+    },
+    modules: [{ id: "reports", name: "Reportes" }],
+    moduleFunctions: [
+      {
+        id: "reports-execute",
+        moduleId: "reports",
+        name: "Ejecutar y exportar",
+        actions: ["view", "execute", "export"],
+      },
+    ],
+  })
+
+  const ejecutar = access.functions.find((item) => item.functionId === "reports-execute")
+
+  // Antes se normalizaba a {view, edit, admin}: execute y export venian
+  // del servidor y se perdian, y guardar la matriz los habria revocado.
+  assert.deepEqual(Object.keys(ejecutar.permissions).sort(), ["execute", "export", "view"])
+  assert.equal(ejecutar.permissions.execute, true)
+  assert.equal(ejecutar.permissions.export, true)
+})

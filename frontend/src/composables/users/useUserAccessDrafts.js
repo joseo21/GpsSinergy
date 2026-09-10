@@ -34,6 +34,8 @@ export function useUserAccessDrafts({
   updateDatabaseUser,
   createDatabaseAccess,
   deleteDatabaseAccess,
+  saveDatabaseUserPermissions,
+  recargarUsuarios,
 }) {
   const showEditorModal = ref(false)
   const editorMode = ref("create")
@@ -79,6 +81,71 @@ export function useUserAccessDrafts({
     const access = getAccessById(accessId)
 
     return Boolean(access && !isPlatformAdminAccess(access))
+  }
+
+  /*
+   * Tocar la matriz no guarda: marca el acceso como pendiente.
+   *
+   * Antes cada toggle mutaba el objeto en memoria y ahi terminaba: el
+   * cambio se veia aplicado, se anotaba en la auditoria local y se perdia
+   * en la siguiente carga. Guardar en cada click tampoco sirve -- armar
+   * un permiso son varios clicks y cada estado intermedio seria un
+   * permiso real por un instante -- asi que se junta y se manda.
+   */
+  const dirtyAccessIds = ref([])
+  const savingAccessId = ref(null)
+  const saveError = ref("")
+
+  const markAccessDirty = (accessId) => {
+    const id = normalizeUserAccessKey(accessId)
+
+    if (!id || dirtyAccessIds.value.includes(id)) return
+
+    dirtyAccessIds.value = [...dirtyAccessIds.value, id]
+  }
+
+  const isAccessDirty = (accessId) => {
+    return dirtyAccessIds.value.includes(normalizeUserAccessKey(accessId))
+  }
+
+  const hasUnsavedAccessChanges = computed(() => {
+    return dirtyAccessIds.value.length > 0
+  })
+
+  const saveAccessPermissions = async (accessId) => {
+    const access = getAccessById(accessId)
+
+    if (!access || isPlatformAdminAccess(access)) return
+    if (typeof saveDatabaseUserPermissions !== "function") return
+
+    const id = normalizeUserAccessKey(accessId)
+
+    savingAccessId.value = id
+    saveError.value = ""
+
+    try {
+      await saveDatabaseUserPermissions(access.userId, {
+        companyId: access.companyId,
+        modules: access.modules || [],
+        functions: access.functions || [],
+      })
+
+      dirtyAccessIds.value = dirtyAccessIds.value.filter((current) => current !== id)
+    } catch (e) {
+      saveError.value = e.message || "No se pudieron guardar los permisos"
+    } finally {
+      savingAccessId.value = null
+    }
+  }
+
+  /** Vuelve a lo que dice el servidor. Es la salida de un cambio a medias. */
+  const discardAccessChanges = async () => {
+    dirtyAccessIds.value = []
+    saveError.value = ""
+
+    if (typeof recargarUsuarios === "function") {
+      await recargarUsuarios()
+    }
   }
 
   const getModuleFunction = (functionId) => {
@@ -495,6 +562,7 @@ export function useUserAccessDrafts({
     }
 
     applyToggleModuleAccess(access, moduleId)
+    markAccessDirty(accessId)
   }
 
   const toggleFunctionAccess = (accessId, functionId) => {
@@ -512,6 +580,7 @@ export function useUserAccessDrafts({
     }
 
     applyToggleFunctionAccess(access, functionId)
+    markAccessDirty(accessId)
   }
 
   const togglePermission = (accessId, functionId, permissionId) => {
@@ -530,6 +599,7 @@ export function useUserAccessDrafts({
     }
 
     applyTogglePermission(access, functionId, permissionId)
+    markAccessDirty(accessId)
   }
 
   const updateOperationalScope = (accessId, scopeType) => {
@@ -644,5 +714,13 @@ export function useUserAccessDrafts({
     updateOperationalScope,
     toggleScopeAsset,
     toggleScopeAssetTag,
+
+    dirtyAccessIds,
+    savingAccessId,
+    saveError,
+    hasUnsavedAccessChanges,
+    isAccessDirty,
+    saveAccessPermissions,
+    discardAccessChanges,
   }
 }

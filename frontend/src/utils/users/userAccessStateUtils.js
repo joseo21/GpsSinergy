@@ -196,14 +196,28 @@ export const normalizeAccess = ({
     const isAdminUserFunction =
       access.role === "admin" && moduleFunction.moduleId === USERS_MODULE_ID
 
+    /*
+     * Las acciones salen de la funcion, no de una lista fija.
+     *
+     * Estaban escritas a mano como view/edit/admin, de cuando el modelo
+     * era ese. El catalogo declara seis -- view, create, edit, delete,
+     * export, execute -- y `admin` no es ninguna: un permiso de exportar
+     * o de ejecutar que venia del servidor se perdia al normalizar, y al
+     * guardar la matriz se habria mandado como revocado.
+     */
+    const acciones = moduleFunction.actions?.length
+      ? moduleFunction.actions
+      : ["view", "edit", "admin"]
+
     return {
       functionId: moduleFunction.id,
       enabled: Boolean(legacyFunction?.enabled || isAdminUserFunction),
-      permissions: {
-        view: Boolean(legacyFunction?.permissions?.view || isAdminUserFunction),
-        edit: Boolean(legacyFunction?.permissions?.edit || isAdminUserFunction),
-        admin: Boolean(legacyFunction?.permissions?.admin || isAdminUserFunction),
-      },
+      permissions: Object.fromEntries(
+        acciones.map((accion) => [
+          accion,
+          Boolean(legacyFunction?.permissions?.[accion] || isAdminUserFunction),
+        ]),
+      ),
     }
   })
 

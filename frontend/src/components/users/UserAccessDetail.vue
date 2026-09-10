@@ -446,6 +446,56 @@
                 @toggle-scope-asset="handleToggleScopeAsset"
                 @toggle-scope-asset-tag="handleToggleScopeAssetTag"
               />
+
+              <!--
+                Los cambios de la matriz no se guardan solos: armar un
+                permiso son varios clicks y cada estado intermedio seria
+                un permiso real por un instante.
+              -->
+              <div
+                v-if="canManageUserPermissions && selectedAccessIsDirty"
+                class="sticky bottom-0 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#ff6600] bg-[#fff7ed] px-4 py-3"
+              >
+                <p class="text-[11px] font-bold text-[#9a3412]">
+                  Hay cambios de permisos sin guardar.
+                </p>
+
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="h-9 rounded-lg border border-[#cfd8e6] bg-white px-4 text-[12px] font-black text-[#102372] transition hover:border-[#ff6600] disabled:opacity-50"
+                    :disabled="isSavingSelectedAccess"
+                    @click="emit('discard-access-changes')"
+                  >
+                    Descartar
+                  </button>
+
+                  <button
+                    type="button"
+                    class="h-9 rounded-lg border border-[#cfd8e6] bg-white px-4 text-[12px] font-black text-[#102372] transition hover:border-[#ff6600] disabled:opacity-50"
+                    :disabled="isSavingSelectedAccess"
+                    @click="emit('save-as-role', selectedAccess.id)"
+                  >
+                    Guardar como rol nuevo
+                  </button>
+
+                  <button
+                    type="button"
+                    class="h-9 rounded-lg bg-[#ff6600] px-5 text-[12px] font-black text-white transition hover:bg-[#e65c00] disabled:opacity-50"
+                    :disabled="isSavingSelectedAccess"
+                    @click="emit('save-access-permissions', selectedAccess.id)"
+                  >
+                    {{ isSavingSelectedAccess ? "Guardando..." : "Guardar permisos" }}
+                  </button>
+                </div>
+              </div>
+
+              <p
+                v-if="permissionsSaveError"
+                class="mt-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-[11px] font-bold text-red-700"
+              >
+                {{ permissionsSaveError }}
+              </p>
             </div>
           </template>
         </template>
@@ -547,6 +597,18 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  dirtyAccessIds: {
+    type: Array,
+    default: () => [],
+  },
+  savingAccessId: {
+    type: String,
+    default: "",
+  },
+  permissionsSaveError: {
+    type: String,
+    default: "",
+  },
 })
 
 const emit = defineEmits([
@@ -563,6 +625,9 @@ const emit = defineEmits([
   "update-operational-scope",
   "toggle-scope-asset",
   "toggle-scope-asset-tag",
+  "save-access-permissions",
+  "discard-access-changes",
+  "save-as-role",
 ])
 
 const tabs = [
@@ -711,6 +776,14 @@ const selectedAccess = computed(() => {
       return String(access.id) === String(selectedAccessId.value)
     }) || null
   )
+})
+
+const selectedAccessIsDirty = computed(() => {
+  return props.dirtyAccessIds.some((id) => String(id) === String(selectedAccess.value?.id))
+})
+
+const isSavingSelectedAccess = computed(() => {
+  return String(props.savingAccessId || "") === String(selectedAccess.value?.id || "\u0000")
 })
 
 const statusClass = computed(() => {

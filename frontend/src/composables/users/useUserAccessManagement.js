@@ -31,6 +31,8 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateUser: updateDatabaseUser,
     createAccess: createDatabaseAccess,
     deleteAccess: deleteDatabaseAccess,
+    saveUserPermissions: saveDatabaseUserPermissions,
+    recargar: recargarUsuarios,
   } = useUsersService()
 
   accesses.value = accesses.value.map((access) => {
@@ -261,6 +263,13 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateOperationalScope,
     toggleScopeAsset,
     toggleScopeAssetTag,
+
+    savingAccessId,
+    saveError,
+    hasUnsavedAccessChanges,
+    isAccessDirty,
+    saveAccessPermissions,
+    discardAccessChanges,
   } = useUserAccessDrafts({
     users,
     accesses,
@@ -279,6 +288,8 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateDatabaseUser,
     createDatabaseAccess,
     deleteDatabaseAccess,
+    saveDatabaseUserPermissions,
+    recargarUsuarios,
   })
 
   return {
@@ -340,5 +351,12 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateOperationalScope,
     toggleScopeAsset,
     toggleScopeAssetTag,
+
+    savingAccessId,
+    saveError,
+    hasUnsavedAccessChanges,
+    isAccessDirty,
+    saveAccessPermissions,
+    discardAccessChanges,
   }
 }

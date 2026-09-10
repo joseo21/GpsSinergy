@@ -209,6 +209,44 @@ export const createApiUsersAdapter = () => {
   const createAccess = () => sinEndpoint("crear un acceso suelto")
   const deleteAccess = () => sinEndpoint("eliminar un acceso")
 
+  /**
+   * Guarda la matriz de permisos de un usuario.
+   *
+   * Se manda lo que la matriz MUESTRA, no un delta armado en el cliente:
+   * el servidor lo compara contra el rol y guarda solo la diferencia. Asi
+   * un cambio de rol posterior le llega al usuario en todo lo que no se
+   * le ajusto a mano, y el frontend no tiene que llevar la cuenta de que
+   * vino del rol y que de un ajuste.
+   */
+  const saveUserPermissions = (userId, acceso = {}) => {
+    const id = String(userId ?? "").trim()
+
+    if (!id) return Promise.resolve(null)
+
+    return pedirAutenticado(`/api/users/${id}/permissions`, {
+      method: "PUT",
+      body: JSON.stringify({
+        companyId: acceso.companyId || null,
+        modules: (acceso.modules || []).map((modulo) => ({
+          moduleId: modulo.moduleId,
+          enabled: modulo.enabled !== false,
+        })),
+        functions: (acceso.functions || [])
+          .filter((funcion) => funcion.enabled !== false)
+          .map((funcion) => ({
+            functionId: funcion.functionId,
+            permissions: funcion.permissions || {},
+          })),
+      }),
+    })
+      .then(recargarUsuarios)
+      .catch((e) => {
+        error.value = e.message
+        console.error("[usuarios] no se pudieron guardar los permisos:", e)
+        throw e
+      })
+  }
+
   return {
     users,
     accesses,
@@ -227,5 +265,6 @@ export const createApiUsersAdapter = () => {
     updateUser,
     createAccess,
     deleteAccess,
+    saveUserPermissions,
   }
 }

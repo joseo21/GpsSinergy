@@ -111,6 +111,9 @@
               :can-impersonate="canImpersonateSelectedUser"
               :can-edit-users="canEditUsersForRoute"
               :can-manage-user-permissions="canManageSelectedUserPermissionsForRoute"
+              :dirty-access-ids="dirtyAccessIds"
+              :saving-access-id="savingAccessId || ''"
+              :permissions-save-error="saveError"
               @impersonate-user="handleImpersonateSelectedUser"
               @edit-user="handleOpenEditUserModal"
               @toggle-user-status="handleToggleSelectedUserStatus"
@@ -124,6 +127,9 @@
               @update-operational-scope="handleUpdateOperationalScope"
               @toggle-scope-asset="handleToggleScopeAsset"
               @toggle-scope-asset-tag="handleToggleScopeAssetTag"
+              @save-access-permissions="handleSaveAccessPermissions"
+              @discard-access-changes="handleDiscardAccessChanges"
+              @save-as-role="handleSaveAsRole"
             />
           </div>
         </aside>
@@ -157,6 +163,7 @@ import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
 import { createApiAssetTagsAdapter } from "../services/activos/apiAssetTagsAdapter.js"
+import { asegurarRoles, createApiRolesAdapter } from "../services/users/apiRolesAdapter.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useUserAccessManagement } from "../composables/users/useUserAccessManagement.js"
 
@@ -171,6 +178,10 @@ const { canImpersonateUser, startImpersonation, defaultAuthenticatedRoute } = us
 
 const { canAccessFunction } = useAccessControl()
 const { assetTags } = createApiAssetTagsAdapter()
+const { createRole } = createApiRolesAdapter()
+
+// Los roles se piden una vez por sesion, igual que el resto del catalogo.
+asegurarRoles()
 
 const showUserDrawer = ref(false)
 
@@ -230,6 +241,12 @@ const {
   updateOperationalScope,
   toggleScopeAsset,
   toggleScopeAssetTag,
+
+  dirtyAccessIds,
+  savingAccessId,
+  saveError,
+  saveAccessPermissions,
+  discardAccessChanges,
 } = useUserAccessManagement({
   routeCompanyId,
   assetTags,
@@ -501,6 +518,68 @@ const handleRemoveApplicationAccess = (accessId) => {
     access,
     description: "Se elimino acceso de aplicacion a un usuario.",
   })
+}
+
+/*
+ * Guardar la matriz. El auditado real lo hace el servidor: aca solo se
+ * deja el rastro local, como el resto de las acciones de esta vista.
+ */
+const handleSaveAccessPermissions = async (accessId) => {
+  if (!canManageSelectedUserPermissionsForRoute.value) return
+
+  const access = accesses.value.find((item) => String(item.id) === String(accessId))
+
+  await saveAccessPermissions(accessId)
+
+  if (saveError.value) return
+
+  recordAccessAudit({
+    access,
+    description: "Se guardaron los permisos de un usuario.",
+  })
+}
+
+const handleDiscardAccessChanges = async () => {
+  await discardAccessChanges()
+}
+
+/*
+ * "Guardar como rol nuevo": toma la matriz tal como quedo y la deja como
+ * un rol de la empresa, para no repetir el mismo ajuste usuario por
+ * usuario. Es lo que en GPSGate o Wialon se hace con las plantillas de
+ * permisos.
+ */
+const handleSaveAsRole = async (accessId) => {
+  if (!canManageSelectedUserPermissionsForRoute.value) return
+
+  const access = accesses.value.find((item) => String(item.id) === String(accessId))
+
+  if (!access) return
+
+  const nombre = window.prompt("Nombre del rol nuevo", "")
+
+  if (!nombre || !nombre.trim()) return
+
+  try {
+    await createRole({
+      name: nombre.trim(),
+      description: "Creado desde los permisos de un usuario",
+      companyId: access.companyId,
+      functions: (access.functions || [])
+        .filter((funcion) => funcion.enabled !== false)
+        .map((funcion) => ({
+          functionId: funcion.functionId,
+          permissions: funcion.permissions || {},
+        })),
+    })
+
+    recordAccessAudit({
+      access,
+      description: `Se creo el rol "${nombre.trim()}" desde los permisos de un usuario.`,
+    })
+  } catch (e) {
+    window.alert(e.message || "No se pudo crear el rol")
+  }
 }
 
 const handleUpdateAccessRole = (accessId, roleId) => {
