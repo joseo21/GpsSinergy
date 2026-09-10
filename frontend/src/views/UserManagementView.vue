@@ -113,6 +113,8 @@
               :can-impersonate="canImpersonateSelectedUser"
               :can-edit-users="canEditUsersForRoute"
               :can-manage-user-permissions="canManageSelectedUserPermissionsForRoute"
+              :scopable-objects="scopableObjects"
+              :scope-items-by-object="scopeItemsByObject"
               :dirty-access-ids="dirtyAccessIds"
               :saving-access-id="savingAccessId || ''"
               :permissions-save-error="saveError"
@@ -132,6 +134,8 @@
               @save-access-permissions="handleSaveAccessPermissions"
               @discard-access-changes="handleDiscardAccessChanges"
               @save-as-role="handleSaveAsRole"
+              @update-object-scope-type="handleUpdateObjectScopeType"
+              @toggle-object-scope-item="handleToggleObjectScopeItem"
             />
           </div>
         </aside>
@@ -184,6 +188,13 @@ import { useAuthSession } from "../composables/auth/useAuthSession.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
 import { createApiAssetTagsAdapter } from "../services/activos/apiAssetTagsAdapter.js"
 import { asegurarRoles, createApiRolesAdapter } from "../services/users/apiRolesAdapter.js"
+import {
+  asegurarObjetosAcotables,
+  createApiScopableObjectsAdapter,
+} from "../services/users/apiScopableObjectsAdapter.js"
+import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
+import { useReportTemplates } from "../composables/reports/useReportTemplates.js"
+import { useReportEventRules } from "../composables/reports/useReportEventRules.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useUserAccessManagement } from "../composables/users/useUserAccessManagement.js"
 
@@ -206,8 +217,54 @@ const { assetTags } = createApiAssetTagsAdapter()
  */
 const { roles: manageableRoleRecords, createRole, updateRole, deleteRole } = createApiRolesAdapter()
 
-// Los roles se piden una vez por sesion, igual que el resto del catalogo.
+const { scopableObjects } = createApiScopableObjectsAdapter()
+
+// Los roles y el catalogo de lo acotable se piden una vez por sesion.
 asegurarRoles()
+asegurarObjetosAcotables()
+
+/*
+ * Las listas para elegir "cuales". Salen de los mismos adaptadores que
+ * usan Activos y Reportes: si se pidieran aparte, el selector mostraria
+ * una foto vieja de lo que hay.
+ *
+ * Las plantillas de fabrica no tienen id numerico ni fila en la base;
+ * su id es el del catalogo ("daily-itinerary"), que es exactamente lo
+ * que se guarda como item del alcance.
+ */
+const { geofences } = useGeofences({ companyId: routeCompanyId })
+const { reportTemplates } = useReportTemplates()
+const { reportEventRules } = useReportEventRules()
+
+const scopeItemsByObject = computed(() => {
+  const porNombre = (primero, segundo) => {
+    return String(primero.name).localeCompare(String(segundo.name), "es")
+  }
+
+  const geocercas = (geofences.value || []).map((geocerca) => ({
+    id: String(geocerca.id),
+    name: geocerca.name || geocerca.nombre || `Geocerca ${geocerca.id}`,
+  }))
+
+  const grupos = [
+    ...new Set(
+      (geofences.value || [])
+        .map((geocerca) => String(geocerca.groupName || geocerca.group || "").trim())
+        .filter(Boolean),
+    ),
+  ].map((nombre) => ({ id: nombre, name: nombre }))
+
+  return {
+    geofences: geocercas.sort(porNombre),
+    "geofence-groups": grupos.sort(porNombre),
+    "report-templates": (reportTemplates.value || [])
+      .map((plantilla) => ({ id: String(plantilla.id), name: plantilla.name }))
+      .sort(porNombre),
+    "report-event-rules": (reportEventRules.value || [])
+      .map((regla) => ({ id: String(regla.id), name: regla.label || regla.name || regla.id }))
+      .sort(porNombre),
+  }
+})
 
 const showUserDrawer = ref(false)
 
@@ -273,6 +330,8 @@ const {
   saveError,
   saveAccessPermissions,
   discardAccessChanges,
+  updateObjectScopeType,
+  toggleObjectScopeItem,
 } = useUserAccessManagement({
   routeCompanyId,
   assetTags,
@@ -597,6 +656,18 @@ const handleSaveAccessPermissions = async (accessId) => {
     access,
     description: "Se guardaron los permisos de un usuario.",
   })
+}
+
+const handleUpdateObjectScopeType = (accessId, objectId, scopeType) => {
+  if (!canManageSelectedUserPermissionsForRoute.value) return
+
+  updateObjectScopeType(accessId, objectId, scopeType)
+}
+
+const handleToggleObjectScopeItem = (accessId, objectId, itemId) => {
+  if (!canManageSelectedUserPermissionsForRoute.value) return
+
+  toggleObjectScopeItem(accessId, objectId, itemId)
 }
 
 const handleDiscardAccessChanges = async () => {

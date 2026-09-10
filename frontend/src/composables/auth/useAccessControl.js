@@ -75,6 +75,34 @@ export function useAccessControl() {
     )
   })
 
+  /**
+   * El alcance por objeto del propio usuario: cuales geocercas, cuales
+   * plantillas puede ver EL.
+   *
+   * Geocercas ya llegan filtradas del servidor, asi que esto no cambia
+   * nada ahi. Sirve para lo que el servidor no puede acotar porque no lo
+   * tiene: las plantillas y reglas de fabrica viven en el catalogo del
+   * frontend. Con varias empresas se toma la mas amplia, que es lo que
+   * hace el resto de este composable.
+   */
+  const getOwnObjectScope = (objectId, companyId = null) => {
+    if (isPlatformAdmin.value) return { type: "todos", itemIds: [] }
+
+    const accesos = companyId ? getAccessesForCompany(companyId) : activeAccesses.value
+    const alcances = accesos.map((access) => (access.objectScopes || {})[objectId]).filter(Boolean)
+
+    if (!alcances.length) return { type: "todos", itemIds: [] }
+    if (alcances.some((alcance) => alcance.type === "todos")) {
+      return { type: "todos", itemIds: [] }
+    }
+
+    const elegidos = alcances.flatMap((alcance) => alcance.itemIds || [])
+
+    if (!elegidos.length) return { type: "ninguno", itemIds: [] }
+
+    return { type: "seleccionados", itemIds: [...new Set(elegidos.map(String))] }
+  }
+
   const getAccessesForCompany = (companyId) => {
     if (!companyId) return activeAccesses.value
 
@@ -216,5 +244,6 @@ export function useAccessControl() {
     canAccessCompany,
     canAccessModule,
     canAccessFunction,
+    getOwnObjectScope,
   }
 }

@@ -435,6 +435,8 @@
                 :roles="roles"
                 :assets="assets"
                 :asset-tags="assetTags"
+                :scopable-objects="scopableObjects"
+                :scope-items-by-object="scopeItemsByObject"
                 :can-manage-user-permissions="canManageUserPermissions"
                 @update-access-role="handleUpdateAccessRole"
                 @toggle-access-status="handleToggleAccessStatus"
@@ -445,6 +447,8 @@
                 @update-operational-scope="handleUpdateOperationalScope"
                 @toggle-scope-asset="handleToggleScopeAsset"
                 @toggle-scope-asset-tag="handleToggleScopeAssetTag"
+                @update-object-scope-type="(...args) => emit('update-object-scope-type', ...args)"
+                @toggle-object-scope-item="(...args) => emit('toggle-object-scope-item', ...args)"
               />
 
               <!--
@@ -597,6 +601,14 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  scopableObjects: {
+    type: Array,
+    default: () => [],
+  },
+  scopeItemsByObject: {
+    type: Object,
+    default: () => ({}),
+  },
   dirtyAccessIds: {
     type: Array,
     default: () => [],
@@ -628,6 +640,8 @@ const emit = defineEmits([
   "save-access-permissions",
   "discard-access-changes",
   "save-as-role",
+  "update-object-scope-type",
+  "toggle-object-scope-item",
 ])
 
 const tabs = [

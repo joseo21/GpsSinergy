@@ -263,6 +263,8 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateOperationalScope,
     toggleScopeAsset,
     toggleScopeAssetTag,
+    updateObjectScopeType,
+    toggleObjectScopeItem,
 
     savingAccessId,
     saveError,
@@ -351,6 +353,8 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateOperationalScope,
     toggleScopeAsset,
     toggleScopeAssetTag,
+    updateObjectScopeType,
+    toggleObjectScopeItem,
 
     savingAccessId,
     saveError,

@@ -237,6 +237,9 @@ export const createApiUsersAdapter = () => {
             functionId: funcion.functionId,
             permissions: funcion.permissions || {},
           })),
+        // Cuales geocercas, cuales plantillas: "todos" no viaja acotado,
+        // el servidor borra la fila y vuelve al valor por defecto.
+        objectScopes: acceso.objectScopes || {},
       }),
     })
       .then(recargarUsuarios)

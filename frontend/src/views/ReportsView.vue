@@ -473,6 +473,7 @@ import { useReportsService } from "../services/reports/useReportsService.js"
 import SvgIcon from "../components/icons/SvgIcon.vue"
 
 import { REPORT_CATEGORIES } from "../data/reportCatalog.js"
+import { filterByObjectScope } from "../utils/users/objectScopeUtils.js"
 import {
   REPORTS_VIEW_PAGE_SIZE,
   REPORTS_VIEW_TYPE_FILTERS,
@@ -497,10 +498,37 @@ const reportTypeFilters = REPORTS_VIEW_TYPE_FILTERS
 const route = useRoute()
 const currentCompanyId = computed(() => String(route.params.empresaId || ""))
 
-const { visibleAssets } = useAccessControl()
-const { reportTemplates, createReportTemplate, updateReportTemplate, deleteReportTemplate } =
-  useReportTemplates()
-const { reportEventRules } = useReportEventRules()
+const { visibleAssets, getOwnObjectScope } = useAccessControl()
+const {
+  reportTemplates: allReportTemplates,
+  createReportTemplate,
+  updateReportTemplate,
+  deleteReportTemplate,
+} = useReportTemplates()
+const { reportEventRules: allReportEventRules } = useReportEventRules()
+
+/*
+ * Las plantillas y reglas de fabrica viven en el catalogo del frontend,
+ * no en la base, asi que el servidor no las puede acotar: no las tiene.
+ * El alcance por objeto decide aca cuales se le OFRECEN al usuario.
+ *
+ * No es una barrera de datos y no hay que confundirlo con una: el
+ * reporte se calcula con posiciones que ya vienen acotadas por el
+ * alcance de activos. Esto decide que ve en la biblioteca.
+ */
+const reportTemplates = computed(() => {
+  return filterByObjectScope(
+    allReportTemplates.value || [],
+    getOwnObjectScope("report-templates", currentCompanyId.value),
+  )
+})
+
+const reportEventRules = computed(() => {
+  return filterByObjectScope(
+    allReportEventRules.value || [],
+    getOwnObjectScope("report-event-rules", currentCompanyId.value),
+  )
+})
 const { companyRecords } = useReportsService()
 const { geofences } = useGeofences({
   companyId: currentCompanyId,

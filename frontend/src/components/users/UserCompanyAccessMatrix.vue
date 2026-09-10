@@ -109,17 +109,28 @@
         />
 
         <!-- ALCANCE -->
-        <UserOperationalScopePanel
-          v-else
-          :access="access"
-          :scopes="scopes"
-          :assets="assets"
-          :asset-tags="getApplicationAssetTags(access.applicationId)"
-          :can-manage-user-permissions="canManageUserPermissions"
-          @update-operational-scope="handleUpdateOperationalScope"
-          @toggle-scope-asset="handleToggleScopeAsset"
-          @toggle-scope-asset-tag="handleToggleScopeAssetTag"
-        />
+        <div v-else class="grid gap-2">
+          <UserOperationalScopePanel
+            :access="access"
+            :scopes="scopes"
+            :assets="assets"
+            :asset-tags="getApplicationAssetTags(access.applicationId)"
+            :can-manage-user-permissions="canManageUserPermissions"
+            @update-operational-scope="handleUpdateOperationalScope"
+            @toggle-scope-asset="handleToggleScopeAsset"
+            @toggle-scope-asset-tag="handleToggleScopeAssetTag"
+          />
+
+          <UserObjectScopePanel
+            :access-id="String(access.id)"
+            :access="access"
+            :scopable-objects="scopableObjects"
+            :items-by-object="scopeItemsByObject"
+            :can-manage="canManageUserPermissions"
+            @update-object-scope-type="handleUpdateObjectScopeType"
+            @toggle-object-scope-item="handleToggleObjectScopeItem"
+          />
+        </div>
       </div>
     </article>
 
@@ -142,6 +153,7 @@ import { ref } from "vue"
 
 import UserModulePermissionGrid from "./UserModulePermissionGrid.vue"
 import UserOperationalScopePanel from "./UserOperationalScopePanel.vue"
+import UserObjectScopePanel from "./UserObjectScopePanel.vue"
 
 const props = defineProps({
   accesses: {
@@ -167,6 +179,14 @@ const props = defineProps({
   permissions: {
     type: Array,
     default: () => [],
+  },
+  scopableObjects: {
+    type: Array,
+    default: () => [],
+  },
+  scopeItemsByObject: {
+    type: Object,
+    default: () => ({}),
   },
   scopes: {
     type: Array,
@@ -200,6 +220,8 @@ const emit = defineEmits([
   "update-operational-scope",
   "toggle-scope-asset",
   "toggle-scope-asset-tag",
+  "update-object-scope-type",
+  "toggle-object-scope-item",
 ])
 
 const activePanels = ref({})
@@ -277,6 +299,18 @@ const handleToggleScopeAssetTag = (accessId, tagId) => {
   if (!props.canManageUserPermissions) return
 
   emit("toggle-scope-asset-tag", accessId, tagId)
+}
+
+const handleUpdateObjectScopeType = (accessId, objectId, scopeType) => {
+  if (!props.canManageUserPermissions) return
+
+  emit("update-object-scope-type", accessId, objectId, scopeType)
+}
+
+const handleToggleObjectScopeItem = (accessId, objectId, itemId) => {
+  if (!props.canManageUserPermissions) return
+
+  emit("toggle-object-scope-item", accessId, objectId, itemId)
 }
 
 const handleToggleModuleAccess = (accessId, moduleId) => {

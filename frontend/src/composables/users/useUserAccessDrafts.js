@@ -15,6 +15,11 @@ import {
   userIdentityAlreadyExists,
 } from "../../utils/users/userAccessStateUtils.js"
 import { normalizeAssetTagId } from "../../utils/users/userAssetTagUtils.js"
+import {
+  buildObjectScopePayload,
+  setObjectScopeType,
+  toggleObjectScopeItem,
+} from "../../utils/users/objectScopeUtils.js"
 
 export function useUserAccessDrafts({
   users,
@@ -128,6 +133,7 @@ export function useUserAccessDrafts({
         companyId: access.companyId,
         modules: access.modules || [],
         functions: access.functions || [],
+        objectScopes: buildObjectScopePayload(access.objectScopes || {}),
       })
 
       dirtyAccessIds.value = dirtyAccessIds.value.filter((current) => current !== id)
@@ -602,6 +608,24 @@ export function useUserAccessDrafts({
     markAccessDirty(accessId)
   }
 
+  const updateObjectScopeType = (accessId, objectId, scopeType) => {
+    const access = getAccessById(accessId)
+
+    if (!access || isPlatformAdminAccess(access)) return
+
+    access.objectScopes = setObjectScopeType(access, objectId, scopeType)
+    markAccessDirty(accessId)
+  }
+
+  const toggleObjectScopeItemFor = (accessId, objectId, itemId) => {
+    const access = getAccessById(accessId)
+
+    if (!access || isPlatformAdminAccess(access)) return
+
+    access.objectScopes = toggleObjectScopeItem(access, objectId, itemId)
+    markAccessDirty(accessId)
+  }
+
   const updateOperationalScope = (accessId, scopeType) => {
     const access = getAccessById(accessId)
     const allowedScopeTypes = new Set(["all-assets", "selected-assets", "asset-tags"])
@@ -714,6 +738,8 @@ export function useUserAccessDrafts({
     updateOperationalScope,
     toggleScopeAsset,
     toggleScopeAssetTag,
+    updateObjectScopeType,
+    toggleObjectScopeItem: toggleObjectScopeItemFor,
 
     dirtyAccessIds,
     savingAccessId,
