@@ -248,6 +248,14 @@ export const REPORT_AVAILABLE_COLUMNS = [
     group: "Eventos",
   },
   {
+    // Lo que efectivamente paso, en palabras: "Subio de 20% a 75%",
+    // "El equipo dejo de reportar durante 45 min". En un reporte de
+    // eventos es la columna que se lee primero.
+    id: "detalle",
+    label: "Detalle",
+    group: "Eventos",
+  },
+  {
     id: "tripStart",
     label: "Inicio",
     group: "Viajes",
@@ -636,7 +644,7 @@ export const defaultReportTemplates = [
     isDefault: true,
     description: "Datos técnicos disponibles por activo.",
     filters: ["dateRange", "asset", "assetStatus"],
-    columns: ["patente", "vehiculo", "estado", "velocidad", "ultimoDato"],
+    columns: ["fecha", "patente", "vehiculo", "evento", "detalle"],
     widgets: ["summaryCards", "table"],
     createdAt: "2026-01-01T09:00:00.000Z",
     updatedAt: "2026-01-01T09:00:00.000Z",
@@ -690,7 +698,7 @@ export const defaultReportTemplates = [
     isDefault: true,
     description: "Equipos sin señal, último dato y estado de reporte.",
     filters: ["dateRange", "asset", "assetStatus"],
-    columns: ["patente", "vehiculo", "estado", "gpsSatellites", "ultimoDato", "evento"],
+    columns: ["fecha", "patente", "vehiculo", "evento", "duracion", "detalle"],
     widgets: ["summaryCards", "table"],
     createdAt: "2026-01-01T09:00:00.000Z",
     updatedAt: "2026-01-01T09:00:00.000Z",
@@ -708,7 +716,7 @@ export const defaultReportTemplates = [
     isDefault: true,
     description: "Consumo y variación de combustible.",
     filters: ["dateRange", "asset", "assetStatus"],
-    columns: ["patente", "vehiculo", "empresa", "combustible", "ultimoDato"],
+    columns: ["fecha", "patente", "vehiculo", "evento", "combustible", "detalle"],
     widgets: ["summaryCards", "table"],
     createdAt: "2026-01-01T09:00:00.000Z",
     updatedAt: "2026-01-01T09:00:00.000Z",

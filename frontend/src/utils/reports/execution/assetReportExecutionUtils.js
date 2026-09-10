@@ -59,6 +59,7 @@ export {
   normalizeReportId,
 } from "./assetReportColumnUtils.js"
 import { resumirPorDia, valoresDelDia } from "./assetReportDailySummaryUtils.js"
+import { CONSTRUCTORES_DE_EVENTOS } from "./assetReportEventUtils.js"
 export { getCurrentDateOnly, toDateInputValue } from "./assetReportDateUtils.js"
 export { sortAssetReportRowsByVehicle } from "./assetReportRowPostProcessingUtils.js"
 
@@ -485,6 +486,65 @@ const buildDailyMileageRows = ({
   })
 }
 
+/**
+ * Una fila por evento detectado. El evento manda la fecha, la etiqueta y
+ * el detalle; el resto de las columnas -- patente, vehiculo, empresa --
+ * salen del activo.
+ */
+const buildTelemetryEventRows = ({
+  asset,
+  reportTimeline,
+  dateFrom,
+  dateTo,
+  reportColumns,
+  companyNameById,
+  construirEventos,
+}) => {
+  const reportes = reportTimeline.map((item) => item.report).filter(Boolean)
+  const eventos = construirEventos(reportes).filter((evento) => {
+    const dia = String(evento.timestamp).slice(0, 10)
+
+    if (dateFrom && dia < dateFrom) return false
+    if (dateTo && dia > dateTo) return false
+
+    return true
+  })
+
+  if (!eventos.length) return []
+
+  // Cada evento necesita su propio reporte de origen: las filas se
+  // deduplican por [activo, regla, reporte de origen] y con uno
+  // compartido se descartarian todas menos la primera.
+  const reportePorFecha = new Map(
+    reportes.map((reporte) => [String(reporte?.timestamp || ""), reporte]),
+  )
+
+  return eventos.map((evento, index) => {
+    const origen = reportePorFecha.get(String(evento.timestamp)) || reportes[index] || null
+
+    const base = buildReportRow({
+      asset,
+      report: origen,
+      index,
+      reportColumns,
+      companyNameById,
+      dateTo,
+    })
+
+    return {
+      ...base,
+      id: `${base.id}-${evento.tipo}-${index}`,
+      timestamp: evento.timestamp,
+      values: Object.fromEntries(
+        Object.entries(base.values || {}).map(([clave, valor]) => {
+          return [clave, clave in evento ? evento[clave] : valor]
+        }),
+      ),
+      eventoTelemetria: evento,
+    }
+  })
+}
+
 const isStopsReportTemplate = (template = {}) => {
   return normalizeReportId(template.reportTypeId) === STOPS_REPORT_TYPE_ID
 }
@@ -764,6 +824,26 @@ const buildAssetReportRowsFromHistory = ({
      * recorrido. Un reporte que se llama "Kilometraje por activo" tiene
      * que decir cuanto anduvo.
      */
+    /*
+     * Senal GPS, Combustible y CAN: que PASO, no que se midio.
+     *
+     * Volcaban una fila por posicion -- 3097 para un vehiculo en una
+     * semana -- repitiendo el mismo valor cientos de veces.
+     */
+    const construirEventos = CONSTRUCTORES_DE_EVENTOS[String(template?.reportTypeId || "")]
+
+    if (construirEventos) {
+      return buildTelemetryEventRows({
+        asset,
+        reportTimeline,
+        dateFrom,
+        dateTo,
+        reportColumns,
+        companyNameById,
+        construirEventos,
+      })
+    }
+
     if (isMileageReportTemplate(template)) {
       return buildDailyMileageRows({
         asset,

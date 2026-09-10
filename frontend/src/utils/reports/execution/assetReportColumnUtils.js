@@ -28,6 +28,7 @@ const BASE_ASSET_REPORT_COLUMN_LABELS = {
   evento: "Evento",
   event: "Evento",
   duracion: "Duracion",
+  detalle: "Detalle",
   speedLimit: "Limite",
   speedingDelta: "Sobre limite",
   speeding: "Exceso",

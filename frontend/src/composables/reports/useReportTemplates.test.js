@@ -232,7 +232,14 @@ test("default geofence report includes address", () => {
   }
 })
 
-test("default gps signal report includes satellites", () => {
+/**
+ * El reporte de senal paso de volcar una fila por posicion con el numero
+ * de satelites de cada instante -- 3097 filas para un vehiculo en una
+ * semana -- a mostrar los PROBLEMAS de senal: huecos sin reportar y
+ * caidas de satelites. Por eso ya no lleva la columna `gpsSatellites`,
+ * que solo tenia sentido en el volcado crudo.
+ */
+test("default gps signal report is an event report", () => {
   const gpsSignalReport = defaultReportTemplates.find(
     (template) => template.id === "gps-signal-report",
   )
@@ -240,7 +247,9 @@ test("default gps signal report includes satellites", () => {
   assert.ok(gpsSignalReport)
   assert.equal(gpsSignalReport.reportTypeId, "gps-signal")
   assert.deepEqual(gpsSignalReport.eventRuleIds, ["gpsSignal"])
-  assert.ok(gpsSignalReport.columns.includes("gpsSatellites"))
+  assert.ok(gpsSignalReport.columns.includes("evento"))
+  assert.ok(gpsSignalReport.columns.includes("detalle"))
+  assert.ok(!gpsSignalReport.columns.includes("gpsSatellites"))
 })
 
 test("default alerts report is not part of the base catalog", () => {

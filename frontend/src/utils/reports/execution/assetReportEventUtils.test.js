@@ -1,0 +1,218 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import {
+  eventosCan,
+  eventosDeCombustible,
+  eventosDeSenal,
+  reportaLaVariable,
+} from "./assetReportEventUtils.js"
+
+const enMinuto = (minuto, extra = {}) => ({
+  timestamp: new Date(2026, 8, 9, 10, minuto).toISOString(),
+  ...extra,
+})
+
+/**
+ * La regla que atraviesa todo el modulo: muchos equipos mandan 0 en las
+ * variables que no miden. Tratar ese 0 como lectura daria cientos de
+ * fallas graves inventadas.
+ */
+test("una variable siempre en cero se considera no reportada", () => {
+  const items = [
+    { reporte: { canEngineTemp: 0 } },
+    { reporte: { canEngineTemp: 0 } },
+    { reporte: { canBatteryVoltage: 12.4 } },
+  ]
+
+  assert.equal(reportaLaVariable(items, "canEngineTemp"), false)
+  assert.equal(reportaLaVariable(items, "canBatteryVoltage"), true)
+  assert.equal(reportaLaVariable(items, "noExiste"), false)
+})
+
+// --- SENAL ---------------------------------------------------------
+
+test("un hueco largo sin reportar genera un evento", () => {
+  const eventos = eventosDeSenal([
+    enMinuto(0, { gpsSatellites: 14 }),
+    enMinuto(45, { gpsSatellites: 14 }),
+  ])
+
+  assert.equal(eventos.length, 1)
+  assert.equal(eventos[0].tipo, "sin-reporte")
+  assert.equal(eventos[0].duracion, "45 min")
+})
+
+/**
+ * Los equipos de la flota reportan al menos cada 20 minutos. Con un
+ * umbral mas bajo el reporte se llenaria de ruido normal.
+ */
+test("un hueco dentro del ritmo normal no genera evento", () => {
+  const eventos = eventosDeSenal([
+    enMinuto(0, { gpsSatellites: 14 }),
+    enMinuto(20, { gpsSatellites: 14 }),
+  ])
+
+  assert.deepEqual(eventos, [])
+})
+
+test("la senal baja se informa al entrar y al salir, no en cada punto", () => {
+  const eventos = eventosDeSenal([
+    enMinuto(0, { gpsSatellites: 14 }),
+    enMinuto(1, { gpsSatellites: 3 }),
+    enMinuto(2, { gpsSatellites: 2 }),
+    enMinuto(3, { gpsSatellites: 4 }),
+    enMinuto(4, { gpsSatellites: 15 }),
+  ])
+
+  assert.deepEqual(
+    eventos.map((e) => e.tipo),
+    ["senal-baja", "senal-recuperada"],
+  )
+})
+
+test("un equipo que no reporta satelites no genera eventos de senal", () => {
+  const eventos = eventosDeSenal([
+    enMinuto(0, { gpsSatellites: 0 }),
+    enMinuto(1, { gpsSatellites: 0 }),
+  ])
+
+  assert.deepEqual(eventos, [])
+})
+
+// --- COMBUSTIBLE ---------------------------------------------------
+
+test("una subida grande del nivel es una carga", () => {
+  const eventos = eventosDeCombustible([
+    enMinuto(0, { fuelPercent: 20 }),
+    enMinuto(10, { fuelPercent: 75 }),
+  ])
+
+  assert.equal(eventos.length, 1)
+  assert.equal(eventos[0].tipo, "carga")
+  assert.match(eventos[0].detalle, /Subio de 20% a 75%/)
+})
+
+test("el consumo normal no genera eventos", () => {
+  const eventos = eventosDeCombustible([
+    enMinuto(0, { fuelPercent: 60 }),
+    enMinuto(30, { fuelPercent: 58 }),
+    enMinuto(60, { fuelPercent: 55 }),
+  ])
+
+  assert.deepEqual(eventos, [])
+})
+
+/**
+ * Una bajada grande pero lenta es consumo. Lo que hay que mirar es la
+ * bajada RAPIDA: fuga, consumo anormal o robo.
+ */
+test("una caida grande y rapida se informa; la lenta no", () => {
+  const rapida = eventosDeCombustible([
+    enMinuto(0, { fuelPercent: 60 }),
+    enMinuto(5, { fuelPercent: 40 }),
+  ])
+
+  assert.equal(rapida.length, 1)
+  assert.equal(rapida[0].tipo, "caida")
+
+  const lenta = eventosDeCombustible([
+    enMinuto(0, { fuelPercent: 60 }),
+    enMinuto(120, { fuelPercent: 40 }),
+  ])
+
+  assert.deepEqual(lenta, [])
+})
+
+test("un equipo sin sensor de combustible no genera eventos", () => {
+  const eventos = eventosDeCombustible([
+    enMinuto(0, { fuelPercent: 0 }),
+    enMinuto(10, { fuelPercent: 0 }),
+  ])
+
+  assert.deepEqual(eventos, [])
+})
+
+// --- CAN -----------------------------------------------------------
+
+test("un codigo de falla nuevo se informa una vez", () => {
+  const eventos = eventosCan([
+    enMinuto(0, { canDtcCount: 0 }),
+    enMinuto(1, { canDtcCount: 2 }),
+    enMinuto(2, { canDtcCount: 2 }),
+  ])
+
+  assert.equal(eventos.length, 1)
+  assert.equal(eventos[0].tipo, "falla")
+  assert.equal(eventos[0].valor, 2)
+})
+
+test("la bateria baja solo cuenta con el motor encendido", () => {
+  const apagado = eventosCan([
+    enMinuto(0, { canBatteryVoltage: 12.4, ignition: false }),
+    enMinuto(1, { canBatteryVoltage: 10.8, ignition: false }),
+  ])
+
+  assert.deepEqual(apagado, [])
+
+  const encendido = eventosCan([
+    enMinuto(0, { canBatteryVoltage: 12.4, ignition: true }),
+    enMinuto(1, { canBatteryVoltage: 10.8, ignition: true }),
+  ])
+
+  assert.equal(encendido.length, 1)
+  assert.equal(encendido[0].tipo, "bateria-baja")
+})
+
+/**
+ * El caso que motiva la regla del cero: un FMC130 manda 0 en temperatura
+ * y presion de aceite siempre. Sin la guarda, cada punto seria una falla.
+ */
+test("un equipo que no mide temperatura no genera alertas de temperatura", () => {
+  const eventos = eventosCan([
+    enMinuto(0, { canEngineTemp: 0, canBatteryVoltage: 12.4, ignition: true }),
+    enMinuto(1, { canEngineTemp: 0, canBatteryVoltage: 12.4, ignition: true }),
+  ])
+
+  assert.deepEqual(eventos, [])
+})
+
+test("la temperatura alta se informa al superar el umbral, una vez", () => {
+  const eventos = eventosCan([
+    enMinuto(0, { canEngineTemp: 90 }),
+    enMinuto(1, { canEngineTemp: 112 }),
+    enMinuto(2, { canEngineTemp: 115 }),
+    enMinuto(3, { canEngineTemp: 88 }),
+    enMinuto(4, { canEngineTemp: 110 }),
+  ])
+
+  assert.deepEqual(
+    eventos.map((e) => e.tipo),
+    ["temperatura-alta", "temperatura-alta"],
+  )
+})
+
+test("sin reportes no hay eventos de ningun tipo", () => {
+  assert.deepEqual(eventosDeSenal([]), [])
+  assert.deepEqual(eventosDeCombustible([]), [])
+  assert.deepEqual(eventosCan([]), [])
+})
+
+test("un reporte sin fecha valida se descarta en vez de romper", () => {
+  const eventos = eventosDeSenal([{ timestamp: "no es fecha", gpsSatellites: 2 }])
+
+  assert.deepEqual(eventos, [])
+})
+
+/**
+ * La columna "combustible" se lee al lado del evento: tiene que mostrar
+ * el nivel que quedo, no el de la lectura anterior.
+ */
+test("una carga muestra el nivel resultante en la columna", () => {
+  const [carga] = eventosDeCombustible([
+    enMinuto(0, { fuelPercent: 20 }),
+    enMinuto(10, { fuelPercent: 75 }),
+  ])
+
+  assert.equal(carga.combustible, "75%")
+})
