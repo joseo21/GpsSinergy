@@ -149,3 +149,35 @@ test("sin odometro absoluto la columna queda en guion, no en cero", () => {
 test("diaDe usa la fecha local", () => {
   assert.equal(diaDe(new Date(2026, 8, 9, 23, 30)), "2026-09-09")
 })
+
+/**
+ * Horas motor es el tiempo con el contacto puesto, se mueva o no: un
+ * camion en ralenti gasta motor sin recorrer un metro.
+ */
+test("las horas motor cuentan el tiempo con contacto, no el movimiento", () => {
+  const [dia] = resumirPorDia({
+    reportes: [
+      { lat: -33.45, lng: -70.7, speed: 0, ignition: true, timestamp: enHora(8, 10).toISOString() },
+      { lat: -33.45, lng: -70.7, speed: 0, ignition: true, timestamp: enHora(8, 11).toISOString() },
+      {
+        lat: -33.45,
+        lng: -70.7,
+        speed: 0,
+        ignition: false,
+        timestamp: enHora(8, 12).toISOString(),
+      },
+      {
+        lat: -33.45,
+        lng: -70.7,
+        speed: 0,
+        ignition: false,
+        timestamp: enHora(8, 13).toISOString(),
+      },
+    ],
+  })
+
+  // Dos horas con contacto puesto, sin moverse un metro.
+  assert.equal(valoresDelDia(dia).horometro, "2 h")
+  assert.equal(dia.metros, 0)
+  assert.equal(dia.minutosEnMovimiento, 0)
+})

@@ -248,3 +248,34 @@ test("se distingue lo que el equipo no mide de lo que no ocurrio", async () => {
   // Un reporte que no depende de variables del equipo.
   assert.deepEqual(variablesNoReportadas("stops", fmc130), [])
 })
+
+/**
+ * El reporte de encendido emitia una fila por cada posicion -- 6124 para
+ * un vehiculo en una semana -- repitiendo el estado del contacto. Lo que
+ * interesa es cuando cambio y cuanto estuvo asi.
+ */
+test("encendido informa los cambios de contacto, no cada posicion", async () => {
+  const { eventosDeEncendido } = await import("./assetReportEventUtils.js")
+
+  const eventos = eventosDeEncendido([
+    enMinuto(0, { ignition: false }),
+    enMinuto(5, { ignition: false }),
+    enMinuto(10, { ignition: true }),
+    enMinuto(20, { ignition: true }),
+    enMinuto(30, { ignition: true }),
+    enMinuto(40, { ignition: false }),
+  ])
+
+  assert.deepEqual(
+    eventos.map((e) => e.tipo),
+    ["encendido", "apagado"],
+  )
+  assert.equal(eventos[0].duracion, "10 min")
+  assert.match(eventos[1].detalle, /Se apago tras 30 min encendido/)
+})
+
+test("un equipo que no reporta contacto no genera eventos de encendido", async () => {
+  const { eventosDeEncendido } = await import("./assetReportEventUtils.js")
+
+  assert.deepEqual(eventosDeEncendido([enMinuto(0, {}), enMinuto(5, {})]), [])
+})

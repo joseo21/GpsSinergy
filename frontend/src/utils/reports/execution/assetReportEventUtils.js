@@ -319,6 +319,65 @@ export const eventosCan = (reportes = []) => {
 }
 
 /**
+ * Encendido y apagado del motor.
+ *
+ * El reporte emitia una fila por cada posicion -- 6124 para un vehiculo
+ * en una semana -- repitiendo el estado del contacto. Lo que interesa es
+ * cuando se encendio, cuando se apago y cuanto estuvo asi.
+ */
+export const eventosDeEncendido = (reportes = []) => {
+  const items = ordenados(reportes)
+  const eventos = []
+
+  const estado = (reporte) => {
+    const valor = reporte?.ignition ?? reporte?.ignicion ?? reporte?.contacto
+
+    if (valor === true || valor === 1 || valor === "1") return true
+    if (valor === false || valor === 0 || valor === "0") return false
+
+    return null
+  }
+
+  let anterior = null
+  let desde = null
+
+  items.forEach((item) => {
+    const actual = estado(item.reporte)
+
+    if (actual === null) return
+
+    if (anterior === null) {
+      anterior = actual
+      desde = item.fecha
+
+      return
+    }
+
+    if (actual === anterior) return
+
+    const minutos = (item.fecha - desde) / 60000
+
+    eventos.push(
+      evento({
+        tipo: actual ? "encendido" : "apagado",
+        etiqueta: actual ? "Encendido" : "Apagado",
+        fecha: item.fecha,
+        duracionLabel: duracion(minutos),
+        detalle: actual
+          ? `Se encendio tras ${duracion(minutos)} apagado.`
+          : `Se apago tras ${duracion(minutos)} encendido.`,
+        valor: Math.round(minutos),
+      }),
+    )
+
+    anterior = actual
+    desde = item.fecha
+  })
+
+  return eventos
+}
+
+/**
  * Que variables necesita cada reporte de eventos, con el nombre que
  * entiende una persona.
  */
@@ -360,4 +419,5 @@ export const CONSTRUCTORES_DE_EVENTOS = {
   "gps-signal": eventosDeSenal,
   fuel: eventosDeCombustible,
   can: eventosCan,
+  ignition: eventosDeEncendido,
 }

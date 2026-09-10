@@ -87,12 +87,33 @@ Varios reportes volcaban una fila por cada posicion recibida -- 3097 para
 un vehiculo en una semana -- repitiendo el mismo valor cientos de veces.
 El nombre prometia una cosa y la tabla mostraba otra.
 
-| Reporte | Que muestra ahora |
-|---|---|
-| Kilometraje | una fila por vehiculo y por dia, con los km recorridos |
-| Senal GPS | huecos sin reportar y caidas de satelites |
-| Combustible | cargas y caidas bruscas, con el nivel resultante |
-| Datos CAN | codigos de falla, bateria baja, temperatura alta |
+Cada reporte contiene lo suyo y NADA que le corresponda a otro. El
+detalle punto a punto de los recorridos vive en Viajes; Kilometraje solo
+totaliza.
+
+| Reporte | Que muestra | Filas antes -> ahora |
+|---|---|---|
+| Kilometraje | una fila por vehiculo y dia, con los km recorridos | 1680 -> 6 |
+| Horas motor | una fila por vehiculo y dia, con el tiempo de motor | 9221 -> 6 |
+| Encendido | encendidos y apagados, con cuanto duro cada estado | 6124 -> 144 |
+| Senal GPS | huecos sin reportar y caidas de satelites | 3097 -> 0 |
+| Combustible | cargas y caidas bruscas, con el nivel resultante | 6194 -> 1 |
+| Datos CAN | codigos de falla, bateria baja, temperatura alta | 6194 -> 0 |
+| Viajes | el detalle por tramo: origen, destino, duracion | 260 |
+| Detenciones, Ralenti, Excesos | el evento con su duracion | sin cambios |
+
+Medido sobre un vehiculo real con 3097 posiciones en una semana. Los
+ceros son correctos: ese equipo no tuvo problemas de senal y no reporta
+datos de motor.
+
+### Un reporte se arma con dos fuentes, y no siempre se suman
+
+`buildAssetReportRows` junta las filas del historial con las de los
+eventos generados por las reglas. Eso sirve cuando el reporte quiere el
+detalle punto a punto, pero NO cuando ya resumio: a Kilometraje le
+volvia a agregar los eventos de la regla `movement`, llenandolo de tramos
+-- que es justo el detalle que le corresponde a Viajes. Los reportes que
+ya dijeron lo suyo cortan con un `return` temprano.
 
 Ver `utils/reports/execution/assetReportDailySummaryUtils.js` y
 `assetReportEventUtils.js`. Los umbrales estan como constantes exportadas

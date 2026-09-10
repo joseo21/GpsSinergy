@@ -428,7 +428,11 @@ const isRouteHistoryReportTemplate = (template = {}) => {
  * si necesitan el detalle punto a punto.
  */
 const isMileageReportTemplate = (template = {}) => {
-  return String(template?.reportTypeId || "") === "mileage"
+  const tipo = String(template?.reportTypeId || "")
+
+  // Horas motor se resume igual que kilometraje: una fila por dia. La
+  // diferencia esta en las columnas, no en como se agrupa.
+  return tipo === "mileage" || tipo === "engine-hours"
 }
 
 /**
@@ -991,7 +995,27 @@ export const buildAssetReportRows = ({
 
   if (!eventRuleIds.length) return []
 
-  if (isRouteHistoryReportTemplate(template)) {
+  /*
+   * Estos reportes YA dijeron todo lo que tenian que decir.
+   *
+   * Un reporte se arma con dos fuentes: las filas del historial y las de
+   * los eventos generados por sus reglas. Sumarlas tiene sentido cuando
+   * el reporte quiere el detalle punto a punto, pero no cuando ya
+   * resumio.
+   *
+   * Kilometraje devuelve una fila por dia; agregarle los eventos de la
+   * regla `movement` volvia a llenarlo de tramos, que es justo lo que se
+   * quiso sacar -- y ese detalle es el que corresponde al reporte de
+   * viajes. Lo mismo para los reportes de eventos de telemetria, que ya
+   * eligieron que eventos informar.
+   *
+   * Viajes ya cortaba aca por la misma razon.
+   */
+  if (
+    isRouteHistoryReportTemplate(template) ||
+    isMileageReportTemplate(template) ||
+    CONSTRUCTORES_DE_EVENTOS[String(template?.reportTypeId || "")]
+  ) {
     return sortAssetReportRowsByVehicle(historyRows)
   }
 

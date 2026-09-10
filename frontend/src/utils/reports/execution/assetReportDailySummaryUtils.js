@@ -20,6 +20,12 @@ const esNumero = (valor) => {
   return valor !== null && valor !== undefined && valor !== "" && Number.isFinite(Number(valor))
 }
 
+const encendido = (reporte) => {
+  const valor = reporte?.ignition ?? reporte?.ignicion ?? reporte?.contacto
+
+  return valor === true || valor === 1 || valor === "1"
+}
+
 const punto = (reporte) => {
   const lat = Number(reporte?.lat ?? reporte?.latitude)
   const lng = Number(reporte?.lng ?? reporte?.longitude)
@@ -92,6 +98,7 @@ export const resumirPorDia = ({ reportes = [], desde = "", hasta = "" } = {}) =>
         minutosEnMovimiento: 0,
         primerReporte: null,
         ultimoReporte: null,
+        minutosMotorEncendido: 0,
         // El reporte crudo del ultimo punto del dia. Lo necesita quien
         // arma la fila para que cada dia tenga su propia identidad.
         ultimoReporteCrudo: null,
@@ -134,6 +141,10 @@ export const resumirPorDia = ({ reportes = [], desde = "", hasta = "" } = {}) =>
         resumen.metros += metros
         if (velocidad > 3) resumen.minutosEnMovimiento += minutos
       }
+
+      // Horas motor: el tiempo con el contacto puesto, se mueva o no.
+      // Un camion en ralenti gasta motor sin recorrer un metro.
+      if (encendido(anterior.reporte)) resumen.minutosMotorEncendido += minutos
     }
 
     anterior = item
@@ -162,6 +173,8 @@ export const valoresDelDia = (resumen, ultimoOdometro = null) => {
     velocidad: `${Math.round(resumen.velocidadMaxima)} km/h`,
     tiempoEnMovimiento: duracion(resumen.minutosEnMovimiento),
     duracion: duracion(resumen.minutosEnMovimiento),
+    horometro: duracion(resumen.minutosMotorEncendido),
+    horasMotor: resumen.minutosMotorEncendido / 60,
     reportes: resumen.reportes,
     ultimoDato: resumen.ultimoReporte ? resumen.ultimoReporte.toISOString() : "-",
     odometroFinal: esNumero(ultimoOdometro) ? `${numero(Number(ultimoOdometro))} km` : "-",
