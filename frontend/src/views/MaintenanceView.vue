@@ -142,6 +142,8 @@
               :orders="orders"
               :can-manage="canManage"
               @open-order="openOrderModal"
+              @new-plan="openPlanForAsset"
+              @action="handleDashboardAction"
             />
 
             <MaintenancePlanGrid
@@ -445,6 +447,30 @@ const openPlanForAsset = (fila) => {
   editingPlan.value = null
   presetAssetId.value = fila?.assetId || ""
   showPlanModal.value = true
+}
+
+/*
+ * La banda y las tarjetas del tablero llevan a donde se resuelve cada
+ * cosa. Un tablero que solo informa obliga a buscar despues la pantalla
+ * correcta, y ese paso es donde se abandona.
+ */
+const handleDashboardAction = (accion) => {
+  if (accion === "types") {
+    showTypesModal.value = true
+
+    return
+  }
+
+  if (accion === "orders") {
+    activeTab.value = "orders"
+    orderView.value = "open"
+
+    return
+  }
+
+  // "attention" y "blind" viven en la flota, filtrada por lo que urge.
+  activeTab.value = "overview"
+  statusFilter.value = accion === "blind" ? "sin-lectura" : "vencida"
 }
 
 const emptyOrdersLabel = computed(() => {

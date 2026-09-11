@@ -3,7 +3,9 @@ import test from "node:test"
 
 import {
   STATUS_CHART_COLORS,
+  buildActionBanner,
   buildAttentionRows,
+  buildDashboardCards,
   buildCostSummary,
   buildCriterionBreakdown,
   buildDashboardKpis,
@@ -232,5 +234,93 @@ test("the attention table lists plans, not vehicles", () => {
   assert.deepEqual(
     filas.map((item) => item.name),
     ["Frenos", "Aceite", "Cambio de aceite"],
+  )
+})
+
+test("the action banner leads with whatever is worst, not with a fixed metric", () => {
+  const sinConfigurar = [fila("sin-configurar"), fila("sin-configurar"), fila("al-dia")]
+
+  // Nada vencido todavía: lo que urge es que dos vehículos no tienen nada.
+  const cobertura = buildActionBanner(sinConfigurar, [plan({ status: "al-dia" })])
+
+  assert.equal(cobertura.level, "warning")
+  assert.equal(cobertura.action, "types")
+  assert.match(cobertura.title, /2 de 3 vehículos sin ninguna mantención/)
+
+  // Con algo vencido, eso pasa al frente aunque siga faltando cobertura.
+  const vencido = buildActionBanner(sinConfigurar, [
+    plan({ assetId: "1", status: "vencida" }),
+    plan({ assetId: "2", status: "vencida" }),
+  ])
+
+  assert.equal(vencido.level, "critical")
+  assert.equal(vencido.action, "attention")
+  assert.match(vencido.title, /2 mantenciones vencidas/)
+  assert.match(vencido.detail, /2 vehículos/)
+})
+
+test("with everything configured and nothing due, the banner says so", () => {
+  const banner = buildActionBanner([fila("al-dia")], [plan({ status: "al-dia" })])
+
+  assert.equal(banner.level, "ok")
+  assert.equal(banner.action, null)
+  assert.match(banner.detail, /ninguno vencido/)
+})
+
+test("blind plans surface once coverage is solved", () => {
+  const banner = buildActionBanner([fila("sin-lectura")], [plan({ status: "sin-lectura" })])
+
+  assert.equal(banner.action, "blind")
+  assert.match(banner.title, /1 plan sin lectura/)
+})
+
+test("each card carries the line that turns its number into a decision", () => {
+  const hoy = new Date("2026-09-15T12:00:00Z")
+  const tarjetas = buildDashboardCards(
+    [
+      plan({ assetId: "1", status: "vencida" }),
+      plan({
+        assetId: "1",
+        name: "Frenos",
+        status: "proxima",
+        remaining: 400,
+        assetName: "Camión 3",
+      }),
+      plan({ assetId: "2", name: "Aceite", status: "proxima", remaining: 900 }),
+    ],
+    [
+      { status: "en-proceso", createdAt: "2026-09-11T10:00:00Z" },
+      { status: "finalizada", closedAt: "2026-09-02T10:00:00Z", total: 50000 },
+    ],
+    { today: hoy },
+  )
+
+  const porId = Object.fromEntries(tarjetas.map((t) => [t.id, t]))
+
+  assert.equal(porId.overdue.value, 1)
+  assert.equal(porId.overdue.support, "en 1 vehículo")
+  // La más urgente de las próximas, nombrada: sin eso el número no decide.
+  assert.equal(porId["due-soon"].value, 2)
+  assert.equal(porId["due-soon"].support, "la próxima: Frenos")
+  assert.equal(porId.workshop.value, 1)
+  assert.equal(porId.workshop.support, "la más vieja, hace 4 días")
+  assert.equal(porId.cost.value, 50000)
+})
+
+test("a card with nothing to show says so instead of leaving the line empty", () => {
+  const tarjetas = buildDashboardCards([], [], { today: new Date("2026-09-15T12:00:00Z") })
+
+  assert.deepEqual(
+    tarjetas.map((t) => t.support),
+    [
+      "ninguna vencida",
+      "ninguna cerca",
+      "sin órdenes abiertas",
+      "sin mes anterior con qué comparar",
+    ],
+  )
+  assert.equal(
+    tarjetas.every((t) => t.action === null),
+    true,
   )
 })
