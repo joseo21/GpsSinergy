@@ -1,30 +1,32 @@
 <template>
-  <section class="h-full min-h-0 overflow-hidden bg-[#f5f8fc]">
-    <main class="flex h-full min-h-0 flex-col overflow-hidden px-4 py-3 sm:px-5 lg:px-6">
+  <section class="h-full min-h-0 overflow-hidden bg-[#eef2f7]">
+    <main class="flex h-full min-h-0 flex-col overflow-hidden">
       <!-- ===================================================== -->
-      <!-- ENCABEZADO                                            -->
+      <!-- BARRA DE MODULO                                       -->
+      <!-- Delgada y con las acciones a la derecha: el titulo no  -->
+      <!-- necesita 22px ni tres lineas, necesita no estorbar.    -->
       <!-- ===================================================== -->
-      <header class="shrink-0 border-b border-[#d8dee8] pb-3">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-[11px] font-black uppercase tracking-[0.18em] text-[#ff6600]">
-              Mantenciones
-            </p>
+      <header
+        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#cbd5e1] bg-white px-4 py-2"
+      >
+        <div class="flex min-w-0 items-baseline gap-2">
+          <h1 class="text-[13px] font-black text-[#102372]">Mantenciones</h1>
+          <span class="text-[10px] font-bold text-slate-400">/</span>
+          <span class="text-[11px] font-bold text-slate-500">
+            {{ tabs.find((tab) => tab.id === activeTab)?.label }}
+          </span>
+        </div>
 
-            <h1 class="mt-1.5 text-[22px] font-black leading-tight text-[#102372]">
-              Control de la flota
-            </h1>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="mr-1 text-[10px] font-bold tabular-nums text-slate-500">
+            {{ summary.plans }} planes · {{ summary.assets }} activos · {{ summary.openOrders }} OT
+            abiertas
+          </span>
 
-            <p class="mt-0.5 text-[12px] font-semibold text-slate-600">
-              {{ summary.plans }} planes sobre {{ summary.assets }} activos ·
-              {{ summary.openOrders }} órdenes abiertas
-            </p>
-          </div>
-
-          <div v-if="canManage" class="flex flex-wrap items-center gap-2">
+          <template v-if="canManage">
             <button
               type="button"
-              class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-5 text-[12px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600]"
+              class="h-7 rounded border border-[#cfd8e6] bg-white px-3 text-[10.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
               @click="openPlanModal()"
             >
               Nuevo plan
@@ -32,340 +34,284 @@
 
             <button
               type="button"
-              class="h-10 rounded-lg bg-[#ff6600] px-5 text-[12px] font-black text-white shadow-sm transition hover:bg-[#e65c00]"
+              class="h-7 rounded bg-[#ff6600] px-3 text-[10.5px] font-black text-white transition hover:bg-[#e65c00]"
               @click="openOrderModal()"
             >
-              Nueva orden
+              Nueva OT
             </button>
-          </div>
+          </template>
         </div>
-
-        <nav class="mt-3 flex flex-wrap items-center gap-2">
-          <button
-            v-for="tab in tabs"
-            :key="tab.id"
-            type="button"
-            class="h-8 rounded-lg border px-3.5 text-[11px] font-black transition"
-            :class="
-              activeTab === tab.id
-                ? 'border-[#ff6600] bg-[#fff7ed] text-[#c2410c]'
-                : 'border-[#cfd8e6] bg-white text-slate-600 hover:border-[#ff6600]/60'
-            "
-            @click="activeTab = tab.id"
-          >
-            {{ tab.label }}
-          </button>
-        </nav>
       </header>
 
-      <!-- ===================================================== -->
-      <!-- FILTROS                                               -->
-      <!-- ===================================================== -->
-      <div class="mt-3 flex shrink-0 flex-wrap items-center gap-2">
-        <input
-          v-model="search"
-          type="search"
-          class="h-9 min-w-[200px] flex-1 rounded-lg border border-[#cfd8e6] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none placeholder:text-slate-400 focus:border-[#ff6600]"
-          placeholder="Buscar por activo, patente, plan u OT..."
-        />
-
-        <select
-          v-model="assetFilter"
-          class="h-9 rounded-lg border border-[#cfd8e6] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600]"
+      <!-- Pestañas: subrayado, no botones. -->
+      <nav class="flex shrink-0 items-center gap-0 border-b border-[#cbd5e1] bg-white px-3">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          class="border-b-2 px-3 py-1.5 text-[11px] font-black transition"
+          :class="
+            activeTab === tab.id
+              ? 'border-[#ff6600] text-[#102372]'
+              : 'border-transparent text-slate-500 hover:text-[#102372]'
+          "
+          @click="activeTab = tab.id"
         >
-          <option value="">Todos los activos</option>
-          <option v-for="activo in assetsWithMaintenance" :key="activo.id" :value="activo.id">
-            {{ activo.name }}{{ activo.patente ? ` · ${activo.patente}` : "" }}
-          </option>
-        </select>
+          {{ tab.label }}
+        </button>
+      </nav>
 
-        <select
+      <div class="flex min-h-0 flex-1 flex-col gap-2 p-2">
+        <MaintenanceKpiBar
           v-if="activeTab === 'overview'"
-          v-model="statusFilter"
-          class="h-9 rounded-lg border border-[#cfd8e6] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600]"
+          :metrics="kpis"
+          :active-id="statusFilter === 'all' ? null : statusFilter"
+          @select="statusFilter = $event || 'all'"
+        />
+
+        <!-- Barra de filtros -->
+        <div
+          class="flex shrink-0 flex-wrap items-center gap-1.5 rounded border border-[#d8dee8] bg-white px-2 py-1.5"
         >
-          <option value="all">Todos los estados</option>
-          <option v-for="estado in planStatuses" :key="estado.id" :value="estado.id">
-            {{ estado.label }}
-          </option>
-        </select>
+          <input
+            v-model="search"
+            type="search"
+            class="h-7 min-w-[180px] flex-1 rounded border border-[#cfd8e6] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none placeholder:font-semibold placeholder:text-slate-400 focus:border-[#ff6600]"
+            placeholder="Buscar activo, patente, plan u OT..."
+          />
 
-        <select
-          v-if="activeTab === 'orders'"
-          v-model="orderStatusFilter"
-          class="h-9 rounded-lg border border-[#cfd8e6] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600]"
+          <select v-model="assetFilter" :class="selectClass">
+            <option value="">Todos los activos</option>
+            <option v-for="activo in assetsWithMaintenance" :key="activo.id" :value="activo.id">
+              {{ activo.name }}{{ activo.patente ? ` · ${activo.patente}` : "" }}
+            </option>
+          </select>
+
+          <select v-if="activeTab === 'orders'" v-model="orderStatusFilter" :class="selectClass">
+            <option value="all">Todos los estados</option>
+            <option v-for="estado in orderStatuses" :key="estado.id" :value="estado.id">
+              {{ estado.label }}
+            </option>
+          </select>
+
+          <button
+            v-if="hayFiltros"
+            type="button"
+            class="h-7 rounded border border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-slate-600 hover:border-[#ff6600] hover:text-[#ff6600]"
+            @click="limpiarFiltros"
+          >
+            Limpiar
+          </button>
+        </div>
+
+        <p
+          v-if="error"
+          class="shrink-0 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10.5px] font-bold text-red-700"
         >
-          <option value="all">Todos los estados</option>
-          <option v-for="estado in orderStatuses" :key="estado.id" :value="estado.id">
-            {{ estado.label }}
-          </option>
-        </select>
-      </div>
+          {{ error }}
+        </p>
 
-      <p
-        v-if="error"
-        class="mt-2 shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700"
-      >
-        {{ error }}
-      </p>
-
-      <!-- ===================================================== -->
-      <!-- CONTENIDO                                             -->
-      <!-- ===================================================== -->
-      <div class="mt-3 min-h-0 flex-1 overflow-auto">
-        <!-- RESUMEN: los planes, ordenados por urgencia -->
-        <template v-if="activeTab === 'overview'">
-          <div class="mb-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
-            <article
-              v-for="estado in planStatuses"
-              :key="estado.id"
-              class="rounded-xl border border-[#d8dee8] bg-white px-3 py-2.5"
-            >
-              <div class="flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full" :class="estado.dotClass"></span>
-                <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                  {{ estado.label }}
-                </span>
-              </div>
-
-              <p class="mt-1 text-[20px] font-black leading-none text-[#102372]">
-                {{ summary.byStatus[estado.id] || 0 }}
-              </p>
-            </article>
-          </div>
-
-          <div class="overflow-hidden rounded-xl border border-[#d8dee8] bg-white">
-            <table class="min-w-full border-collapse text-left text-[12px]">
-              <thead class="bg-[#f6f8fb] text-[10px] uppercase tracking-[0.06em] text-slate-500">
-                <tr>
-                  <th class="px-3 py-2 font-black">Activo</th>
-                  <th class="px-3 py-2 font-black">Plan</th>
-                  <th class="px-3 py-2 font-black">Cada</th>
-                  <th class="px-3 py-2 font-black">Lectura actual</th>
-                  <th class="px-3 py-2 font-black">Estado</th>
-                  <th class="px-3 py-2"></th>
-                </tr>
-              </thead>
-
-              <tbody>
-                <tr
-                  v-for="plan in visiblePlans"
-                  :key="plan.id"
-                  class="border-t border-[#eef2f7] hover:bg-[#f8fafc]"
-                >
-                  <td class="px-3 py-2">
-                    <p class="font-black text-[#102372]">{{ plan.assetName }}</p>
-                    <p v-if="plan.assetPatente" class="text-[10px] font-bold text-slate-500">
-                      {{ plan.assetPatente }}
-                    </p>
-                  </td>
-
-                  <td class="px-3 py-2 font-bold text-slate-700">{{ plan.name }}</td>
-
-                  <td class="px-3 py-2 font-semibold text-slate-600">
-                    {{ formatReading(plan.interval, plan.criterion) }}
-                  </td>
-
-                  <td class="px-3 py-2 font-semibold text-slate-600">
-                    {{ formatReading(plan.currentReading, plan.criterion) }}
-                  </td>
-
-                  <td class="px-3 py-2">
-                    <div class="flex items-center gap-1.5">
-                      <span
-                        class="h-2 w-2 shrink-0 rounded-full"
-                        :class="getPlanStatus(plan.status).dotClass"
-                      ></span>
-                      <span class="font-black" :class="getPlanStatus(plan.status).textClass">
-                        {{ getPlanStatus(plan.status).label }}
-                      </span>
-                    </div>
-
-                    <p class="mt-0.5 text-[10px] font-bold text-slate-500">
-                      {{ formatRemaining(plan.remaining, plan.criterion) }}
-                    </p>
-                  </td>
-
-                  <td class="px-3 py-2 text-right">
-                    <div v-if="canManage" class="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        class="h-7 rounded-md border border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600]"
-                        @click="openOrderModal(plan)"
-                      >
-                        Abrir OT
-                      </button>
-
-                      <button
-                        type="button"
-                        class="h-7 rounded-md border border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600]"
-                        @click="openPlanModal(plan)"
-                      >
-                        Editar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            <p
-              v-if="!visiblePlans.length"
-              class="px-4 py-8 text-center text-[12px] font-bold text-slate-500"
-            >
-              {{
+        <!-- ===================================================== -->
+        <!-- CUERPO: grilla + detalle al costado                   -->
+        <!-- ===================================================== -->
+        <div class="flex min-h-0 flex-1 gap-2">
+          <div class="min-w-0 flex-1">
+            <MaintenancePlanGrid
+              v-if="activeTab === 'overview'"
+              :plans="sortedPlans"
+              :columns="planColumns"
+              :total-count="plans.length"
+              :selected-id="selectedPlan?.id"
+              :sort-key="sortKey"
+              :sort-dir="sortDir"
+              :empty-label="
                 plans.length
-                  ? "Ningún plan coincide con el filtro."
-                  : "Todavía no hay planes de mantención cargados."
-              }}
-            </p>
-          </div>
-        </template>
+                  ? 'Ningún plan coincide con el filtro.'
+                  : 'Todavía no hay planes de mantención cargados.'
+              "
+              @select="selectPlan"
+              @sort="toggleSort"
+            />
 
-        <!-- ORDENES DE TRABAJO -->
-        <MaintenanceOrderList
-          v-else-if="activeTab === 'orders'"
-          :orders="visibleOrders"
-          :can-manage="canManage"
-          empty-label="Todavía no hay órdenes de trabajo."
-          @change-status="handleChangeStatus"
-          @open-costs="openCosts"
-          @delete="handleDeleteOrder"
-        />
+            <MaintenanceOrderList
+              v-else-if="activeTab === 'orders'"
+              :orders="visibleOrders"
+              :can-manage="canManage"
+              empty-label="Todavía no hay órdenes de trabajo."
+              @change-status="handleChangeStatus"
+              @open-costs="openCosts"
+              @delete="handleDeleteOrder"
+            />
 
-        <!-- CALENDARIO: lo programado, por fecha -->
-        <template v-else-if="activeTab === 'calendar'">
-          <div class="overflow-hidden rounded-xl border border-[#d8dee8] bg-white">
-            <article
-              v-for="orden in scheduledOrders"
-              :key="orden.id"
-              class="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2f7] px-4 py-3 last:border-b-0"
+            <div
+              v-else-if="activeTab === 'calendar'"
+              class="h-full overflow-auto rounded border border-[#d8dee8] bg-white"
             >
-              <div class="min-w-0">
-                <p class="text-[11px] font-black text-[#ff6600]">
-                  {{ formatDate(orden.scheduledFor) }}
-                </p>
-                <p class="mt-0.5 text-[13px] font-black text-[#102372]">
-                  OT-{{ orden.number }} · {{ orden.title }}
-                </p>
-                <p class="text-[11px] font-bold text-slate-500">
-                  {{ orden.assetName }}
-                  <span v-if="orden.assignedTo">· {{ orden.assignedTo }}</span>
-                </p>
+              <article
+                v-for="orden in scheduledOrders"
+                :key="orden.id"
+                class="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2f7] px-3 py-2 last:border-b-0 hover:bg-[#f8fafc]"
+              >
+                <div class="flex min-w-0 items-center gap-3">
+                  <div
+                    class="w-[54px] shrink-0 rounded border border-[#e2e8f0] bg-[#f8fafc] py-1 text-center"
+                  >
+                    <p class="text-[9px] font-black uppercase text-slate-500">
+                      {{ mesCorto(orden.scheduledFor) }}
+                    </p>
+                    <p class="text-[16px] font-black leading-none tabular-nums text-[#102372]">
+                      {{ diaDelMes(orden.scheduledFor) }}
+                    </p>
+                  </div>
+
+                  <div class="min-w-0">
+                    <p class="truncate text-[11.5px] font-black text-[#102372]">
+                      OT-{{ orden.number }} · {{ orden.title }}
+                    </p>
+                    <p class="text-[10px] font-bold text-slate-500">
+                      {{ orden.assetName }}
+                      <span v-if="orden.assignedTo">· {{ orden.assignedTo }}</span>
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  class="shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-black"
+                  :class="getOrderStatus(orden.status).class"
+                >
+                  {{ getOrderStatus(orden.status).label }}
+                </span>
+              </article>
+
+              <p
+                v-if="!scheduledOrders.length"
+                class="px-4 py-10 text-center text-[11.5px] font-bold text-slate-500"
+              >
+                No hay órdenes con fecha programada.
+              </p>
+            </div>
+
+            <MaintenanceOrderList
+              v-else-if="activeTab === 'history'"
+              :orders="historyOrders"
+              :can-manage="false"
+              show-closed
+              empty-label="Todavía no se cerró ninguna orden."
+              @open-costs="openCosts"
+            />
+
+            <div v-else class="flex h-full min-h-0 flex-col gap-2">
+              <div class="grid shrink-0 gap-2 sm:grid-cols-3">
+                <article
+                  v-for="dato in costKpis"
+                  :key="dato.label"
+                  class="rounded border border-[#d8dee8] bg-white px-3 py-2"
+                >
+                  <p class="text-[9px] font-black uppercase tracking-[0.09em] text-slate-500">
+                    {{ dato.label }}
+                  </p>
+                  <p class="mt-0.5 text-[17px] font-black leading-none tabular-nums text-[#102372]">
+                    {{ dato.value }}
+                  </p>
+                </article>
               </div>
 
-              <span
-                class="shrink-0 rounded px-2 py-0.5 text-[10px] font-black"
-                :class="getOrderStatus(orden.status).class"
-              >
-                {{ getOrderStatus(orden.status).label }}
-              </span>
-            </article>
+              <div class="min-h-0 flex-1 overflow-auto rounded border border-[#d8dee8] bg-white">
+                <table class="min-w-full border-collapse text-left text-[11.5px]">
+                  <thead class="sticky top-0 bg-[#f1f5f9] text-[9px] uppercase tracking-[0.07em]">
+                    <tr class="border-b border-[#cbd5e1]">
+                      <th class="px-2.5 py-1.5 font-black text-slate-600">OT</th>
+                      <th class="px-2.5 py-1.5 font-black text-slate-600">Activo</th>
+                      <th class="px-2.5 py-1.5 font-black text-slate-600">Estado</th>
+                      <th class="px-2.5 py-1.5 text-right font-black text-slate-600">Ítems</th>
+                      <th class="px-2.5 py-1.5 text-right font-black text-slate-600">Total</th>
+                      <th class="px-2.5 py-1.5"></th>
+                    </tr>
+                  </thead>
 
-            <p
-              v-if="!scheduledOrders.length"
-              class="px-4 py-8 text-center text-[12px] font-bold text-slate-500"
-            >
-              No hay órdenes con fecha programada.
-            </p>
-          </div>
-        </template>
+                  <tbody>
+                    <tr
+                      v-for="orden in ordersWithCost"
+                      :key="orden.id"
+                      class="border-b border-[#eef2f7] hover:bg-[#f8fafc]"
+                    >
+                      <td class="px-2.5 py-1.5 font-black tabular-nums text-[#102372]">
+                        OT-{{ orden.number }}
+                      </td>
+                      <td class="px-2.5 py-1.5 font-semibold text-slate-700">
+                        {{ orden.assetName }}
+                      </td>
+                      <td class="px-2.5 py-1.5">
+                        <span
+                          class="rounded px-1.5 py-0.5 text-[9.5px] font-black"
+                          :class="getOrderStatus(orden.status).class"
+                        >
+                          {{ getOrderStatus(orden.status).label }}
+                        </span>
+                      </td>
+                      <td
+                        class="px-2.5 py-1.5 text-right font-semibold tabular-nums text-slate-600"
+                      >
+                        {{ orden.itemCount }}
+                      </td>
+                      <td class="px-2.5 py-1.5 text-right font-black tabular-nums text-[#102372]">
+                        {{ formatCurrency(orden.total) }}
+                      </td>
+                      <td class="px-2.5 py-1.5 text-right">
+                        <button
+                          type="button"
+                          class="h-6 rounded border border-[#cfd8e6] bg-white px-2 text-[9.5px] font-black text-[#102372] hover:border-[#ff6600]"
+                          @click="openCosts(orden)"
+                        >
+                          Detalle
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
 
-        <!-- HISTORIAL: lo cerrado -->
-        <MaintenanceOrderList
-          v-else-if="activeTab === 'history'"
-          :orders="historyOrders"
-          :can-manage="false"
-          show-closed
-          empty-label="Todavía no se cerró ninguna orden."
-          @open-costs="openCosts"
-        />
+                  <!-- Fila de totales: un ERP cierra sus columnas. -->
+                  <tfoot v-if="ordersWithCost.length" class="sticky bottom-0">
+                    <tr class="border-t-2 border-[#cbd5e1] bg-[#f1f5f9]">
+                      <td
+                        colspan="4"
+                        class="px-2.5 py-1.5 text-right text-[10px] font-black text-slate-600"
+                      >
+                        Total
+                      </td>
+                      <td
+                        class="px-2.5 py-1.5 text-right text-[12px] font-black tabular-nums text-[#102372]"
+                      >
+                        {{ formatCurrency(costTotal) }}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
 
-        <!-- COSTOS -->
-        <template v-else>
-          <div class="mb-3 grid gap-2 sm:grid-cols-3">
-            <article class="rounded-xl border border-[#d8dee8] bg-white px-4 py-3">
-              <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                Total cerrado
-              </p>
-              <p class="mt-1 text-[20px] font-black leading-none text-[#102372]">
-                {{ formatCurrency(summary.closedCost) }}
-              </p>
-            </article>
-
-            <article class="rounded-xl border border-[#d8dee8] bg-white px-4 py-3">
-              <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                Órdenes con costo
-              </p>
-              <p class="mt-1 text-[20px] font-black leading-none text-[#102372]">
-                {{ ordersWithCost.length }}
-              </p>
-            </article>
-
-            <article class="rounded-xl border border-[#d8dee8] bg-white px-4 py-3">
-              <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                Promedio por orden
-              </p>
-              <p class="mt-1 text-[20px] font-black leading-none text-[#102372]">
-                {{ formatCurrency(averageCost) }}
-              </p>
-            </article>
-          </div>
-
-          <div class="overflow-hidden rounded-xl border border-[#d8dee8] bg-white">
-            <table class="min-w-full border-collapse text-left text-[12px]">
-              <thead class="bg-[#f6f8fb] text-[10px] uppercase tracking-[0.06em] text-slate-500">
-                <tr>
-                  <th class="px-3 py-2 font-black">OT</th>
-                  <th class="px-3 py-2 font-black">Activo</th>
-                  <th class="px-3 py-2 font-black">Estado</th>
-                  <th class="px-3 py-2 font-black">Ítems</th>
-                  <th class="px-3 py-2 text-right font-black">Total</th>
-                  <th class="px-3 py-2"></th>
-                </tr>
-              </thead>
-
-              <tbody>
-                <tr
-                  v-for="orden in ordersWithCost"
-                  :key="orden.id"
-                  class="border-t border-[#eef2f7] hover:bg-[#f8fafc]"
+                <p
+                  v-if="!ordersWithCost.length"
+                  class="px-4 py-10 text-center text-[11.5px] font-bold text-slate-500"
                 >
-                  <td class="px-3 py-2 font-black text-[#102372]">OT-{{ orden.number }}</td>
-                  <td class="px-3 py-2 font-bold text-slate-700">{{ orden.assetName }}</td>
-                  <td class="px-3 py-2">
-                    <span
-                      class="rounded px-2 py-0.5 text-[10px] font-black"
-                      :class="getOrderStatus(orden.status).class"
-                    >
-                      {{ getOrderStatus(orden.status).label }}
-                    </span>
-                  </td>
-                  <td class="px-3 py-2 font-semibold text-slate-600">{{ orden.itemCount }}</td>
-                  <td class="px-3 py-2 text-right font-black text-[#102372]">
-                    {{ formatCurrency(orden.total) }}
-                  </td>
-                  <td class="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      class="h-7 rounded-md border border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600]"
-                      @click="openCosts(orden)"
-                    >
-                      Ver detalle
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-
-            <p
-              v-if="!ordersWithCost.length"
-              class="px-4 py-8 text-center text-[12px] font-bold text-slate-500"
-            >
-              Todavía no hay costos cargados en ninguna orden.
-            </p>
+                  Todavía no hay costos cargados en ninguna orden.
+                </p>
+              </div>
+            </div>
           </div>
-        </template>
+
+          <div
+            v-if="activeTab === 'overview' && selectedPlan"
+            class="w-[320px] shrink-0 xl:w-[360px]"
+          >
+            <MaintenanceDetailRail
+              :plan="selectedPlan"
+              :orders="selectedPlanOrders"
+              :can-manage="canManage"
+              @close="selectedPlanId = null"
+              @edit="openPlanModal"
+              @open-order="openOrderModal"
+            />
+          </div>
+        </div>
       </div>
     </main>
 
@@ -403,18 +349,17 @@
 import { computed, defineAsyncComponent, ref } from "vue"
 import { useRoute } from "vue-router"
 
+import MaintenanceDetailRail from "../components/maintenance/MaintenanceDetailRail.vue"
+import MaintenanceKpiBar from "../components/maintenance/MaintenanceKpiBar.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
+import MaintenancePlanGrid from "../components/maintenance/MaintenancePlanGrid.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useMaintenanceModule } from "../composables/maintenance/useMaintenanceModule.js"
 import {
   ORDER_STATUSES,
   PLAN_STATUSES,
   formatCurrency,
-  formatDate,
-  formatReading,
-  formatRemaining,
   getOrderStatus,
-  getPlanStatus,
 } from "../utils/maintenance/maintenanceFormatUtils.js"
 
 const MaintenancePlanModal = defineAsyncComponent(
@@ -433,8 +378,10 @@ const { canAccessFunction, visibleAssets } = useAccessControl()
 const companyId = computed(() => String(route.params.empresaId || ""))
 const focusAssetId = computed(() => String(route.query.assetId || ""))
 
-const planStatuses = PLAN_STATUSES
 const orderStatuses = ORDER_STATUSES
+
+const selectClass =
+  "h-7 rounded border border-[#cfd8e6] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]"
 
 const canManage = computed(() => {
   return canAccessFunction("maintenance-manage", companyId.value, "edit")
@@ -450,6 +397,7 @@ const {
   planTypes,
   error,
   plans,
+  orders,
   visiblePlans,
   visibleOrders,
   historyOrders,
@@ -467,11 +415,90 @@ const {
   getOrderItems,
 } = useMaintenanceModule({ companyId, focusAssetId })
 
+const planColumns = [
+  { id: "assetName", label: "Activo", width: "w-[19%]" },
+  { id: "name", label: "Plan", width: "w-[21%]" },
+  { id: "interval", label: "Intervalo", align: "right", width: "w-[12%]" },
+  { id: "currentReading", label: "Lectura", align: "right", width: "w-[13%]" },
+  { id: "nextAt", label: "Próxima", align: "right", width: "w-[13%]" },
+  { id: "remaining", label: "Restante", align: "right", width: "w-[11%]" },
+  { id: "status", label: "Estado", sortable: false, width: "w-[11%]" },
+]
+
 /*
- * Para los selectores de alta hacen falta TODOS los activos de la
- * empresa, no solo los que ya tienen mantenciones: el primer plan de un
- * camion se carga cuando el camion todavia no aparece en ninguna lista.
+ * La grilla se ordena por columna, pero el orden por defecto sigue
+ * siendo el de urgencia que arma el composable: lo primero que hay que
+ * ver al entrar es lo vencido, no la A de Ana.
  */
+const sortKey = ref("")
+const sortDir = ref("asc")
+
+const toggleSort = (columna) => {
+  if (sortKey.value === columna) {
+    sortDir.value = sortDir.value === "asc" ? "desc" : "asc"
+
+    return
+  }
+
+  sortKey.value = columna
+  sortDir.value = "asc"
+}
+
+const sortedPlans = computed(() => {
+  if (!sortKey.value) return visiblePlans.value
+
+  const signo = sortDir.value === "asc" ? 1 : -1
+
+  return [...visiblePlans.value].sort((primero, segundo) => {
+    const a = primero[sortKey.value]
+    const b = segundo[sortKey.value]
+
+    if (a === null || a === undefined) return 1
+    if (b === null || b === undefined) return -1
+
+    if (typeof a === "number" && typeof b === "number") return (a - b) * signo
+
+    return String(a).localeCompare(String(b), "es") * signo
+  })
+})
+
+const kpis = computed(() => {
+  return PLAN_STATUSES.filter((estado) => estado.id !== "sin-configurar").map((estado) => ({
+    id: estado.id,
+    label: estado.label,
+    dotClass: estado.dotClass,
+    value: summary.value.byStatus[estado.id] || 0,
+  }))
+})
+
+const hayFiltros = computed(() => {
+  return Boolean(search.value || assetFilter.value) || statusFilter.value !== "all"
+})
+
+const limpiarFiltros = () => {
+  search.value = ""
+  assetFilter.value = ""
+  statusFilter.value = "all"
+  orderStatusFilter.value = "all"
+}
+
+const selectedPlanId = ref(null)
+
+const selectedPlan = computed(() => {
+  return plans.value.find((plan) => String(plan.id) === String(selectedPlanId.value)) || null
+})
+
+/** Las órdenes que nacieron de este plan, para el detalle. */
+const selectedPlanOrders = computed(() => {
+  if (!selectedPlan.value) return []
+
+  return orders.value.filter((orden) => String(orden.planId) === String(selectedPlan.value.id))
+})
+
+const selectPlan = (plan) => {
+  selectedPlanId.value = String(plan.id) === String(selectedPlanId.value) ? null : plan.id
+}
+
 const companyAssets = computed(() => {
   return (visibleAssets.value || [])
     .filter((activo) => !companyId.value || String(activo.companyId) === companyId.value)
@@ -488,13 +515,27 @@ const ordersWithCost = computed(() => {
     .sort((primera, segunda) => Number(segunda.total) - Number(primera.total))
 })
 
-const averageCost = computed(() => {
-  if (!ordersWithCost.value.length) return 0
-
-  const total = ordersWithCost.value.reduce((suma, orden) => suma + Number(orden.total), 0)
-
-  return total / ordersWithCost.value.length
+const costTotal = computed(() => {
+  return ordersWithCost.value.reduce((suma, orden) => suma + Number(orden.total), 0)
 })
+
+const costKpis = computed(() => {
+  const cantidad = ordersWithCost.value.length
+
+  return [
+    { label: "Total cerrado", value: formatCurrency(summary.value.closedCost) },
+    { label: "Órdenes con costo", value: cantidad },
+    {
+      label: "Promedio por orden",
+      value: formatCurrency(cantidad ? costTotal.value / cantidad : 0),
+    },
+  ]
+})
+
+const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
+
+const mesCorto = (fecha) => (fecha ? MESES[new Date(`${fecha}T00:00:00`).getMonth()] : "")
+const diaDelMes = (fecha) => (fecha ? new Date(`${fecha}T00:00:00`).getDate() : "")
 
 const showPlanModal = ref(false)
 const editingPlan = ref(null)
@@ -539,6 +580,7 @@ const handleDeletePlan = async () => {
 
   try {
     await deletePlan(editingPlan.value.id)
+    selectedPlanId.value = null
     showPlanModal.value = false
   } catch (e) {
     avisar(e)
@@ -554,10 +596,6 @@ const handleSaveOrder = async (datos) => {
   }
 }
 
-/*
- * Finalizar mueve la base del plan, y eso lo hace el servidor. Aca solo
- * se manda el estado nuevo.
- */
 const handleChangeStatus = async (orden, status) => {
   try {
     await updateOrder(orden.id, { status })
