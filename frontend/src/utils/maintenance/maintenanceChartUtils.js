@@ -185,6 +185,56 @@ export const buildUpcoming = (plans = [], { limit = 8 } = {}) => {
   ).slice(0, limit)
 }
 
+const claveDeMes = (fecha) =>
+  `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`
+
+/**
+ * Lo que cuesta mantener la flota, como lo pregunta un dueno de empresa:
+ * este mes, el anterior, y el acumulado del ano.
+ *
+ * Solo cuentan las ordenes FINALIZADAS. Una orden abierta todavia puede
+ * sumar repuestos, y un numero que cambia hacia atras no sirve para
+ * comparar meses.
+ */
+export const buildCostSummary = (orders = [], { today = new Date() } = {}) => {
+  const cerradas = orders.filter((orden) => orden.status === "finalizada" && orden.closedAt)
+
+  const mesActual = claveDeMes(today)
+  const mesAnterior = claveDeMes(new Date(today.getFullYear(), today.getMonth() - 1, 1))
+  const anio = String(today.getFullYear())
+
+  const sumar = (filtro) => {
+    return cerradas.filter(filtro).reduce((total, orden) => total + (Number(orden.total) || 0), 0)
+  }
+
+  const esteMes = sumar((orden) => claveDeMes(new Date(orden.closedAt)) === mesActual)
+  const anterior = sumar((orden) => claveDeMes(new Date(orden.closedAt)) === mesAnterior)
+  const delAnio = sumar((orden) => String(new Date(orden.closedAt).getFullYear()) === anio)
+
+  return {
+    thisMonth: esteMes,
+    lastMonth: anterior,
+    // Sin mes anterior no hay variacion que mostrar: null, no 0%. Decir
+    // "+100%" contra cero es inventar una comparacion.
+    delta: anterior > 0 ? (esteMes - anterior) / anterior : null,
+    year: delAnio,
+    closedOrders: cerradas.length,
+  }
+}
+
+/**
+ * Los equipos que hay que atender, del mas urgente al menos.
+ *
+ * Es la tabla que el jefe de flota mira primero, asi que devuelve una
+ * fila por PLAN y no por equipo: si a un camion le vencen dos cosas
+ * distintas, son dos trabajos.
+ */
+export const buildAttentionRows = (plans = [], { limit = 12 } = {}) => {
+  return sortPlansByUrgency(
+    plans.filter((plan) => ["vencida", "proxima", "en-taller"].includes(plan.status)),
+  ).slice(0, limit)
+}
+
 /**
  * Los numeros que encabezan el tablero.
  *

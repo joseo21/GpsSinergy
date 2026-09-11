@@ -26,13 +26,25 @@ const normalizeText = (value) =>
     .trim()
     .toLowerCase()
 
+/*
+ * Tres pestanas, no seis.
+ *
+ * Calendario, Historial y Costos eran superficie casi vacia que diluia
+ * lo importante. Calendario e Historial son filtros de Ordenes -- lo
+ * programado y lo cerrado -- y el costo vive en el tablero y en el
+ * detalle de cada OT, que es donde se carga.
+ */
 export const MAINTENANCE_TABS = [
-  { id: "dashboard", label: "Tablero" },
-  { id: "overview", label: "Flota" },
-  { id: "orders", label: "Órdenes de trabajo" },
-  { id: "calendar", label: "Calendario" },
-  { id: "history", label: "Historial" },
-  { id: "costs", label: "Costos" },
+  { id: "dashboard", label: "Tablero", icon: "dashboard" },
+  { id: "overview", label: "Flota", icon: "fleet" },
+  { id: "orders", label: "Órdenes", icon: "orders" },
+]
+
+export const ORDER_VIEWS = [
+  { id: "open", label: "Abiertas" },
+  { id: "scheduled", label: "Programadas" },
+  { id: "history", label: "Cerradas" },
+  { id: "all", label: "Todas" },
 ]
 
 export function useMaintenanceModule({ companyId, focusAssetId = null, assets = null }) {
@@ -51,12 +63,17 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     getOrderItems,
     addOrderItem,
     deleteOrderItem,
+    createPlanType,
+    updatePlanType,
+    deletePlanType,
+    applyPlanType,
   } = createApiMaintenanceAdapter()
 
   const activeTab = ref("dashboard")
   const search = ref("")
   const statusFilter = ref("all")
   const orderStatusFilter = ref("all")
+  const orderView = ref("open")
   const assetFilter = ref("")
 
   const resolvedCompanyId = computed(() => String(unref(companyId) || ""))
@@ -120,6 +137,19 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
         `${orden.title} ${orden.assetName} ${orden.assetPatente} OT-${orden.number}`,
       )
     })
+  })
+
+  /*
+   * La pestana de Ordenes cambia de vista en vez de cambiar de pestana:
+   * abiertas, programadas, cerradas o todas. Son la misma lista mirada
+   * distinto, no tres modulos.
+   */
+  const orderViewRows = computed(() => {
+    if (orderView.value === "scheduled") return scheduledOrders.value
+    if (orderView.value === "history") return historyOrders.value
+    if (orderView.value === "all") return visibleOrders.value
+
+    return visibleOrders.value.filter((orden) => OPEN_ORDER_STATUSES.includes(orden.status))
   })
 
   /** Historial: lo cerrado, lo mas reciente primero. */
@@ -192,6 +222,8 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     search,
     statusFilter,
     orderStatusFilter,
+    orderView,
+    orderViews: ORDER_VIEWS,
     assetFilter,
 
     planTypes,
@@ -204,6 +236,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     visibleFleetRows,
     visiblePlans,
     visibleOrders,
+    orderViewRows,
     historyOrders,
     scheduledOrders,
     summary,
@@ -218,5 +251,10 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     addOrderItem: conEmpresa(addOrderItem),
     deleteOrderItem: conEmpresa(deleteOrderItem),
     getOrderItems,
+
+    createPlanType: conEmpresa(createPlanType),
+    updatePlanType,
+    deletePlanType,
+    applyPlanType: conEmpresa(applyPlanType),
   }
 }

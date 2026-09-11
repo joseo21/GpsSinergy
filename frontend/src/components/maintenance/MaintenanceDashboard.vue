@@ -1,11 +1,10 @@
 <template>
   <div class="flex h-full min-h-0 flex-col gap-2 overflow-auto">
     <!-- ===================================================== -->
-    <!-- CIFRAS DEL PROGRAMA                                   -->
-    <!-- El numero grande es lo vencido: lo unico que obliga   -->
-    <!-- a hacer algo hoy. El resto es contexto.               -->
+    <!-- LAS DOS PREGUNTAS DEL JEFE DE FLOTA                   -->
+    <!-- que hay que atender, y cuanto cuesta la flota.        -->
     <!-- ===================================================== -->
-    <section class="grid shrink-0 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]">
+    <section class="grid shrink-0 gap-2 lg:grid-cols-2">
       <article
         class="rounded border px-4 py-3"
         :class="kpis.overdue ? 'border-[#d03b3b]/40 bg-[#fef2f2]' : 'border-[#d8dee8] bg-white'"
@@ -14,224 +13,209 @@
           Mantenciones vencidas
         </p>
 
-        <!--
-          Cifra principal sin `tabular-nums`: a tamano grande los digitos
-          de ancho fijo dejan huecos y el numero se lee flojo.
-        -->
-        <p
-          class="mt-1 text-[40px] font-black leading-none"
-          :class="kpis.overdue ? 'text-[#d03b3b]' : 'text-slate-300'"
-        >
-          {{ kpis.overdue }}
-        </p>
+        <div class="mt-1 flex items-end gap-3">
+          <!-- Cifra principal sin `tabular-nums`: a tamano grande los
+               digitos de ancho fijo dejan huecos. -->
+          <p
+            class="text-[38px] font-black leading-none"
+            :class="kpis.overdue ? 'text-[#d03b3b]' : 'text-slate-300'"
+          >
+            {{ kpis.overdue }}
+          </p>
 
-        <p class="mt-1 text-[10.5px] font-semibold text-slate-500">
-          de {{ kpis.plans }} {{ kpis.plans === 1 ? "plan cargado" : "planes cargados" }}
-          <span v-if="kpis.dueSoon"> · {{ kpis.dueSoon }} por vencer</span>
-        </p>
+          <p class="pb-1 text-[10.5px] font-semibold leading-4 text-slate-500">
+            <span v-if="kpis.dueSoon" class="block">{{ kpis.dueSoon }} por vencer</span>
+            <span class="block">
+              {{ kpis.coveredAssets }}/{{ kpis.fleetSize }} activos con plan
+            </span>
+          </p>
+        </div>
       </article>
 
-      <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <article
-          v-for="tile in tiles"
-          :key="tile.label"
-          class="rounded border border-[#d8dee8] bg-white px-3 py-2.5"
-        >
-          <p class="text-[9px] font-black uppercase tracking-[0.09em] text-slate-500">
-            {{ tile.label }}
+      <article class="rounded border border-[#d8dee8] bg-white px-4 py-3">
+        <p class="text-[9px] font-black uppercase tracking-[0.09em] text-slate-500">
+          Costo de mantención · este mes
+        </p>
+
+        <div class="mt-1 flex items-end gap-3">
+          <p class="text-[38px] font-black leading-none text-[#102372]">
+            {{ formatCurrency(cost.thisMonth) }}
           </p>
-          <p
-            class="mt-1 text-[22px] font-black leading-none"
-            :class="tile.tone || 'text-[#102372]'"
-          >
-            {{ tile.value }}
+
+          <p class="pb-1 text-[10.5px] font-semibold leading-4 text-slate-500">
+            <!--
+              Sin mes anterior no hay variacion: decir "+100%" contra cero
+              es inventar una comparacion.
+            -->
+            <span
+              v-if="cost.delta !== null"
+              class="block font-black"
+              :class="cost.delta > 0 ? 'text-[#d03b3b]' : 'text-emerald-700'"
+            >
+              {{ cost.delta > 0 ? "▲" : "▼" }} {{ Math.abs(Math.round(cost.delta * 100)) }}% vs mes
+              anterior
+            </span>
+            <span v-else class="block">Sin mes anterior con qué comparar</span>
+
+            <span class="block">{{ formatCurrency(cost.year) }} en el año</span>
           </p>
-          <p class="mt-0.5 text-[9.5px] font-semibold text-slate-400">{{ tile.hint }}</p>
-        </article>
-      </div>
+        </div>
+      </article>
     </section>
 
     <!-- ===================================================== -->
-    <!-- COBERTURA Y ESTADO POR TIPO DE MANTENCION             -->
-    <!-- El grafico principal: que mantenciones existen en el  -->
-    <!-- sistema, sobre cuantos equipos, y como estan.         -->
+    <!-- QUE ATENDER                                           -->
+    <!-- La tabla que el jefe de flota mira primero. Una fila  -->
+    <!-- por PLAN y no por equipo: si a un camion le vencen    -->
+    <!-- dos cosas, son dos trabajos.                          -->
     <!-- ===================================================== -->
-    <section class="shrink-0 rounded border border-[#d8dee8] bg-white">
-      <header class="flex items-baseline justify-between gap-2 border-b border-[#eef2f7] px-3 py-2">
-        <div>
-          <p class="text-[10px] font-black uppercase tracking-[0.09em] text-slate-500">
-            Mantenciones cargadas por tipo
-          </p>
-          <p class="mt-0.5 text-[9.5px] font-semibold text-slate-400">
-            Cada barra llega hasta los {{ kpis.fleetSize }} activos de la flota
-          </p>
-        </div>
-
-        <p class="text-[10px] font-bold tabular-nums text-slate-400">
-          {{ kpis.types }} {{ kpis.types === 1 ? "tipo" : "tipos" }}
+    <section class="flex min-h-[200px] flex-1 flex-col rounded border border-[#d8dee8] bg-white">
+      <header
+        class="flex shrink-0 items-baseline justify-between gap-2 border-b border-[#d8dee8] bg-[#f8fafc] px-3 py-2"
+      >
+        <p class="text-[10px] font-black uppercase tracking-[0.09em] text-slate-600">Qué atender</p>
+        <p class="text-[9.5px] font-bold tabular-nums text-slate-400">
+          {{ attention.length }} de {{ kpis.plans }} planes
         </p>
       </header>
 
-      <div v-if="coverage.length" class="px-3 py-2.5">
-        <article v-for="tipo in coverage" :key="tipo.id" class="mb-2.5 last:mb-0">
-          <div class="flex items-baseline justify-between gap-2">
-            <p class="min-w-0 truncate text-[11px] font-black text-[#102372]">
-              {{ tipo.label }}
-              <span v-if="tipo.custom" class="text-[9px] font-bold uppercase text-slate-400">
-                propia
-              </span>
-            </p>
+      <div v-if="attention.length" class="min-h-0 flex-1 overflow-auto">
+        <table class="min-w-full border-collapse text-left text-[11.5px]">
+          <thead class="sticky top-0 z-10 bg-[#102372] text-[9px] uppercase tracking-[0.07em]">
+            <tr>
+              <th class="px-2.5 py-1.5 font-black text-white">Vehículo</th>
+              <th class="px-2.5 py-1.5 font-black text-white">Mantención</th>
+              <th class="px-2.5 py-1.5 text-right font-black text-white">Falta</th>
+              <th class="px-2.5 py-1.5 font-black text-white">Estado</th>
+              <th class="px-2.5 py-1.5"></th>
+            </tr>
+          </thead>
 
-            <p class="shrink-0 text-[10px] font-bold tabular-nums text-slate-500">
-              {{ tipo.assetCount }}/{{ kpis.fleetSize }} activos
-            </p>
-          </div>
-
-          <!--
-            Barra apilada sobre una pista, no una torta: part-to-whole
-            por fila y comparable entre filas porque todas miden lo
-            mismo. La separacion entre segmentos es un hueco del fondo
-            (2px), no un borde dibujado sobre la marca.
-          -->
-          <div
-            class="mt-1 flex h-4 w-full gap-[2px] overflow-hidden rounded-[2px]"
-            :style="{ backgroundColor: trackColor }"
-          >
-            <div
-              v-for="segmento in tipo.segments"
-              :key="segmento.id"
-              class="flex items-center justify-center first:rounded-l-[2px]"
-              :style="{
-                backgroundColor: segmento.color,
-                width: `${(segmento.value / Math.max(kpis.fleetSize, tipo.total)) * 100}%`,
-              }"
-              :title="`${segmento.label}: ${segmento.value}`"
+          <tbody>
+            <tr
+              v-for="plan in attention"
+              :key="plan.id"
+              class="border-b border-[#eef2f7] hover:bg-[#f8fafc]"
             >
-              <span
-                v-if="segmento.value / Math.max(kpis.fleetSize, tipo.total) > 0.13"
-                class="px-1 text-[9px] font-black text-white/95"
-              >
-                {{ segmento.value }}
-              </span>
-            </div>
-          </div>
+              <td class="px-2.5 py-1.5">
+                <p class="truncate font-bold text-[#102372]">{{ plan.assetName }}</p>
+                <p v-if="plan.assetPatente" class="text-[9.5px] font-bold uppercase text-slate-400">
+                  {{ plan.assetPatente }}
+                </p>
+              </td>
 
-          <p v-if="tipo.uncovered" class="mt-0.5 text-[9.5px] font-semibold text-slate-400">
-            {{ tipo.uncovered }}
-            {{ tipo.uncovered === 1 ? "activo sin este plan" : "activos sin este plan" }}
-          </p>
-        </article>
-      </div>
+              <td class="px-2.5 py-1.5 font-semibold text-slate-700">{{ plan.name }}</td>
 
-      <p v-else class="px-3 py-8 text-center text-[10.5px] font-semibold text-slate-400">
-        Todavía no se cargó ninguna mantención. Cargá la primera desde Flota — revisión técnica y
-        permiso de circulación funcionan en cualquier equipo.
-      </p>
-
-      <!-- La leyenda con los valores: la identidad nunca queda sólo en
-           el color, y sirve de vista de tabla. -->
-      <ul
-        v-if="coverage.length"
-        class="flex flex-wrap gap-x-3 gap-y-1 border-t border-[#eef2f7] px-3 py-2"
-      >
-        <li v-for="item in legend" :key="item.id" class="flex items-center gap-1.5">
-          <span class="h-2 w-2 shrink-0 rounded-sm" :style="{ backgroundColor: item.color }" />
-          <span class="text-[10px] font-bold text-slate-600">{{ item.label }}</span>
-          <span class="text-[10px] font-black tabular-nums text-[#102372]">{{ item.value }}</span>
-        </li>
-      </ul>
-    </section>
-
-    <div class="grid shrink-0 gap-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <!-- ===================================================== -->
-      <!-- CON QUE SE CONTROLA                                   -->
-      <!-- ===================================================== -->
-      <section class="rounded border border-[#d8dee8] bg-white">
-        <header class="border-b border-[#eef2f7] px-3 py-2">
-          <p class="text-[10px] font-black uppercase tracking-[0.09em] text-slate-500">
-            Cómo se controla cada plan
-          </p>
-          <p class="mt-0.5 text-[9.5px] font-semibold text-slate-400">
-            Un plan por odómetro sobre un equipo que no lo reporta no se puede evaluar
-          </p>
-        </header>
-
-        <div v-if="criteria.length" class="px-3 py-2.5">
-          <article v-for="item in criteria" :key="item.id" class="mb-2 last:mb-0">
-            <div class="flex items-baseline justify-between gap-2">
-              <p class="text-[11px] font-bold text-slate-700">{{ item.label }}</p>
-              <p class="text-[10px] font-black tabular-nums text-[#102372]">{{ item.value }}</p>
-            </div>
-
-            <div
-              class="mt-1 h-2.5 w-full overflow-hidden rounded-[2px]"
-              :style="{ backgroundColor: trackColor }"
-            >
-              <div
-                class="h-full rounded-[2px]"
-                :style="{
-                  width: `${(item.value / maxCriterion) * 100}%`,
-                  backgroundColor: seriesColor,
-                }"
-              />
-            </div>
-
-            <p v-if="item.blind" class="mt-0.5 text-[9.5px] font-bold text-amber-700">
-              {{ item.blind }} sin lectura del equipo
-            </p>
-          </article>
-        </div>
-
-        <p v-else class="px-3 py-6 text-center text-[10.5px] font-semibold text-slate-400">
-          Sin planes cargados.
-        </p>
-      </section>
-
-      <!-- ===================================================== -->
-      <!-- LO QUE HAY QUE HACER                                  -->
-      <!-- Una lista, no un grafico: son items accionables con   -->
-      <!-- nombre propio, y un grafico los volveria anonimos.    -->
-      <!-- ===================================================== -->
-      <section class="rounded border border-[#d8dee8] bg-white">
-        <header
-          class="flex items-baseline justify-between gap-2 border-b border-[#eef2f7] px-3 py-2"
-        >
-          <p class="text-[10px] font-black uppercase tracking-[0.09em] text-slate-500">
-            Próximas a atender
-          </p>
-          <p class="text-[9.5px] font-semibold text-slate-400">Vencidas y por vencer</p>
-        </header>
-
-        <ol v-if="upcoming.length">
-          <li
-            v-for="plan in upcoming"
-            :key="plan.id"
-            class="flex items-center justify-between gap-2 border-b border-[#eef2f7] px-3 py-1.5 last:border-b-0"
-          >
-            <div class="min-w-0">
-              <p class="truncate text-[11px] font-black text-[#102372]">{{ plan.name }}</p>
-              <p class="truncate text-[9.5px] font-bold text-slate-500">
-                {{ plan.assetName }}
-                <span v-if="plan.assetPatente">· {{ plan.assetPatente }}</span>
-              </p>
-            </div>
-
-            <div class="shrink-0 text-right">
-              <p
-                class="text-[10.5px] font-black tabular-nums"
-                :class="plan.remaining < 0 ? 'text-[#d03b3b]' : 'text-amber-700'"
+              <td
+                class="px-2.5 py-1.5 text-right font-black tabular-nums"
+                :class="plan.remaining < 0 ? 'text-[#d03b3b]' : 'text-slate-700'"
               >
                 {{ formatRemaining(plan.remaining, plan.criterion) }}
-              </p>
-            </div>
-          </li>
-        </ol>
+              </td>
 
-        <p v-else class="px-3 py-6 text-center text-[10.5px] font-semibold text-slate-400">
-          Nada vencido ni por vencer.
+              <td class="px-2.5 py-1.5">
+                <span
+                  class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-black"
+                  :class="chipClass(plan.status)"
+                >
+                  <span
+                    class="h-1.5 w-1.5 rounded-full"
+                    :class="getPlanStatus(plan.status).dotClass"
+                  />
+                  {{ getPlanStatus(plan.status).label }}
+                </span>
+              </td>
+
+              <td class="px-2.5 py-1.5 text-right">
+                <button
+                  v-if="canManage && plan.status !== 'en-taller'"
+                  type="button"
+                  class="h-6 rounded border border-[#cfd8e6] bg-white px-2 text-[9.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+                  @click="$emit('open-order', plan)"
+                >
+                  Abrir OT
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-else class="flex flex-1 items-center justify-center px-4 py-8">
+        <div class="max-w-[360px] text-center">
+          <p class="text-[12px] font-black text-[#102372]">
+            {{ kpis.plans ? "Nada vencido ni por vencer" : "Todavía no hay mantenciones cargadas" }}
+          </p>
+          <p class="mt-1 text-[10.5px] font-semibold leading-4 text-slate-500">
+            <template v-if="kpis.plans">
+              Los {{ kpis.plans }} planes cargados están al día.
+            </template>
+            <template v-else>
+              Abrí <strong>Tipos</strong> y aplicá uno a varios vehículos de una vez. Revisión
+              técnica y permiso de circulación funcionan en cualquier equipo, aunque no reporte
+              odómetro.
+            </template>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- COBERTURA Y LECTURAS                                  -->
+    <!-- Dos cosas chicas que explican por que el tablero de   -->
+    <!-- arriba dice lo que dice.                              -->
+    <!-- ===================================================== -->
+    <section class="grid shrink-0 gap-2 md:grid-cols-2">
+      <article class="rounded border border-[#d8dee8] bg-white px-3 py-2.5">
+        <div class="flex items-baseline justify-between gap-2">
+          <p class="text-[10px] font-black uppercase tracking-[0.09em] text-slate-500">
+            Cobertura de la flota
+          </p>
+          <p class="text-[10px] font-bold tabular-nums text-slate-400">
+            {{ kpis.coveredAssets }}/{{ kpis.fleetSize }}
+          </p>
+        </div>
+
+        <div
+          class="mt-1.5 h-2.5 w-full overflow-hidden rounded-[2px]"
+          :style="{ backgroundColor: trackColor }"
+        >
+          <div
+            class="h-full rounded-[2px]"
+            :style="{ width: `${coverageShare}%`, backgroundColor: seriesColor }"
+          />
+        </div>
+
+        <p class="mt-1 text-[9.5px] font-semibold text-slate-500">
+          <template v-if="kpis.fleetSize - kpis.coveredAssets">
+            {{ kpis.fleetSize - kpis.coveredAssets }} sin ninguna mantención configurada
+          </template>
+          <template v-else>Todos los activos tienen al menos un plan</template>
         </p>
-      </section>
-    </div>
+      </article>
+
+      <article class="rounded border border-[#d8dee8] bg-white px-3 py-2.5">
+        <p class="text-[10px] font-black uppercase tracking-[0.09em] text-slate-500">
+          Planes que no se pueden evaluar
+        </p>
+
+        <div class="mt-1 flex items-end gap-2">
+          <p
+            class="text-[24px] font-black leading-none"
+            :class="kpis.blind ? 'text-amber-600' : 'text-slate-300'"
+          >
+            {{ kpis.blind }}
+          </p>
+          <p class="pb-0.5 text-[9.5px] font-semibold leading-4 text-slate-500">
+            <template v-if="kpis.blind">
+              Esperan una lectura de odómetro u horómetro que el equipo no reporta. Se arregla
+              anotándola a mano al editar el plan.
+            </template>
+            <template v-else>Todos los planes tienen con qué medirse.</template>
+          </p>
+        </div>
+      </article>
+    </section>
   </div>
 </template>
 
@@ -240,14 +224,16 @@ import { computed } from "vue"
 
 import {
   SERIES_COLOR,
-  STATUS_CHART_COLORS,
   TRACK_COLOR,
-  buildCriterionBreakdown,
+  buildAttentionRows,
+  buildCostSummary,
   buildDashboardKpis,
-  buildTypeCoverage,
-  buildUpcoming,
 } from "../../utils/maintenance/maintenanceChartUtils.js"
-import { PLAN_STATUSES, formatRemaining } from "../../utils/maintenance/maintenanceFormatUtils.js"
+import {
+  formatCurrency,
+  formatRemaining,
+  getPlanStatus,
+} from "../../utils/maintenance/maintenanceFormatUtils.js"
 
 const props = defineProps({
   fleetRows: {
@@ -262,62 +248,32 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  canManage: {
+    type: Boolean,
+    default: false,
+  },
 })
+
+defineEmits(["open-order"])
 
 const trackColor = TRACK_COLOR
 const seriesColor = SERIES_COLOR
 
 const kpis = computed(() => buildDashboardKpis(props.fleetRows, props.plans, props.orders))
+const cost = computed(() => buildCostSummary(props.orders))
+const attention = computed(() => buildAttentionRows(props.plans))
 
-const coverage = computed(() => {
-  return buildTypeCoverage(props.plans, { fleetSize: props.fleetRows.length })
+const coverageShare = computed(() => {
+  if (!kpis.value.fleetSize) return 0
+
+  return (kpis.value.coveredAssets / kpis.value.fleetSize) * 100
 })
 
-const criteria = computed(() => buildCriterionBreakdown(props.plans))
+const CHIPS = {
+  vencida: "bg-rose-50 text-rose-700",
+  proxima: "bg-amber-50 text-amber-700",
+  "en-taller": "bg-blue-50 text-blue-700",
+}
 
-const maxCriterion = computed(() => {
-  return Math.max(1, ...criteria.value.map((item) => item.value))
-})
-
-const upcoming = computed(() => buildUpcoming(props.plans))
-
-const tiles = computed(() => [
-  {
-    label: "Tipos de mantención",
-    value: kpis.value.types,
-    hint: "distintos cargados en el sistema",
-  },
-  {
-    label: "Activos cubiertos",
-    value: `${kpis.value.coveredAssets}/${kpis.value.fleetSize}`,
-    hint: "con al menos un plan",
-  },
-  {
-    label: "Sin lectura",
-    value: kpis.value.blind,
-    hint: "planes que no se pueden evaluar",
-    tone: kpis.value.blind ? "text-amber-700" : "text-[#102372]",
-  },
-  {
-    label: "Órdenes abiertas",
-    value: kpis.value.openOrders,
-    hint: "programadas o en proceso",
-  },
-])
-
-/* Totales por estado sobre todos los planes, para la leyenda. */
-const legend = computed(() => {
-  const conteo = new Map()
-
-  props.plans.forEach((plan) => {
-    conteo.set(plan.status, (conteo.get(plan.status) || 0) + 1)
-  })
-
-  return PLAN_STATUSES.filter((estado) => conteo.get(estado.id)).map((estado) => ({
-    id: estado.id,
-    label: estado.label,
-    value: conteo.get(estado.id),
-    color: STATUS_CHART_COLORS[estado.id],
-  }))
-})
+const chipClass = (status) => CHIPS[status] || "bg-slate-100 text-slate-600"
 </script>

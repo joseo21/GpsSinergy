@@ -3,6 +3,8 @@ import test from "node:test"
 
 import {
   STATUS_CHART_COLORS,
+  buildAttentionRows,
+  buildCostSummary,
   buildCriterionBreakdown,
   buildDashboardKpis,
   buildFleetComposition,
@@ -188,4 +190,47 @@ test("the dashboard leads with the maintenance programme, not the money", () => 
   assert.equal(kpis.dueSoon, 1)
   assert.equal(kpis.blind, 1)
   assert.equal(kpis.openOrders, 1)
+})
+
+test("cost summary compares months and refuses to invent a variation", () => {
+  const hoy = new Date("2026-09-15T12:00:00Z")
+  const resumen = buildCostSummary(
+    [
+      { status: "finalizada", closedAt: "2026-09-02T10:00:00Z", total: 120000 },
+      { status: "finalizada", closedAt: "2026-08-10T10:00:00Z", total: 100000 },
+      { status: "finalizada", closedAt: "2026-03-10T10:00:00Z", total: 50000 },
+      // Abierta: todavía puede sumar repuestos.
+      { status: "en-proceso", closedAt: null, total: 999999 },
+    ],
+    { today: hoy },
+  )
+
+  assert.equal(resumen.thisMonth, 120000)
+  assert.equal(resumen.lastMonth, 100000)
+  assert.equal(resumen.year, 270000)
+  assert.equal(Math.round(resumen.delta * 100), 20)
+})
+
+test("with no previous month there is no percentage, not a fake +100%", () => {
+  const resumen = buildCostSummary(
+    [{ status: "finalizada", closedAt: "2026-09-02T10:00:00Z", total: 50000 }],
+    { today: new Date("2026-09-15T12:00:00Z") },
+  )
+
+  assert.equal(resumen.delta, null)
+})
+
+test("the attention table lists plans, not vehicles", () => {
+  // A un camión le pueden vencer dos cosas distintas: son dos trabajos.
+  const filas = buildAttentionRows([
+    plan({ assetId: "1", name: "Frenos", status: "vencida", remaining: -800 }),
+    plan({ assetId: "1", name: "Aceite", status: "vencida", remaining: -100 }),
+    plan({ assetId: "2", status: "al-dia", remaining: 9000 }),
+    plan({ assetId: "3", status: "en-taller", remaining: -50 }),
+  ])
+
+  assert.deepEqual(
+    filas.map((item) => item.name),
+    ["Frenos", "Aceite", "Cambio de aceite"],
+  )
 })

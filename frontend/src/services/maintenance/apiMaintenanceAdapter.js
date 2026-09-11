@@ -30,21 +30,19 @@ const setPorEmpresa = (contenedor, companyId, valor) => {
   contenedor.value = { ...contenedor.value, [normalizeId(companyId)]: valor }
 }
 
-export const asegurarTiposDePlan = () => {
-  if (!tiposCargados) {
-    tiposCargados = pedirAutenticado("/api/maintenance-plan-types")
-      .then((filas) => {
-        planTypes.value = filas || []
-
-        return planTypes.value
-      })
-      .catch((e) => {
-        error.value = e.message
-        console.error("[mantenciones] no se pudieron cargar los tipos de plan:", e)
-
-        return []
-      })
+export const recargarTiposDePlan = async () => {
+  try {
+    planTypes.value = (await pedirAutenticado("/api/maintenance-plan-types")) || []
+  } catch (e) {
+    error.value = e.message
+    console.error("[mantenciones] no se pudieron cargar los tipos de plan:", e)
   }
+
+  return planTypes.value
+}
+
+export const asegurarTiposDePlan = () => {
+  if (!tiposCargados) tiposCargados = recargarTiposDePlan()
 
   return tiposCargados
 }
@@ -152,6 +150,52 @@ export const createApiMaintenanceAdapter = () => {
     )
   }
 
+  /*
+   * El catalogo de tipos. Editarlo NO reescribe los planes ya creados:
+   * cada plan guarda su propio intervalo desde que nace. El tipo es de
+   * donde salio, no una plantilla viva.
+   */
+  const createPlanType = async (tipo, companyId) => {
+    const creado = await pedirAutenticado("/api/maintenance-plan-types", {
+      method: "POST",
+      body: JSON.stringify({ ...tipo, companyId }),
+    })
+
+    await recargarTiposDePlan()
+
+    return creado
+  }
+
+  const updatePlanType = async (typeId, cambios) => {
+    const actualizado = await pedirAutenticado(`/api/maintenance-plan-types/${typeId}`, {
+      method: "PATCH",
+      body: JSON.stringify(cambios),
+    })
+
+    await recargarTiposDePlan()
+
+    return actualizado
+  }
+
+  const deletePlanType = async (typeId) => {
+    await pedirAutenticado(`/api/maintenance-plan-types/${typeId}`, { method: "DELETE" })
+    await recargarTiposDePlan()
+  }
+
+  /**
+   * Aplicar un tipo a varios equipos de una vez. El servidor saltea los
+   * que ya lo tienen, asi que repetirlo no duplica nada.
+   */
+  const applyPlanType = (typeId, assetIds, companyId) => {
+    return conRecarga(
+      pedirAutenticado("/api/maintenance-plans/bulk", {
+        method: "POST",
+        body: JSON.stringify({ typeId, assetIds, companyId }),
+      }),
+      companyId,
+    )
+  }
+
   /** Los costos se piden por orden, no de entrada: son el detalle. */
   const getOrderItems = (orderId) => {
     return pedirAutenticado(`/api/maintenance-work-orders/${orderId}/items`)
@@ -190,5 +234,9 @@ export const createApiMaintenanceAdapter = () => {
     getOrderItems,
     addOrderItem,
     deleteOrderItem,
+    createPlanType,
+    updatePlanType,
+    deletePlanType,
+    applyPlanType,
   }
 }

@@ -26,10 +26,20 @@
           <template v-if="canManage">
             <button
               type="button"
-              class="h-7 rounded border border-[#cfd8e6] bg-white px-3 text-[10.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+              class="inline-flex h-7 items-center gap-1.5 rounded border border-[#cfd8e6] bg-white px-3 text-[10.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
               @click="openPlanModal()"
             >
+              <MaintenanceTabIcon name="plus" />
               Nuevo plan
+            </button>
+
+            <button
+              type="button"
+              class="inline-flex h-7 items-center gap-1.5 rounded border border-[#cfd8e6] bg-white px-3 text-[10.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+              @click="showTypesModal = true"
+            >
+              <MaintenanceTabIcon name="types" />
+              Tipos
             </button>
 
             <button
@@ -43,22 +53,29 @@
         </div>
       </header>
 
-      <!-- Pestañas: subrayado, no botones. -->
-      <nav class="flex shrink-0 items-center gap-0 border-b border-[#cbd5e1] bg-white px-3">
-        <button
-          v-for="tab in tabs"
-          :key="tab.id"
-          type="button"
-          class="border-b-2 px-3 py-1.5 text-[11px] font-black transition"
-          :class="
-            activeTab === tab.id
-              ? 'border-[#ff6600] text-[#102372]'
-              : 'border-transparent text-slate-500 hover:text-[#102372]'
-          "
-          @click="activeTab = tab.id"
-        >
-          {{ tab.label }}
-        </button>
+      <!--
+        Solapas reales, como las de Activos: rail gris con borde, la
+        activa rellena en azul corporativo y con su icono. El subrayado
+        de antes se leía como menú de texto, no como módulo.
+      -->
+      <nav class="shrink-0 border-b border-[#cbd5e1] bg-white px-3 py-2">
+        <div class="inline-flex rounded-xl border border-[#d8dee8] bg-[#f8fafc] px-1 pt-1">
+          <button
+            v-for="tab in tabs"
+            :key="tab.id"
+            type="button"
+            class="flex h-8 min-w-[96px] items-center justify-center gap-1.5 rounded-t-lg border border-b-0 px-3 text-[10.5px] font-black transition"
+            :class="
+              activeTab === tab.id
+                ? 'translate-y-px border-[#102372] bg-[#102372] text-white shadow-sm'
+                : 'border-transparent bg-transparent text-[#102372] hover:bg-white hover:text-[#ff6600]'
+            "
+            @click="activeTab = tab.id"
+          >
+            <MaintenanceTabIcon :name="tab.icon" />
+            {{ tab.label }}
+          </button>
+        </div>
       </nav>
 
       <div class="flex min-h-0 flex-1 flex-col gap-2 p-2">
@@ -123,6 +140,8 @@
               :fleet-rows="fleetRows"
               :plans="plans"
               :orders="orders"
+              :can-manage="canManage"
+              @open-order="openOrderModal"
             />
 
             <MaintenancePlanGrid
@@ -143,168 +162,36 @@
               @sort="toggleSort"
             />
 
-            <MaintenanceOrderList
-              v-else-if="activeTab === 'orders'"
-              :orders="visibleOrders"
-              :can-manage="canManage"
-              empty-label="Todavía no hay órdenes de trabajo."
-              @change-status="handleChangeStatus"
-              @open-costs="openCosts"
-              @delete="handleDeleteOrder"
-            />
-
-            <div
-              v-else-if="activeTab === 'calendar'"
-              class="h-full overflow-auto rounded border border-[#d8dee8] bg-white"
-            >
-              <article
-                v-for="orden in scheduledOrders"
-                :key="orden.id"
-                class="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef2f7] px-3 py-2 last:border-b-0 hover:bg-[#f8fafc]"
-              >
-                <div class="flex min-w-0 items-center gap-3">
-                  <div
-                    class="w-[54px] shrink-0 rounded border border-[#e2e8f0] bg-[#f8fafc] py-1 text-center"
-                  >
-                    <p class="text-[9px] font-black uppercase text-slate-500">
-                      {{ mesCorto(orden.scheduledFor) }}
-                    </p>
-                    <p class="text-[16px] font-black leading-none tabular-nums text-[#102372]">
-                      {{ diaDelMes(orden.scheduledFor) }}
-                    </p>
-                  </div>
-
-                  <div class="min-w-0">
-                    <p class="truncate text-[11.5px] font-black text-[#102372]">
-                      OT-{{ orden.number }} · {{ orden.title }}
-                    </p>
-                    <p class="text-[10px] font-bold text-slate-500">
-                      {{ orden.assetName }}
-                      <span v-if="orden.assignedTo">· {{ orden.assignedTo }}</span>
-                    </p>
-                  </div>
-                </div>
-
-                <span
-                  class="shrink-0 rounded px-1.5 py-0.5 text-[9.5px] font-black"
-                  :class="getOrderStatus(orden.status).class"
+            <div v-else-if="activeTab === 'orders'" class="flex h-full min-h-0 flex-col gap-2">
+              <!-- Calendario e Historial eran pestañas casi vacías: son
+                   la misma lista mirada distinto. -->
+              <div class="flex shrink-0 flex-wrap items-center gap-1">
+                <button
+                  v-for="vista in orderViews"
+                  :key="vista.id"
+                  type="button"
+                  class="h-7 rounded border px-3 text-[10px] font-black transition"
+                  :class="
+                    orderView === vista.id
+                      ? 'border-[#102372] bg-[#102372] text-white'
+                      : 'border-[#cfd8e6] bg-white text-slate-600 hover:border-[#ff6600]'
+                  "
+                  @click="orderView = vista.id"
                 >
-                  {{ getOrderStatus(orden.status).label }}
-                </span>
-              </article>
-
-              <p
-                v-if="!scheduledOrders.length"
-                class="px-4 py-10 text-center text-[11.5px] font-bold text-slate-500"
-              >
-                No hay órdenes con fecha programada.
-              </p>
-            </div>
-
-            <MaintenanceOrderList
-              v-else-if="activeTab === 'history'"
-              :orders="historyOrders"
-              :can-manage="false"
-              show-closed
-              empty-label="Todavía no se cerró ninguna orden."
-              @open-costs="openCosts"
-            />
-
-            <div v-else class="flex h-full min-h-0 flex-col gap-2">
-              <div class="grid shrink-0 gap-2 sm:grid-cols-3">
-                <article
-                  v-for="dato in costKpis"
-                  :key="dato.label"
-                  class="rounded border border-[#d8dee8] bg-white px-3 py-2"
-                >
-                  <p class="text-[9px] font-black uppercase tracking-[0.09em] text-slate-500">
-                    {{ dato.label }}
-                  </p>
-                  <p class="mt-0.5 text-[17px] font-black leading-none tabular-nums text-[#102372]">
-                    {{ dato.value }}
-                  </p>
-                </article>
+                  {{ vista.label }}
+                </button>
               </div>
 
-              <div class="min-h-0 flex-1 overflow-auto rounded border border-[#d8dee8] bg-white">
-                <table class="min-w-full border-collapse text-left text-[11.5px]">
-                  <thead class="sticky top-0 bg-[#f1f5f9] text-[9px] uppercase tracking-[0.07em]">
-                    <tr class="border-b border-[#cbd5e1]">
-                      <th class="px-2.5 py-1.5 font-black text-slate-600">OT</th>
-                      <th class="px-2.5 py-1.5 font-black text-slate-600">Activo</th>
-                      <th class="px-2.5 py-1.5 font-black text-slate-600">Estado</th>
-                      <th class="px-2.5 py-1.5 text-right font-black text-slate-600">Ítems</th>
-                      <th class="px-2.5 py-1.5 text-right font-black text-slate-600">Total</th>
-                      <th class="px-2.5 py-1.5"></th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    <tr
-                      v-for="orden in ordersWithCost"
-                      :key="orden.id"
-                      class="border-b border-[#eef2f7] hover:bg-[#f8fafc]"
-                    >
-                      <td class="px-2.5 py-1.5 font-black tabular-nums text-[#102372]">
-                        OT-{{ orden.number }}
-                      </td>
-                      <td class="px-2.5 py-1.5 font-semibold text-slate-700">
-                        {{ orden.assetName }}
-                      </td>
-                      <td class="px-2.5 py-1.5">
-                        <span
-                          class="rounded px-1.5 py-0.5 text-[9.5px] font-black"
-                          :class="getOrderStatus(orden.status).class"
-                        >
-                          {{ getOrderStatus(orden.status).label }}
-                        </span>
-                      </td>
-                      <td
-                        class="px-2.5 py-1.5 text-right font-semibold tabular-nums text-slate-600"
-                      >
-                        {{ orden.itemCount }}
-                      </td>
-                      <td class="px-2.5 py-1.5 text-right font-black tabular-nums text-[#102372]">
-                        {{ formatCurrency(orden.total) }}
-                      </td>
-                      <td class="px-2.5 py-1.5 text-right">
-                        <button
-                          type="button"
-                          class="h-6 rounded border border-[#cfd8e6] bg-white px-2 text-[9.5px] font-black text-[#102372] hover:border-[#ff6600]"
-                          @click="openCosts(orden)"
-                        >
-                          Detalle
-                        </button>
-                      </td>
-                    </tr>
-                  </tbody>
-
-                  <!-- Fila de totales: un ERP cierra sus columnas. -->
-                  <tfoot v-if="ordersWithCost.length" class="sticky bottom-0">
-                    <tr class="border-t-2 border-[#cbd5e1] bg-[#f1f5f9]">
-                      <td
-                        colspan="4"
-                        class="px-2.5 py-1.5 text-right text-[10px] font-black text-slate-600"
-                      >
-                        Total
-                      </td>
-                      <td
-                        class="px-2.5 py-1.5 text-right text-[12px] font-black tabular-nums text-[#102372]"
-                      >
-                        {{ formatCurrency(costTotal) }}
-                      </td>
-                      <td></td>
-                    </tr>
-                  </tfoot>
-                </table>
-
-                <p
-                  v-if="!ordersWithCost.length"
-                  class="px-4 py-10 text-center text-[11.5px] font-bold text-slate-500"
-                >
-                  Todavía no hay costos cargados en ninguna orden.
-                </p>
-              </div>
+              <MaintenanceOrderList
+                :orders="orderViewRows"
+                :can-manage="canManage && orderView !== 'history'"
+                :show-closed="orderView === 'history'"
+                :empty-label="emptyOrdersLabel"
+                class="min-h-0 flex-1"
+                @change-status="handleChangeStatus"
+                @open-costs="openCosts"
+                @delete="handleDeleteOrder"
+              />
             </div>
           </div>
 
@@ -345,6 +232,19 @@
       @save="handleSaveOrder"
     />
 
+    <MaintenanceTypesModal
+      v-if="showTypesModal"
+      v-model="showTypesModal"
+      :types="planTypes"
+      :plans="plans"
+      :assets="companyAssets"
+      :can-manage="canManage"
+      @create="handleCreateType"
+      @update="handleUpdateType"
+      @delete="handleDeleteType"
+      @apply="handleApplyType"
+    />
+
     <MaintenanceCostsModal
       v-if="costsOrder"
       :order="costsOrder"
@@ -362,24 +262,23 @@ import { computed, defineAsyncComponent, ref } from "vue"
 import { useRoute } from "vue-router"
 
 import MaintenanceDashboard from "../components/maintenance/MaintenanceDashboard.vue"
+import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
 import MaintenanceDetailRail from "../components/maintenance/MaintenanceDetailRail.vue"
 import MaintenanceKpiBar from "../components/maintenance/MaintenanceKpiBar.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
 import MaintenancePlanGrid from "../components/maintenance/MaintenancePlanGrid.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useMaintenanceModule } from "../composables/maintenance/useMaintenanceModule.js"
-import {
-  ORDER_STATUSES,
-  PLAN_STATUSES,
-  formatCurrency,
-  getOrderStatus,
-} from "../utils/maintenance/maintenanceFormatUtils.js"
+import { ORDER_STATUSES, PLAN_STATUSES } from "../utils/maintenance/maintenanceFormatUtils.js"
 
 const MaintenancePlanModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenancePlanModal.vue"),
 )
 const MaintenanceOrderModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenanceOrderModal.vue"),
+)
+const MaintenanceTypesModal = defineAsyncComponent(
+  () => import("../components/maintenance/MaintenanceTypesModal.vue"),
 )
 const MaintenanceCostsModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenanceCostsModal.vue"),
@@ -433,9 +332,9 @@ const {
   orders,
   fleetRows,
   visibleFleetRows,
-  visibleOrders,
-  historyOrders,
-  scheduledOrders,
+  orderView,
+  orderViews,
+  orderViewRows,
   summary,
   assetsWithMaintenance,
   createPlan,
@@ -447,6 +346,10 @@ const {
   addOrderItem,
   deleteOrderItem,
   getOrderItems,
+  createPlanType,
+  updatePlanType,
+  deletePlanType,
+  applyPlanType,
 } = useMaintenanceModule({ companyId, focusAssetId, assets: companyAssets })
 
 const fleetColumns = [
@@ -544,33 +447,60 @@ const openPlanForAsset = (fila) => {
   showPlanModal.value = true
 }
 
-const ordersWithCost = computed(() => {
-  return visibleOrders.value
-    .filter((orden) => Number(orden.total) > 0)
-    .sort((primera, segunda) => Number(segunda.total) - Number(primera.total))
+const emptyOrdersLabel = computed(() => {
+  const porVista = {
+    open: "No hay órdenes abiertas.",
+    scheduled: "No hay órdenes con fecha programada.",
+    history: "Todavía no se cerró ninguna orden.",
+    all: "Todavía no hay órdenes de trabajo.",
+  }
+
+  return porVista[orderView.value] || porVista.all
 })
 
-const costTotal = computed(() => {
-  return ordersWithCost.value.reduce((suma, orden) => suma + Number(orden.total), 0)
-})
+const showTypesModal = ref(false)
 
-const costKpis = computed(() => {
-  const cantidad = ordersWithCost.value.length
+/*
+ * Los emits del modal traen un control para resolver la promesa: hace
+ * falta saber si el servidor acepto y con que id quedo el tipo.
+ */
+const conResultado = async (accion, control) => {
+  try {
+    const resultado = await accion()
 
-  return [
-    { label: "Total cerrado", value: formatCurrency(summary.value.closedCost) },
-    { label: "Órdenes con costo", value: cantidad },
-    {
-      label: "Promedio por orden",
-      value: formatCurrency(cantidad ? costTotal.value / cantidad : 0),
-    },
-  ]
-})
+    control?.resolve?.(resultado)
 
-const MESES = ["ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC"]
+    return resultado
+  } catch (e) {
+    control?.reject?.(e)
 
-const mesCorto = (fecha) => (fecha ? MESES[new Date(`${fecha}T00:00:00`).getMonth()] : "")
-const diaDelMes = (fecha) => (fecha ? new Date(`${fecha}T00:00:00`).getDate() : "")
+    throw e
+  }
+}
+
+const handleCreateType = (datos, control) => {
+  if (!canManage.value) return
+
+  return conResultado(() => createPlanType(datos), control).catch(() => {})
+}
+
+const handleUpdateType = (typeId, cambios, control) => {
+  if (!canManage.value) return
+
+  return conResultado(() => updatePlanType(typeId, cambios), control).catch(() => {})
+}
+
+const handleDeleteType = (typeId, control) => {
+  if (!canManage.value) return
+
+  return conResultado(() => deletePlanType(typeId), control).catch(() => {})
+}
+
+const handleApplyType = (typeId, assetIds, control) => {
+  if (!canManage.value) return
+
+  return conResultado(() => applyPlanType(typeId, assetIds), control).catch(() => {})
+}
 
 const showPlanModal = ref(false)
 const editingPlan = ref(null)
