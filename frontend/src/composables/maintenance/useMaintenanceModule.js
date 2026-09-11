@@ -27,7 +27,8 @@ const normalizeText = (value) =>
     .toLowerCase()
 
 export const MAINTENANCE_TABS = [
-  { id: "overview", label: "Resumen" },
+  { id: "dashboard", label: "Tablero" },
+  { id: "overview", label: "Flota" },
   { id: "orders", label: "Órdenes de trabajo" },
   { id: "calendar", label: "Calendario" },
   { id: "history", label: "Historial" },
@@ -52,7 +53,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     deleteOrderItem,
   } = createApiMaintenanceAdapter()
 
-  const activeTab = ref("overview")
+  const activeTab = ref("dashboard")
   const search = ref("")
   const statusFilter = ref("all")
   const orderStatusFilter = ref("all")

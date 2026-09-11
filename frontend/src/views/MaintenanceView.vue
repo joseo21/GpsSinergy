@@ -69,8 +69,10 @@
           @select="statusFilter = $event || 'all'"
         />
 
-        <!-- Barra de filtros -->
+        <!-- Barra de filtros. El tablero mira la flota entera: filtrarlo
+             dejaria unos KPI que no son los de nadie. -->
         <div
+          v-if="activeTab !== 'dashboard'"
           class="flex shrink-0 flex-wrap items-center gap-1.5 rounded border border-[#d8dee8] bg-white px-2 py-1.5"
         >
           <input
@@ -116,8 +118,14 @@
         <!-- ===================================================== -->
         <div class="flex min-h-0 flex-1 gap-2">
           <div class="min-w-0 flex-1">
+            <MaintenanceDashboard
+              v-if="activeTab === 'dashboard'"
+              :fleet-rows="fleetRows"
+              :orders="orders"
+            />
+
             <MaintenancePlanGrid
-              v-if="activeTab === 'overview'"
+              v-else-if="activeTab === 'overview'"
               :rows="sortedFleetRows"
               :columns="fleetColumns"
               :total-count="fleetRows.length"
@@ -352,6 +360,7 @@
 import { computed, defineAsyncComponent, ref } from "vue"
 import { useRoute } from "vue-router"
 
+import MaintenanceDashboard from "../components/maintenance/MaintenanceDashboard.vue"
 import MaintenanceDetailRail from "../components/maintenance/MaintenanceDetailRail.vue"
 import MaintenanceKpiBar from "../components/maintenance/MaintenanceKpiBar.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
