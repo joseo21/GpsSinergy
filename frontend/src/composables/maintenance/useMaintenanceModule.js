@@ -7,6 +7,7 @@ import {
 } from "../../services/maintenance/apiMaintenanceAdapter.js"
 import {
   OPEN_ORDER_STATUSES,
+  buildFleetRows,
   buildMaintenanceSummary,
   sortPlansByUrgency,
 } from "../../utils/maintenance/maintenanceFormatUtils.js"
@@ -33,7 +34,7 @@ export const MAINTENANCE_TABS = [
   { id: "costs", label: "Costos" },
 ]
 
-export function useMaintenanceModule({ companyId, focusAssetId = null }) {
+export function useMaintenanceModule({ companyId, focusAssetId = null, assets = null }) {
   const {
     planTypes,
     cargando,
@@ -140,6 +141,27 @@ export function useMaintenanceModule({ companyId, focusAssetId = null }) {
 
   const summary = computed(() => buildMaintenanceSummary(plans.value, orders.value))
 
+  /*
+   * El resumen es el registro de la flota: una fila por equipo, tenga
+   * planes o no. Listar solo planes dejaba la pantalla en blanco hasta
+   * que alguien cargara el primero, y un equipo SIN plan es justamente
+   * lo que hay que ver.
+   */
+  const fleetRows = computed(() => {
+    return buildFleetRows(unref(assets) || [], plans.value)
+  })
+
+  const visibleFleetRows = computed(() => {
+    return fleetRows.value.filter((fila) => {
+      if (assetFilter.value && String(fila.assetId) !== String(assetFilter.value)) return false
+      if (statusFilter.value !== "all" && fila.status !== statusFilter.value) return false
+
+      return coincideBusqueda(
+        `${fila.assetName} ${fila.assetPatente} ${fila.plans.map((plan) => plan.name).join(" ")}`,
+      )
+    })
+  })
+
   const assetsWithMaintenance = computed(() => {
     const porId = new Map()
 
@@ -177,6 +199,8 @@ export function useMaintenanceModule({ companyId, focusAssetId = null }) {
 
     plans,
     orders,
+    fleetRows,
+    visibleFleetRows,
     visiblePlans,
     visibleOrders,
     historyOrders,

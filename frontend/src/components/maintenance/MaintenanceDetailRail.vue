@@ -4,6 +4,8 @@
     En un ERP el detalle vive al lado de la lista: se recorre la grilla
     con el detalle abierto y se compara fila contra fila. Un modal obliga
     a cerrar para volver a mirar, que es justo lo que uno esta haciendo.
+
+    Aca el detalle es el EQUIPO: sus planes, su estado y sus ordenes.
   -->
   <aside
     class="flex h-full min-h-0 w-full flex-col overflow-hidden rounded border border-[#d8dee8] bg-white"
@@ -12,9 +14,11 @@
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <p class="text-[9px] font-black uppercase tracking-[0.09em] text-slate-500">
-            {{ plan.assetName }}{{ plan.assetPatente ? ` · ${plan.assetPatente}` : "" }}
+            {{ row.assetPatente || "Sin patente" }}
           </p>
-          <h3 class="mt-0.5 truncate text-[13px] font-black text-[#102372]">{{ plan.name }}</h3>
+          <h3 class="mt-0.5 truncate text-[13px] font-black text-[#102372]">
+            {{ row.assetName }}
+          </h3>
         </div>
 
         <button
@@ -31,49 +35,90 @@
         <span class="text-[10px] font-black" :class="estado.textClass">{{ estado.label }}</span>
         <span class="text-[10px] font-bold text-slate-400">·</span>
         <span class="text-[10px] font-bold text-slate-500">
-          {{ formatRemaining(plan.remaining, plan.criterion) }}
+          {{ row.planCount }} {{ row.planCount === 1 ? "plan" : "planes" }}
         </span>
       </div>
     </header>
 
     <div class="min-h-0 flex-1 overflow-auto">
-      <!-- Ficha: etiqueta a la izquierda, valor a la derecha. -->
-      <dl class="divide-y divide-[#eef2f7] text-[11px]">
-        <div
-          v-for="campo in campos"
-          :key="campo.label"
-          class="flex items-baseline gap-2 px-3 py-1.5"
-        >
-          <dt class="w-[108px] shrink-0 font-bold text-slate-500">{{ campo.label }}</dt>
-          <dd class="min-w-0 flex-1 text-right font-black tabular-nums text-[#102372]">
-            {{ campo.value }}
-          </dd>
+      <!-- Un equipo sin planes no es un error: es lo que hay que hacer. -->
+      <div v-if="!row.plans.length" class="px-3 py-6 text-center">
+        <p class="text-[11px] font-black text-slate-600">Sin mantenciones configuradas</p>
+        <p class="mx-auto mt-1 max-w-[230px] text-[10px] font-semibold leading-4 text-slate-500">
+          Este equipo no tiene ningún plan. Cargá el primero — revisión técnica y permiso de
+          circulación funcionan en cualquier equipo, aunque no reporte odómetro.
+        </p>
+      </div>
+
+      <!-- Un bloque por plan: ficha corta y su estado. -->
+      <section
+        v-for="plan in row.plans"
+        :key="plan.id"
+        class="border-b border-[#eef2f7] px-3 py-2 last:border-b-0"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="truncate text-[11.5px] font-black text-[#102372]">{{ plan.name }}</p>
+            <p class="text-[9.5px] font-semibold text-slate-400">
+              {{ criterionLabel(plan.criterion) }} · cada
+              {{ formatReading(plan.interval, plan.criterion) }}
+            </p>
+          </div>
+
+          <button
+            v-if="canManage"
+            type="button"
+            class="shrink-0 rounded border border-[#cfd8e6] bg-white px-1.5 py-0.5 text-[9px] font-black text-[#102372] hover:border-[#ff6600]"
+            @click="$emit('edit', plan)"
+          >
+            Editar
+          </button>
         </div>
-      </dl>
 
-      <!--
-        Un plan sin lectura no es un detalle de estilo: es la razon por la
-        que no se puede evaluar, y hay que decir como se arregla.
-      -->
-      <p
-        v-if="plan.status === 'sin-lectura'"
-        class="mx-3 mt-2 rounded border border-amber-200 bg-amber-50 px-2.5 py-2 text-[10px] font-bold leading-4 text-amber-800"
-      >
-        Este equipo no reporta {{ plan.criterion === "odometro" ? "odómetro" : "horómetro" }}. Editá
-        el plan, anotá la última lectura y marcá “lectura anotada a mano” para que empiece a contar.
-      </p>
+        <div class="mt-1 flex items-center gap-1.5">
+          <span class="h-1.5 w-1.5 rounded-full" :class="getPlanStatus(plan.status).dotClass" />
+          <span class="text-[10px] font-black" :class="getPlanStatus(plan.status).textClass">
+            {{ getPlanStatus(plan.status).label }}
+          </span>
+          <span class="text-[10px] font-bold text-slate-400">·</span>
+          <span class="text-[10px] font-bold text-slate-500">
+            {{ formatRemaining(plan.remaining, plan.criterion) }}
+          </span>
+        </div>
 
-      <p
-        v-if="plan.notes"
-        class="mx-3 mt-2 rounded bg-[#f8fafc] px-2.5 py-2 text-[10.5px] font-semibold leading-4 text-slate-600"
-      >
-        {{ plan.notes }}
-      </p>
+        <dl class="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px]">
+          <div v-for="campo in campos(plan)" :key="campo.label" class="flex justify-between gap-2">
+            <dt class="font-semibold text-slate-500">{{ campo.label }}</dt>
+            <dd class="font-black tabular-nums text-[#102372]">{{ campo.value }}</dd>
+          </div>
+        </dl>
 
-      <!-- Órdenes de este plan: el historial en el mismo lugar. -->
-      <section class="mt-3 border-t border-[#eef2f7] px-3 py-2">
+        <!--
+          Un plan sin lectura no es un detalle de estilo: es la razon por
+          la que no se puede evaluar, y hay que decir como se arregla.
+        -->
+        <p
+          v-if="plan.status === 'sin-lectura'"
+          class="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[9.5px] font-bold leading-4 text-amber-800"
+        >
+          Este equipo no reporta {{ plan.criterion === "odometro" ? "odómetro" : "horómetro" }}.
+          Editá el plan, anotá la última lectura y marcá “lectura anotada a mano”.
+        </p>
+
+        <button
+          v-if="canManage"
+          type="button"
+          class="mt-1.5 h-6 w-full rounded border border-[#cfd8e6] bg-white text-[9.5px] font-black text-[#102372] hover:border-[#ff6600]"
+          @click="$emit('open-order', plan)"
+        >
+          Abrir OT de este plan
+        </button>
+      </section>
+
+      <!-- Órdenes del equipo: el historial en el mismo lugar. -->
+      <section v-if="orders.length" class="border-t border-[#cbd5e1] px-3 py-2">
         <p class="mb-1.5 text-[9px] font-black uppercase tracking-[0.09em] text-slate-500">
-          Órdenes de este plan ({{ orders.length }})
+          Órdenes del equipo ({{ orders.length }})
         </p>
 
         <article
@@ -98,10 +143,6 @@
             {{ getOrderStatus(orden.status).label }}
           </span>
         </article>
-
-        <p v-if="!orders.length" class="text-[10px] font-semibold text-slate-400">
-          Todavía no se abrió ninguna.
-        </p>
       </section>
     </div>
 
@@ -112,17 +153,17 @@
       <button
         type="button"
         class="h-7 flex-1 rounded border border-[#cfd8e6] bg-white text-[10px] font-black text-[#102372] hover:border-[#ff6600]"
-        @click="$emit('edit', plan)"
+        @click="$emit('new-plan', row)"
       >
-        Editar plan
+        Nuevo plan
       </button>
 
       <button
         type="button"
         class="h-7 flex-1 rounded bg-[#ff6600] text-[10px] font-black text-white hover:bg-[#e65c00]"
-        @click="$emit('open-order', plan)"
+        @click="$emit('open-order', null)"
       >
-        Abrir OT
+        Nueva OT
       </button>
     </footer>
   </aside>
@@ -142,7 +183,7 @@ import {
 } from "../../utils/maintenance/maintenanceFormatUtils.js"
 
 const props = defineProps({
-  plan: {
+  row: {
     type: Object,
     required: true,
   },
@@ -156,33 +197,33 @@ const props = defineProps({
   },
 })
 
-defineEmits(["close", "edit", "open-order"])
+defineEmits(["close", "edit", "open-order", "new-plan"])
 
-const estado = computed(() => getPlanStatus(props.plan.status))
+const estado = computed(() => getPlanStatus(props.row.status))
 
-const campos = computed(() => {
-  const plan = props.plan
+const criterionLabel = (criterion) => {
+  return CRITERIA.find((actual) => actual.id === criterion)?.label || criterion
+}
+
+const campos = (plan) => {
   const esFecha = plan.criterion === "fecha"
-  const criterio = CRITERIA.find((actual) => actual.id === plan.criterion)?.label || plan.criterion
 
   return [
-    { label: "Criterio", value: criterio },
-    { label: "Intervalo", value: formatReading(plan.interval, plan.criterion) },
-    { label: "Avisar con", value: formatReading(plan.warning, plan.criterion) },
     {
-      label: "Última vez",
+      label: "Última",
       value: esFecha
         ? formatDate(plan.baseDate)
-        : `${formatReading(plan.baseValue, plan.criterion)}${plan.baseManual ? " (a mano)" : ""}`,
+        : `${formatReading(plan.baseValue, plan.criterion)}${plan.baseManual ? " ✎" : ""}`,
     },
     {
-      label: "Lectura actual",
-      value: esFecha ? formatDate(new Date()) : formatReading(plan.currentReading, plan.criterion),
+      label: "Actual",
+      value: esFecha ? "—" : formatReading(plan.currentReading, plan.criterion),
     },
     {
       label: "Próxima",
       value: esFecha ? formatDate(plan.nextAt) : formatReading(plan.nextAt, plan.criterion),
     },
+    { label: "Aviso", value: formatReading(plan.warning, plan.criterion) },
   ]
-})
+}
 </script>

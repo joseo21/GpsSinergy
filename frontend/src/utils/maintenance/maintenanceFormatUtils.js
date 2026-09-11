@@ -195,6 +195,83 @@ export const buildCostBreakdown = (items = []) => {
  */
 const ORDEN_DE_URGENCIA = ["vencida", "proxima", "en-taller", "sin-lectura", "al-dia"]
 
+const ORDEN_DE_FLOTA = [...ORDEN_DE_URGENCIA, "sin-configurar"]
+
+/**
+ * El resumen es el registro de la FLOTA, no la lista de planes.
+ *
+ * Listar planes deja la pantalla vacia hasta que alguien cargue el
+ * primero, y un modulo que arranca en blanco no se entiende: no se sabe
+ * si no hay nada configurado o si no cargo. Un camion sin ningun plan es
+ * informacion -- probablemente la mas importante del tablero -- asi que
+ * aparece como "sin configurar" en vez de no aparecer.
+ *
+ * De cada equipo se muestra su peor estado: tener la revision tecnica al
+ * dia no arregla que los frenos esten vencidos.
+ */
+export const buildFleetRows = (assets = [], plans = []) => {
+  const planesPorActivo = new Map()
+
+  plans.forEach((plan) => {
+    const clave = String(plan.assetId)
+
+    if (!planesPorActivo.has(clave)) planesPorActivo.set(clave, [])
+
+    planesPorActivo.get(clave).push(plan)
+  })
+
+  const filas = assets.map((activo) => {
+    const suyos = sortPlansByUrgency(planesPorActivo.get(String(activo.id)) || [])
+    const peor = suyos[0] || null
+
+    return {
+      assetId: String(activo.id),
+      assetName: activo.name,
+      assetPatente: activo.patente || "",
+      plans: suyos,
+      planCount: suyos.length,
+      status: peor?.status || "sin-configurar",
+      // El plan que manda: el mas urgente. Es lo que hay que hacer con
+      // ese equipo, y por eso es la unica columna de "proxima".
+      nextPlan: peor,
+    }
+  })
+
+  // Equipos que tienen planes pero que ya no estan en la lista de
+  // activos visibles -- alcance distinto, equipo dado de baja -- no se
+  // pierden: se muestran igual, con lo que se sabe de ellos.
+  const conocidos = new Set(filas.map((fila) => fila.assetId))
+
+  planesPorActivo.forEach((suyos, assetId) => {
+    if (conocidos.has(assetId)) return
+
+    const ordenados = sortPlansByUrgency(suyos)
+
+    filas.push({
+      assetId,
+      assetName: ordenados[0]?.assetName || assetId,
+      assetPatente: ordenados[0]?.assetPatente || "",
+      plans: ordenados,
+      planCount: ordenados.length,
+      status: ordenados[0]?.status || "sin-configurar",
+      nextPlan: ordenados[0] || null,
+    })
+  })
+
+  return filas.sort((primera, segunda) => {
+    const posicion = (fila) => {
+      const indice = ORDEN_DE_FLOTA.indexOf(fila.status)
+
+      return indice === -1 ? ORDEN_DE_FLOTA.length : indice
+    }
+
+    return (
+      posicion(primera) - posicion(segunda) ||
+      String(primera.assetName).localeCompare(String(segunda.assetName), "es")
+    )
+  })
+}
+
 export const sortPlansByUrgency = (plans = []) => {
   return [...plans].sort((primero, segundo) => {
     const posicion = (plan) => {

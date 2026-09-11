@@ -223,6 +223,11 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  /* Alta desde un equipo ya elegido en la grilla: un paso menos. */
+  presetAssetId: {
+    type: String,
+    default: "",
+  },
 })
 
 const emit = defineEmits(["update:modelValue", "save", "delete"])
@@ -235,7 +240,7 @@ const criteria = CRITERIA
 const hoy = new Date().toISOString().slice(0, 10)
 
 const draft = reactive({
-  assetId: props.plan?.assetId || "",
+  assetId: props.plan?.assetId || props.presetAssetId || "",
   name: props.plan?.name || "",
   criterion: props.plan?.criterion || "odometro",
   interval: props.plan?.interval ?? 10000,

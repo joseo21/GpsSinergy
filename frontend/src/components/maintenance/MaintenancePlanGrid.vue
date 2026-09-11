@@ -1,9 +1,13 @@
 <template>
   <!--
-    Grilla, no tabla de pagina web.
-    Filas bajas, encabezado pegado arriba, numeros a la derecha y con
-    cifras tabulares para que las columnas se puedan comparar de un
-    vistazo. Es la diferencia entre leer una lista y auditarla.
+    Registro de la flota: una fila por EQUIPO, tenga planes o no.
+    Listar solo planes dejaba la pantalla en blanco hasta que alguien
+    cargara el primero. Un camion sin ningun plan es informacion -- la
+    mas importante del tablero, probablemente -- y tiene que verse.
+
+    Grilla, no tabla de pagina web: filas bajas, encabezado pegado
+    arriba, cifras tabulares y numeros a la derecha para poder comparar
+    columnas de un vistazo.
   -->
   <div
     class="flex h-full min-h-0 flex-col overflow-hidden rounded border border-[#d8dee8] bg-white"
@@ -40,76 +44,72 @@
 
         <tbody>
           <tr
-            v-for="plan in plans"
-            :key="plan.id"
+            v-for="fila in rows"
+            :key="fila.assetId"
             class="cursor-pointer border-b border-[#eef2f7] transition"
             :class="
-              String(plan.id) === String(selectedId)
+              String(fila.assetId) === String(selectedId)
                 ? 'bg-[#fff7ed] shadow-[inset_3px_0_0_#ff6600]'
                 : 'hover:bg-[#f8fafc]'
             "
-            @click="$emit('select', plan)"
+            @click="$emit('select', fila)"
           >
             <td class="px-2.5 py-1.5">
-              <p class="truncate font-bold text-[#102372]">{{ plan.assetName }}</p>
-              <p v-if="plan.assetPatente" class="text-[9.5px] font-bold uppercase text-slate-400">
-                {{ plan.assetPatente }}
-              </p>
-            </td>
-
-            <td class="px-2.5 py-1.5 font-semibold text-slate-700">
-              <p class="truncate">{{ plan.name }}</p>
-              <p class="text-[9.5px] font-semibold text-slate-400">
-                {{ criterionLabel(plan.criterion) }}
+              <p class="truncate font-bold text-[#102372]">{{ fila.assetName }}</p>
+              <p v-if="fila.assetPatente" class="text-[9.5px] font-bold uppercase text-slate-400">
+                {{ fila.assetPatente }}
               </p>
             </td>
 
             <td class="px-2.5 py-1.5 text-right font-semibold tabular-nums text-slate-600">
-              {{ formatReading(plan.interval, plan.criterion) }}
+              {{ fila.planCount || "—" }}
+            </td>
+
+            <!-- La proxima que toca: el plan mas urgente del equipo. -->
+            <td class="px-2.5 py-1.5">
+              <template v-if="fila.nextPlan">
+                <p class="truncate font-semibold text-slate-700">{{ fila.nextPlan.name }}</p>
+                <p class="text-[9.5px] font-semibold text-slate-400">
+                  {{ criterionLabel(fila.nextPlan.criterion) }}
+                </p>
+              </template>
+
+              <span v-else class="font-semibold text-slate-300">Sin plan configurado</span>
             </td>
 
             <td
               class="px-2.5 py-1.5 text-right font-semibold tabular-nums"
-              :class="plan.currentReading === null ? 'text-slate-300' : 'text-slate-600'"
+              :class="lectura(fila) === '-' ? 'text-slate-300' : 'text-slate-600'"
             >
-              {{ formatReading(plan.currentReading, plan.criterion) }}
-            </td>
-
-            <td
-              class="px-2.5 py-1.5 text-right font-bold tabular-nums"
-              :class="plan.nextAt === null ? 'text-slate-300' : 'text-slate-700'"
-            >
-              {{ nextLabel(plan) }}
+              {{ lectura(fila) }}
             </td>
 
             <td class="px-2.5 py-1.5 text-right">
               <p
                 class="font-black tabular-nums"
-                :class="
-                  plan.remaining !== null && plan.remaining < 0 ? 'text-rose-700' : 'text-slate-700'
-                "
+                :class="restanteNegativo(fila) ? 'text-rose-700' : 'text-slate-700'"
               >
-                {{ remainingNumber(plan) }}
+                {{ restante(fila) }}
               </p>
             </td>
 
             <td class="px-2.5 py-1.5">
               <span
                 class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9.5px] font-black"
-                :class="statusChipClass(plan.status)"
+                :class="statusChipClass(fila.status)"
               >
                 <span
                   class="h-1.5 w-1.5 rounded-full"
-                  :class="getPlanStatus(plan.status).dotClass"
+                  :class="getPlanStatus(fila.status).dotClass"
                 />
-                {{ getPlanStatus(plan.status).label }}
+                {{ getPlanStatus(fila.status).label }}
               </span>
             </td>
           </tr>
         </tbody>
       </table>
 
-      <p v-if="!plans.length" class="px-4 py-10 text-center text-[11.5px] font-bold text-slate-500">
+      <p v-if="!rows.length" class="px-4 py-10 text-center text-[11.5px] font-bold text-slate-500">
         {{ emptyLabel }}
       </p>
     </div>
@@ -118,7 +118,7 @@
     <footer
       class="flex shrink-0 items-center justify-between border-t border-[#d8dee8] bg-[#f8fafc] px-2.5 py-1.5 text-[9.5px] font-bold text-slate-500"
     >
-      <span>{{ plans.length }} de {{ totalCount }} planes</span>
+      <span>{{ rows.length }} de {{ totalCount }} activos · {{ planCount }} planes</span>
       <span v-if="selectedId">1 seleccionado</span>
     </footer>
   </div>
@@ -132,7 +132,7 @@ import {
 } from "../../utils/maintenance/maintenanceFormatUtils.js"
 
 defineProps({
-  plans: {
+  rows: {
     type: Array,
     default: () => [],
   },
@@ -141,6 +141,10 @@ defineProps({
     default: () => [],
   },
   totalCount: {
+    type: Number,
+    default: 0,
+  },
+  planCount: {
     type: Number,
     default: 0,
   },
@@ -158,7 +162,7 @@ defineProps({
   },
   emptyLabel: {
     type: String,
-    default: "Sin planes.",
+    default: "Sin activos.",
   },
 })
 
@@ -178,30 +182,32 @@ const criterionLabel = (criterion) => {
   return CRITERIA.find((actual) => actual.id === criterion)?.label || criterion
 }
 
-const nf = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 })
+const lectura = (fila) => {
+  if (!fila.nextPlan) return "-"
+  if (fila.nextPlan.criterion === "fecha") return "-"
 
-const nextLabel = (plan) => {
-  if (plan.nextAt === null || plan.nextAt === undefined) return "-"
-  if (plan.criterion === "fecha") return new Date(plan.nextAt).toLocaleDateString("es-CL")
+  return formatReading(fila.nextPlan.currentReading, fila.nextPlan.criterion)
+}
 
-  return nf.format(Number(plan.nextAt))
+const restanteNegativo = (fila) => {
+  const valor = fila.nextPlan?.remaining
+
+  return valor !== null && valor !== undefined && Number(valor) < 0
 }
 
 /*
- * En la grilla el restante va como numero con signo y la palabra queda
- * para el detalle: una columna de numeros alineados se compara de un
- * vistazo, una de frases no.
+ * En la grilla el restante va como numero con signo y la frase completa
+ * queda en el detalle: una columna de numeros alineados se audita, una
+ * de frases se lee de a una.
  */
-const remainingNumber = (plan) => {
-  if (plan.remaining === null || plan.remaining === undefined) return "-"
+const restante = (fila) => {
+  const plan = fila.nextPlan
 
-  const valor = Number(plan.remaining)
-  const decimales = plan.criterion === "horometro" ? 1 : 0
-  const texto = new Intl.NumberFormat("es-CL", {
-    maximumFractionDigits: decimales,
+  if (!plan || plan.remaining === null || plan.remaining === undefined) return "-"
+
+  return new Intl.NumberFormat("es-CL", {
+    maximumFractionDigits: plan.criterion === "horometro" ? 1 : 0,
     signDisplay: "always",
-  }).format(valor)
-
-  return texto
+  }).format(Number(plan.remaining))
 }
 </script>

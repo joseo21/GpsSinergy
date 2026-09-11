@@ -118,18 +118,19 @@
           <div class="min-w-0 flex-1">
             <MaintenancePlanGrid
               v-if="activeTab === 'overview'"
-              :plans="sortedPlans"
-              :columns="planColumns"
-              :total-count="plans.length"
-              :selected-id="selectedPlan?.id"
+              :rows="sortedFleetRows"
+              :columns="fleetColumns"
+              :total-count="fleetRows.length"
+              :plan-count="plans.length"
+              :selected-id="selectedRow?.assetId"
               :sort-key="sortKey"
               :sort-dir="sortDir"
               :empty-label="
-                plans.length
-                  ? 'Ningún plan coincide con el filtro.'
-                  : 'Todavía no hay planes de mantención cargados.'
+                fleetRows.length
+                  ? 'Ningún activo coincide con el filtro.'
+                  : 'No hay activos visibles en esta empresa.'
               "
-              @select="selectPlan"
+              @select="selectRow"
               @sort="toggleSort"
             />
 
@@ -299,16 +300,17 @@
           </div>
 
           <div
-            v-if="activeTab === 'overview' && selectedPlan"
+            v-if="activeTab === 'overview' && selectedRow"
             class="w-[320px] shrink-0 xl:w-[360px]"
           >
             <MaintenanceDetailRail
-              :plan="selectedPlan"
-              :orders="selectedPlanOrders"
+              :row="selectedRow"
+              :orders="selectedRowOrders"
               :can-manage="canManage"
-              @close="selectedPlanId = null"
+              @close="selectedAssetId = null"
               @edit="openPlanModal"
               @open-order="openOrderModal"
+              @new-plan="openPlanForAsset"
             />
           </div>
         </div>
@@ -319,6 +321,7 @@
       v-if="showPlanModal"
       v-model="showPlanModal"
       :plan="editingPlan"
+      :preset-asset-id="presetAssetId"
       :plan-types="planTypes"
       :assets="companyAssets"
       @save="handleSavePlan"
@@ -387,6 +390,26 @@ const canManage = computed(() => {
   return canAccessFunction("maintenance-manage", companyId.value, "edit")
 })
 
+/*
+ * VA ANTES del composable, no despues: se le pasa como argumento, asi
+ * que se evalua durante el setup. Declarado mas abajo estaria en su zona
+ * muerta temporal y el modulo entero quedaria en blanco -- le paso a
+ * Reportes por exactamente esto.
+ *
+ * Son TODOS los activos de la empresa, no solo los que ya tienen
+ * mantenciones: el registro de flota los lista a todos, y el primer plan
+ * de un camion se carga cuando ese camion no aparece en ninguna lista.
+ */
+const companyAssets = computed(() => {
+  return (visibleAssets.value || [])
+    .filter((activo) => !companyId.value || String(activo.companyId) === companyId.value)
+    .map((activo) => ({
+      id: String(activo.id),
+      name: activo.nombrePantalla || activo.vehiculo || activo.name || String(activo.id),
+      patente: activo.patente || "",
+    }))
+})
+
 const {
   activeTab,
   tabs,
@@ -398,7 +421,8 @@ const {
   error,
   plans,
   orders,
-  visiblePlans,
+  fleetRows,
+  visibleFleetRows,
   visibleOrders,
   historyOrders,
   scheduledOrders,
@@ -413,16 +437,15 @@ const {
   addOrderItem,
   deleteOrderItem,
   getOrderItems,
-} = useMaintenanceModule({ companyId, focusAssetId })
+} = useMaintenanceModule({ companyId, focusAssetId, assets: companyAssets })
 
-const planColumns = [
-  { id: "assetName", label: "Activo", width: "w-[19%]" },
-  { id: "name", label: "Plan", width: "w-[21%]" },
-  { id: "interval", label: "Intervalo", align: "right", width: "w-[12%]" },
-  { id: "currentReading", label: "Lectura", align: "right", width: "w-[13%]" },
-  { id: "nextAt", label: "Próxima", align: "right", width: "w-[13%]" },
-  { id: "remaining", label: "Restante", align: "right", width: "w-[11%]" },
-  { id: "status", label: "Estado", sortable: false, width: "w-[11%]" },
+const fleetColumns = [
+  { id: "assetName", label: "Activo", width: "w-[24%]" },
+  { id: "planCount", label: "Planes", align: "right", width: "w-[9%]" },
+  { id: "nextPlan", label: "Próxima mantención", sortable: false, width: "w-[25%]" },
+  { id: "reading", label: "Lectura", align: "right", sortable: false, width: "w-[14%]" },
+  { id: "remaining", label: "Restante", align: "right", sortable: false, width: "w-[13%]" },
+  { id: "status", label: "Estado", sortable: false, width: "w-[15%]" },
 ]
 
 /*
@@ -444,12 +467,12 @@ const toggleSort = (columna) => {
   sortDir.value = "asc"
 }
 
-const sortedPlans = computed(() => {
-  if (!sortKey.value) return visiblePlans.value
+const sortedFleetRows = computed(() => {
+  if (!sortKey.value) return visibleFleetRows.value
 
   const signo = sortDir.value === "asc" ? 1 : -1
 
-  return [...visiblePlans.value].sort((primero, segundo) => {
+  return [...visibleFleetRows.value].sort((primero, segundo) => {
     const a = primero[sortKey.value]
     const b = segundo[sortKey.value]
 
@@ -482,32 +505,34 @@ const limpiarFiltros = () => {
   orderStatusFilter.value = "all"
 }
 
-const selectedPlanId = ref(null)
+const selectedAssetId = ref(null)
 
-const selectedPlan = computed(() => {
-  return plans.value.find((plan) => String(plan.id) === String(selectedPlanId.value)) || null
+const selectedRow = computed(() => {
+  return (
+    fleetRows.value.find((fila) => String(fila.assetId) === String(selectedAssetId.value)) || null
+  )
 })
 
-/** Las órdenes que nacieron de este plan, para el detalle. */
-const selectedPlanOrders = computed(() => {
-  if (!selectedPlan.value) return []
+/** Las órdenes del EQUIPO, no las de un plan: el detalle es el equipo. */
+const selectedRowOrders = computed(() => {
+  if (!selectedRow.value) return []
 
-  return orders.value.filter((orden) => String(orden.planId) === String(selectedPlan.value.id))
+  return orders.value.filter((orden) => {
+    return String(orden.assetId) === String(selectedRow.value.assetId)
+  })
 })
 
-const selectPlan = (plan) => {
-  selectedPlanId.value = String(plan.id) === String(selectedPlanId.value) ? null : plan.id
+const selectRow = (fila) => {
+  selectedAssetId.value =
+    String(fila.assetId) === String(selectedAssetId.value) ? null : fila.assetId
 }
 
-const companyAssets = computed(() => {
-  return (visibleAssets.value || [])
-    .filter((activo) => !companyId.value || String(activo.companyId) === companyId.value)
-    .map((activo) => ({
-      id: String(activo.id),
-      name: activo.nombrePantalla || activo.vehiculo || activo.name || String(activo.id),
-      patente: activo.patente || "",
-    }))
-})
+/* Dar de alta un plan con el equipo ya elegido: un paso menos. */
+const openPlanForAsset = (fila) => {
+  editingPlan.value = null
+  presetAssetId.value = fila?.assetId || ""
+  showPlanModal.value = true
+}
 
 const ordersWithCost = computed(() => {
   return visibleOrders.value
@@ -539,12 +564,14 @@ const diaDelMes = (fecha) => (fecha ? new Date(`${fecha}T00:00:00`).getDate() : 
 
 const showPlanModal = ref(false)
 const editingPlan = ref(null)
+const presetAssetId = ref("")
 const showOrderModal = ref(false)
 const orderSourcePlan = ref(null)
 const costsOrder = ref(null)
 
 const openPlanModal = (plan = null) => {
   editingPlan.value = plan
+  presetAssetId.value = plan ? "" : selectedRow.value?.assetId || ""
   showPlanModal.value = true
 }
 
@@ -580,7 +607,7 @@ const handleDeletePlan = async () => {
 
   try {
     await deletePlan(editingPlan.value.id)
-    selectedPlanId.value = null
+    selectedAssetId.value = null
     showPlanModal.value = false
   } catch (e) {
     avisar(e)

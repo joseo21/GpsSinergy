@@ -3,6 +3,7 @@ import test from "node:test"
 
 import {
   buildCostBreakdown,
+  buildFleetRows,
   buildMaintenanceSummary,
   formatReading,
   formatRemaining,
@@ -116,4 +117,68 @@ test("cost breakdown groups by type and drops what has no cost", () => {
       ["otro", 500],
     ],
   )
+})
+
+test("the fleet register lists every vehicle, including those with no plan at all", () => {
+  // Era el error: listar planes dejaba la pantalla en blanco hasta que
+  // alguien cargara el primero. Un camion sin plan es informacion.
+  const filas = buildFleetRows(
+    [
+      { id: "1", name: "Camión 1", patente: "AA-10" },
+      { id: "2", name: "Camión 2", patente: "BB-20" },
+    ],
+    [plan("al-dia", { assetId: "1", remaining: 5000 })],
+  )
+
+  assert.equal(filas.length, 2)
+
+  const sinPlan = filas.find((fila) => fila.assetId === "2")
+
+  assert.equal(sinPlan.status, "sin-configurar")
+  assert.equal(sinPlan.planCount, 0)
+  assert.equal(sinPlan.nextPlan, null)
+})
+
+test("each vehicle shows its worst status, not its best", () => {
+  // Tener la revision tecnica al dia no arregla que los frenos esten
+  // vencidos: el equipo esta vencido.
+  const [fila] = buildFleetRows(
+    [{ id: "1", name: "Camión 1" }],
+    [
+      plan("al-dia", { assetId: "1", name: "Revisión técnica", remaining: 300 }),
+      plan("vencida", { assetId: "1", name: "Frenos", remaining: -800 }),
+    ],
+  )
+
+  assert.equal(fila.status, "vencida")
+  assert.equal(fila.planCount, 2)
+  assert.equal(fila.nextPlan.name, "Frenos")
+})
+
+test("the fleet is sorted by urgency, and vehicles with no plan go last", () => {
+  const filas = buildFleetRows(
+    [
+      { id: "1", name: "Sin nada" },
+      { id: "2", name: "Al día" },
+      { id: "3", name: "Vencido" },
+    ],
+    [
+      plan("al-dia", { assetId: "2", remaining: 900 }),
+      plan("vencida", { assetId: "3", remaining: -100 }),
+    ],
+  )
+
+  assert.deepEqual(
+    filas.map((fila) => fila.assetName),
+    ["Vencido", "Al día", "Sin nada"],
+  )
+})
+
+test("a plan whose vehicle is no longer visible is not silently dropped", () => {
+  // Alcance distinto o equipo dado de baja: el plan existe y hay que
+  // poder verlo, no hacerlo desaparecer del tablero.
+  const filas = buildFleetRows([], [plan("vencida", { assetId: "9", assetName: "Fantasma" })])
+
+  assert.equal(filas.length, 1)
+  assert.equal(filas[0].assetName, "Fantasma")
 })
