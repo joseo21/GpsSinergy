@@ -20,7 +20,7 @@
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="mr-1 text-[10px] font-bold tabular-nums text-slate-500">
             {{ summary.plans }} planes · {{ summary.assets }} activos · {{ summary.openOrders }} OT
-            abiertas
+            abiertas · {{ monthCost }} este mes
           </span>
 
           <template v-if="canManage">
@@ -79,29 +79,51 @@
       </nav>
 
       <div class="flex min-h-0 flex-1 flex-col gap-2 p-2">
-        <MaintenanceKpiBar
-          v-if="activeTab === 'overview'"
-          :metrics="kpis"
-          :active-id="statusFilter === 'all' ? null : statusFilter"
-          @select="statusFilter = $event || 'all'"
-        />
+        <!-- =====================================================
+             LO QUE URGE Y LAS CUATRO TARJETAS
+             Las tarjetas no informan: filtran la lista de abajo.
+             ===================================================== -->
+        <template v-if="activeTab === 'fleet'">
+          <MaintenanceActionBanner
+            :banner="banner"
+            :can-manage="canManage"
+            @action="handleBannerAction"
+          />
 
-        <!-- Barra de filtros. El tablero mira la flota entera: filtrarlo
-             dejaria unos KPI que no son los de nadie. -->
+          <MaintenanceStatusCards
+            :cards="fleetCards"
+            :active-id="statusFilter === 'all' ? null : statusFilter"
+            @select="statusFilter = $event || 'all'"
+          />
+        </template>
+
+        <!-- Barra de filtros -->
         <div
-          v-if="activeTab !== 'dashboard'"
-          class="flex shrink-0 flex-wrap items-center gap-1.5 rounded border border-[#d8dee8] bg-white px-2 py-1.5"
+          class="flex shrink-0 flex-wrap items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2 py-1.5"
         >
           <input
             v-model="search"
             type="search"
             class="h-7 min-w-[180px] flex-1 rounded border border-[#cfd8e6] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none placeholder:font-semibold placeholder:text-slate-400 focus:border-[#ff6600]"
-            placeholder="Buscar activo, patente, plan u OT..."
+            :placeholder="
+              activeTab === 'fleet'
+                ? 'Buscar patente, vehículo o mantención...'
+                : 'Buscar activo, patente u OT...'
+            "
           />
+
+          <!-- Por tipo de mantencion: solo los que alguien aplico de
+               verdad. Ofrecer los del catalogo llevaria a listas vacias. -->
+          <select v-if="activeTab === 'fleet'" v-model="typeFilter" :class="selectClass">
+            <option value="">Todas las mantenciones</option>
+            <option v-for="tipo in typeOptions" :key="tipo.key" :value="tipo.key">
+              {{ tipo.label }} ({{ tipo.assetCount }})
+            </option>
+          </select>
 
           <select v-model="assetFilter" :class="selectClass">
             <option value="">Todos los activos</option>
-            <option v-for="activo in assetsWithMaintenance" :key="activo.id" :value="activo.id">
+            <option v-for="activo in companyAssets" :key="activo.id" :value="activo.id">
               {{ activo.name }}{{ activo.patente ? ` · ${activo.patente}` : "" }}
             </option>
           </select>
@@ -123,6 +145,8 @@
           </button>
         </div>
 
+        <MaintenanceContextSummary v-if="activeTab === 'fleet'" :summary="contextSummary" />
+
         <p
           v-if="error"
           class="shrink-0 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10.5px] font-bold text-red-700"
@@ -131,40 +155,27 @@
         </p>
 
         <!-- ===================================================== -->
-        <!-- CUERPO: grilla + detalle al costado                   -->
+        <!-- CUERPO: la flota + el detalle al costado              -->
         <!-- ===================================================== -->
         <div class="flex min-h-0 flex-1 gap-2">
           <div class="min-w-0 flex-1">
-            <MaintenanceDashboard
-              v-if="activeTab === 'dashboard'"
-              :fleet-rows="fleetRows"
-              :plans="plans"
-              :orders="orders"
-              :can-manage="canManage"
-              @open-order="openOrderModal"
-              @new-plan="openPlanForAsset"
-              @action="handleDashboardAction"
-            />
-
-            <MaintenancePlanGrid
-              v-else-if="activeTab === 'overview'"
-              :rows="sortedFleetRows"
-              :columns="fleetColumns"
+            <MaintenanceFleetList
+              v-if="activeTab === 'fleet'"
+              :rows="visibleFleetRows"
               :total-count="fleetRows.length"
-              :plan-count="plans.length"
               :selected-id="selectedRow?.assetId"
-              :sort-key="sortKey"
-              :sort-dir="sortDir"
+              :can-manage="canManage"
+              :type-label="typeLabel"
               :empty-label="
                 fleetRows.length
-                  ? 'Ningún activo coincide con el filtro.'
+                  ? 'Ningún vehículo coincide con el filtro.'
                   : 'No hay activos visibles en esta empresa.'
               "
               @select="selectRow"
-              @sort="toggleSort"
+              @new-plan="openPlanForAsset"
             />
 
-            <div v-else-if="activeTab === 'orders'" class="flex h-full min-h-0 flex-col gap-2">
+            <div v-else class="flex h-full min-h-0 flex-col gap-2">
               <!-- Calendario e Historial eran pestañas casi vacías: son
                    la misma lista mirada distinto. -->
               <div class="flex shrink-0 flex-wrap items-center gap-1">
@@ -197,10 +208,7 @@
             </div>
           </div>
 
-          <div
-            v-if="activeTab === 'overview' && selectedRow"
-            class="w-[320px] shrink-0 xl:w-[360px]"
-          >
+          <div v-if="activeTab === 'fleet' && selectedRow" class="w-[320px] shrink-0 xl:w-[360px]">
             <MaintenanceDetailRail
               :row="selectedRow"
               :orders="selectedRowOrders"
@@ -263,15 +271,20 @@
 import { computed, defineAsyncComponent, ref } from "vue"
 import { useRoute } from "vue-router"
 
-import MaintenanceDashboard from "../components/maintenance/MaintenanceDashboard.vue"
-import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
+import MaintenanceActionBanner from "../components/maintenance/MaintenanceActionBanner.vue"
+import MaintenanceContextSummary from "../components/maintenance/MaintenanceContextSummary.vue"
 import MaintenanceDetailRail from "../components/maintenance/MaintenanceDetailRail.vue"
-import MaintenanceKpiBar from "../components/maintenance/MaintenanceKpiBar.vue"
+import MaintenanceFleetList from "../components/maintenance/MaintenanceFleetList.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
-import MaintenancePlanGrid from "../components/maintenance/MaintenancePlanGrid.vue"
+import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusCards.vue"
+import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useMaintenanceModule } from "../composables/maintenance/useMaintenanceModule.js"
-import { ORDER_STATUSES, PLAN_STATUSES } from "../utils/maintenance/maintenanceFormatUtils.js"
+import {
+  buildActionBanner,
+  buildCostSummary,
+} from "../utils/maintenance/maintenanceSummaryUtils.js"
+import { ORDER_STATUSES, formatCurrency } from "../utils/maintenance/maintenanceFormatUtils.js"
 
 const MaintenancePlanModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenancePlanModal.vue"),
@@ -318,6 +331,12 @@ const companyAssets = computed(() => {
       id: String(activo.id),
       name: activo.nombrePantalla || activo.vehiculo || activo.name || String(activo.id),
       patente: activo.patente || "",
+      // La lectura viva del equipo. No se pide aparte: ya viaja en cada
+      // activo, odometro del tracker y horas de motor del CAN.
+      odometer: activo.odometer,
+      engineHours: activo.engineHours,
+      estado: activo.estado,
+      speed: activo.speed,
     }))
 })
 
@@ -326,6 +345,9 @@ const {
   tabs,
   search,
   statusFilter,
+  typeFilter,
+  typeOptions,
+  typeLabel,
   orderStatusFilter,
   assetFilter,
   planTypes,
@@ -334,11 +356,12 @@ const {
   orders,
   fleetRows,
   visibleFleetRows,
+  fleetCards,
+  contextSummary,
   orderView,
   orderViews,
   orderViewRows,
   summary,
-  assetsWithMaintenance,
   createPlan,
   updatePlan,
   deletePlan,
@@ -354,68 +377,24 @@ const {
   applyPlanType,
 } = useMaintenanceModule({ companyId, focusAssetId, assets: companyAssets })
 
-const fleetColumns = [
-  { id: "assetName", label: "Activo", width: "w-[24%]" },
-  { id: "planCount", label: "Planes", align: "right", width: "w-[9%]" },
-  { id: "nextPlan", label: "Próxima mantención", sortable: false, width: "w-[25%]" },
-  { id: "reading", label: "Lectura", align: "right", sortable: false, width: "w-[14%]" },
-  { id: "remaining", label: "Restante", align: "right", sortable: false, width: "w-[13%]" },
-  { id: "status", label: "Estado", sortable: false, width: "w-[15%]" },
-]
+/* La banda mira la flota entera, no lo filtrado: lo que urge no deja de
+   urgir porque alguien escribio algo en el buscador. */
+const banner = computed(() => buildActionBanner(fleetRows.value, plans.value))
 
-/*
- * La grilla se ordena por columna, pero el orden por defecto sigue
- * siendo el de urgencia que arma el composable: lo primero que hay que
- * ver al entrar es lo vencido, no la A de Ana.
- */
-const sortKey = ref("")
-const sortDir = ref("asc")
-
-const toggleSort = (columna) => {
-  if (sortKey.value === columna) {
-    sortDir.value = sortDir.value === "asc" ? "desc" : "asc"
-
-    return
-  }
-
-  sortKey.value = columna
-  sortDir.value = "asc"
-}
-
-const sortedFleetRows = computed(() => {
-  if (!sortKey.value) return visibleFleetRows.value
-
-  const signo = sortDir.value === "asc" ? 1 : -1
-
-  return [...visibleFleetRows.value].sort((primero, segundo) => {
-    const a = primero[sortKey.value]
-    const b = segundo[sortKey.value]
-
-    if (a === null || a === undefined) return 1
-    if (b === null || b === undefined) return -1
-
-    if (typeof a === "number" && typeof b === "number") return (a - b) * signo
-
-    return String(a).localeCompare(String(b), "es") * signo
-  })
-})
-
-const kpis = computed(() => {
-  return PLAN_STATUSES.filter((estado) => estado.id !== "sin-configurar").map((estado) => ({
-    id: estado.id,
-    label: estado.label,
-    dotClass: estado.dotClass,
-    value: summary.value.byStatus[estado.id] || 0,
-  }))
-})
+/* El gasto no se fue del modulo, se fue de su propia tarjeta: vive en la
+   barra de arriba, que es donde se mira de reojo. */
+const monthCost = computed(() => formatCurrency(buildCostSummary(orders.value).thisMonth))
 
 const hayFiltros = computed(() => {
-  return Boolean(search.value || assetFilter.value) || statusFilter.value !== "all"
+  return (
+    Boolean(search.value || assetFilter.value || typeFilter.value) || statusFilter.value !== "all"
+  )
 })
 
 const limpiarFiltros = () => {
   search.value = ""
   assetFilter.value = ""
+  typeFilter.value = ""
   statusFilter.value = "all"
   orderStatusFilter.value = "all"
 }
@@ -450,11 +429,11 @@ const openPlanForAsset = (fila) => {
 }
 
 /*
- * La banda y las tarjetas del tablero llevan a donde se resuelve cada
- * cosa. Un tablero que solo informa obliga a buscar despues la pantalla
- * correcta, y ese paso es donde se abandona.
+ * La banda lleva a donde se resuelve cada cosa. Un cartel que solo
+ * informa obliga a buscar despues la pantalla correcta, y ese paso es
+ * donde se abandona.
  */
-const handleDashboardAction = (accion) => {
+const handleBannerAction = (accion) => {
   if (accion === "types") {
     showTypesModal.value = true
 
@@ -468,8 +447,8 @@ const handleDashboardAction = (accion) => {
     return
   }
 
-  // "attention" y "blind" viven en la flota, filtrada por lo que urge.
-  activeTab.value = "overview"
+  // "attention" y "blind" ya estan en esta pantalla: es apretar la tarjeta.
+  activeTab.value = "fleet"
   statusFilter.value = accion === "blind" ? "sin-lectura" : "vencida"
 }
 

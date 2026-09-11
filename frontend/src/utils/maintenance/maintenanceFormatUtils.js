@@ -198,6 +198,42 @@ const ORDEN_DE_URGENCIA = ["vencida", "proxima", "en-taller", "sin-lectura", "al
 const ORDEN_DE_FLOTA = [...ORDEN_DE_URGENCIA, "sin-configurar"]
 
 /**
+ * La lectura viva del equipo.
+ *
+ * `/api/assets` manda 0 cuando el equipo no reporta odometro y el stream
+ * manda null: las dos cosas significan lo mismo -- no hay lectura -- y
+ * un 0 en la pantalla se lee como "camion nuevo", que es peor que no
+ * decir nada. El odometro de un GPS es acumulado y nunca vuelve a 0.
+ */
+export const readAssetTelemetry = (asset = {}) => {
+  const km = Number(asset.odometer)
+  const horas = Number(asset.engineHours)
+  const velocidad = Number(asset.speed)
+
+  return {
+    odometerKm: Number.isFinite(km) && km > 0 ? km : null,
+    engineHours: Number.isFinite(horas) && horas > 0 ? horas : null,
+    speed: Number.isFinite(velocidad) ? velocidad : 0,
+    state: asset.estado || null,
+    // En ruta AHORA: no es lo mismo un vencido en el patio que uno
+    // andando. Al del patio lo metes al taller hoy.
+    onRoute: asset.estado === "moving",
+  }
+}
+
+export const formatOdometer = (km) => {
+  if (km === null || km === undefined) return null
+
+  return `${nf(0).format(Number(km))} km`
+}
+
+export const formatEngineHours = (horas) => {
+  if (horas === null || horas === undefined) return null
+
+  return `${nf(0).format(Number(horas))} h`
+}
+
+/**
  * El resumen es el registro de la FLOTA, no la lista de planes.
  *
  * Listar planes deja la pantalla vacia hasta que alguien cargue el
@@ -223,11 +259,13 @@ export const buildFleetRows = (assets = [], plans = []) => {
   const filas = assets.map((activo) => {
     const suyos = sortPlansByUrgency(planesPorActivo.get(String(activo.id)) || [])
     const peor = suyos[0] || null
+    const lectura = readAssetTelemetry(activo)
 
     return {
       assetId: String(activo.id),
       assetName: activo.name,
       assetPatente: activo.patente || "",
+      ...lectura,
       plans: suyos,
       planCount: suyos.length,
       status: peor?.status || "sin-configurar",
@@ -251,6 +289,7 @@ export const buildFleetRows = (assets = [], plans = []) => {
       assetId,
       assetName: ordenados[0]?.assetName || assetId,
       assetPatente: ordenados[0]?.assetPatente || "",
+      ...readAssetTelemetry({}),
       plans: ordenados,
       planCount: ordenados.length,
       status: ordenados[0]?.status || "sin-configurar",

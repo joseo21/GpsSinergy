@@ -55,6 +55,56 @@
       stroke-linecap="round"
     />
 
+    <!-- Al dia: tilde -->
+    <path
+      v-else-if="name === 'check'"
+      d="m5 12.5 4.5 4.5L19 7.5"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Proxima: reloj -->
+    <path
+      v-else-if="name === 'clock'"
+      d="M12 7.5V12l3 1.75M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Lectura: aguja de tablero -->
+    <path
+      v-else-if="name === 'gauge'"
+      d="M12 13.5 15.5 9M4.5 17.5a8.5 8.5 0 1 1 15 0M12 13.5a1 1 0 1 0 0 .01"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- En ruta: flecha de camino -->
+    <path
+      v-else-if="name === 'route'"
+      d="M5 18c3.5 0 3.5-4 7-4s3.5-4 7-4M16 7l3 3-3 3"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Ver -->
+    <path
+      v-else-if="name === 'eye'"
+      d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Zm9.5 2.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
     <!-- Alerta, para lo vencido -->
     <path
       v-else

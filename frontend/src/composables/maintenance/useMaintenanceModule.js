@@ -6,6 +6,13 @@ import {
   recargarMantenciones,
 } from "../../services/maintenance/apiMaintenanceAdapter.js"
 import {
+  buildContextSummary,
+  buildFleetCards,
+  buildTypeOptions,
+  filterFleetRows,
+  focusRowsOnType,
+} from "../../utils/maintenance/maintenanceFleetUtils.js"
+import {
   OPEN_ORDER_STATUSES,
   buildFleetRows,
   buildMaintenanceSummary,
@@ -27,16 +34,15 @@ const normalizeText = (value) =>
     .toLowerCase()
 
 /*
- * Tres pestanas, no seis.
+ * Dos pestanas.
  *
- * Calendario, Historial y Costos eran superficie casi vacia que diluia
- * lo importante. Calendario e Historial son filtros de Ordenes -- lo
- * programado y lo cerrado -- y el costo vive en el tablero y en el
- * detalle de cada OT, que es donde se carga.
+ * El Tablero era una pantalla aparte que contaba lo mismo que la Flota
+ * con otras palabras, y obligaba a cambiar de solapa para hacer algo con
+ * lo que acababa de leer. Ahora la Flota ES el tablero: la banda de
+ * accion y las tarjetas arriba, la lista que filtran abajo.
  */
 export const MAINTENANCE_TABS = [
-  { id: "dashboard", label: "Tablero", icon: "dashboard" },
-  { id: "overview", label: "Flota", icon: "fleet" },
+  { id: "fleet", label: "Flota", icon: "fleet" },
   { id: "orders", label: "Órdenes", icon: "orders" },
 ]
 
@@ -69,9 +75,10 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     applyPlanType,
   } = createApiMaintenanceAdapter()
 
-  const activeTab = ref("dashboard")
+  const activeTab = ref("fleet")
   const search = ref("")
   const statusFilter = ref("all")
+  const typeFilter = ref("")
   const orderStatusFilter = ref("all")
   const orderView = ref("open")
   const assetFilter = ref("")
@@ -182,14 +189,47 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     return buildFleetRows(unref(assets) || [], plans.value)
   })
 
-  const visibleFleetRows = computed(() => {
-    return fleetRows.value.filter((fila) => {
-      if (assetFilter.value && String(fila.assetId) !== String(assetFilter.value)) return false
-      if (statusFilter.value !== "all" && fila.status !== statusFilter.value) return false
+  /** Los tipos que alguien aplico de verdad, que es por lo que se filtra. */
+  const typeOptions = computed(() => buildTypeOptions(plans.value))
 
-      return coincideBusqueda(
-        `${fila.assetName} ${fila.assetPatente} ${fila.plans.map((plan) => plan.name).join(" ")}`,
-      )
+  const typeLabel = computed(() => {
+    return typeOptions.value.find((tipo) => tipo.key === typeFilter.value)?.label || ""
+  })
+
+  /*
+   * Con un tipo elegido, cada fila pasa a mostrar el estado DE ESE tipo
+   * en vez de su peor estado, y los que no lo tienen quedan como "sin
+   * mantencion". Que tres camiones no tengan cambio de aceite es la
+   * respuesta mas util a "como viene el cambio de aceite".
+   */
+  const focusedFleetRows = computed(() => focusRowsOnType(fleetRows.value, typeFilter.value))
+
+  /*
+   * Lo que abarcan las tarjetas: tipo y busqueda si, estado no. Las
+   * tarjetas SON el filtro de estado, asi que recontarlas con ese filtro
+   * puesto dejaria todas en cero menos una.
+   */
+  const scopedFleetRows = computed(() => {
+    return filterFleetRows(focusedFleetRows.value, { search: search.value }).filter((fila) => {
+      return !assetFilter.value || String(fila.assetId) === String(assetFilter.value)
+    })
+  })
+
+  const visibleFleetRows = computed(() => {
+    return filterFleetRows(scopedFleetRows.value, { status: statusFilter.value })
+  })
+
+  const fleetCards = computed(() => {
+    return buildFleetCards(scopedFleetRows.value, { fleetSize: fleetRows.value.length })
+  })
+
+  const contextSummary = computed(() => {
+    return buildContextSummary({
+      rows: scopedFleetRows.value,
+      fleetSize: fleetRows.value.length,
+      typeLabel: typeLabel.value,
+      statusId: statusFilter.value,
+      search: search.value,
     })
   })
 
@@ -221,6 +261,9 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     tabs: MAINTENANCE_TABS,
     search,
     statusFilter,
+    typeFilter,
+    typeOptions,
+    typeLabel,
     orderStatusFilter,
     orderView,
     orderViews: ORDER_VIEWS,
@@ -233,7 +276,10 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     plans,
     orders,
     fleetRows,
+    scopedFleetRows,
     visibleFleetRows,
+    fleetCards,
+    contextSummary,
     visiblePlans,
     visibleOrders,
     orderViewRows,
