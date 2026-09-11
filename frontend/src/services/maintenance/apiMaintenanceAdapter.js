@@ -1,0 +1,194 @@
+import { ref } from "vue"
+
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+
+/**
+ * Mantenciones contra la API.
+ *
+ * El modulo anterior no tenia adaptador porque no tenia donde guardar:
+ * todo vivia en `ref([])` y se perdia al recargar.
+ *
+ * El ESTADO de cada plan viene calculado del servidor. Aca no se
+ * recalcula: el resumen, la lista y un reporte tienen que decir lo
+ * mismo, y dos implementaciones de la misma regla terminan divergiendo.
+ *
+ * Los refs son de modulo, como el resto de los adaptadores: dos
+ * componentes de la misma pantalla tienen que ver la misma lista.
+ */
+
+const planTypes = ref([])
+const plansByCompanyId = ref({})
+const ordersByCompanyId = ref({})
+const cargando = ref(false)
+const error = ref(null)
+
+let tiposCargados = null
+
+const normalizeId = (value) => String(value ?? "").trim()
+
+const setPorEmpresa = (contenedor, companyId, valor) => {
+  contenedor.value = { ...contenedor.value, [normalizeId(companyId)]: valor }
+}
+
+export const asegurarTiposDePlan = () => {
+  if (!tiposCargados) {
+    tiposCargados = pedirAutenticado("/api/maintenance-plan-types")
+      .then((filas) => {
+        planTypes.value = filas || []
+
+        return planTypes.value
+      })
+      .catch((e) => {
+        error.value = e.message
+        console.error("[mantenciones] no se pudieron cargar los tipos de plan:", e)
+
+        return []
+      })
+  }
+
+  return tiposCargados
+}
+
+/**
+ * Planes y ordenes se piden juntos a proposito: el estado "en taller" de
+ * un plan depende de que haya una orden abierta, asi que mostrar una
+ * lista recien traida al lado de otra vieja daria una pantalla que se
+ * contradice a si misma.
+ */
+export const recargarMantenciones = async (companyId) => {
+  const empresa = normalizeId(companyId)
+
+  if (!empresa) return
+
+  cargando.value = true
+  error.value = null
+
+  const consulta = new URLSearchParams({ companyId: empresa })
+
+  try {
+    const [planes, ordenes] = await Promise.all([
+      pedirAutenticado(`/api/maintenance-plans?${consulta}`),
+      pedirAutenticado(`/api/maintenance-work-orders?${consulta}`),
+    ])
+
+    setPorEmpresa(plansByCompanyId, empresa, planes || [])
+    setPorEmpresa(ordersByCompanyId, empresa, ordenes || [])
+  } catch (e) {
+    error.value = e.message
+    console.error("[mantenciones] no se pudieron cargar:", e)
+  } finally {
+    cargando.value = false
+  }
+}
+
+export const createApiMaintenanceAdapter = () => {
+  const getPlans = (companyId) => plansByCompanyId.value[normalizeId(companyId)] || []
+  const getOrders = (companyId) => ordersByCompanyId.value[normalizeId(companyId)] || []
+
+  const conRecarga = async (peticion, companyId) => {
+    const resultado = await peticion
+
+    await recargarMantenciones(companyId)
+
+    return resultado
+  }
+
+  const createPlan = (plan, companyId) => {
+    return conRecarga(
+      pedirAutenticado("/api/maintenance-plans", {
+        method: "POST",
+        body: JSON.stringify({ ...plan, companyId }),
+      }),
+      companyId,
+    )
+  }
+
+  const updatePlan = (planId, cambios, companyId) => {
+    return conRecarga(
+      pedirAutenticado(`/api/maintenance-plans/${planId}`, {
+        method: "PATCH",
+        body: JSON.stringify(cambios),
+      }),
+      companyId,
+    )
+  }
+
+  const deletePlan = (planId, companyId) => {
+    return conRecarga(
+      pedirAutenticado(`/api/maintenance-plans/${planId}`, { method: "DELETE" }),
+      companyId,
+    )
+  }
+
+  const createOrder = (orden, companyId) => {
+    return conRecarga(
+      pedirAutenticado("/api/maintenance-work-orders", {
+        method: "POST",
+        body: JSON.stringify({ ...orden, companyId }),
+      }),
+      companyId,
+    )
+  }
+
+  /*
+   * Cambiar el estado pasa por el mismo PATCH. Finalizar una orden mueve
+   * la base de su plan, y eso lo hace el servidor: si el cliente tuviera
+   * que acordarse de mandar las dos cosas, alguna pantalla se olvidaria.
+   */
+  const updateOrder = (orderId, cambios, companyId) => {
+    return conRecarga(
+      pedirAutenticado(`/api/maintenance-work-orders/${orderId}`, {
+        method: "PATCH",
+        body: JSON.stringify(cambios),
+      }),
+      companyId,
+    )
+  }
+
+  const deleteOrder = (orderId, companyId) => {
+    return conRecarga(
+      pedirAutenticado(`/api/maintenance-work-orders/${orderId}`, { method: "DELETE" }),
+      companyId,
+    )
+  }
+
+  /** Los costos se piden por orden, no de entrada: son el detalle. */
+  const getOrderItems = (orderId) => {
+    return pedirAutenticado(`/api/maintenance-work-orders/${orderId}/items`)
+  }
+
+  const addOrderItem = (orderId, item, companyId) => {
+    return conRecarga(
+      pedirAutenticado(`/api/maintenance-work-orders/${orderId}/items`, {
+        method: "POST",
+        body: JSON.stringify(item),
+      }),
+      companyId,
+    )
+  }
+
+  const deleteOrderItem = (itemId, companyId) => {
+    return conRecarga(
+      pedirAutenticado(`/api/maintenance-order-items/${itemId}`, { method: "DELETE" }),
+      companyId,
+    )
+  }
+
+  return {
+    planTypes,
+    cargando,
+    error,
+    getPlans,
+    getOrders,
+    recargar: recargarMantenciones,
+    createPlan,
+    updatePlan,
+    deletePlan,
+    createOrder,
+    updateOrder,
+    deleteOrder,
+    getOrderItems,
+    addOrderItem,
+    deleteOrderItem,
+  }
+}
