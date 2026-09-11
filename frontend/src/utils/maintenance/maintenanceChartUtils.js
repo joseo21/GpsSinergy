@@ -1,4 +1,4 @@
-import { OPEN_ORDER_STATUSES, PLAN_STATUSES } from "./maintenanceFormatUtils.js"
+import { OPEN_ORDER_STATUSES, PLAN_STATUSES, sortPlansByUrgency } from "./maintenanceFormatUtils.js"
 
 /**
  * Datos y colores de los graficos del tablero.
@@ -35,29 +35,12 @@ export const STATUS_CHART_COLORS = {
 }
 
 /**
- * Una sola serie: naranja corporativo un punto mas oscuro.
- *
- * `#ff6600` mide 2.94:1 contra blanco -- justo por debajo del minimo.
- * `#e65c00` pasa y es el mismo naranja que ya usa la aplicacion al pasar
- * el mouse, asi que no introduce un color nuevo.
+ * Una sola serie, donde haga falta: naranja corporativo un punto mas
+ * oscuro. `#ff6600` mide 2.94:1 contra blanco -- justo por debajo del
+ * minimo. `#e65c00` pasa y es el mismo naranja que ya usa la aplicacion
+ * al pasar el mouse, asi que no introduce un color nuevo.
  */
 export const SERIES_COLOR = "#e65c00"
-export const SERIES_SOFT = "#f4a26a"
-
-const MESES_CORTOS = [
-  "ene",
-  "feb",
-  "mar",
-  "abr",
-  "may",
-  "jun",
-  "jul",
-  "ago",
-  "sep",
-  "oct",
-  "nov",
-  "dic",
-]
 
 /**
  * Composicion de la flota: una barra apilada, no una torta.
@@ -90,104 +73,138 @@ export const buildFleetComposition = (fleetRows = []) => {
     }))
 }
 
-const claveDeMes = (fecha) =>
-  `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`
+/** El fondo de la barra: los equipos que NO tienen ese plan. */
+export const TRACK_COLOR = "#eef2f7"
 
 /**
- * Costo por mes: lo que se cerro, mes a mes.
+ * Cobertura y estado POR TIPO DE MANTENCION.
  *
- * Se cuentan las ordenes FINALIZADAS por su fecha de cierre. Una orden
- * abierta todavia puede sumar repuestos, asi que meterla en el mes
- * haria que el grafico cambie hacia atras cada vez que alguien carga un
- * costo.
+ * Es la pregunta del modulo: que mantenciones hay cargadas en el
+ * sistema, sobre cuantos equipos, y como estan. Una fila por tipo, y la
+ * barra llega hasta el tamano de la flota: lo que falta para completarla
+ * son los equipos a los que nunca se les cargo ese plan, que es
+ * informacion y no un hueco.
  *
- * Los meses sin gasto van igual, con cero: un hueco en una serie de
- * tiempo se lee como "no hay dato", que es otra cosa.
+ * Los planes hechos a mano (sin tipo de fabrica) se agrupan por nombre:
+ * si alguien creo "Cambio de correa" en cuatro camiones, eso ES un tipo
+ * de mantencion del sistema aunque no venga del catalogo.
  */
-export const buildMonthlyCost = (orders = [], { months = 6, today = new Date() } = {}) => {
-  const porMes = new Map()
+export const buildTypeCoverage = (plans = [], { fleetSize = 0 } = {}) => {
+  const porTipo = new Map()
 
-  orders
-    .filter((orden) => orden.status === "finalizada" && orden.closedAt)
-    .forEach((orden) => {
-      const fecha = new Date(orden.closedAt)
+  plans.forEach((plan) => {
+    const clave = plan.typeId || `libre:${String(plan.name || "").toLowerCase()}`
 
-      if (Number.isNaN(fecha.getTime())) return
+    if (!porTipo.has(clave)) {
+      porTipo.set(clave, {
+        id: clave,
+        label: plan.name,
+        custom: !plan.typeId,
+        criterion: plan.criterion,
+        assets: new Set(),
+        byStatus: {},
+        total: 0,
+      })
+    }
 
-      const clave = claveDeMes(fecha)
+    const tipo = porTipo.get(clave)
 
-      porMes.set(clave, (porMes.get(clave) || 0) + (Number(orden.total) || 0))
+    tipo.assets.add(String(plan.assetId))
+    tipo.byStatus[plan.status] = (tipo.byStatus[plan.status] || 0) + 1
+    tipo.total += 1
+  })
+
+  const orden = ["vencida", "proxima", "en-taller", "sin-lectura", "al-dia"]
+
+  return [...porTipo.values()]
+    .map((tipo) => ({
+      id: tipo.id,
+      label: tipo.label,
+      custom: tipo.custom,
+      criterion: tipo.criterion,
+      total: tipo.total,
+      assetCount: tipo.assets.size,
+      // Lo que falta para cubrir la flota. Nunca negativo: un equipo
+      // puede tener dos planes del mismo tipo y eso no "sobra-cubre".
+      uncovered: Math.max(0, fleetSize - tipo.assets.size),
+      segments: orden
+        .filter((estado) => tipo.byStatus[estado])
+        .map((estado) => ({
+          id: estado,
+          label: PLAN_STATUSES.find((actual) => actual.id === estado)?.label || estado,
+          value: tipo.byStatus[estado],
+          color: STATUS_CHART_COLORS[estado],
+        })),
+    }))
+    .sort((primero, segundo) => {
+      // Lo que mas urge arriba: primero por vencidos, despues por
+      // cobertura. Un tipo con tres vencidos importa mas que uno
+      // cargado en toda la flota y al dia.
+      const vencidos = (tipo) => tipo.segments.find((s) => s.id === "vencida")?.value || 0
+
+      return (
+        vencidos(segundo) - vencidos(primero) ||
+        segundo.assetCount - primero.assetCount ||
+        String(primero.label).localeCompare(String(segundo.label), "es")
+      )
     })
-
-  const serie = []
-
-  for (let atras = months - 1; atras >= 0; atras -= 1) {
-    const fecha = new Date(today.getFullYear(), today.getMonth() - atras, 1)
-    const clave = claveDeMes(fecha)
-
-    serie.push({
-      key: clave,
-      label: MESES_CORTOS[fecha.getMonth()],
-      value: porMes.get(clave) || 0,
-    })
-  }
-
-  return serie
 }
 
 /**
- * En que equipos se va la plata. Solo los que gastaron, los mas caros
- * primero, y el resto agrupado: mas de seis barras dejan de compararse.
+ * Con que se controla la flota: odometro, horometro o fecha.
+ *
+ * Importa mas de lo que parece en esta plataforma. Un plan por odometro
+ * sobre un equipo que no lo reporta no se puede evaluar, asi que ver
+ * cuantos planes dependen de una lectura -- y cuantos de esos estan sin
+ * ella -- dice si el programa de mantencion realmente esta funcionando.
  */
-export const buildCostByAsset = (orders = [], { top = 6 } = {}) => {
-  const porActivo = new Map()
+export const buildCriterionBreakdown = (plans = []) => {
+  const etiquetas = { odometro: "Por odómetro", horometro: "Por horómetro", fecha: "Por fecha" }
 
-  orders.forEach((orden) => {
-    const total = Number(orden.total) || 0
+  return ["fecha", "odometro", "horometro"]
+    .map((criterio) => {
+      const suyos = plans.filter((plan) => plan.criterion === criterio)
 
-    if (total <= 0) return
+      return {
+        id: criterio,
+        label: etiquetas[criterio],
+        value: suyos.length,
+        blind: suyos.filter((plan) => plan.status === "sin-lectura").length,
+      }
+    })
+    .filter((item) => item.value > 0)
+}
 
-    const clave = orden.assetName || orden.assetId
-
-    porActivo.set(clave, (porActivo.get(clave) || 0) + total)
-  })
-
-  const ordenados = [...porActivo.entries()]
-    .map(([label, value]) => ({ label, value }))
-    .sort((primero, segundo) => segundo.value - primero.value)
-
-  if (ordenados.length <= top) return ordenados
-
-  const visibles = ordenados.slice(0, top)
-  const resto = ordenados.slice(top).reduce((suma, item) => suma + item.value, 0)
-
-  return [...visibles, { label: `Otros (${ordenados.length - top})`, value: resto, isRest: true }]
+/**
+ * Lo que hay que hacer proximo. Se excluye lo que ya esta en taller:
+ * de eso ya se ocupo alguien.
+ */
+export const buildUpcoming = (plans = [], { limit = 8 } = {}) => {
+  return sortPlansByUrgency(
+    plans.filter((plan) => ["vencida", "proxima"].includes(plan.status)),
+  ).slice(0, limit)
 }
 
 /**
  * Los numeros que encabezan el tablero.
  *
- * `overdue` va primero y es el numero grande: es lo unico que obliga a
- * hacer algo hoy.
+ * Hablan del PROGRAMA de mantencion, no del gasto: cuantos planes hay
+ * cargados, sobre cuantos equipos, de cuantos tipos distintos, y cuanto
+ * de eso esta vencido. El costo tiene su propia pestana.
  */
-export const buildDashboardKpis = (fleetRows = [], orders = [], { today = new Date() } = {}) => {
-  const vencidos = fleetRows.filter((fila) => fila.status === "vencida").length
-  const proximos = fleetRows.filter((fila) => fila.status === "proxima").length
-  const sinConfigurar = fleetRows.filter((fila) => fila.status === "sin-configurar").length
-  const abiertas = orders.filter((orden) => OPEN_ORDER_STATUSES.includes(orden.status))
-
-  const mesActual = claveDeMes(today)
-  const costoDelMes = orders
-    .filter((orden) => orden.status === "finalizada" && orden.closedAt)
-    .filter((orden) => claveDeMes(new Date(orden.closedAt)) === mesActual)
-    .reduce((suma, orden) => suma + (Number(orden.total) || 0), 0)
+export const buildDashboardKpis = (fleetRows = [], plans = [], orders = []) => {
+  const tipos = new Set(
+    plans.map((plan) => plan.typeId || `libre:${String(plan.name || "").toLowerCase()}`),
+  )
 
   return {
-    overdue: vencidos,
-    dueSoon: proximos,
-    unconfigured: sinConfigurar,
-    openOrders: abiertas.length,
-    monthCost: costoDelMes,
+    overdue: plans.filter((plan) => plan.status === "vencida").length,
+    dueSoon: plans.filter((plan) => plan.status === "proxima").length,
+    blind: plans.filter((plan) => plan.status === "sin-lectura").length,
+    plans: plans.length,
+    types: tipos.size,
+    coveredAssets: new Set(plans.map((plan) => String(plan.assetId))).size,
     fleetSize: fleetRows.length,
+    openOrders: orders.filter((orden) => OPEN_ORDER_STATUSES.includes(orden.status)).length,
   }
 }

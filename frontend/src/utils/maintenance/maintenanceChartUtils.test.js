@@ -3,19 +3,23 @@ import test from "node:test"
 
 import {
   STATUS_CHART_COLORS,
-  buildCostByAsset,
+  buildCriterionBreakdown,
   buildDashboardKpis,
   buildFleetComposition,
-  buildMonthlyCost,
+  buildTypeCoverage,
+  buildUpcoming,
 } from "./maintenanceChartUtils.js"
 
 const fila = (status) => ({ assetId: String(Math.random()), status })
 
-const orden = (extra = {}) => ({
+const plan = (extra = {}) => ({
   id: String(Math.random()),
-  status: "finalizada",
-  total: 0,
-  assetName: "Camión 1",
+  assetId: "1",
+  name: "Cambio de aceite",
+  typeId: "cambio-aceite",
+  criterion: "odometro",
+  status: "al-dia",
+  remaining: 1000,
   ...extra,
 })
 
@@ -29,7 +33,6 @@ test("fleet composition drops empty states instead of drawing zero segments", ()
       ["al-dia", 2],
     ],
   )
-  // Nada de "proxima: 0": un segmento de cero no se ve y ensucia la leyenda.
   assert.equal(
     serie.some((item) => item.value === 0),
     false,
@@ -58,90 +61,131 @@ test("every status has a colour and none repeats", () => {
   assert.equal(STATUS_CHART_COLORS["al-dia"], "#0ca30c")
 })
 
-test("monthly cost counts closed orders only, by their closing date", () => {
-  const hoy = new Date("2026-09-15T12:00:00Z")
-  const serie = buildMonthlyCost(
+test("type coverage groups by type and counts the vehicles it reaches", () => {
+  const cobertura = buildTypeCoverage(
     [
-      orden({ closedAt: "2026-09-02T10:00:00Z", total: 42000 }),
-      orden({ closedAt: "2026-08-20T10:00:00Z", total: 15000 }),
-      // Abierta: todavia puede sumar repuestos, no entra.
-      orden({ status: "en-proceso", closedAt: null, total: 99000 }),
-      // Finalizada sin fecha de cierre: no se sabe en que mes va.
-      orden({ closedAt: null, total: 5000 }),
+      plan({ assetId: "1", status: "al-dia" }),
+      plan({ assetId: "2", status: "vencida" }),
+      plan({
+        typeId: "revision-tecnica",
+        name: "Revisión técnica",
+        assetId: "1",
+        criterion: "fecha",
+      }),
     ],
-    { months: 3, today: hoy },
+    { fleetSize: 6 },
   )
 
+  const aceite = cobertura.find((tipo) => tipo.id === "cambio-aceite")
+
+  assert.equal(aceite.total, 2)
+  assert.equal(aceite.assetCount, 2)
+  // Cuatro de los seis equipos no tienen este plan: eso es informacion,
+  // no un hueco en la barra.
+  assert.equal(aceite.uncovered, 4)
   assert.deepEqual(
-    serie.map((mes) => [mes.label, mes.value]),
+    aceite.segments.map((segmento) => [segmento.id, segmento.value]),
     [
-      ["jul", 0],
-      ["ago", 15000],
-      ["sep", 42000],
+      ["vencida", 1],
+      ["al-dia", 1],
     ],
   )
 })
 
-test("months with no spend are zero, never missing", () => {
-  // Un hueco en una serie de tiempo se lee como "no hay dato", que es
-  // otra cosa que "no se gasto".
-  const serie = buildMonthlyCost([], { months: 4, today: new Date("2026-09-15T12:00:00Z") })
+test("a plan created by hand is a type of its own, grouped by name", () => {
+  // "Los tipos que se creen y agreguen al sistema": si alguien cargó
+  // "Cambio de correa" en dos camiones, eso ES un tipo del sistema.
+  const cobertura = buildTypeCoverage(
+    [
+      plan({ typeId: null, name: "Cambio de correa", assetId: "1" }),
+      plan({ typeId: null, name: "cambio de correa", assetId: "2" }),
+    ],
+    { fleetSize: 4 },
+  )
 
-  assert.equal(serie.length, 4)
+  assert.equal(cobertura.length, 1)
+  assert.equal(cobertura[0].custom, true)
+  assert.equal(cobertura[0].assetCount, 2)
+})
+
+test("types with overdue plans come first, whatever their coverage", () => {
+  const cobertura = buildTypeCoverage(
+    [
+      plan({ typeId: "revision-tecnica", name: "Revisión", assetId: "1", status: "al-dia" }),
+      plan({ typeId: "revision-tecnica", name: "Revisión", assetId: "2", status: "al-dia" }),
+      plan({ typeId: "frenos", name: "Frenos", assetId: "3", status: "vencida" }),
+    ],
+    { fleetSize: 3 },
+  )
+
   assert.deepEqual(
-    serie.map((mes) => mes.value),
-    [0, 0, 0, 0],
+    cobertura.map((tipo) => tipo.label),
+    ["Frenos", "Revisión"],
   )
 })
 
-test("cost by asset folds the tail into Otros instead of growing bars", () => {
-  const ordenes = ["A", "B", "C", "D", "E", "F", "G", "H"].map((nombre, indice) => {
-    return orden({ assetName: nombre, total: (8 - indice) * 1000 })
+test("two plans of the same type on one vehicle never over-cover the fleet", () => {
+  const [tipo] = buildTypeCoverage([plan({ assetId: "1" }), plan({ assetId: "1" })], {
+    fleetSize: 1,
   })
 
-  const serie = buildCostByAsset(ordenes, { top: 3 })
-
-  assert.deepEqual(
-    serie.map((item) => [item.label, item.value]),
-    [
-      ["A", 8000],
-      ["B", 7000],
-      ["C", 6000],
-      ["Otros (5)", 5000 + 4000 + 3000 + 2000 + 1000],
-    ],
-  )
+  assert.equal(tipo.assetCount, 1)
+  assert.equal(tipo.uncovered, 0)
 })
 
-test("cost by asset ignores orders with no cost", () => {
-  const serie = buildCostByAsset([
-    orden({ assetName: "A", total: 0 }),
-    orden({ assetName: "B", total: 100 }),
+test("the criterion breakdown surfaces how many plans cannot be read", () => {
+  const desglose = buildCriterionBreakdown([
+    plan({ criterion: "odometro", status: "sin-lectura" }),
+    plan({ criterion: "odometro", status: "al-dia" }),
+    plan({ criterion: "fecha", status: "al-dia" }),
   ])
 
   assert.deepEqual(
-    serie.map((item) => item.label),
-    ["B"],
+    desglose.map((item) => [item.id, item.value, item.blind]),
+    [
+      ["fecha", 1, 0],
+      ["odometro", 2, 1],
+    ],
   )
 })
 
-test("the dashboard leads with what forces action today", () => {
-  const hoy = new Date("2026-09-15T12:00:00Z")
-  const kpis = buildDashboardKpis(
-    [fila("vencida"), fila("vencida"), fila("proxima"), fila("sin-configurar"), fila("al-dia")],
+test("upcoming lists only what needs doing, most urgent first", () => {
+  const proximas = buildUpcoming([
+    plan({ status: "al-dia", remaining: 5000 }),
+    plan({ status: "vencida", remaining: -100 }),
+    // En taller ya lo está atendiendo alguien: no es pendiente.
+    plan({ status: "en-taller", remaining: -900 }),
+    plan({ status: "proxima", remaining: 400 }),
+    plan({ status: "vencida", remaining: -900 }),
+  ])
+
+  assert.deepEqual(
+    proximas.map((item) => [item.status, item.remaining]),
     [
-      orden({ status: "en-proceso" }),
-      orden({ status: "programada" }),
-      orden({ closedAt: "2026-09-03T10:00:00Z", total: 30000 }),
-      orden({ closedAt: "2026-07-03T10:00:00Z", total: 70000 }),
+      ["vencida", -900],
+      ["vencida", -100],
+      ["proxima", 400],
     ],
-    { today: hoy },
+  )
+})
+
+test("the dashboard leads with the maintenance programme, not the money", () => {
+  const kpis = buildDashboardKpis(
+    [fila("vencida"), fila("al-dia"), fila("sin-configurar")],
+    [
+      plan({ assetId: "1", status: "vencida" }),
+      plan({ assetId: "1", typeId: "revision-tecnica", name: "Revisión", status: "proxima" }),
+      plan({ assetId: "2", status: "sin-lectura" }),
+    ],
+    [{ status: "en-proceso" }, { status: "finalizada" }],
   )
 
-  assert.equal(kpis.overdue, 2)
+  assert.equal(kpis.plans, 3)
+  assert.equal(kpis.types, 2)
+  assert.equal(kpis.coveredAssets, 2)
+  assert.equal(kpis.fleetSize, 3)
+  assert.equal(kpis.overdue, 1)
   assert.equal(kpis.dueSoon, 1)
-  assert.equal(kpis.unconfigured, 1)
-  assert.equal(kpis.openOrders, 2)
-  // Solo lo cerrado ESTE mes: los $70.000 de julio no cuentan.
-  assert.equal(kpis.monthCost, 30000)
-  assert.equal(kpis.fleetSize, 5)
+  assert.equal(kpis.blind, 1)
+  assert.equal(kpis.openOrders, 1)
 })

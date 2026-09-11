@@ -121,6 +121,7 @@
             <MaintenanceDashboard
               v-if="activeTab === 'dashboard'"
               :fleet-rows="fleetRows"
+              :plans="plans"
               :orders="orders"
             />
 
