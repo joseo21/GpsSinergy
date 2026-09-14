@@ -67,6 +67,12 @@ export const olvidarPreferencia = async (clave) => {
   })
 }
 
+/** Solo para las pruebas: el cache de modulo sobrevive entre casos. */
+export const resetPreferencesForTest = () => {
+  preferencias.value = {}
+  cargadas = null
+}
+
 export const usePreferences = () => ({
   preferencias,
   asegurar: asegurarPreferencias,

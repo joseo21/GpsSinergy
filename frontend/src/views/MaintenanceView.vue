@@ -195,6 +195,7 @@
             <MaintenanceCharts
               v-else-if="activeTab === 'analysis'"
               v-model:range="projectionRange"
+              v-model:order="panelOrder"
               :rows="visibleFleetRows"
               :orders="orders"
               :usage-rates="usageRates"
@@ -316,7 +317,10 @@ import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList
 import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusCards.vue"
 import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
+import { useMaintenanceWorkspaceState } from "../composables/maintenance/useMaintenanceWorkspaceState.js"
+import { useWorkspaceViewState } from "../composables/workspaces/useWorkspaceViewState.js"
 import { useMaintenanceModule } from "../composables/maintenance/useMaintenanceModule.js"
+import { MAINTENANCE_PANELS } from "../utils/maintenance/dashboardLayoutUtils.js"
 import { DEFAULT_PROJECTION_RANGE } from "../utils/maintenance/maintenanceChartData.js"
 import {
   buildActionBanner,
@@ -350,6 +354,7 @@ const MaintenanceCharts = defineAsyncComponent(
 )
 
 const route = useRoute()
+const { publishWorkspaceViewState, pendingWorkspaceViewRestore } = useWorkspaceViewState()
 const { canAccessFunction, visibleAssets } = useAccessControl()
 
 const companyId = computed(() => String(route.params.empresaId || ""))
@@ -444,8 +449,10 @@ const exporting = ref(false)
 const showReportConfig = ref(false)
 
 /* La ventana de la proyeccion vive aca y no dentro del panel: el informe
-   tiene que salir con el mismo rango que quedo elegido en pantalla. */
+   tiene que salir con el mismo rango que quedo elegido en pantalla, y el
+   espacio de trabajo tiene que poder guardar los dos. */
 const projectionRange = ref(DEFAULT_PROJECTION_RANGE)
+const panelOrder = ref([])
 
 /* Lo que dice el menu y lo que va a decir el archivo: la misma frase. */
 const exportContextLabel = computed(() => {
@@ -750,4 +757,29 @@ const handleDeleteItem = async (itemId) => {
     avisar(e)
   }
 }
+
+/*
+ * Mantenciones dentro del espacio de trabajo.
+ *
+ * Va al final a proposito: recibe refs que se declaran mas arriba, y una
+ * de ellas leida antes de tiempo deja el modulo en blanco. Ya nos paso
+ * en Reportes.
+ */
+useMaintenanceWorkspaceState({
+  route,
+  companyId,
+  activeTab,
+  search,
+  statusFilter,
+  typeFilter,
+  assetFilter,
+  orderView,
+  orderStatusFilter,
+  projectionRange,
+  panelOrder,
+  panelOrderDefault: MAINTENANCE_PANELS,
+  selectedAssetId,
+  publishWorkspaceViewState,
+  pendingWorkspaceViewRestore,
+})
 </script>

@@ -9,6 +9,15 @@
  * activos.
  */
 
+/**
+ * Los paneles del tablero de Analisis, en su orden de fabrica.
+ *
+ * Vive aca y no dentro del componente porque el espacio de trabajo
+ * tambien lo necesita para sanear lo que viene guardado: dos listas
+ * separadas se desincronizan el dia que se agrega un panel.
+ */
+export const MAINTENANCE_PANELS = ["proyeccion", "cobertura", "ritmo", "criterio", "costos"]
+
 export const sanitizePanelOrder = (saved, known = []) => {
   const vistos = new Set()
   // Un id repetido en lo guardado dibujaria el panel dos veces, con el

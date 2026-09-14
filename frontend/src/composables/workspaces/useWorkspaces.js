@@ -1,32 +1,45 @@
 import { computed, ref, unref, watch } from "vue"
 
-import { appendAuditLog } from "../../services/audit/useAuditService.js"
+import {
+  ACTIVE_WORKSPACE_PREFERENCE,
+  actualizarEspacio,
+  asegurarEspacios,
+  borrarEspacio,
+  crearEspacio,
+  useWorkspacesService,
+} from "../../services/workspaces/apiWorkspacesAdapter.js"
+import {
+  asegurarPreferencias,
+  guardarPreferencia,
+  leerPreferencia,
+} from "../../services/preferences/apiPreferencesAdapter.js"
 import { readJsonStorage, writeJsonStorage } from "../../services/storage/browserStorage.js"
 import { normalizeId } from "../../utils/idUtils.js"
 
+/**
+ * Espacios de trabajo.
+ *
+ * Viven en la base, por usuario. Antes estaban en localStorage: el
+ * espacio no seguia al usuario a otra maquina y compartir no hacia nada,
+ * porque el espacio "compartido" se quedaba en el navegador del dueno.
+ *
+ * Lo que se guarda es SOLO configuracion de pantalla. Un espacio no
+ * cambia datos de activos, reportes ni usuarios: si al abrirlo pasara
+ * algo irreversible, dejaria de ser una vista y seria una accion.
+ */
+
 export const WORKSPACES_STORAGE_KEY = "sinergy-workspaces-v1"
 export const ACTIVE_WORKSPACE_STORAGE_KEY = "sinergy-active-workspace-v1"
+const MIGRATED_STORAGE_KEY = "sinergy-workspaces-migrados-v1"
 
 const DEFAULT_WORKSPACE_NAME = "Vista principal"
 
-const workspaceRecords = ref(readJsonStorage(WORKSPACES_STORAGE_KEY, []))
-const activeWorkspaceIdsByUser = ref(readJsonStorage(ACTIVE_WORKSPACE_STORAGE_KEY, {}))
+const { workspaces: registros } = useWorkspacesService()
 
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (event) => {
-    if (event.key === WORKSPACES_STORAGE_KEY) {
-      workspaceRecords.value = readJsonStorage(WORKSPACES_STORAGE_KEY, [])
-    }
+const activeWorkspaceId = ref(null)
+const listo = ref(false)
 
-    if (event.key === ACTIVE_WORKSPACE_STORAGE_KEY) {
-      activeWorkspaceIdsByUser.value = readJsonStorage(ACTIVE_WORKSPACE_STORAGE_KEY, {})
-    }
-  })
-}
-
-const normalizeName = (value) => {
-  return String(value || "").trim()
-}
+const normalizeName = (value) => String(value || "").trim()
 
 const normalizeRoutePath = (value) => {
   const routePath = String(value || "").trim()
@@ -44,58 +57,36 @@ const clonePlainObject = (value) => {
   }
 }
 
-const buildDefaultWorkspaceId = (userId) => {
-  return `workspace-${normalizeId(userId)}-main`
-}
+/**
+ * La forma que espera el resto de la aplicacion.
+ *
+ * El servidor guarda todo lo visual dentro de `state`; aca se abre en
+ * `routePath`, `routeName` y `viewSettings` para no obligar a tocar la
+ * cabecera ni cada vista.
+ */
+const aEspacioDePantalla = (registro) => {
+  const estado = registro?.state || {}
 
-const buildWorkspaceId = (userId) => {
-  return `workspace-${normalizeId(userId)}-${Date.now()}-${Math.random().toString(16).slice(2)}`
-}
-
-const persistWorkspaces = () => {
-  writeJsonStorage(WORKSPACES_STORAGE_KEY, workspaceRecords.value)
-}
-
-const persistActiveWorkspaces = () => {
-  writeJsonStorage(ACTIVE_WORKSPACE_STORAGE_KEY, activeWorkspaceIdsByUser.value)
-}
-
-const getWorkspaceUpdatedAt = (workspace) => {
-  return Date.parse(workspace?.updatedAt || workspace?.createdAt || "") || 0
-}
-
-const normalizeUserIds = (userIds = []) => {
-  return Array.from(new Set((Array.isArray(userIds) ? userIds : []).map(normalizeId))).filter(
-    Boolean,
-  )
-}
-
-const isWorkspaceOwner = (workspace, userId) => {
-  return normalizeId(workspace?.userId) === normalizeId(userId)
-}
-
-const isWorkspaceSharedWithUser = (workspace, userId) => {
-  const normalizedUserId = normalizeId(userId)
-
-  if (!normalizedUserId) return false
-
-  return normalizeUserIds(workspace?.sharedWithUserIds).includes(normalizedUserId)
-}
-
-const toPersistedWorkspace = (workspace) => {
-  const persistedWorkspace = {
-    ...workspace,
+  return {
+    ...registro,
+    routePath: normalizeRoutePath(estado.routePath),
+    routeName: normalizeName(estado.routeName) || "Vista actual",
+    assetGroupId: normalizeId(estado.assetGroupId),
+    viewSettings: clonePlainObject(estado.viewSettings),
   }
-
-  delete persistedWorkspace.ownedByCurrentUser
-  delete persistedWorkspace.sharedWithCurrentUser
-
-  return persistedWorkspace
 }
+
+const aEstadoGuardable = (snapshot) => ({
+  routePath: normalizeRoutePath(snapshot.routePath),
+  routeName: normalizeName(snapshot.routeName) || "Vista actual",
+  assetGroupId: normalizeId(snapshot.assetGroupId),
+  viewSettings: clonePlainObject(snapshot.viewSettings),
+})
 
 export function resetWorkspacesForTest() {
-  workspaceRecords.value = []
-  activeWorkspaceIdsByUser.value = {}
+  registros.value = []
+  activeWorkspaceId.value = null
+  listo.value = false
 }
 
 export function useWorkspaces({
@@ -108,367 +99,220 @@ export function useWorkspaces({
 } = {}) {
   const resolvedUserId = computed(() => normalizeId(unref(userId)))
 
-  const recordWorkspaceAudit = ({ workspace, action, severity = "info", description }) => {
-    if (!workspace) return
-
-    appendAuditLog({
-      actorId: resolvedUserId.value || "system",
-      actorName: resolvedUserId.value || "Usuario",
-      companyId: normalizeId(workspace.companyId),
-      module: "activos",
-      action,
-      entityType: "espacio de trabajo",
-      entityName: workspace.name || "Vista guardada",
-      status: "success",
-      severity,
-      description,
-    })
-  }
-
-  const buildCurrentViewSnapshot = (overrides = {}) => {
-    return {
-      routePath: normalizeRoutePath(overrides.routePath ?? unref(currentRoutePath)),
-      routeName: normalizeName(overrides.routeName ?? unref(currentRouteName)) || "Vista actual",
-      companyId: normalizeId(overrides.companyId ?? unref(currentCompanyId)),
-      assetGroupId: normalizeId(overrides.assetGroupId ?? unref(currentAssetGroupId)),
-      viewSettings: clonePlainObject(overrides.viewSettings ?? unref(currentViewSettings)),
-    }
-  }
-
-  const accessibleWorkspaces = computed(() => {
-    const user = resolvedUserId.value
-
-    if (!user || !Array.isArray(workspaceRecords.value)) return []
-
-    return workspaceRecords.value
-      .filter((workspace) => normalizeId(workspace?.userId) === user)
-      .map((workspace) => ({
-        sharedWithUserIds: [],
-        ...workspace,
-        ownedByCurrentUser: true,
-        sharedWithCurrentUser: false,
-      }))
+  const buildCurrentViewSnapshot = (overrides = {}) => ({
+    routePath: overrides.routePath ?? unref(currentRoutePath),
+    routeName: overrides.routeName ?? unref(currentRouteName),
+    companyId: normalizeId(overrides.companyId ?? unref(currentCompanyId)),
+    assetGroupId: normalizeId(overrides.assetGroupId ?? unref(currentAssetGroupId)),
+    viewSettings: overrides.viewSettings ?? unref(currentViewSettings),
   })
 
-  const sharedWorkspaces = computed(() => {
-    const user = resolvedUserId.value
+  const userWorkspaces = computed(() => registros.value.map(aEspacioDePantalla))
 
-    if (!user || !Array.isArray(workspaceRecords.value)) return []
+  const activeWorkspace = computed(() => {
+    const activo = normalizeId(activeWorkspaceId.value)
 
-    return workspaceRecords.value
-      .filter((workspace) => {
-        return !isWorkspaceOwner(workspace, user) && isWorkspaceSharedWithUser(workspace, user)
-      })
-      .map((workspace) => ({
-        sharedWithUserIds: [],
-        ...workspace,
-        ownedByCurrentUser: false,
-        sharedWithCurrentUser: true,
-      }))
-  })
-
-  const userWorkspaces = computed(() => {
-    return [...accessibleWorkspaces.value, ...sharedWorkspaces.value].sort(
-      (firstWorkspace, secondWorkspace) => {
-        return getWorkspaceUpdatedAt(secondWorkspace) - getWorkspaceUpdatedAt(firstWorkspace)
-      },
+    return (
+      userWorkspaces.value.find((espacio) => normalizeId(espacio.id) === activo) ||
+      userWorkspaces.value[0] ||
+      null
     )
   })
 
   const setActiveWorkspaceId = (workspaceId = null) => {
-    const user = resolvedUserId.value
+    activeWorkspaceId.value = normalizeId(workspaceId) || null
 
-    if (!user) return
-
-    const nextActiveIds = {
-      ...activeWorkspaceIdsByUser.value,
-    }
-
-    const normalizedWorkspaceId = normalizeId(workspaceId)
-
-    if (normalizedWorkspaceId) {
-      nextActiveIds[user] = normalizedWorkspaceId
-    } else {
-      delete nextActiveIds[user]
-    }
-
-    activeWorkspaceIdsByUser.value = nextActiveIds
-    persistActiveWorkspaces()
+    // Cual quedo abierto es preferencia de pantalla, no parte del
+    // espacio: por eso viaja por el mismo camino que el resto.
+    guardarPreferencia(ACTIVE_WORKSPACE_PREFERENCE, activeWorkspaceId.value).catch((e) => {
+      console.error("[espacios] no se pudo recordar el espacio activo:", e)
+    })
   }
 
-  const activeWorkspaceId = computed(() => {
-    const user = resolvedUserId.value
-
-    if (!user) return null
-
-    const storedWorkspaceId = normalizeId(activeWorkspaceIdsByUser.value[user])
-    const storedWorkspace = userWorkspaces.value.find((workspace) => {
-      return normalizeId(workspace.id) === storedWorkspaceId
-    })
-
-    return storedWorkspace?.id || userWorkspaces.value[0]?.id || null
-  })
-
-  const activeWorkspace = computed(() => {
-    const activeId = normalizeId(activeWorkspaceId.value)
-
-    return (
-      userWorkspaces.value.find((workspace) => {
-        return normalizeId(workspace.id) === activeId
-      }) || null
-    )
-  })
-
   const resolveWorkspace = (workspaceId) => {
-    const normalizedWorkspaceId = normalizeId(workspaceId)
+    const buscado = normalizeId(workspaceId)
 
-    if (!normalizedWorkspaceId) return null
-
-    return (
-      userWorkspaces.value.find((workspace) => {
-        return normalizeId(workspace.id) === normalizedWorkspaceId
-      }) || null
-    )
+    return userWorkspaces.value.find((espacio) => normalizeId(espacio.id) === buscado) || null
   }
 
   const resolveOwnedWorkspace = (workspaceId) => {
-    const workspace = resolveWorkspace(workspaceId)
+    const espacio = resolveWorkspace(workspaceId)
 
-    if (!workspace || !isWorkspaceOwner(workspace, resolvedUserId.value)) return null
-
-    return workspace
-  }
-
-  const ensureDefaultWorkspace = () => {
-    const user = resolvedUserId.value
-
-    if (!user) return null
-
-    const existingWorkspace = accessibleWorkspaces.value[0]
-
-    if (existingWorkspace) {
-      if (!activeWorkspaceId.value) {
-        setActiveWorkspaceId(existingWorkspace.id)
-      }
-
-      return existingWorkspace
-    }
-
-    const now = new Date().toISOString()
-    const workspace = {
-      id: buildDefaultWorkspaceId(user),
-      userId: user,
-      name: DEFAULT_WORKSPACE_NAME,
-      sharedWithUserIds: [],
-      ...buildCurrentViewSnapshot(),
-      createdAt: now,
-      updatedAt: now,
-    }
-
-    workspaceRecords.value = [workspace, ...workspaceRecords.value]
-    persistWorkspaces()
-    setActiveWorkspaceId(workspace.id)
-
-    recordWorkspaceAudit({
-      workspace,
-      action: "workspace:create",
-      description: "Se creo un espacio de trabajo.",
-    })
-
-    return workspace
+    return espacio?.ownedByCurrentUser ? espacio : null
   }
 
   const selectWorkspace = (workspaceId) => {
-    const workspace = resolveWorkspace(workspaceId)
+    const espacio = resolveWorkspace(workspaceId)
 
-    if (!workspace) return null
+    if (!espacio) return null
 
-    setActiveWorkspaceId(workspace.id)
+    setActiveWorkspaceId(espacio.id)
 
-    return workspace
+    return espacio
   }
 
-  const createWorkspace = ({ name, sharedWithUserIds = [], ...snapshotOverrides } = {}) => {
-    const user = resolvedUserId.value
-    const workspaceName = normalizeName(name)
+  const createWorkspace = async ({ name, sharedWithUserIds = [], ...overrides } = {}) => {
+    const nombre = normalizeName(name)
 
-    if (!user || !workspaceName) return null
+    if (!nombre) return null
 
-    const now = new Date().toISOString()
-    const workspace = {
-      id: buildWorkspaceId(user),
-      userId: user,
-      name: workspaceName,
-      sharedWithUserIds: normalizeUserIds(sharedWithUserIds).filter((sharedUserId) => {
-        return sharedUserId !== user
-      }),
-      ...buildCurrentViewSnapshot(snapshotOverrides),
-      createdAt: now,
-      updatedAt: now,
+    const snapshot = buildCurrentViewSnapshot(overrides)
+
+    try {
+      const creado = await crearEspacio({
+        name: nombre,
+        companyId: snapshot.companyId,
+        sharedWithUserIds,
+        state: aEstadoGuardable(snapshot),
+      })
+
+      setActiveWorkspaceId(creado.id)
+
+      return aEspacioDePantalla(creado)
+    } catch (e) {
+      console.error("[espacios] no se pudo crear:", e)
+
+      return null
     }
+  }
 
-    workspaceRecords.value = [workspace, ...workspaceRecords.value]
-    persistWorkspaces()
-    setActiveWorkspaceId(workspace.id)
+  const parchear = async (workspaceId, cambios) => {
+    const espacio = resolveOwnedWorkspace(workspaceId)
 
-    recordWorkspaceAudit({
-      workspace,
-      action: "workspace:create",
-      description: "Se creo un espacio de trabajo personalizado.",
-    })
+    if (!espacio) return null
 
-    return workspace
+    try {
+      return aEspacioDePantalla(await actualizarEspacio(espacio.id, cambios))
+    } catch (e) {
+      console.error("[espacios] no se pudo guardar:", e)
+
+      return null
+    }
   }
 
   const renameWorkspace = (workspaceId, name) => {
-    const workspace = resolveOwnedWorkspace(workspaceId)
-    const workspaceName = normalizeName(name)
+    const nombre = normalizeName(name)
 
-    if (!workspace || !workspaceName) return null
-
-    const updatedWorkspace = toPersistedWorkspace({
-      ...workspace,
-      name: workspaceName,
-      updatedAt: new Date().toISOString(),
-    })
-
-    workspaceRecords.value = workspaceRecords.value.map((storedWorkspace) => {
-      return normalizeId(storedWorkspace.id) === normalizeId(workspace.id)
-        ? updatedWorkspace
-        : storedWorkspace
-    })
-    persistWorkspaces()
-
-    recordWorkspaceAudit({
-      workspace: updatedWorkspace,
-      action: "workspace:rename",
-      description: "Se renombro un espacio de trabajo.",
-    })
-
-    return updatedWorkspace
-  }
-
-  const saveCurrentWorkspaceView = (workspaceId = activeWorkspaceId.value) => {
-    const workspace = resolveOwnedWorkspace(workspaceId)
-
-    if (!workspace) return null
-
-    const updatedWorkspace = toPersistedWorkspace({
-      ...workspace,
-      ...buildCurrentViewSnapshot(),
-      updatedAt: new Date().toISOString(),
-    })
-
-    workspaceRecords.value = workspaceRecords.value.map((storedWorkspace) => {
-      return normalizeId(storedWorkspace.id) === normalizeId(workspace.id)
-        ? updatedWorkspace
-        : storedWorkspace
-    })
-    persistWorkspaces()
-    setActiveWorkspaceId(updatedWorkspace.id)
-
-    recordWorkspaceAudit({
-      workspace: updatedWorkspace,
-      action: "workspace:update",
-      description: "Se guardo la configuracion visual del espacio de trabajo.",
-    })
-
-    return updatedWorkspace
-  }
-
-  const deleteWorkspace = (workspaceId) => {
-    const workspace = resolveOwnedWorkspace(workspaceId)
-
-    const ownedWorkspaces = userWorkspaces.value.filter((item) => {
-      return isWorkspaceOwner(item, resolvedUserId.value)
-    })
-
-    if (!workspace || ownedWorkspaces.length <= 1) return null
-
-    workspaceRecords.value = workspaceRecords.value.filter((storedWorkspace) => {
-      return normalizeId(storedWorkspace.id) !== normalizeId(workspace.id)
-    })
-    persistWorkspaces()
-
-    const nextWorkspace =
-      userWorkspaces.value.find((storedWorkspace) => {
-        return normalizeId(storedWorkspace.id) !== normalizeId(workspace.id)
-      }) || null
-
-    if (normalizeId(activeWorkspaceId.value) === normalizeId(workspace.id)) {
-      setActiveWorkspaceId(nextWorkspace?.id || null)
-    }
-
-    recordWorkspaceAudit({
-      workspace,
-      action: "workspace:delete",
-      severity: "warning",
-      description: "Se elimino un espacio de trabajo.",
-    })
-
-    return nextWorkspace
+    return nombre ? parchear(workspaceId, { name: nombre }) : null
   }
 
   const shareWorkspace = (workspaceId, sharedWithUserIds = []) => {
-    const workspace = resolveOwnedWorkspace(workspaceId)
+    return parchear(workspaceId, { sharedWithUserIds })
+  }
 
-    if (!workspace) return null
-
-    const sharedUserIds = normalizeUserIds(sharedWithUserIds).filter((sharedUserId) => {
-      return sharedUserId !== resolvedUserId.value
-    })
-    const updatedWorkspace = toPersistedWorkspace({
-      ...workspace,
-      sharedWithUserIds: sharedUserIds,
-      updatedAt: new Date().toISOString(),
+  const saveCurrentWorkspaceView = async (workspaceId = activeWorkspaceId.value) => {
+    const snapshot = buildCurrentViewSnapshot()
+    const guardado = await parchear(workspaceId, {
+      companyId: snapshot.companyId,
+      state: aEstadoGuardable(snapshot),
     })
 
-    workspaceRecords.value = workspaceRecords.value.map((storedWorkspace) => {
-      return normalizeId(storedWorkspace.id) === normalizeId(workspace.id)
-        ? updatedWorkspace
-        : storedWorkspace
-    })
-    persistWorkspaces()
+    if (guardado) setActiveWorkspaceId(guardado.id)
 
-    recordWorkspaceAudit({
-      workspace: updatedWorkspace,
-      action: "workspace:share",
-      severity: sharedUserIds.length ? "warning" : "info",
-      description: sharedUserIds.length
-        ? "Se compartio un espacio de trabajo con otros usuarios."
-        : "Se quitaron usuarios compartidos del espacio de trabajo.",
+    return guardado
+  }
+
+  const deleteWorkspace = async (workspaceId) => {
+    const espacio = resolveOwnedWorkspace(workspaceId)
+    const propios = userWorkspaces.value.filter((item) => item.ownedByCurrentUser)
+
+    // Quedarse sin ninguno dejaria la cabecera sin nada que mostrar y sin
+    // forma de volver a crear uno.
+    if (!espacio || propios.length <= 1) return null
+
+    try {
+      await borrarEspacio(espacio.id)
+    } catch (e) {
+      console.error("[espacios] no se pudo borrar:", e)
+
+      return null
+    }
+
+    const siguiente = userWorkspaces.value[0] || null
+
+    if (normalizeId(activeWorkspaceId.value) === normalizeId(espacio.id)) {
+      setActiveWorkspaceId(siguiente?.id || null)
+    }
+
+    return siguiente
+  }
+
+  /**
+   * Lo que quedo en el navegador de antes.
+   *
+   * Se sube una sola vez y recien cuando el servidor no tiene ninguno:
+   * de lo contrario, cada maquina vieja volveria a plantar sus copias.
+   * La clave local no se borra -- si algo sale mal, el respaldo sigue
+   * ahi -- pero queda marcada como migrada.
+   */
+  const migrarDesDelNavegador = async () => {
+    if (readJsonStorage(MIGRATED_STORAGE_KEY, false)) return
+    if (registros.value.length) {
+      writeJsonStorage(MIGRATED_STORAGE_KEY, true)
+
+      return
+    }
+
+    const viejos = readJsonStorage(WORKSPACES_STORAGE_KEY, [])
+    const mios = (Array.isArray(viejos) ? viejos : []).filter((espacio) => {
+      return normalizeId(espacio?.userId) === resolvedUserId.value
     })
 
-    return updatedWorkspace
+    if (!mios.length) return
+
+    for (const viejo of mios) {
+      try {
+        await crearEspacio({
+          name: normalizeName(viejo.name) || DEFAULT_WORKSPACE_NAME,
+          companyId: normalizeId(viejo.companyId) || null,
+          state: aEstadoGuardable(viejo),
+        })
+      } catch (e) {
+        console.error("[espacios] no se pudo migrar uno del navegador:", e)
+      }
+    }
+
+    writeJsonStorage(MIGRATED_STORAGE_KEY, true)
+  }
+
+  const asegurarEspacioPorDefecto = async () => {
+    if (registros.value.length) return
+
+    await createWorkspace({ name: DEFAULT_WORKSPACE_NAME })
   }
 
   watch(
     resolvedUserId,
-    (user) => {
-      if (!user) return
+    async (user) => {
+      if (!user || listo.value) return
 
-      ensureDefaultWorkspace()
+      listo.value = true
+
+      await Promise.all([asegurarEspacios(), asegurarPreferencias()])
+      await migrarDesDelNavegador()
+      await asegurarEspacioPorDefecto()
+
+      const recordado = normalizeId(leerPreferencia(ACTIVE_WORKSPACE_PREFERENCE, ""))
+      const existe = registros.value.some((espacio) => normalizeId(espacio.id) === recordado)
+
+      activeWorkspaceId.value = existe ? recordado : registros.value[0]?.id || null
     },
-    {
-      immediate: true,
-    },
+    { immediate: true },
   )
 
-  watch(userWorkspaces, (workspaces) => {
-    if (!resolvedUserId.value || !workspaces.length) return
+  watch(userWorkspaces, (espacios) => {
+    if (!espacios.length) return
 
-    const activeExists = workspaces.some((workspace) => {
-      return normalizeId(workspace.id) === normalizeId(activeWorkspaceId.value)
+    const sigue = espacios.some((espacio) => {
+      return normalizeId(espacio.id) === normalizeId(activeWorkspaceId.value)
     })
 
-    if (!activeExists) {
-      setActiveWorkspaceId(workspaces[0].id)
-    }
+    if (!sigue) activeWorkspaceId.value = espacios[0].id
   })
 
   return {
     workspaces: userWorkspaces,
-    activeWorkspaceId,
+    activeWorkspaceId: computed(() => activeWorkspace.value?.id || null),
     activeWorkspace,
 
     selectWorkspace,

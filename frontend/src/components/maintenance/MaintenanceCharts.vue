@@ -309,7 +309,11 @@ import {
   projectionChartDefinition,
   usageChartDefinition,
 } from "../../utils/maintenance/maintenanceChartDefs.js"
-import { movePanel, sanitizePanelOrder } from "../../utils/maintenance/dashboardLayoutUtils.js"
+import {
+  MAINTENANCE_PANELS,
+  movePanel,
+  sanitizePanelOrder,
+} from "../../utils/maintenance/dashboardLayoutUtils.js"
 import {
   asegurarPreferencias,
   guardarPreferencia,
@@ -324,10 +328,11 @@ const props = defineProps({
   typeRank: { type: Map, default: null },
   fleetSize: { type: Number, default: 0 },
   range: { type: String, default: DEFAULT_PROJECTION_RANGE },
+  order: { type: Array, default: null },
   canReorder: { type: Boolean, default: true },
 })
 
-defineEmits(["update:range"])
+const emit = defineEmits(["update:range", "update:order"])
 
 // ---------------------------------------------------------------------
 // LOS DATOS
@@ -402,9 +407,25 @@ const TITULOS = {
   costos: "Costo de mantención",
 }
 
-const ORDEN_POR_DEFECTO = ["proyeccion", "cobertura", "ritmo", "criterio", "costos"]
+const ORDEN_POR_DEFECTO = MAINTENANCE_PANELS
 
-const orden = ref([...ORDEN_POR_DEFECTO])
+const ordenLocal = ref([...ORDEN_POR_DEFECTO])
+
+/*
+ * El orden puede venir de dos lados. Si el espacio de trabajo activo
+ * trae uno, ese gana mientras el espacio este abierto; si no, se usa la
+ * preferencia del usuario, que es "yo siempre miro asi".
+ *
+ * `ordenLocal` va declarado ARRIBA: el getter lo lee y un const leido
+ * durante el setup en su zona muerta deja la pantalla en blanco.
+ */
+const orden = computed({
+  get: () => (props.order?.length ? props.order : ordenLocal.value),
+  set: (valor) => {
+    ordenLocal.value = valor
+    emit("update:order", valor)
+  },
+})
 const tomado = ref(null)
 const arrastrando = ref(null)
 const encima = ref(null)
@@ -497,6 +518,10 @@ const restablecer = async () => {
 
 onMounted(async () => {
   await asegurarPreferencias()
+
+  // Si el espacio ya dijo como va, no se lo pisa con la preferencia.
+  if (props.order?.length) return
+
   orden.value = sanitizePanelOrder(leerPreferencia(CLAVE, ORDEN_POR_DEFECTO), ORDEN_POR_DEFECTO)
 })
 

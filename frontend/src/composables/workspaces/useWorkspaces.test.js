@@ -1,225 +1,309 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { ref } from "vue"
+import { nextTick, ref } from "vue"
 
-import {
-  ACTIVE_WORKSPACE_STORAGE_KEY,
-  WORKSPACES_STORAGE_KEY,
-  resetWorkspacesForTest,
-  useWorkspaces,
-} from "./useWorkspaces.js"
+import { resetWorkspacesForTest, useWorkspaces, WORKSPACES_STORAGE_KEY } from "./useWorkspaces.js"
+import { resetWorkspacesServiceForTest } from "../../services/workspaces/apiWorkspacesAdapter.js"
+import { resetPreferencesForTest } from "../../services/preferences/apiPreferencesAdapter.js"
 
-const createMemoryStorage = () => {
-  const values = new Map()
-
-  return {
-    getItem(key) {
-      return values.has(String(key)) ? values.get(String(key)) : null
-    },
-    setItem(key, value) {
-      values.set(String(key), String(value))
-    },
-    removeItem(key) {
-      values.delete(String(key))
-    },
+/**
+ * Los espacios viven en la base, asi que la prueba levanta un servidor de
+ * mentira en vez de un localStorage de mentira. Es la unica forma de que
+ * la prueba siga valiendo despues de la mudanza.
+ */
+const crearServidorFalso = ({ usuario = "2", espacios = [] } = {}) => {
+  const estado = {
+    espacios: espacios.map((espacio, indice) => ({
+      id: String(indice + 1),
+      userId: usuario,
+      ownerName: "Dueño",
+      companyId: "company-001",
+      name: "Espacio",
+      state: {},
+      sharedWithUserIds: [],
+      ownedByCurrentUser: true,
+      sharedWithCurrentUser: false,
+      updatedAt: new Date(2026, 0, indice + 1).toISOString(),
+      ...espacio,
+    })),
+    preferencias: {},
+    llamadas: [],
   }
+
+  let secuencia = estado.espacios.length
+
+  const responder = (cuerpo, status = 200) => ({
+    ok: status < 400,
+    status,
+    json: async () => cuerpo,
+    text: async () => JSON.stringify(cuerpo),
+  })
+
+  globalThis.fetch = async (ruta, opciones = {}) => {
+    const metodo = opciones.method || "GET"
+    const cuerpo = opciones.body ? JSON.parse(opciones.body) : null
+
+    estado.llamadas.push(`${metodo} ${ruta}`)
+
+    if (ruta === "/api/workspaces" && metodo === "GET") {
+      return responder(estado.espacios)
+    }
+
+    if (ruta === "/api/workspaces" && metodo === "POST") {
+      secuencia += 1
+
+      const creado = {
+        id: String(secuencia),
+        userId: usuario,
+        ownerName: "Dueño",
+        companyId: cuerpo.companyId || "company-001",
+        name: cuerpo.name,
+        state: cuerpo.state || {},
+        sharedWithUserIds: cuerpo.sharedWithUserIds || [],
+        ownedByCurrentUser: true,
+        sharedWithCurrentUser: false,
+        updatedAt: new Date().toISOString(),
+      }
+
+      estado.espacios = [creado, ...estado.espacios]
+
+      return responder(creado, 201)
+    }
+
+    if (ruta.startsWith("/api/workspaces/") && metodo === "PATCH") {
+      const id = ruta.split("/").pop()
+      const actual = estado.espacios.find((espacio) => espacio.id === id)
+
+      if (!actual) return responder({ detail: "no existe" }, 404)
+      if (!actual.ownedByCurrentUser) return responder({ detail: "no sos el dueño" }, 403)
+
+      Object.assign(actual, cuerpo, { updatedAt: new Date().toISOString() })
+      estado.espacios = [...estado.espacios]
+
+      return responder(actual)
+    }
+
+    if (ruta.startsWith("/api/workspaces/") && metodo === "DELETE") {
+      const id = ruta.split("/").pop()
+
+      estado.espacios = estado.espacios.filter((espacio) => espacio.id !== id)
+
+      return { ok: true, status: 204, json: async () => null }
+    }
+
+    if (ruta === "/api/me/preferences") return responder(estado.preferencias)
+
+    if (ruta.startsWith("/api/me/preferences/")) {
+      const clave = decodeURIComponent(ruta.split("/").pop())
+
+      if (metodo === "PUT") {
+        estado.preferencias[clave] = cuerpo.value
+
+        return responder({ key: clave, value: cuerpo.value })
+      }
+
+      delete estado.preferencias[clave]
+
+      return { ok: true, status: 204, json: async () => null }
+    }
+
+    return responder({ detail: `sin ruta: ${metodo} ${ruta}` }, 404)
+  }
+
+  return estado
 }
 
-const withStorageWindow = (callback) => {
-  const previousWindow = globalThis.window
+const conEntorno = async (callback, opciones = {}) => {
+  const ventanaPrevia = globalThis.window
+  const fetchPrevio = globalThis.fetch
+  const almacenamiento = new Map()
 
   globalThis.window = {
-    localStorage: createMemoryStorage(),
-    sessionStorage: createMemoryStorage(),
+    localStorage: {
+      getItem: (clave) => almacenamiento.get(String(clave)) ?? null,
+      setItem: (clave, valor) => almacenamiento.set(String(clave), String(valor)),
+      removeItem: (clave) => almacenamiento.delete(String(clave)),
+    },
+    addEventListener() {},
   }
 
+  const servidor = crearServidorFalso(opciones)
+
   resetWorkspacesForTest()
+  resetWorkspacesServiceForTest()
+  resetPreferencesForTest()
 
   try {
-    callback(globalThis.window)
+    await callback({ servidor, almacenamiento })
   } finally {
     resetWorkspacesForTest()
+    resetWorkspacesServiceForTest()
+    resetPreferencesForTest()
 
-    if (previousWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = previousWindow
-    }
+    if (ventanaPrevia === undefined) delete globalThis.window
+    else globalThis.window = ventanaPrevia
+
+    globalThis.fetch = fetchPrevio
   }
 }
 
-test("useWorkspaces creates a default workspace per user", () => {
-  withStorageWindow((storageWindow) => {
-    const routePath = ref("/app/company-1/activos")
-    const routeName = ref("Activos")
+const montar = (extra = {}) => {
+  return useWorkspaces({
+    userId: ref("2"),
+    currentRoutePath: ref("/app/company-001/activos"),
+    currentRouteName: ref("Activos"),
+    currentCompanyId: ref("company-001"),
+    currentAssetGroupId: ref(null),
+    currentViewSettings: ref({ statusFilter: "moving" }),
+    ...extra,
+  })
+}
 
-    const { workspaces, activeWorkspaceId } = useWorkspaces({
-      userId: ref("user-1"),
-      currentRoutePath: routePath,
-      currentRouteName: routeName,
-      currentCompanyId: ref("company-1"),
-    })
+/*
+ * El arranque encadena varias promesas: cargar espacios y preferencias,
+ * migrar lo del navegador y crear el espacio por defecto. Vaciar la cola
+ * de microtareas con `setImmediate` es mas honesto que contar `nextTick`,
+ * que se queda corto en cuanto se agrega un await.
+ */
+const esperar = async (veces = 20) => {
+  for (let intento = 0; intento < veces; intento += 1) {
+    await new Promise((listo) => setImmediate(listo))
+    await nextTick()
+  }
+}
+
+test("crea el espacio por defecto en el servidor, no en el navegador", async () => {
+  await conEntorno(async ({ servidor }) => {
+    const { workspaces, activeWorkspace } = montar()
+
+    await esperar()
 
     assert.equal(workspaces.value.length, 1)
     assert.equal(workspaces.value[0].name, "Vista principal")
-    assert.equal(workspaces.value[0].routePath, "/app/company-1/activos")
-    assert.equal(activeWorkspaceId.value, workspaces.value[0].id)
+    assert.equal(activeWorkspace.value.routePath, "/app/company-001/activos")
+    assert.ok(servidor.llamadas.includes("POST /api/workspaces"))
+  })
+})
 
-    const storedWorkspaces = JSON.parse(storageWindow.localStorage.getItem(WORKSPACES_STORAGE_KEY))
-    const storedActiveWorkspaces = JSON.parse(
-      storageWindow.localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY),
+test("guardar la vista manda el estado completo al servidor", async () => {
+  await conEntorno(async ({ servidor }) => {
+    const { saveCurrentWorkspaceView, activeWorkspaceId } = montar()
+
+    await esperar()
+    await saveCurrentWorkspaceView(activeWorkspaceId.value)
+
+    const guardado = servidor.espacios[0]
+
+    assert.equal(guardado.state.viewSettings.statusFilter, "moving")
+    assert.equal(guardado.state.routeName, "Activos")
+    assert.ok(servidor.llamadas.some((llamada) => llamada.startsWith("PATCH /api/workspaces/")))
+  })
+})
+
+test("el espacio activo se recuerda como preferencia del usuario", async () => {
+  await conEntorno(async ({ servidor }) => {
+    const { createWorkspace, activeWorkspaceId } = montar()
+
+    await esperar()
+    const creado = await createWorkspace({ name: "Solo vencidas" })
+
+    await esperar()
+
+    assert.equal(activeWorkspaceId.value, creado.id)
+    assert.equal(servidor.preferencias["espacios.activo"], creado.id)
+  })
+})
+
+test("no se puede borrar el ultimo espacio propio", async () => {
+  await conEntorno(async ({ servidor }) => {
+    const { workspaces, deleteWorkspace, activeWorkspaceId } = montar()
+
+    await esperar()
+    await deleteWorkspace(activeWorkspaceId.value)
+    await esperar()
+
+    assert.equal(workspaces.value.length, 1)
+    assert.equal(servidor.espacios.length, 1)
+  })
+})
+
+test("un espacio compartido se ve pero no se puede modificar", async () => {
+  await conEntorno(
+    async ({ servidor }) => {
+      const { workspaces, renameWorkspace, saveCurrentWorkspaceView } = montar()
+
+      await esperar()
+
+      const compartido = workspaces.value.find((espacio) => espacio.sharedWithCurrentUser)
+
+      assert.ok(compartido)
+      assert.equal(await renameWorkspace(compartido.id, "Otro nombre"), null)
+      assert.equal(await saveCurrentWorkspaceView(compartido.id), null)
+      // Ni siquiera se intento: el dueno es uno solo y se sabe sin preguntar.
+      assert.equal(
+        servidor.llamadas.some((llamada) =>
+          llamada.includes(`PATCH /api/workspaces/${compartido.id}`),
+        ),
+        false,
+      )
+    },
+    {
+      espacios: [
+        { id: "1", name: "Mia", ownedByCurrentUser: true },
+        {
+          id: "9",
+          name: "De otro",
+          userId: "7",
+          ownedByCurrentUser: false,
+          sharedWithCurrentUser: true,
+        },
+      ],
+    },
+  )
+})
+
+test("lo que quedo en el navegador se sube una sola vez", async () => {
+  await conEntorno(async ({ servidor, almacenamiento }) => {
+    almacenamiento.set(
+      WORKSPACES_STORAGE_KEY,
+      JSON.stringify([
+        {
+          id: "viejo-1",
+          userId: "2",
+          name: "Flota Santiago",
+          companyId: "company-001",
+          routePath: "/app/company-001/activos",
+          routeName: "Activos",
+          viewSettings: { statusFilter: "offline" },
+        },
+      ]),
     )
 
-    assert.equal(storedWorkspaces.length, 1)
-    assert.equal(storedActiveWorkspaces["user-1"], workspaces.value[0].id)
-  })
-})
+    const { workspaces } = montar()
 
-test("useWorkspaces manages custom workspace lifecycle", () => {
-  withStorageWindow(() => {
-    const routePath = ref("/app/company-1/activos")
-    const routeName = ref("Activos")
-    const assetGroupId = ref(null)
+    await esperar()
 
-    const {
-      workspaces,
-      activeWorkspaceId,
-      createWorkspace,
-      renameWorkspace,
-      saveCurrentWorkspaceView,
-      selectWorkspace,
-      deleteWorkspace,
-    } = useWorkspaces({
-      userId: ref("user-1"),
-      currentRoutePath: routePath,
-      currentRouteName: routeName,
-      currentCompanyId: ref("company-1"),
-      currentAssetGroupId: assetGroupId,
-    })
+    const migrado = workspaces.value.find((espacio) => espacio.name === "Flota Santiago")
 
-    const defaultWorkspace = workspaces.value[0]
-    const createdWorkspace = createWorkspace({
-      name: "Operacion norte",
-    })
-
-    assert.equal(workspaces.value.length, 2)
-    assert.equal(activeWorkspaceId.value, createdWorkspace.id)
-
-    routePath.value = "/app/company-1/reportes"
-    routeName.value = "Reportes"
-    assetGroupId.value = "asset-group-1"
-
-    const savedWorkspace = saveCurrentWorkspaceView(createdWorkspace.id)
-
-    assert.equal(savedWorkspace.routePath, "/app/company-1/reportes")
-    assert.equal(savedWorkspace.routeName, "Reportes")
-    assert.equal(savedWorkspace.assetGroupId, "asset-group-1")
-
-    const renamedWorkspace = renameWorkspace(createdWorkspace.id, "Turno noche")
-
-    assert.equal(renamedWorkspace.name, "Turno noche")
-
-    selectWorkspace(defaultWorkspace.id)
-    assert.equal(activeWorkspaceId.value, defaultWorkspace.id)
-
-    deleteWorkspace(createdWorkspace.id)
-
+    assert.ok(migrado, "el espacio del navegador tiene que subir")
+    assert.equal(migrado.viewSettings.statusFilter, "offline")
+    // Y no se crea ademas el "Vista principal" por defecto.
     assert.equal(workspaces.value.length, 1)
-    assert.equal(workspaces.value[0].id, defaultWorkspace.id)
-  })
-})
 
-test("useWorkspaces persists saved view settings", () => {
-  withStorageWindow((storageWindow) => {
-    const viewSettings = ref({
-      module: "activos",
-      fleetLayout: {
-        leftPanelWidth: 520,
-      },
-      fleetTableColumns: {
-        visibleColumnKeys: ["estado", "vehiculo", "velocidad"],
-        columnOrderKeys: ["vehiculo", "estado", "velocidad"],
-        columnWidthsByKey: {
-          vehiculo: 220,
-        },
-      },
-    })
-    const { activeWorkspaceId, saveCurrentWorkspaceView } = useWorkspaces({
-      userId: ref("user-1"),
-      currentRoutePath: ref("/app/company-1/activos"),
-      currentRouteName: ref("Activos"),
-      currentCompanyId: ref("company-1"),
-      currentViewSettings: viewSettings,
-    })
+    // Segunda vuelta: la misma maquina recarga la pagina. El navegador
+    // sigue teniendo su copia vieja, pero el servidor ya tiene el espacio
+    // y no se vuelve a subir.
+    const creados = servidor.llamadas.filter((llamada) => llamada === "POST /api/workspaces").length
 
-    const savedWorkspace = saveCurrentWorkspaceView(activeWorkspaceId.value)
+    resetWorkspacesForTest()
+    resetWorkspacesServiceForTest()
+    resetPreferencesForTest()
+    montar()
+    await esperar()
 
-    assert.deepEqual(savedWorkspace.viewSettings.fleetLayout, {
-      leftPanelWidth: 520,
-    })
-    assert.deepEqual(savedWorkspace.viewSettings.fleetTableColumns.columnOrderKeys, [
-      "vehiculo",
-      "estado",
-      "velocidad",
-    ])
-
-    const storedWorkspaces = JSON.parse(storageWindow.localStorage.getItem(WORKSPACES_STORAGE_KEY))
-    const storedWorkspace = storedWorkspaces.find((workspace) => {
-      return workspace.id === activeWorkspaceId.value
-    })
-
-    assert.equal(storedWorkspace.viewSettings.fleetTableColumns.columnWidthsByKey.vehiculo, 220)
-  })
-})
-
-test("useWorkspaces keeps at least one workspace", () => {
-  withStorageWindow(() => {
-    const { workspaces, deleteWorkspace } = useWorkspaces({
-      userId: ref("user-1"),
-      currentRoutePath: ref("/activos"),
-      currentRouteName: ref("Activos"),
-    })
-
-    assert.equal(deleteWorkspace(workspaces.value[0].id), null)
-    assert.equal(workspaces.value.length, 1)
-  })
-})
-
-test("useWorkspaces exposes shared workspaces without allowing receiver edits", () => {
-  withStorageWindow(() => {
-    const ownerWorkspaces = useWorkspaces({
-      userId: ref("user-1"),
-      currentRoutePath: ref("/app/company-1/activos"),
-      currentRouteName: ref("Activos"),
-      currentCompanyId: ref("company-1"),
-    })
-    const sharedWorkspace = ownerWorkspaces.createWorkspace({
-      name: "Vista compartida",
-      sharedWithUserIds: ["user-2"],
-    })
-
-    const receiverWorkspaces = useWorkspaces({
-      userId: ref("user-2"),
-      currentRoutePath: ref("/app/company-2/activos"),
-      currentRouteName: ref("Activos"),
-      currentCompanyId: ref("company-2"),
-    })
-    const receiverSharedWorkspace = receiverWorkspaces.workspaces.value.find((workspace) => {
-      return workspace.id === sharedWorkspace.id
-    })
-
-    assert.ok(receiverSharedWorkspace)
-    assert.equal(receiverSharedWorkspace.sharedWithCurrentUser, true)
-    assert.equal(receiverSharedWorkspace.ownedByCurrentUser, false)
-    assert.equal(receiverWorkspaces.selectWorkspace(sharedWorkspace.id)?.id, sharedWorkspace.id)
-    assert.equal(receiverWorkspaces.renameWorkspace(sharedWorkspace.id, "Cambio externo"), null)
-    assert.equal(receiverWorkspaces.saveCurrentWorkspaceView(sharedWorkspace.id), null)
-    assert.equal(receiverWorkspaces.deleteWorkspace(sharedWorkspace.id), null)
-
-    const ownerSharedWorkspace = ownerWorkspaces.workspaces.value.find((workspace) => {
-      return workspace.id === sharedWorkspace.id
-    })
-
-    assert.equal(ownerSharedWorkspace.name, "Vista compartida")
+    assert.equal(
+      servidor.llamadas.filter((llamada) => llamada === "POST /api/workspaces").length,
+      creados,
+    )
   })
 })
