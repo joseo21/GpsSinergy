@@ -88,6 +88,7 @@
             :active-workspace-id="activeWorkspaceId"
             :current-user-id="currentUserId"
             :has-unsaved-changes="hasUnsavedWorkspaceChanges"
+            :view-state-published="Boolean(activeWorkspaceViewState)"
             :users="workspaceUsers"
             @open="openWorkspaceDropdown"
             @close="closeWorkspaceDropdown"
@@ -228,6 +229,7 @@
             :active-workspace-id="activeWorkspaceId"
             :current-user-id="currentUserId"
             :has-unsaved-changes="hasUnsavedWorkspaceChanges"
+            :view-state-published="Boolean(activeWorkspaceViewState)"
             :users="workspaceUsers"
             @open="openWorkspaceDropdown"
             @close="closeWorkspaceDropdown"
@@ -279,6 +281,7 @@ import { useAssetVehicleGroupFilter } from "../../composables/activos/fleet/useA
 import { useAssetVehicleGroupManagement } from "../../composables/activos/fleet/useAssetVehicleGroupManagement.js"
 import { useAppHeaderAccessScope } from "../../composables/layout/useAppHeaderAccessScope.js"
 import { useWorkspaceViewState } from "../../composables/workspaces/useWorkspaceViewState.js"
+import { isWorkspaceOwner } from "../../utils/workspaces/workspaceOwnershipUtils.js"
 import { useWorkspaces } from "../../composables/workspaces/useWorkspaces.js"
 import { useAuditService } from "../../services/audit/useAuditService.js"
 import { useCompaniesService } from "../../services/companies/useCompaniesService.js"
@@ -697,10 +700,7 @@ const applyWorkspaceAssetGroup = (workspace) => {
  * restaurar la sesion o al cerrarla.
  */
 const canPersistWorkspace = (workspace) => {
-  const ownerId = normalizeId(workspace?.userId)
-  const userId = normalizeId(currentUserId.value)
-
-  return Boolean(ownerId) && ownerId === userId
+  return isWorkspaceOwner(workspace, currentUserId.value)
 }
 
 const buildWorkspaceComparisonSnapshot = (workspace) => {

@@ -147,6 +147,18 @@
             <span>Guardar</span>
           </button>
 
+          <!--
+            Un boton gris sin explicacion obliga a adivinar. Si no se
+            puede guardar, se dice por que y que se puede hacer en su
+            lugar.
+          -->
+          <p
+            v-if="!canSaveCurrentView"
+            class="px-4 pb-1 pt-0.5 text-[10px] font-medium leading-4 text-white/40"
+          >
+            {{ saveButtonTitle }}
+          </p>
+
           <button
             type="button"
             class="grid h-8 w-full grid-cols-[22px_minmax(0,1fr)] items-center gap-1 px-4 text-left text-[12px] font-medium text-white/80 transition hover:bg-white/[0.07] hover:text-white"
@@ -320,6 +332,7 @@
 import { computed, ref, watch } from "vue"
 
 import { normalizeId } from "../../utils/idUtils.js"
+import { isWorkspaceOwner, sameUserId } from "../../utils/workspaces/workspaceOwnershipUtils.js"
 
 const props = defineProps({
   enabled: {
@@ -341,6 +354,10 @@ const props = defineProps({
   currentUserId: {
     type: [String, Number],
     default: null,
+  },
+  viewStatePublished: {
+    type: Boolean,
+    default: true,
   },
   hasUnsavedChanges: {
     type: Boolean,
@@ -417,11 +434,20 @@ const canSaveCurrentView = computed(() => {
 
 const saveButtonTitle = computed(() => {
   if (!canSaveActiveWorkspace.value) {
-    return "Solo el dueno puede guardar cambios en este espacio"
+    const dueno = getOwnerName(activeWorkspace.value)
+
+    return `Este espacio es de ${dueno}. Usá “Guardar como...” para quedarte con tu propia copia.`
+  }
+
+  // Que la pantalla no reporte su estado no es lo mismo que no haber
+  // cambiado nada, y decir "no hay cambios" cuando los hay es peor que
+  // no decir nada.
+  if (!props.viewStatePublished) {
+    return "Esta pantalla todavía no guarda su configuración en el espacio de trabajo."
   }
 
   if (!props.hasUnsavedChanges) {
-    return "No hay cambios pendientes"
+    return "No hay cambios sin guardar."
   }
 
   return "Guardar la configuracion actual"
@@ -565,7 +591,7 @@ const getWorkspaceMeta = (workspace) => {
 }
 
 const canManageWorkspace = (workspace) => {
-  return normalizeId(workspace?.userId) === normalizeId(props.currentUserId)
+  return isWorkspaceOwner(workspace, props.currentUserId)
 }
 
 const getUserName = (user) => {
@@ -573,9 +599,12 @@ const getUserName = (user) => {
 }
 
 const getOwnerName = (workspace) => {
-  const owner = props.users.find((user) => {
-    return normalizeId(user?.id) === normalizeId(workspace?.userId)
-  })
+  // El servidor ya manda el nombre del dueno; la lista de usuarios es el
+  // respaldo, y compara con la misma regla que el resto para no volver a
+  // fallar cuando un id viene con prefijo y el otro no.
+  if (workspace?.ownerName) return workspace.ownerName
+
+  const owner = props.users.find((user) => sameUserId(user?.id, workspace?.userId))
 
   return getUserName(owner)
 }
