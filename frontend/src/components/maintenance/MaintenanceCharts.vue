@@ -259,6 +259,7 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   orders: { type: Array, default: () => [] },
   usageRates: { type: Object, default: () => ({}) },
+  typeRank: { type: Map, default: null },
   fleetSize: { type: Number, default: 0 },
   range: { type: String, default: DEFAULT_PROJECTION_RANGE },
 })
@@ -270,7 +271,12 @@ const projection = computed(() => {
 })
 
 const rangeLabel = computed(() => getProjectionRange(props.range).label.toLowerCase())
-const coverage = computed(() => buildTypeCoverage(props.rows, { fleetSize: props.fleetSize }))
+const coverage = computed(() => {
+  return buildTypeCoverage(props.rows, {
+    fleetSize: props.fleetSize,
+    typeRank: props.typeRank,
+  })
+})
 const usage = computed(() => buildUsageSeries(props.rows, props.usageRates))
 const gaps = computed(() => buildReadingGaps(props.rows, props.usageRates))
 const criterionMix = computed(() => buildCriterionMix(props.rows, props.usageRates))

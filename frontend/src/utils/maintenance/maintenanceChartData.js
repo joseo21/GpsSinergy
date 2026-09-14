@@ -21,6 +21,8 @@
  * como se dice "no se sabe".
  */
 
+import { typeRankOf } from "./maintenanceFormatUtils.js"
+
 const AUSENCIA = "#64748b"
 
 /**
@@ -151,7 +153,7 @@ export const buildStatusDistribution = (rows = []) => {
  * vehiculos de la flota TIENEN cada tipo y cuantos no. Lo segundo es el
  * trabajo pendiente, y es la mitad que se suele esconder.
  */
-export const buildTypeCoverage = (rows = [], { fleetSize = rows.length } = {}) => {
+export const buildTypeCoverage = (rows = [], { fleetSize = rows.length, typeRank = null } = {}) => {
   const porTipo = new Map()
 
   rows.forEach((row) => {
@@ -159,7 +161,7 @@ export const buildTypeCoverage = (rows = [], { fleetSize = rows.length } = {}) =
       const clave = plan.typeId || `nombre:${String(plan.name || "").toLowerCase()}`
 
       if (!porTipo.has(clave)) {
-        porTipo.set(clave, { label: plan.name, assetIds: new Set(), peor: "al-dia" })
+        porTipo.set(clave, { label: plan.name, assetIds: new Set(), peor: "al-dia", plan })
       }
 
       const tipo = porTipo.get(clave)
@@ -171,15 +173,22 @@ export const buildTypeCoverage = (rows = [], { fleetSize = rows.length } = {}) =
     })
   })
 
-  return [...porTipo.values()]
-    .map((tipo) => ({
-      label: tipo.label,
-      covered: tipo.assetIds.size,
-      missing: Math.max(0, fleetSize - tipo.assetIds.size),
-      fleetSize,
-      color: MAINTENANCE_CHART_COLORS[tipo.peor],
-    }))
-    .sort((primero, segundo) => segundo.covered - primero.covered)
+  return (
+    [...porTipo.values()]
+      .map((tipo) => ({
+        label: tipo.label,
+        covered: tipo.assetIds.size,
+        missing: Math.max(0, fleetSize - tipo.assetIds.size),
+        fleetSize,
+        color: MAINTENANCE_CHART_COLORS[tipo.peor],
+        rank: typeRankOf(tipo.plan, typeRank),
+      }))
+      // El orden del catalogo primero: es la prioridad que declaro la
+      // empresa. Entre los que no estan en el, el que cubre mas.
+      .sort((primero, segundo) => {
+        return primero.rank - segundo.rank || segundo.covered - primero.covered
+      })
+  )
 }
 
 /**

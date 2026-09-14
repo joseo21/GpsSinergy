@@ -18,6 +18,7 @@ import {
   OPEN_ORDER_STATUSES,
   buildFleetRows,
   buildMaintenanceSummary,
+  buildTypeRank,
   sortPlansByUrgency,
 } from "../../utils/maintenance/maintenanceFormatUtils.js"
 
@@ -77,6 +78,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     updatePlanType,
     deletePlanType,
     applyPlanType,
+    savePlanTypeOrder,
   } = createApiMaintenanceAdapter()
 
   const activeTab = ref("fleet")
@@ -94,7 +96,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     (empresa) => {
       if (!empresa) return
 
-      asegurarTiposDePlan()
+      asegurarTiposDePlan(empresa)
       recargarMantenciones(empresa)
       recargarRitmos(empresa)
     },
@@ -188,17 +190,23 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
   const summary = computed(() => buildMaintenanceSummary(plans.value, orders.value))
 
   /*
+   * El orden del catalogo, como rango comparable. Lo eligio la empresa
+   * arrastrando, asi que vale para toda la pantalla y para el informe.
+   */
+  const typeRank = computed(() => buildTypeRank(planTypes.value))
+
+  /*
    * El resumen es el registro de la flota: una fila por equipo, tenga
    * planes o no. Listar solo planes dejaba la pantalla en blanco hasta
    * que alguien cargara el primero, y un equipo SIN plan es justamente
    * lo que hay que ver.
    */
   const fleetRows = computed(() => {
-    return buildFleetRows(unref(assets) || [], plans.value)
+    return buildFleetRows(unref(assets) || [], plans.value, typeRank.value)
   })
 
   /** Los tipos que alguien aplico de verdad, que es por lo que se filtra. */
-  const typeOptions = computed(() => buildTypeOptions(plans.value))
+  const typeOptions = computed(() => buildTypeOptions(plans.value, typeRank.value))
 
   const typeLabel = computed(() => {
     return typeOptions.value.find((tipo) => tipo.key === typeFilter.value)?.label || ""
@@ -210,7 +218,9 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
    * mantencion". Que tres camiones no tengan cambio de aceite es la
    * respuesta mas util a "como viene el cambio de aceite".
    */
-  const focusedFleetRows = computed(() => focusRowsOnType(fleetRows.value, typeFilter.value))
+  const focusedFleetRows = computed(() => {
+    return focusRowsOnType(fleetRows.value, typeFilter.value, typeRank.value)
+  })
 
   /*
    * Lo que abarcan las tarjetas: tipo y busqueda si, estado no. Las
@@ -272,6 +282,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     typeFilter,
     typeOptions,
     typeLabel,
+    typeRank,
     orderStatusFilter,
     orderView,
     orderViews: ORDER_VIEWS,
@@ -311,5 +322,6 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     updatePlanType,
     deletePlanType,
     applyPlanType: conEmpresa(applyPlanType),
+    savePlanTypeOrder: conEmpresa(savePlanTypeOrder),
   }
 }

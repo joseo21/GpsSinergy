@@ -74,12 +74,13 @@ export const buildMaintenanceChartImages = async ({
   usageRates = {},
   fleetSize = rows.length,
   projectionRange = DEFAULT_PROJECTION_RANGE,
+  typeRank = null,
 } = {}) => {
   if (!rows.length) return []
 
   const distribucion = buildStatusDistribution(rows)
   const proyeccion = buildDueProjection(rows, { usageRates, range: projectionRange })
-  const cobertura = buildTypeCoverage(rows, { fleetSize })
+  const cobertura = buildTypeCoverage(rows, { fleetSize, typeRank })
   const mezcla = buildCriterionMix(rows, usageRates)
   const porMes = buildCostByMonth(orders)
   const porActivo = buildCostByAsset(orders)

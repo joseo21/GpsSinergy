@@ -284,7 +284,7 @@ export const formatEngineHours = (horas) => {
  * De cada equipo se muestra su peor estado: tener la revision tecnica al
  * dia no arregla que los frenos esten vencidos.
  */
-export const buildFleetRows = (assets = [], plans = []) => {
+export const buildFleetRows = (assets = [], plans = [], typeRank = null) => {
   const planesPorActivo = new Map()
 
   plans.forEach((plan) => {
@@ -296,7 +296,7 @@ export const buildFleetRows = (assets = [], plans = []) => {
   })
 
   const filas = assets.map((activo) => {
-    const suyos = sortPlansByUrgency(planesPorActivo.get(String(activo.id)) || [])
+    const suyos = sortPlansByUrgency(planesPorActivo.get(String(activo.id)) || [], typeRank)
     const peor = suyos[0] || null
     const lectura = readAssetTelemetry(activo)
 
@@ -326,7 +326,7 @@ export const buildFleetRows = (assets = [], plans = []) => {
   planesPorActivo.forEach((suyos, assetId) => {
     if (conocidos.has(assetId)) return
 
-    const ordenados = sortPlansByUrgency(suyos)
+    const ordenados = sortPlansByUrgency(suyos, typeRank)
 
     filas.push({
       assetId,
@@ -356,7 +356,57 @@ export const buildFleetRows = (assets = [], plans = []) => {
   })
 }
 
-export const sortPlansByUrgency = (plans = []) => {
+/**
+ * El orden que eligio la empresa, como numero comparable.
+ *
+ * El catalogo viene ordenado del servidor; esto lo convierte en un rango
+ * para que cualquier lista de planes pueda respetarlo. Un plan cargado a
+ * mano, sin tipo del catalogo, va al final: no participa de un orden que
+ * nadie definio para el.
+ */
+export const buildTypeRank = (planTypes = []) => {
+  const rangos = new Map()
+
+  planTypes.forEach((tipo, indice) => {
+    rangos.set(tipo.id, indice)
+    // Los planes sueltos se agrupan por nombre, asi que el nombre
+    // tambien tiene que poder encontrar su lugar.
+    rangos.set(
+      `nombre:${String(tipo.name || "")
+        .trim()
+        .toLowerCase()}`,
+      indice,
+    )
+  })
+
+  return rangos
+}
+
+export const typeRankOf = (plan, typeRank) => {
+  if (!typeRank || !typeRank.size) return Number.POSITIVE_INFINITY
+
+  const porId = plan?.typeId ? typeRank.get(plan.typeId) : undefined
+
+  if (porId !== undefined) return porId
+
+  const porNombre = typeRank.get(
+    `nombre:${String(plan?.name || "")
+      .trim()
+      .toLowerCase()}`,
+  )
+
+  return porNombre === undefined ? Number.POSITIVE_INFINITY : porNombre
+}
+
+/**
+ * Lo urgente primero, y a igualdad de urgencia el orden del catalogo.
+ *
+ * El orden que eligio la empresa NO puede pasar por encima de un
+ * vencimiento: un plan vencido va antes que uno al dia aunque la empresa
+ * lo haya puesto ultimo. Entra como desempate, que es donde una
+ * preferencia tiene sentido.
+ */
+export const sortPlansByUrgency = (plans = [], typeRank = null) => {
   return [...plans].sort((primero, segundo) => {
     const posicion = (plan) => {
       const indice = ORDEN_DE_URGENCIA.indexOf(plan.status)
@@ -374,6 +424,10 @@ export const sortPlansByUrgency = (plans = []) => {
         : Number(plan.remaining)
     }
 
-    return restante(primero) - restante(segundo)
+    const diferenciaDeRestante = restante(primero) - restante(segundo)
+
+    if (diferenciaDeRestante !== 0) return diferenciaDeRestante
+
+    return typeRankOf(primero, typeRank) - typeRankOf(segundo, typeRank)
   })
 }

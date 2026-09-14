@@ -5,10 +5,12 @@ import {
   buildCostBreakdown,
   buildFleetRows,
   buildMaintenanceSummary,
+  buildTypeRank,
   formatReading,
   formatRemaining,
   getPlanStatus,
   sortPlansByUrgency,
+  typeRankOf,
 } from "./maintenanceFormatUtils.js"
 
 const plan = (status, extra = {}) => ({
@@ -181,4 +183,36 @@ test("a plan whose vehicle is no longer visible is not silently dropped", () => 
 
   assert.equal(filas.length, 1)
   assert.equal(filas[0].assetName, "Fantasma")
+})
+
+test("el orden del catalogo desempata, pero no le gana a un vencimiento", () => {
+  const rangos = buildTypeRank([
+    { id: "frenos", name: "Frenos" },
+    { id: "aceite", name: "Aceite" },
+  ])
+  const base = { criterion: "odometro", remaining: 500 }
+  const aceite = { id: "1", name: "Aceite", typeId: "aceite", status: "al-dia", ...base }
+  const frenos = { id: "2", name: "Frenos", typeId: "frenos", status: "al-dia", ...base }
+  const aceiteVencido = { ...aceite, id: "3", status: "vencida", remaining: -100 }
+
+  // A igual estado y mismo restante, manda el orden que eligio la empresa.
+  assert.deepEqual(
+    sortPlansByUrgency([aceite, frenos], rangos).map((plan) => plan.name),
+    ["Frenos", "Aceite"],
+  )
+
+  // Pero un vencido va antes que uno al dia aunque la empresa lo haya
+  // puesto ultimo: una preferencia no puede tapar un vencimiento.
+  assert.deepEqual(
+    sortPlansByUrgency([frenos, aceiteVencido], rangos).map((plan) => plan.name),
+    ["Aceite", "Frenos"],
+  )
+})
+
+test("un plan cargado a mano encuentra su lugar por el nombre del tipo", () => {
+  const rangos = buildTypeRank([{ id: "aceite", name: "Cambio de aceite" }])
+
+  assert.equal(typeRankOf({ typeId: "aceite" }, rangos), 0)
+  assert.equal(typeRankOf({ typeId: null, name: "cambio de aceite" }, rangos), 0)
+  assert.equal(typeRankOf({ typeId: null, name: "Otra cosa" }, rangos), Number.POSITIVE_INFINITY)
 })

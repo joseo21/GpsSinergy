@@ -10,7 +10,12 @@ import {
   focusRowsOnType,
   planTypeKey,
 } from "./maintenanceFleetUtils.js"
-import { buildFleetRows, formatAssetLabel, readAssetTelemetry } from "./maintenanceFormatUtils.js"
+import {
+  buildFleetRows,
+  buildTypeRank,
+  formatAssetLabel,
+  readAssetTelemetry,
+} from "./maintenanceFormatUtils.js"
 
 const plan = (extra = {}) => ({
   id: String(Math.random()),
@@ -289,4 +294,39 @@ test("la fila sabe si esta mirada a traves de un tipo o entera", () => {
 
   assert.equal(sinFiltro.typeFocused, false)
   assert.equal(conFiltro.typeFocused, true)
+})
+
+test("el orden del catalogo manda en el selector de tipos", () => {
+  const rangos = buildTypeRank([
+    { id: "frenos", name: "Frenos" },
+    { id: "cambio-aceite", name: "Cambio de aceite" },
+  ])
+
+  const opciones = buildTypeOptions(
+    [
+      plan({ typeId: "cambio-aceite", name: "Cambio de aceite", assetId: "1" }),
+      plan({ typeId: "frenos", name: "Frenos", assetId: "2" }),
+      plan({ typeId: null, name: "Correa", assetId: "3" }),
+    ],
+    rangos,
+  )
+
+  // Frenos primero porque la empresa lo puso primero, no porque empiece
+  // con F. El plan cargado a mano, que no esta en el catalogo, al final.
+  assert.deepEqual(
+    opciones.map((tipo) => tipo.label),
+    ["Frenos", "Cambio de aceite", "Correa"],
+  )
+})
+
+test("sin orden guardado el selector vuelve al alfabetico", () => {
+  const opciones = buildTypeOptions(
+    [plan({ typeId: "b", name: "Zeta" }), plan({ typeId: "a", name: "Alfa", assetId: "2" })],
+    buildTypeRank([]),
+  )
+
+  assert.deepEqual(
+    opciones.map((tipo) => tipo.label),
+    ["Alfa", "Zeta"],
+  )
 })

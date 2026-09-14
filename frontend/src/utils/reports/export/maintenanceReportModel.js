@@ -19,6 +19,7 @@ import {
   getPlanStatus,
 } from "../../maintenance/maintenanceFormatUtils.js"
 import { planTypeKey } from "../../maintenance/maintenanceFleetUtils.js"
+import { typeRankOf } from "../../maintenance/maintenanceFormatUtils.js"
 
 /* Un layout que no es el viejo apaisado: usa la portada operativa. */
 export const MAINTENANCE_PDF_LAYOUT = "maintenance-operational"
@@ -111,7 +112,7 @@ const contar = (planes, estado) => planes.filter((plan) => plan.status === estad
  * El ultimo bloque son los vehiculos sin ningun plan. Esconderlos seria
  * lo peor que puede hacer este informe: son los que nadie esta mirando.
  */
-export const buildMaintenanceDetailGroups = (rows = []) => {
+export const buildMaintenanceDetailGroups = (rows = [], typeRank = null) => {
   const porTipo = new Map()
   const sinPlan = []
 
@@ -129,7 +130,9 @@ export const buildMaintenanceDetailGroups = (rows = []) => {
     planes.forEach((plan) => {
       const clave = planTypeKey(plan)
 
-      if (!porTipo.has(clave)) porTipo.set(clave, { title: plan.name, rows: [], planes: [] })
+      if (!porTipo.has(clave)) {
+        porTipo.set(clave, { title: plan.name, rows: [], planes: [], plan })
+      }
 
       porTipo.get(clave).rows.push(filaDePlan(row, plan))
       porTipo.get(clave).planes.push(plan)
@@ -150,12 +153,15 @@ export const buildMaintenanceDetailGroups = (rows = []) => {
         title: grupo.title,
         subtitle: detalle.join("  ·  "),
         rows: grupo.rows,
-        // Lo que mas urge arriba: un informe que empieza por lo que esta
-        // al dia se deja de leer antes de llegar a lo que no.
+        // El orden del catalogo es la prioridad que declaro la empresa y
+        // manda. Donde no hay orden definido, lo que mas urge arriba.
+        rank: typeRankOf(grupo.plan, typeRank),
         urgencia: vencidas * 1000 + proximas,
       }
     })
-    .sort((primero, segundo) => segundo.urgencia - primero.urgencia)
+    .sort((primero, segundo) => {
+      return primero.rank - segundo.rank || segundo.urgencia - primero.urgencia
+    })
     .map((grupo) => ({ title: grupo.title, subtitle: grupo.subtitle, rows: grupo.rows }))
 
   if (sinPlan.length) {
@@ -193,6 +199,7 @@ export const buildMaintenanceReportModel = ({
   typeLabel = "",
   statusLabel = "",
   search = "",
+  typeRank = null,
   generatedAt = new Date(),
   includeAssets = true,
   includeDetail = true,
@@ -213,7 +220,7 @@ export const buildMaintenanceReportModel = ({
     timeStyle: "short",
   }).format(generatedAt)
 
-  const grupos = buildMaintenanceDetailGroups(rows)
+  const grupos = buildMaintenanceDetailGroups(rows, typeRank)
 
   return {
     filename: `mantenciones-flota-${generatedAt.toISOString().slice(0, 10)}`,

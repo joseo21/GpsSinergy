@@ -198,6 +198,7 @@
               :rows="visibleFleetRows"
               :orders="orders"
               :usage-rates="usageRates"
+              :type-rank="typeRank"
               :fleet-size="fleetRows.length"
               class="h-full"
             />
@@ -288,6 +289,7 @@
       @update="handleUpdateType"
       @delete="handleDeleteType"
       @apply="handleApplyType"
+      @reorder="handleReorderTypes"
     />
 
     <MaintenanceCostsModal
@@ -398,6 +400,7 @@ const {
   typeFilter,
   typeOptions,
   typeLabel,
+  typeRank,
   orderStatusFilter,
   assetFilter,
   planTypes,
@@ -426,6 +429,7 @@ const {
   updatePlanType,
   deletePlanType,
   applyPlanType,
+  savePlanTypeOrder,
 } = useMaintenanceModule({ companyId, focusAssetId, assets: companyAssets })
 
 /* La banda mira la flota entera, no lo filtrado: lo que urge no deja de
@@ -464,6 +468,7 @@ const opcionesDeExport = (extra = {}) => ({
   orders: orders.value,
   usageRates: usageRates.value,
   projectionRange: projectionRange.value,
+  typeRank: typeRank.value,
   fleetSize: fleetRows.value.length,
   typeLabel: typeLabel.value,
   // La misma etiqueta que dice la tarjeta apretada, no la del catalogo:
@@ -634,6 +639,12 @@ const handleApplyType = (typeId, assetIds, control) => {
   if (!canManage.value) return
 
   return conResultado(() => applyPlanType(typeId, assetIds), control).catch(() => {})
+}
+
+const handleReorderTypes = (typeIds, control) => {
+  if (!canManage.value) return
+
+  return conResultado(() => savePlanTypeOrder(typeIds), control).catch(() => {})
 }
 
 const showPlanModal = ref(false)

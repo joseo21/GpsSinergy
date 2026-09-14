@@ -8,7 +8,7 @@
  * jefe de flota no quiere un numero, quiere la lista detras del numero.
  */
 
-import { sortPlansByUrgency } from "./maintenanceFormatUtils.js"
+import { sortPlansByUrgency, typeRankOf } from "./maintenanceFormatUtils.js"
 
 /**
  * Las cuatro que se muestran siempre, en el orden en que se leen: de lo
@@ -48,22 +48,33 @@ export const planTypeKey = (plan) => {
  * catalogo: son los que alguien aplico a algun vehiculo. Filtrar por un
  * tipo que nadie uso solo devuelve pantallas vacias.
  */
-export const buildTypeOptions = (plans = []) => {
+export const buildTypeOptions = (plans = [], typeRank = null) => {
   const porTipo = new Map()
 
   plans.forEach((plan) => {
     const clave = planTypeKey(plan)
 
     if (!porTipo.has(clave)) {
-      porTipo.set(clave, { key: clave, label: plan.name, assetIds: new Set() })
+      porTipo.set(clave, { key: clave, label: plan.name, assetIds: new Set(), plan })
     }
 
     porTipo.get(clave).assetIds.add(String(plan.assetId))
   })
 
-  return [...porTipo.values()]
-    .map((tipo) => ({ key: tipo.key, label: tipo.label, assetCount: tipo.assetIds.size }))
-    .sort((primero, segundo) => primero.label.localeCompare(segundo.label, "es"))
+  return (
+    [...porTipo.values()]
+      .map((tipo) => ({
+        key: tipo.key,
+        label: tipo.label,
+        assetCount: tipo.assetIds.size,
+        rank: typeRankOf(tipo.plan, typeRank),
+      }))
+      // El orden del catalogo manda; alfabetico solo entre los que no
+      // estan en el, que son los planes cargados a mano.
+      .sort((primero, segundo) => {
+        return primero.rank - segundo.rank || primero.label.localeCompare(segundo.label, "es")
+      })
+  )
 }
 
 /**
@@ -74,7 +85,7 @@ export const buildTypeOptions = (plans = []) => {
  * viene el cambio de aceite". Quedan como "sin mantencion", que bajo
  * este filtro quiere decir "sin ESTA mantencion".
  */
-export const focusRowsOnType = (rows = [], typeKey = "") => {
+export const focusRowsOnType = (rows = [], typeKey = "", typeRank = null) => {
   /*
    * Sin tipo elegido, `focusPlan` es solo "cual mostrar en la fila" y la
    * fila sigue teniendo todos sus planes. Con un tipo elegido, la fila
@@ -88,6 +99,7 @@ export const focusRowsOnType = (rows = [], typeKey = "") => {
   return rows.map((fila) => {
     const suyos = sortPlansByUrgency(
       (fila.plans || []).filter((plan) => planTypeKey(plan) === typeKey),
+      typeRank,
     )
     const elegido = suyos[0] || null
 

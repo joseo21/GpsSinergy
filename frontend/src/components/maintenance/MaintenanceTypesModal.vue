@@ -40,41 +40,101 @@
               </button>
             </div>
 
-            <div class="min-h-0 flex-1 overflow-auto p-2">
-              <button
-                v-for="tipo in types"
+            <!--
+              Reordenar el catalogo.
+              El orden es una declaracion de prioridades de la empresa y
+              se ve en toda la plataforma, asi que se guarda en la base y
+              no en el navegador. Se puede arrastrar o mover con el
+              teclado: un tablero sin mouse tiene que poder hacer lo
+              mismo, y con quince tipos arrastrar es lo lento.
+            -->
+            <p
+              v-if="canManage"
+              id="ayuda-orden-tipos"
+              class="shrink-0 px-2.5 pt-2 text-[9px] font-bold leading-4 text-slate-500"
+            >
+              Arrastrá para cambiar el orden, o con el teclado
+              <kbd class="rounded bg-white px-1 font-black text-slate-600 ring-1 ring-slate-300">
+                Alt
+              </kbd>
+              +
+              <kbd class="rounded bg-white px-1 font-black text-slate-600 ring-1 ring-slate-300">
+                ↑
+              </kbd>
+              <kbd class="rounded bg-white px-1 font-black text-slate-600 ring-1 ring-slate-300">
+                ↓
+              </kbd>
+            </p>
+
+            <ul class="min-h-0 flex-1 overflow-auto p-2" @dragover.prevent @drop.prevent="soltar">
+              <li
+                v-for="(tipo, indice) in ordered"
                 :key="tipo.id"
-                type="button"
-                class="mb-1.5 block w-full rounded border px-2.5 py-2 text-left transition"
-                :class="
-                  tipo.id === selectedId
-                    ? 'border-[#ff6600] bg-white shadow-sm'
-                    : 'border-[#d8dee8] bg-white hover:border-[#ff6600]/50'
-                "
-                @click="seleccionar(tipo)"
+                class="relative"
+                :draggable="canManage"
+                @dragstart="empezarArrastre(tipo, indice, $event)"
+                @dragover.prevent="arrastrarSobre(indice, $event)"
+                @dragend="terminarArrastre"
               >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="truncate text-[11.5px] font-black text-[#102372]">
-                    {{ tipo.name }}
-                  </span>
+                <!-- Donde va a quedar: una linea naranja en el hueco -->
+                <span
+                  v-if="marcador === indice"
+                  class="pointer-events-none absolute -top-1 left-0 right-0 z-10 h-0.5 rounded bg-[#ff6600]"
+                ></span>
+                <span
+                  v-else-if="marcador === indice + 1 && indice === ordered.length - 1"
+                  class="pointer-events-none absolute -bottom-1 left-0 right-0 z-10 h-0.5 rounded bg-[#ff6600]"
+                ></span>
 
-                  <span
-                    class="shrink-0 rounded px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-[0.06em]"
-                    :class="
-                      tipo.system ? 'bg-slate-100 text-slate-600' : 'bg-[#fff7ed] text-[#c2410c]'
-                    "
-                  >
-                    {{ tipo.system ? "De fábrica" : "Propia" }}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  class="mb-1.5 block w-full rounded border px-2.5 py-2 text-left transition"
+                  :class="[
+                    tipo.id === selectedId
+                      ? 'border-[#ff6600] bg-white shadow-sm'
+                      : 'border-[#d8dee8] bg-white hover:border-[#ff6600]/50',
+                    arrastrando === tipo.id ? 'opacity-40' : '',
+                    canManage ? 'cursor-grab active:cursor-grabbing' : '',
+                  ]"
+                  :aria-describedby="canManage ? 'ayuda-orden-tipos' : undefined"
+                  @click="seleccionar(tipo)"
+                  @keydown="moverConTeclado(indice, $event)"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="flex min-w-0 items-center gap-1.5">
+                      <!-- Manija: dice que la fila se puede tomar -->
+                      <span
+                        v-if="canManage"
+                        class="shrink-0 leading-none text-slate-300"
+                        aria-hidden="true"
+                        >⠿</span
+                      >
+                      <span class="truncate text-[11.5px] font-black text-[#102372]">
+                        {{ tipo.name }}
+                      </span>
+                    </span>
 
-                <p class="mt-0.5 text-[9.5px] font-bold text-slate-500">
-                  Cada {{ formatReading(tipo.interval, tipo.criterion) }} ·
-                  {{ planCountOf(tipo.id) }}
-                  {{ planCountOf(tipo.id) === 1 ? "equipo" : "equipos" }}
-                </p>
-              </button>
-            </div>
+                    <span
+                      class="shrink-0 rounded px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-[0.06em]"
+                      :class="
+                        tipo.system ? 'bg-slate-100 text-slate-600' : 'bg-[#fff7ed] text-[#c2410c]'
+                      "
+                    >
+                      {{ tipo.system ? "De fábrica" : "Propia" }}
+                    </span>
+                  </div>
+
+                  <p class="mt-0.5 text-[9.5px] font-bold text-slate-500">
+                    Cada {{ formatReading(tipo.interval, tipo.criterion) }} ·
+                    {{ planCountOf(tipo.id) }}
+                    {{ planCountOf(tipo.id) === 1 ? "equipo" : "equipos" }}
+                  </p>
+                </button>
+              </li>
+            </ul>
+
+            <!-- Lo que acaba de pasar, para quien no ve la pantalla -->
+            <p aria-live="polite" class="sr-only">{{ anuncio }}</p>
           </aside>
 
           <!-- EDITOR -->
@@ -272,7 +332,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from "vue"
+import { computed, nextTick, reactive, ref, watch } from "vue"
 
 import {
   CRITERIA,
@@ -299,12 +359,126 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(["update:modelValue", "create", "update", "delete", "apply"])
+const emit = defineEmits(["update:modelValue", "create", "update", "delete", "apply", "reorder"])
 
 const criteria = CRITERIA
 const campoClass =
   "h-8 w-full rounded border border-[#d8dee8] bg-white px-2.5 text-[11.5px] font-bold text-[#102372] outline-none focus:border-[#ff6600] disabled:bg-slate-50 disabled:text-slate-400"
 const etiquetaClass = "mb-1 block text-[9px] font-black uppercase tracking-[0.09em] text-slate-500"
+
+/*
+ * El orden se maneja local mientras se arrastra y se guarda al soltar.
+ * Esperar la respuesta del servidor para mover la fila haria que la fila
+ * se quede pegada al mouse: el arrastre tiene que sentirse inmediato.
+ */
+const ordenLocal = ref([])
+const arrastrando = ref(null)
+const marcador = ref(null)
+const anuncio = ref("")
+
+const ordered = computed(() => {
+  if (!ordenLocal.value.length) return props.types
+
+  const porId = new Map(props.types.map((tipo) => [tipo.id, tipo]))
+  const ordenados = ordenLocal.value.map((id) => porId.get(id)).filter(Boolean)
+  // Un tipo recien creado todavia no esta en el orden local: va al final
+  // en vez de desaparecer de la lista.
+  const conocidos = new Set(ordenLocal.value)
+
+  return [...ordenados, ...props.types.filter((tipo) => !conocidos.has(tipo.id))]
+})
+
+const idsOrdenados = () => ordered.value.map((tipo) => tipo.id)
+
+const mover = (desde, hasta) => {
+  const ids = idsOrdenados()
+
+  if (hasta < 0 || hasta >= ids.length || desde === hasta) return false
+
+  const [movido] = ids.splice(desde, 1)
+
+  ids.splice(hasta, 0, movido)
+  ordenLocal.value = ids
+
+  return true
+}
+
+const guardarOrden = async () => {
+  try {
+    await emitAsync("reorder", idsOrdenados())
+  } catch (e) {
+    // Si el servidor no lo acepto, la lista vuelve a lo que el servidor
+    // dice: dejarla movida seria mentir sobre lo que quedo guardado.
+    ordenLocal.value = []
+    mensajeError.value = true
+    mensaje.value = e?.message || "No se pudo guardar el orden"
+  }
+}
+
+const empezarArrastre = (tipo, indice, evento) => {
+  if (!props.canManage) return
+
+  arrastrando.value = tipo.id
+  marcador.value = null
+  evento.dataTransfer.effectAllowed = "move"
+  // Firefox no arranca el arrastre sin algo en el portapapeles.
+  evento.dataTransfer.setData("text/plain", tipo.id)
+}
+
+const arrastrarSobre = (indice, evento) => {
+  if (!arrastrando.value) return
+
+  const caja = evento.currentTarget.getBoundingClientRect()
+  const mitad = evento.clientY - caja.top > caja.height / 2
+
+  marcador.value = mitad ? indice + 1 : indice
+}
+
+const soltar = () => {
+  if (!arrastrando.value || marcador.value === null) return terminarArrastre()
+
+  const desde = idsOrdenados().indexOf(arrastrando.value)
+  const hasta = marcador.value > desde ? marcador.value - 1 : marcador.value
+
+  if (mover(desde, hasta)) {
+    anuncio.value = `${props.types.find((tipo) => tipo.id === arrastrando.value)?.name} quedó en la posición ${hasta + 1} de ${ordered.value.length}`
+    guardarOrden()
+  }
+
+  terminarArrastre()
+}
+
+const terminarArrastre = () => {
+  arrastrando.value = null
+  marcador.value = null
+}
+
+/*
+ * Alt + flechas. Sin esto el orden solo existe para quien puede usar un
+ * mouse, y el que ordena el catalogo es justo el que pasa el dia en el
+ * teclado.
+ */
+const moverConTeclado = (indice, evento) => {
+  if (!props.canManage || !evento.altKey) return
+  if (evento.key !== "ArrowUp" && evento.key !== "ArrowDown") return
+
+  evento.preventDefault()
+
+  const destino = indice + (evento.key === "ArrowUp" ? -1 : 1)
+
+  if (!mover(indice, destino)) return
+
+  anuncio.value = `${ordered.value[destino]?.name} quedó en la posición ${destino + 1} de ${ordered.value.length}`
+  guardarOrden()
+
+  // El foco sigue a la fila, no al lugar: si no, la segunda flecha mueve
+  // al vecino.
+  nextTick(() => {
+    const filas = evento.currentTarget.closest("ul")?.querySelectorAll("button")
+
+    filas?.[destino]?.focus()
+  })
+}
 
 const selectedId = ref(null)
 const draft = ref(null)

@@ -24,6 +24,7 @@ const cargando = ref(false)
 const error = ref(null)
 
 let tiposCargados = null
+let empresaDeLosTipos = null
 
 const normalizeId = (value) => String(value ?? "").trim()
 
@@ -31,9 +32,21 @@ const setPorEmpresa = (contenedor, companyId, valor) => {
   contenedor.value = { ...contenedor.value, [normalizeId(companyId)]: valor }
 }
 
-export const recargarTiposDePlan = async () => {
+/**
+ * El catalogo viene ordenado por el servidor.
+ *
+ * El orden es de la empresa -- cada cliente tiene sus prioridades -- asi
+ * que se pide con `companyId`. Reordenar aca por nombre tiraria a la
+ * basura lo que alguien acomodo arrastrando.
+ */
+export const recargarTiposDePlan = async (companyId) => {
+  const empresa = normalizeId(companyId)
+
   try {
-    planTypes.value = (await pedirAutenticado("/api/maintenance-plan-types")) || []
+    const consulta = empresa ? `?${new URLSearchParams({ companyId: empresa })}` : ""
+
+    planTypes.value = (await pedirAutenticado(`/api/maintenance-plan-types${consulta}`)) || []
+    empresaDeLosTipos = empresa
   } catch (e) {
     error.value = e.message
     console.error("[mantenciones] no se pudieron cargar los tipos de plan:", e)
@@ -42,8 +55,13 @@ export const recargarTiposDePlan = async () => {
   return planTypes.value
 }
 
-export const asegurarTiposDePlan = () => {
-  if (!tiposCargados) tiposCargados = recargarTiposDePlan()
+export const asegurarTiposDePlan = (companyId) => {
+  const empresa = normalizeId(companyId)
+
+  // Cambiar de empresa cambia el orden, asi que se vuelve a pedir.
+  if (!tiposCargados || empresa !== empresaDeLosTipos) {
+    tiposCargados = recargarTiposDePlan(empresa)
+  }
 
   return tiposCargados
 }
@@ -197,6 +215,24 @@ export const createApiMaintenanceAdapter = () => {
     return creado
   }
 
+  /**
+   * Guardar el orden del catalogo.
+   *
+   * Se manda la lista completa y no solo lo que se movio: el servidor
+   * tendria que resolver el corrimiento del resto, y dos pestanas
+   * arrastrando a la vez dejarian huecos.
+   */
+  const savePlanTypeOrder = async (typeIds, companyId) => {
+    const ordenados = await pedirAutenticado("/api/maintenance-plan-types/order", {
+      method: "PUT",
+      body: JSON.stringify({ typeIds, companyId }),
+    })
+
+    planTypes.value = ordenados || planTypes.value
+
+    return planTypes.value
+  }
+
   const updatePlanType = async (typeId, cambios) => {
     const actualizado = await pedirAutenticado(`/api/maintenance-plan-types/${typeId}`, {
       method: "PATCH",
@@ -270,5 +306,6 @@ export const createApiMaintenanceAdapter = () => {
     updatePlanType,
     deletePlanType,
     applyPlanType,
+    savePlanTypeOrder,
   }
 }
