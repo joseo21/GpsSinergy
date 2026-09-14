@@ -147,27 +147,13 @@
           <!-- Se lleva LO QUE SE ESTA VIENDO, y el archivo lo aclara en
                su cabecera: un export que trae la flota entera cuando la
                pantalla mostraba tres camiones es una trampa. -->
-          <div
+          <MaintenanceExportMenu
             v-if="activeTab === 'fleet'"
-            class="flex overflow-hidden rounded border border-[#cfd8e6]"
-          >
-            <span
-              class="grid h-7 place-items-center bg-[#f8fafc] px-2 text-[9.5px] font-black uppercase tracking-wide text-slate-500"
-            >
-              {{ exporting ? "Generando..." : "Exportar" }}
-            </span>
-
-            <button
-              v-for="formato in exportFormats"
-              :key="formato.id"
-              type="button"
-              class="h-7 border-l border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-[#102372] transition hover:bg-[#f1f5fb] hover:text-[#ff6600] disabled:cursor-not-allowed disabled:opacity-45"
-              :disabled="exporting || !visibleFleetRows.length"
-              @click="exportarFlota(formato.id)"
-            >
-              {{ formato.label }}
-            </button>
-          </div>
+            :context-label="exportContextLabel"
+            :busy="exporting"
+            :disabled="!visibleFleetRows.length"
+            @select="onExportSelect"
+          />
         </div>
 
         <MaintenanceContextSummary v-if="activeTab === 'fleet'" :summary="contextSummary" />
@@ -236,6 +222,15 @@
       </div>
     </main>
 
+    <MaintenanceReportConfigModal
+      v-if="showReportConfig"
+      :rows="visibleFleetRows"
+      :context-label="exportContextLabel"
+      :busy="exporting"
+      @close="showReportConfig = false"
+      @download="descargarInforme"
+    />
+
     <MaintenanceAssetModal
       v-if="selectedRow"
       :row="selectedRow"
@@ -297,6 +292,7 @@ import { useRoute } from "vue-router"
 
 import MaintenanceActionBanner from "../components/maintenance/MaintenanceActionBanner.vue"
 import MaintenanceContextSummary from "../components/maintenance/MaintenanceContextSummary.vue"
+import MaintenanceExportMenu from "../components/maintenance/MaintenanceExportMenu.vue"
 import MaintenanceFleetList from "../components/maintenance/MaintenanceFleetList.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
 import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusCards.vue"
@@ -325,6 +321,9 @@ const MaintenanceCostsModal = defineAsyncComponent(
    recien cuando alguien aprieta "Ver". */
 const MaintenanceAssetModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenanceAssetModal.vue"),
+)
+const MaintenanceReportConfigModal = defineAsyncComponent(
+  () => import("../components/maintenance/MaintenanceReportConfigModal.vue"),
 )
 
 const route = useRoute()
@@ -415,18 +414,41 @@ const banner = computed(() => buildActionBanner(fleetRows.value, plans.value))
    barra de arriba, que es donde se mira de reojo. */
 const monthCost = computed(() => formatCurrency(buildCostSummary(orders.value).thisMonth))
 
-const exportFormats = [
-  { id: "excel", label: "Excel" },
-  { id: "pdf", label: "PDF" },
-]
-
 const exporting = ref(false)
+const showReportConfig = ref(false)
+
+/* Lo que dice el menu y lo que va a decir el archivo: la misma frase. */
+const exportContextLabel = computed(() => {
+  const criterios = []
+
+  if (typeLabel.value) criterios.push(`mantención “${typeLabel.value}”`)
+
+  const tarjeta = fleetCards.value.find((item) => item.id === statusFilter.value)
+
+  if (tarjeta) criterios.push(`estado “${tarjeta.label}”`)
+  if (search.value) criterios.push(`búsqueda “${search.value}”`)
+
+  const base = `${visibleFleetRows.value.length} de ${fleetRows.value.length} vehículos`
+
+  return criterios.length ? `${base} · ${criterios.join(" y ")}` : `${base} · sin filtros`
+})
+
+const opcionesDeExport = (extra = {}) => ({
+  rows: visibleFleetRows.value,
+  fleetSize: fleetRows.value.length,
+  typeLabel: typeLabel.value,
+  // La misma etiqueta que dice la tarjeta apretada, no la del catalogo:
+  // el archivo tiene que nombrar el filtro como lo vio quien lo genero.
+  statusLabel: fleetCards.value.find((tarjeta) => tarjeta.id === statusFilter.value)?.label || "",
+  search: search.value,
+  ...extra,
+})
 
 /*
- * Las dos librerias pesan mas que la pantalla entera, asi que el modulo
- * se carga recien cuando alguien aprieta el boton.
+ * El motor de reportes pesa mas que la pantalla entera, asi que se carga
+ * recien cuando alguien elige un formato.
  */
-const exportarFlota = async (formato) => {
+const exportar = async (formato, extra = {}) => {
   if (exporting.value || !visibleFleetRows.value.length) return
 
   exporting.value = true
@@ -435,29 +457,33 @@ const exportarFlota = async (formato) => {
     const { exportMaintenanceFleetExcel, exportMaintenanceFleetPdf } =
       await import("../services/maintenance/maintenanceExportService.js")
 
-    const opciones = {
-      rows: visibleFleetRows.value,
-      fleetSize: fleetRows.value.length,
-      typeLabel: typeLabel.value,
-      // La misma etiqueta que dice la tarjeta apretada, no la del
-      // catalogo: el archivo tiene que nombrar el filtro como lo vio
-      // quien lo genero.
-      statusLabel:
-        fleetCards.value.find((tarjeta) => tarjeta.id === statusFilter.value)?.label || "",
-      search: search.value,
-    }
+    const opciones = opcionesDeExport(extra)
 
     if (formato === "pdf") {
       await exportMaintenanceFleetPdf(opciones)
     } else {
       await exportMaintenanceFleetExcel(opciones)
     }
+
+    showReportConfig.value = false
   } catch (e) {
     avisar(e)
   } finally {
     exporting.value = false
   }
 }
+
+const onExportSelect = (opcion) => {
+  if (opcion === "config") {
+    showReportConfig.value = true
+
+    return
+  }
+
+  exportar(opcion)
+}
+
+const descargarInforme = (opciones) => exportar("pdf", opciones)
 
 const hayFiltros = computed(() => {
   return (

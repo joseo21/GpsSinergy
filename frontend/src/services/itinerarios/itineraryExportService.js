@@ -13,11 +13,30 @@ import {
   parseExcelChartNumber,
 } from "./itineraryExportFormatUtils.js"
 
+/*
+ * El semaforo de estado, compartido.
+ *
+ * Antes el color de la celda "status" estaba cableado a "Movimiento" /
+ * "Detenido", que es el unico estado que conocia un reporte de
+ * telemetria. Cualquier informe puede ahora marcar sus filas con un
+ * `tone` y declarar en que columna va (`detailToneColumn`).
+ */
+export const REPORT_DETAIL_TONES = {
+  vencida: { pdf: [179, 46, 46], fill: "FFFDECEC", font: "FFB32E2E" },
+  proxima: { pdf: [154, 99, 0], fill: "FFFEF6E7", font: "FF9A6300" },
+  "al-dia": { pdf: [11, 122, 50], fill: "FFEAF7EE", font: "FF0B7A32" },
+  "en-taller": { pdf: [29, 78, 216], fill: "FFEAF0FC", font: "FF1D4ED8" },
+  "sin-lectura": { pdf: [71, 85, 105], fill: "FFF1F5F9", font: "FF475569" },
+  "sin-configurar": { pdf: [100, 116, 139], fill: "FFF1F5F9", font: "FF64748B" },
+}
+
 const PDF_COLORS = {
   navy: [16, 35, 114],
   orange: [255, 102, 0],
   blue: [37, 99, 235],
   teal: [20, 184, 166],
+  green: [11, 122, 50],
+  red: [179, 46, 46],
   white: [255, 255, 255],
   slate: [100, 116, 139],
   light: [248, 250, 252],
@@ -310,12 +329,14 @@ const getPdfDetailCellPadding = (columnCount) => {
   return 1.7
 }
 
-const metricColorKeys = ["navy", "teal", "orange", "blue"]
+const metricColorKeys = ["navy", "teal", "orange", "blue", "green", "red"]
 
 const getCustomMetricItems = ({ report, colorSet }) => {
   if (!Array.isArray(report.metrics) || !report.metrics.length) return null
 
-  return report.metrics.slice(0, 4).map((metric, index) => {
+  // Seis y no cuatro: las tarjetas se reparten el ancho disponible, asi
+  // que un informe con cinco contadores no necesita otra fila.
+  return report.metrics.slice(0, 6).map((metric, index) => {
     const colorKey = metric.colorKey || metricColorKeys[index] || "navy"
 
     return [
@@ -695,11 +716,21 @@ const addStopsPdfHeader = ({ doc, report, brandImage }) => {
   )
 }
 
-const addStopsPdfSectionTitle = ({ doc, title, x, y, width }) => {
+const addStopsPdfSectionTitle = ({ doc, title, subtitle = "", x, y, width }) => {
   doc.setTextColor(...PDF_COLORS.navy)
   doc.setFont("helvetica", "bold")
   doc.setFontSize(9.2)
   doc.text(title, x, y)
+
+  // El subtitulo va a la derecha, en la misma linea: cuantos son y como
+  // vienen, sin robarle una fila a la tabla.
+  if (subtitle) {
+    doc.setTextColor(...PDF_COLORS.slate)
+    doc.setFont("helvetica", "normal")
+    doc.setFontSize(7.4)
+    doc.text(subtitle, x + width, y, { align: "right" })
+  }
+
   doc.setDrawColor(...PDF_COLORS.orange)
   doc.setLineWidth(0.55)
   doc.line(x, y + 3.2, x + width, y + 3.2)
@@ -862,7 +893,7 @@ const addStopsPdfMetricCards = ({ doc, report, x, y, width }) => {
 
   addStopsPdfSectionTitle({
     doc,
-    title: "Resumen del periodo",
+    title: report.metricsTitle || "Resumen del periodo",
     x,
     y,
     width,
@@ -1024,10 +1055,150 @@ const getStopsPdfDetailColumns = (report = {}) => {
   ]
 }
 
+/*
+ * Tiñe la celda de estado segun el `tone` de la fila. Solo hace algo si
+ * el informe declaro en que columna vive el estado, asi que los reportes
+ * que ya existian no cambian.
+ */
+const getDetailTonePainter = (report, columns, rows) => {
+  const toneColumn = report.detailToneColumn
+
+  if (!toneColumn) return undefined
+
+  const indice = columns.findIndex((column) => column.key === toneColumn)
+
+  if (indice === -1) return undefined
+
+  return (datos) => {
+    if (datos.section !== "body" || datos.column.index !== indice) return
+
+    const tono = REPORT_DETAIL_TONES[rows[datos.row.index]?.tone]
+
+    if (!tono) return
+
+    datos.cell.styles.textColor = tono.pdf
+    datos.cell.styles.fontStyle = "bold"
+  }
+}
+
+/**
+ * El detalle partido en bloques con titulo.
+ *
+ * Cada bloque es una tabla propia con su encabezado, para que "Cambio de
+ * aceite" no quede mezclado con "Revision tecnica" en una lista de
+ * cuarenta filas donde hay que ir leyendo una columna para saber de que
+ * se esta hablando.
+ */
+const addGroupedPdfDetailTables = ({
+  doc,
+  autoTable,
+  report,
+  groups,
+  columns,
+  detailFontSize,
+  x,
+  y,
+  width,
+}) => {
+  const alto = doc.internal.pageSize.getHeight()
+  let cursor = y
+
+  groups.forEach((grupo) => {
+    const filas = Array.isArray(grupo.rows) ? grupo.rows : []
+
+    if (!filas.length) return
+
+    // Un titulo solo al pie de la pagina es peor que un salto: queda el
+    // nombre del bloque en una hoja y su tabla en la siguiente.
+    if (cursor + 26 > alto - 20) {
+      doc.addPage()
+      cursor = 18
+    }
+
+    addStopsPdfSectionTitle({
+      doc,
+      title: grupo.title,
+      subtitle: grupo.subtitle,
+      x,
+      y: cursor,
+      width,
+    })
+
+    autoTable(doc, {
+      didParseCell: getDetailTonePainter(report, columns, filas),
+      startY: cursor + 7,
+      margin: { left: x, right: x, top: 18, bottom: 14 },
+      tableWidth: width,
+      showHead: "everyPage",
+      rowPageBreak: "avoid",
+      head: [columns.map((column) => column.label)],
+      body: filas.map((fila, indice) => {
+        return columns.map((column) => {
+          if (column.key === "index") return indice + 1
+
+          return getDetailCellValue(fila, column)
+        })
+      }),
+      theme: "grid",
+      styles: {
+        font: "helvetica",
+        fontSize: detailFontSize,
+        cellPadding: getPdfDetailCellPadding(columns.length),
+        overflow: "linebreak",
+        textColor: PDF_COLORS.text,
+        lineColor: PDF_COLORS.border,
+        lineWidth: 0.15,
+        minCellHeight: 7.5,
+        valign: "middle",
+      },
+      headStyles: {
+        fillColor: PDF_COLORS.navy,
+        textColor: [255, 255, 255],
+        fontStyle: "bold",
+        fontSize: detailFontSize,
+        halign: "center",
+        valign: "middle",
+      },
+      alternateRowStyles: { fillColor: PDF_COLORS.light },
+      columnStyles: getPdfDetailColumnStyles(columns, width),
+    })
+
+    cursor = (doc.lastAutoTable?.finalY || cursor + 24) + 10
+  })
+
+  return cursor
+}
+
 const addStopsPdfDetailTable = ({ doc, autoTable, report, rows, x, y, width }) => {
+  // Un informe puede pedir que el detalle no vaya. Sin esto quedaba una
+  // tabla con encabezado y ninguna fila, que es peor que no ponerla.
+  if (report.hideDetail) return y
+
   const columns = getStopsPdfDetailColumns(report)
   const detailColumnCount = columns.length
   const detailFontSize = Math.max(5.4, getPdfDetailFontSize(detailColumnCount) - 0.2)
+
+  /*
+   * Un informe puede pedir el detalle partido en bloques con titulo --
+   * por tipo de mantencion, por ejemplo. Sin `detailGroups` sale la
+   * tabla unica de siempre.
+   */
+  const grupos =
+    Array.isArray(report.detailGroups) && report.detailGroups.length ? report.detailGroups : null
+
+  if (grupos) {
+    return addGroupedPdfDetailTables({
+      doc,
+      autoTable,
+      report,
+      groups: grupos,
+      columns,
+      detailFontSize,
+      x,
+      y,
+      width,
+    })
+  }
 
   addStopsPdfSectionTitle({
     doc,
@@ -1046,6 +1217,7 @@ const addStopsPdfDetailTable = ({ doc, autoTable, report, rows, x, y, width }) =
   })
 
   autoTable(doc, {
+    didParseCell: getDetailTonePainter(report, columns, rows),
     startY: tableStartY,
     margin: { left: x, right: x, top: 14, bottom: 14 },
     tableWidth: width,
@@ -2045,7 +2217,7 @@ const buildDetailWorksheet = (workbook, report) => {
   const detailColumns = getDetailColumns(report)
   const lastColumn = getExcelColumnName(detailColumns.length)
   const sortedRows = getSortedReportRows(report.rows)
-  const sheet = workbook.addWorksheet("Detalle GPS", {
+  const sheet = workbook.addWorksheet(report.detailSheetName || "Detalle GPS", {
     views: [createExcelWorksheetView({ frozen: true, ySplit: 5 })],
     pageSetup: {
       orientation: "landscape",
@@ -2086,20 +2258,29 @@ const buildDetailWorksheet = (workbook, report) => {
   })
 
   styleExcelDataRows(sheet, 6, 5 + sortedRows.length)
-  const statusColumnIndex = detailColumns.findIndex((column) => column.key === "status") + 1
+
+  /*
+   * La columna de estado va teñida. Si el informe declara su `tone` se
+   * usa el semaforo compartido; si no, sigue el par movimiento/detenido
+   * de los reportes de telemetria, que es de donde salio esto.
+   */
+  const toneColumnKey = report.detailToneColumn || "status"
+  const statusColumnIndex = detailColumns.findIndex((column) => column.key === toneColumnKey) + 1
 
   if (statusColumnIndex > 0) {
     sortedRows.forEach((reportRow, index) => {
       const statusCell = sheet.getRow(6 + index).getCell(statusColumnIndex)
+      const tono = REPORT_DETAIL_TONES[reportRow.tone]
       const isMoving = reportRow.status === "Movimiento"
+
       statusCell.fill = {
         type: "pattern",
         pattern: "solid",
-        fgColor: { argb: isMoving ? "FFCCFBF1" : "FFFFEDD5" },
+        fgColor: { argb: tono ? tono.fill : isMoving ? "FFCCFBF1" : "FFFFEDD5" },
       }
       statusCell.font = {
         bold: true,
-        color: { argb: isMoving ? "FF0F766E" : "FFC2410C" },
+        color: { argb: tono ? tono.font : isMoving ? "FF0F766E" : "FFC2410C" },
         size: 10,
       }
     })

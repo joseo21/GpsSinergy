@@ -105,6 +105,16 @@
       stroke-linejoin="round"
     />
 
+    <!-- Descargar -->
+    <path
+      v-else-if="name === 'download'"
+      d="M12 4.5v10m0 0 3.5-3.5M12 14.5 8.5 11M5 17.5v1.25A1.25 1.25 0 0 0 6.25 20h11.5A1.25 1.25 0 0 0 19 18.75V17.5"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
     <!-- Alerta, para lo vencido -->
     <path
       v-else
