@@ -207,21 +207,20 @@
               />
             </div>
           </div>
-
-          <div v-if="activeTab === 'fleet' && selectedRow" class="w-[320px] shrink-0 xl:w-[360px]">
-            <MaintenanceDetailRail
-              :row="selectedRow"
-              :orders="selectedRowOrders"
-              :can-manage="canManage"
-              @close="selectedAssetId = null"
-              @edit="openPlanModal"
-              @open-order="openOrderModal"
-              @new-plan="openPlanForAsset"
-            />
-          </div>
         </div>
       </div>
     </main>
+
+    <MaintenanceAssetModal
+      v-if="selectedRow"
+      :row="selectedRow"
+      :orders="selectedRowOrders"
+      :can-manage="canManage"
+      @close="selectedAssetId = null"
+      @edit="openPlanModal"
+      @open-order="openOrderModal"
+      @new-plan="openPlanForAsset"
+    />
 
     <MaintenancePlanModal
       v-if="showPlanModal"
@@ -273,7 +272,6 @@ import { useRoute } from "vue-router"
 
 import MaintenanceActionBanner from "../components/maintenance/MaintenanceActionBanner.vue"
 import MaintenanceContextSummary from "../components/maintenance/MaintenanceContextSummary.vue"
-import MaintenanceDetailRail from "../components/maintenance/MaintenanceDetailRail.vue"
 import MaintenanceFleetList from "../components/maintenance/MaintenanceFleetList.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
 import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusCards.vue"
@@ -297,6 +295,11 @@ const MaintenanceTypesModal = defineAsyncComponent(
 )
 const MaintenanceCostsModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenanceCostsModal.vue"),
+)
+/* El detalle del equipo no se abre al entrar: cuesta lo que cuesta
+   recien cuando alguien aprieta "Ver". */
+const MaintenanceAssetModal = defineAsyncComponent(
+  () => import("../components/maintenance/MaintenanceAssetModal.vue"),
 )
 
 const route = useRoute()
@@ -331,6 +334,8 @@ const companyAssets = computed(() => {
       id: String(activo.id),
       name: activo.nombrePantalla || activo.vehiculo || activo.name || String(activo.id),
       patente: activo.patente || "",
+      assetType: activo.assetType,
+      mapIcon: activo.mapIcon,
       // La lectura viva del equipo. No se pide aparte: ya viaja en cada
       // activo, odometro del tracker y horas de motor del CAN.
       odometer: activo.odometer,
@@ -417,14 +422,14 @@ const selectedRowOrders = computed(() => {
 })
 
 const selectRow = (fila) => {
-  selectedAssetId.value =
-    String(fila.assetId) === String(selectedAssetId.value) ? null : fila.assetId
+  selectedAssetId.value = fila.assetId
 }
 
 /* Dar de alta un plan con el equipo ya elegido: un paso menos. */
 const openPlanForAsset = (fila) => {
   editingPlan.value = null
   presetAssetId.value = fila?.assetId || ""
+  selectedAssetId.value = null
   showPlanModal.value = true
 }
 
@@ -514,14 +519,21 @@ const showOrderModal = ref(false)
 const orderSourcePlan = ref(null)
 const costsOrder = ref(null)
 
+/*
+ * Editar un plan o abrir una OT sale DESDE el detalle del equipo, asi
+ * que el detalle se cierra: dos modales encimados oscurecen el fondo el
+ * doble y no se sabe cual se esta contestando.
+ */
 const openPlanModal = (plan = null) => {
   editingPlan.value = plan
   presetAssetId.value = plan ? "" : selectedRow.value?.assetId || ""
+  selectedAssetId.value = null
   showPlanModal.value = true
 }
 
 const openOrderModal = (plan = null) => {
   orderSourcePlan.value = plan
+  selectedAssetId.value = null
   showOrderModal.value = true
 }
 

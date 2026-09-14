@@ -304,6 +304,10 @@ export const buildFleetRows = (assets = [], plans = []) => {
       assetId: String(activo.id),
       assetName: activo.name,
       assetPatente: activo.patente || "",
+      // El tipo y el icono del mapa viajan con la fila: el mismo camion
+      // tiene que dibujarse igual en las dos pantallas.
+      assetType: activo.assetType || "",
+      mapIcon: activo.mapIcon || "",
       ...lectura,
       plans: suyos,
       planCount: suyos.length,
@@ -328,6 +332,8 @@ export const buildFleetRows = (assets = [], plans = []) => {
       assetId,
       assetName: ordenados[0]?.assetName || assetId,
       assetPatente: ordenados[0]?.assetPatente || "",
+      assetType: "",
+      mapIcon: "",
       ...readAssetTelemetry({}),
       plans: ordenados,
       planCount: ordenados.length,

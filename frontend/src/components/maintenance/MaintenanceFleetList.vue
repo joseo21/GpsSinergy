@@ -29,21 +29,24 @@
         <span class="absolute inset-y-0 left-0 w-1" :class="ACENTO[row.status] || ''"></span>
 
         <!-- ===================================================== -->
-        <!-- EL VEHICULO: lo primero que se nota                   -->
+        <!-- EL VEHICULO: su dibujo del mapa, teñido por su estado -->
         <!-- ===================================================== -->
         <div
-          class="flex w-[68px] shrink-0 flex-col items-center gap-1 self-stretch border-r border-slate-100 pr-3"
+          class="flex w-[72px] shrink-0 flex-col items-center gap-1 self-stretch border-r border-slate-100 pr-3"
         >
-          <span
-            class="relative flex h-10 w-10 items-center justify-center rounded-lg"
-            :class="vehiculo(row).caja"
+          <AssetTypeIcon
+            :asset-type="row.assetType"
+            :map-icon="row.mapIcon"
+            :status="row.status"
+            size="md"
           >
-            <MaintenanceTabIcon name="fleet" class="h-5 w-5" />
+            <!-- Lo que pasa AHORA va afuera del cuadro, en el borde: el
+                 relleno ya esta diciendo como viene la mantencion. -->
             <span
               v-if="row.onRoute"
-              class="absolute -right-1 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400 ring-2 ring-white"
+              class="absolute -right-1 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500 ring-2 ring-white"
             ></span>
-          </span>
+          </AssetTypeIcon>
 
           <span
             class="text-center text-[8.5px] font-black uppercase leading-tight tracking-wide"
@@ -178,6 +181,7 @@
 import { computed } from "vue"
 
 import MaintenanceTabIcon from "./MaintenanceTabIcon.vue"
+import AssetTypeIcon from "../ui/AssetTypeIcon.vue"
 import {
   formatAssetLabel,
   formatEngineHours,
@@ -198,24 +202,19 @@ const props = defineProps({
 defineEmits(["select", "new-plan"])
 
 /*
- * El estado del equipo va en relleno pleno: es lo unico de la tarjeta
- * que cambia solo, minuto a minuto, y tiene que verse de lejos.
- *
- * El ambar queda reservado para "proxima mantencion", asi que un motor
- * encendido usa el azul corporativo: no es una advertencia.
+ * El color del cuadro dice como viene la MANTENCION -- verde al dia,
+ * amarillo proxima, rojo vencida, gris sin configurar -- y la palabra de
+ * abajo dice que esta haciendo el vehiculo AHORA. Son dos preguntas
+ * distintas y por eso ocupan dos lugares distintos.
  */
 const VEHICULO = {
-  moving: { caja: "bg-emerald-500 text-white", texto: "text-emerald-700", label: "En ruta" },
-  idle: { caja: "bg-[#3b5bbf] text-white", texto: "text-[#3b5bbf]", label: "Encendido" },
-  stopped: { caja: "bg-slate-500 text-white", texto: "text-slate-500", label: "Detenido" },
-  offline: { caja: "bg-slate-200 text-slate-400", texto: "text-slate-400", label: "Sin señal" },
+  moving: { texto: "text-emerald-700", label: "En ruta" },
+  idle: { texto: "text-[#3b5bbf]", label: "Encendido" },
+  stopped: { texto: "text-slate-500", label: "Detenido" },
+  offline: { texto: "text-slate-400", label: "Sin señal" },
 }
 
-const SIN_DATOS = {
-  caja: "bg-slate-200 text-slate-400",
-  texto: "text-slate-400",
-  label: "Sin datos",
-}
+const SIN_DATOS = { texto: "text-slate-400", label: "Sin datos" }
 
 /* La urgencia del plan, al filo de la tarjeta. */
 const ACENTO = {
