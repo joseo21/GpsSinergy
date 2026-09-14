@@ -194,6 +194,7 @@ export const buildMaintenanceReportModel = ({
   generatedAt = new Date(),
   includeAssets = true,
   includeDetail = true,
+  chartImages = [],
 } = {}) => {
   const criterios = []
 
@@ -241,6 +242,10 @@ export const buildMaintenanceReportModel = ({
     ],
     assetColumns: MAINTENANCE_ASSET_COLUMNS,
     assets: includeAssets ? rows.map(filaDeActivo) : [],
-    charts: { enabled: false, items: [] },
+    /*
+     * Los graficos viajan como imagen: el motor los pega tal cual. Sin
+     * ninguno, `enabled` en false y el informe no deja el hueco.
+     */
+    charts: { enabled: chartImages.length > 0, items: chartImages },
   }
 }

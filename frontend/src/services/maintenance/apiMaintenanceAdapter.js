@@ -17,6 +17,7 @@ import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
  */
 
 const planTypes = ref([])
+const usageRatesByCompanyId = ref({})
 const plansByCompanyId = ref({})
 const ordersByCompanyId = ref({})
 const cargando = ref(false)
@@ -79,7 +80,37 @@ export const recargarMantenciones = async (companyId) => {
   }
 }
 
+/**
+ * El ritmo de uso de cada equipo, del historial de telemetria.
+ *
+ * Va aparte de planes y ordenes porque no cambia de un minuto a otro --
+ * es un promedio de 30 dias -- y porque un equipo que no reporta
+ * odometro simplemente no viene en la lista. Su ausencia es el dato.
+ */
+export const recargarRitmos = async (companyId) => {
+  const empresa = normalizeId(companyId)
+
+  if (!empresa) return []
+
+  try {
+    const consulta = new URLSearchParams({ companyId: empresa, dias: "30" })
+    const ritmos = (await pedirAutenticado(`/api/maintenance-usage-rates?${consulta}`)) || []
+
+    setPorEmpresa(usageRatesByCompanyId, empresa, ritmos)
+
+    return ritmos
+  } catch (e) {
+    // Sin ritmos la pantalla sigue: los planes por fecha se proyectan
+    // igual y los de odometro quedan como "sin ritmo conocido".
+    console.error("[mantenciones] no se pudo cargar el ritmo de uso:", e)
+    setPorEmpresa(usageRatesByCompanyId, empresa, [])
+
+    return []
+  }
+}
+
 export const createApiMaintenanceAdapter = () => {
+  const getUsageRates = (companyId) => usageRatesByCompanyId.value[normalizeId(companyId)] || []
   const getPlans = (companyId) => plansByCompanyId.value[normalizeId(companyId)] || []
   const getOrders = (companyId) => ordersByCompanyId.value[normalizeId(companyId)] || []
 
@@ -224,6 +255,7 @@ export const createApiMaintenanceAdapter = () => {
     error,
     getPlans,
     getOrders,
+    getUsageRates,
     recargar: recargarMantenciones,
     createPlan,
     updatePlan,

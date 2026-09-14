@@ -4,7 +4,9 @@ import {
   asegurarTiposDePlan,
   createApiMaintenanceAdapter,
   recargarMantenciones,
+  recargarRitmos,
 } from "../../services/maintenance/apiMaintenanceAdapter.js"
+import { indexUsageRates } from "../../utils/maintenance/maintenanceChartData.js"
 import {
   buildContextSummary,
   buildFleetCards,
@@ -43,6 +45,7 @@ const normalizeText = (value) =>
  */
 export const MAINTENANCE_TABS = [
   { id: "fleet", label: "Flota", icon: "fleet" },
+  { id: "analysis", label: "Análisis", icon: "dashboard" },
   { id: "orders", label: "Órdenes", icon: "orders" },
 ]
 
@@ -60,6 +63,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
     error,
     getPlans,
     getOrders,
+    getUsageRates,
     createPlan,
     updatePlan,
     deletePlan,
@@ -92,6 +96,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
 
       asegurarTiposDePlan()
       recargarMantenciones(empresa)
+      recargarRitmos(empresa)
     },
     { immediate: true },
   )
@@ -111,6 +116,9 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
 
   const plans = computed(() => getPlans(resolvedCompanyId.value))
   const orders = computed(() => getOrders(resolvedCompanyId.value))
+
+  /* Indexado por equipo: los graficos preguntan por assetId. */
+  const usageRates = computed(() => indexUsageRates(getUsageRates(resolvedCompanyId.value)))
 
   const coincideBusqueda = (texto) => {
     const termino = normalizeText(search.value)
@@ -275,6 +283,7 @@ export function useMaintenanceModule({ companyId, focusAssetId = null, assets = 
 
     plans,
     orders,
+    usageRates,
     fleetRows,
     scopedFleetRows,
     visibleFleetRows,

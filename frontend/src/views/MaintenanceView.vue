@@ -114,7 +114,7 @@
 
           <!-- Por tipo de mantencion: solo los que alguien aplico de
                verdad. Ofrecer los del catalogo llevaria a listas vacias. -->
-          <select v-if="activeTab === 'fleet'" v-model="typeFilter" :class="selectClass">
+          <select v-if="activeTab !== 'orders'" v-model="typeFilter" :class="selectClass">
             <option value="">Todas las mantenciones</option>
             <option v-for="tipo in typeOptions" :key="tipo.key" :value="tipo.key">
               {{ tipo.label }} ({{ tipo.assetCount }})
@@ -148,7 +148,7 @@
                su cabecera: un export que trae la flota entera cuando la
                pantalla mostraba tres camiones es una trampa. -->
           <MaintenanceExportMenu
-            v-if="activeTab === 'fleet'"
+            v-if="activeTab !== 'orders'"
             :context-label="exportContextLabel"
             :busy="exporting"
             :disabled="!visibleFleetRows.length"
@@ -156,7 +156,7 @@
           />
         </div>
 
-        <MaintenanceContextSummary v-if="activeTab === 'fleet'" :summary="contextSummary" />
+        <MaintenanceContextSummary v-if="activeTab !== 'orders'" :summary="contextSummary" />
 
         <p
           v-if="error"
@@ -184,6 +184,21 @@
               "
               @select="selectRow"
               @new-plan="openPlanForAsset"
+            />
+
+            <!--
+              Los graficos miran lo mismo que la lista: si alguien
+              filtro por un tipo, el analisis es de ese tipo. Dos
+              pantallas del mismo modulo contando universos distintos es
+              como se pierde la confianza en los numeros.
+            -->
+            <MaintenanceCharts
+              v-else-if="activeTab === 'analysis'"
+              :rows="visibleFleetRows"
+              :orders="orders"
+              :usage-rates="usageRates"
+              :fleet-size="fleetRows.length"
+              class="h-full"
             />
 
             <div v-else class="flex h-full min-h-0 flex-col gap-2">
@@ -325,6 +340,10 @@ const MaintenanceAssetModal = defineAsyncComponent(
 const MaintenanceReportConfigModal = defineAsyncComponent(
   () => import("../components/maintenance/MaintenanceReportConfigModal.vue"),
 )
+/* chart.js pesa: la solapa de analisis se carga cuando se abre. */
+const MaintenanceCharts = defineAsyncComponent(
+  () => import("../components/maintenance/MaintenanceCharts.vue"),
+)
 
 const route = useRoute()
 const { canAccessFunction, visibleAssets } = useAccessControl()
@@ -383,6 +402,7 @@ const {
   error,
   plans,
   orders,
+  usageRates,
   fleetRows,
   visibleFleetRows,
   fleetCards,
@@ -435,6 +455,8 @@ const exportContextLabel = computed(() => {
 
 const opcionesDeExport = (extra = {}) => ({
   rows: visibleFleetRows.value,
+  orders: orders.value,
+  usageRates: usageRates.value,
   fleetSize: fleetRows.value.length,
   typeLabel: typeLabel.value,
   // La misma etiqueta que dice la tarjeta apretada, no la del catalogo:

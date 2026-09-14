@@ -1271,6 +1271,61 @@ const addStopsPdfDetailTable = ({ doc, autoTable, report, rows, x, y, width }) =
   })
 }
 
+/**
+ * Los graficos del informe, en la portada operativa.
+ *
+ * Llegan como imagen ya dibujada (el que arma el informe los renderiza
+ * con su misma definicion de pantalla), asi que aca solo hay que
+ * acomodarlos: dos por fila, y salto de pagina antes de que uno quede
+ * partido al pie.
+ */
+const addOperationalPdfCharts = ({ doc, report, x, y, width }) => {
+  const items = report.charts?.enabled === false ? [] : report.charts?.items || []
+
+  if (!items.length) return y
+
+  const alto = doc.internal.pageSize.getHeight()
+  const separacion = 5
+  const columnas = items.length === 1 ? 1 : 2
+  const anchoGrafico = (width - separacion * (columnas - 1)) / columnas
+  const altoGrafico = 58
+
+  let cursor = y
+
+  addStopsPdfSectionTitle({
+    doc,
+    title: "Graficos",
+    x,
+    y: cursor,
+    width,
+  })
+
+  cursor += 7
+
+  items.forEach((grafico, indice) => {
+    const columna = indice % columnas
+
+    if (columna === 0 && indice > 0) cursor += altoGrafico + separacion
+
+    if (columna === 0 && cursor + altoGrafico > alto - 20) {
+      doc.addPage()
+      cursor = 18
+    }
+
+    addPdfChart({
+      doc,
+      image: grafico.image,
+      x: x + columna * (anchoGrafico + separacion),
+      y: cursor,
+      width: anchoGrafico,
+      height: altoGrafico,
+      title: grafico.label || `Grafico ${indice + 1}`,
+    })
+  })
+
+  return cursor + altoGrafico
+}
+
 const exportStopsPdfReport = ({ jsPDF, autoTable, report, brandImage }) => {
   const doc = new jsPDF({
     orientation: "portrait",
@@ -1308,7 +1363,15 @@ const exportStopsPdfReport = ({ jsPDF, autoTable, report, brandImage }) => {
     width: contentWidth,
   })
 
-  let contentEndY = metricsEndY
+  let contentEndY = addOperationalPdfCharts({
+    doc,
+    report,
+    x: contentX,
+    y: metricsEndY + 10,
+    width: contentWidth,
+  })
+
+  if (contentEndY === metricsEndY + 10) contentEndY = metricsEndY
 
   if (report.routeMap?.image || isStopsPdfReport(report)) {
     contentEndY = addStopsPdfRouteMap({
