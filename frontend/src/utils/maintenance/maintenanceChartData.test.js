@@ -86,7 +86,7 @@ test("sin ritmo conocido no se sabe cuando vence, y eso no es no vencer", () => 
   assert.equal(daysUntilDue(plan({ remaining: null }), { kmPerDay: 30 }), null)
 })
 
-test("la proyeccion reparte en ventanas y separa lo que no se puede proyectar", () => {
+test("la proyeccion reparte en bandas y separa lo que no se puede proyectar", () => {
   const ritmos = indexUsageRates([{ assetId: "1", kmPerDay: 100 }])
   const proyeccion = buildDueProjection(
     [
@@ -103,16 +103,16 @@ test("la proyeccion reparte en ventanas y separa lo que no se puede proyectar", 
       // Este no reporta odometro: sus planes no se pueden proyectar.
       fila({ assetId: "2", plans: [plan(), plan()] }),
     ],
-    { usageRates: ritmos },
+    { usageRates: ritmos, range: "90" },
   )
 
   assert.deepEqual(
-    proyeccion.buckets.map((cubeta) => [cubeta.id, cubeta.value]),
+    proyeccion.buckets.map((cubeta) => [cubeta.label, cubeta.value]),
     [
-      ["vencidas", 1],
-      ["30", 1],
-      ["60", 1],
-      ["90", 1],
+      ["Ya vencidas", 1],
+      ["Hasta 30 días", 1],
+      ["30 a 60 días", 1],
+      ["60 a 90 días", 1],
     ],
   )
   assert.equal(proyeccion.beyond, 1)
@@ -120,10 +120,46 @@ test("la proyeccion reparte en ventanas y separa lo que no se puede proyectar", 
   assert.equal(proyeccion.total, 4)
 })
 
+test("cambiar el rango cambia las bandas y mueve los planes de lugar", () => {
+  const ritmos = indexUsageRates([{ assetId: "1", kmPerDay: 100 }])
+  // 4.000 km a 100 km/dia son 40 dias.
+  const filas = [fila({ assetId: "1", plans: [plan({ remaining: 4000 })] })]
+
+  const quince = buildDueProjection(filas, { usageRates: ritmos, range: "15" })
+
+  assert.equal(quince.total, 0)
+  assert.equal(quince.beyond, 1)
+  assert.deepEqual(
+    quince.buckets.map((cubeta) => cubeta.label),
+    ["Ya vencidas", "Hasta 5 días", "5 a 10 días", "10 a 15 días"],
+  )
+
+  const sesenta = buildDueProjection(filas, { usageRates: ritmos, range: "60" })
+
+  assert.equal(sesenta.beyond, 0)
+  assert.equal(sesenta.buckets.at(-1).value, 1)
+})
+
+test("los rangos largos se dicen en meses, no en un numero de dias que nadie lee", () => {
+  const anio = buildDueProjection([], { range: "365" })
+
+  assert.deepEqual(
+    anio.buckets.map((cubeta) => cubeta.label),
+    ["Ya vencidas", "Hasta 3 meses", "3 a 6 meses", "6 a 12 meses"],
+  )
+  assert.equal(anio.range.days, 365)
+})
+
+test("un rango desconocido cae en el trimestre en vez de romper", () => {
+  const proyeccion = buildDueProjection([], { range: "inventado" })
+
+  assert.equal(proyeccion.range.id, "90")
+})
+
 test("con un tipo filtrado la proyeccion mira ese plan y no todos", () => {
   const proyeccion = buildDueProjection(
     [fila({ focusPlan: plan({ criterion: "fecha", remaining: 10 }), plans: [plan(), plan()] })],
-    { usageRates: {} },
+    { usageRates: {}, range: "90" },
   )
 
   assert.equal(proyeccion.total, 1)
@@ -199,4 +235,20 @@ test("el gasto por vehiculo ordena de mas caro a mas barato y descarta los ceros
   )
   assert.equal(resumen.hasData, true)
   assert.equal(buildCostByAsset([]).hasData, false)
+})
+
+test("el ranking dice cuantos quedaron afuera en vez de mostrar diez barras mudas", () => {
+  const filas = Array.from({ length: 14 }, (unused, indice) =>
+    fila({ assetId: String(indice), assetPatente: `P-${indice}` }),
+  )
+  const ritmos = indexUsageRates(
+    filas.map((item, indice) => ({ assetId: String(indice), kmPerDay: 10 + indice })),
+  )
+
+  const ranking = buildUsageRanking(filas, ritmos)
+
+  assert.equal(ranking.items.length, 10)
+  assert.equal(ranking.withRate, 14)
+  assert.equal(ranking.truncated, 4)
+  assert.equal(ranking.withoutRate, 0)
 })

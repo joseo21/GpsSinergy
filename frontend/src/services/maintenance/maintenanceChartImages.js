@@ -9,11 +9,13 @@
  */
 
 import {
+  DEFAULT_PROJECTION_RANGE,
   buildCostByAsset,
   buildCostByMonth,
   buildDueProjection,
   buildStatusDistribution,
   buildTypeCoverage,
+  getProjectionRange,
 } from "../../utils/maintenance/maintenanceChartData.js"
 import {
   costByAssetChartDefinition,
@@ -69,11 +71,12 @@ export const buildMaintenanceChartImages = async ({
   orders = [],
   usageRates = {},
   fleetSize = rows.length,
+  projectionRange = DEFAULT_PROJECTION_RANGE,
 } = {}) => {
   if (!rows.length) return []
 
   const distribucion = buildStatusDistribution(rows)
-  const proyeccion = buildDueProjection(rows, { usageRates })
+  const proyeccion = buildDueProjection(rows, { usageRates, range: projectionRange })
   const cobertura = buildTypeCoverage(rows, { fleetSize })
   const porMes = buildCostByMonth(orders)
   const porActivo = buildCostByAsset(orders)
@@ -86,12 +89,12 @@ export const buildMaintenanceChartImages = async ({
     },
     proyeccion.total && {
       id: "proyeccion",
-      label: "Qué vence en el trimestre",
+      label: `Qué vence en ${getProjectionRange(projectionRange).label.toLowerCase()}`,
       definition: projectionChartDefinition(proyeccion),
     },
     cobertura.length && {
       id: "cobertura",
-      label: "Cobertura por tipo",
+      label: "Vehículos con cada plan configurado",
       definition: coverageChartDefinition(cobertura),
     },
     porMes.hasData && {

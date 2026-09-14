@@ -194,6 +194,7 @@
             -->
             <MaintenanceCharts
               v-else-if="activeTab === 'analysis'"
+              v-model:range="projectionRange"
               :rows="visibleFleetRows"
               :orders="orders"
               :usage-rates="usageRates"
@@ -314,6 +315,7 @@ import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusC
 import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useMaintenanceModule } from "../composables/maintenance/useMaintenanceModule.js"
+import { DEFAULT_PROJECTION_RANGE } from "../utils/maintenance/maintenanceChartData.js"
 import {
   buildActionBanner,
   buildCostSummary,
@@ -437,6 +439,10 @@ const monthCost = computed(() => formatCurrency(buildCostSummary(orders.value).t
 const exporting = ref(false)
 const showReportConfig = ref(false)
 
+/* La ventana de la proyeccion vive aca y no dentro del panel: el informe
+   tiene que salir con el mismo rango que quedo elegido en pantalla. */
+const projectionRange = ref(DEFAULT_PROJECTION_RANGE)
+
 /* Lo que dice el menu y lo que va a decir el archivo: la misma frase. */
 const exportContextLabel = computed(() => {
   const criterios = []
@@ -457,6 +463,7 @@ const opcionesDeExport = (extra = {}) => ({
   rows: visibleFleetRows.value,
   orders: orders.value,
   usageRates: usageRates.value,
+  projectionRange: projectionRange.value,
   fleetSize: fleetRows.value.length,
   typeLabel: typeLabel.value,
   // La misma etiqueta que dice la tarjeta apretada, no la del catalogo:

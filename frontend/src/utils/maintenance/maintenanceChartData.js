@@ -135,23 +135,76 @@ export const daysUntilDue = (plan, rate) => {
   return Math.round(restante / porDia)
 }
 
-export const PROJECTION_WINDOWS = [
-  { id: "vencidas", label: "Ya vencidas", color: MAINTENANCE_CHART_COLORS.vencida },
-  { id: "30", label: "En 30 días", color: MAINTENANCE_CHART_COLORS.proxima },
-  { id: "60", label: "En 60 días", color: "#2f6fd0" },
-  { id: "90", label: "En 90 días", color: "#5b8ede" },
+/**
+ * Los rangos que se pueden mirar hacia adelante.
+ *
+ * Cada uno parte su ventana en tres tramos, y los tramos no son tercios
+ * iguales: mirando a un ano lo que importa es separar "este trimestre"
+ * de "el que viene", no tener tres cortes parejos. Los cortes estan
+ * escritos a mano por eso.
+ */
+export const PROJECTION_RANGES = [
+  { id: "15", label: "15 días", days: 15, edges: [5, 10, 15] },
+  { id: "30", label: "30 días", days: 30, edges: [10, 20, 30] },
+  { id: "60", label: "60 días", days: 60, edges: [15, 30, 60] },
+  { id: "90", label: "90 días", days: 90, edges: [30, 60, 90] },
+  { id: "180", label: "6 meses", days: 180, edges: [30, 90, 180] },
+  { id: "365", label: "1 año", days: 365, edges: [90, 180, 365] },
 ]
 
+export const DEFAULT_PROJECTION_RANGE = "90"
+
+export const getProjectionRange = (id) => {
+  return PROJECTION_RANGES.find((rango) => rango.id === String(id)) || PROJECTION_RANGES[3]
+}
+
 /**
- * Que se viene en el trimestre.
+ * La unidad la decide el RANGO, no cada corte.
+ *
+ * Mezclarlas dentro de una misma ventana daba "30 días a 2 meses", que
+ * obliga a convertir de cabeza para comparar dos barras vecinas.
+ */
+const etiquetasDeBanda = (edges, dias) => {
+  const enMeses = dias > 90
+  const valor = (corte) => (enMeses ? Math.round(corte / 30) : corte)
+  const unidad = (corte) => {
+    if (!enMeses) return "días"
+
+    return valor(corte) === 1 ? "mes" : "meses"
+  }
+
+  return edges.map((corte, indice) => {
+    if (indice === 0) return `Hasta ${valor(corte)} ${unidad(corte)}`
+
+    return `${valor(edges[indice - 1])} a ${valor(corte)} ${unidad(corte)}`
+  })
+}
+
+const BANDA_COLORS = ["#bf8a12", "#2f6fd0", "#5b8ede"]
+
+/**
+ * Que se viene en la ventana elegida.
  *
  * Es el unico grafico que dice algo que la pantalla no dice ya: las
  * tarjetas cuentan lo de hoy, esto cuenta con cuanto hay que contar. Lo
  * que no se puede proyectar se informa aparte en vez de contarse como
  * "no vence".
  */
-export const buildDueProjection = (rows = [], { usageRates = {} } = {}) => {
-  const cubetas = { vencidas: 0, 30: 0, 60: 0, 90: 0 }
+export const buildDueProjection = (
+  rows = [],
+  { usageRates = {}, range = DEFAULT_PROJECTION_RANGE } = {},
+) => {
+  const ventana = getProjectionRange(range)
+  const etiquetas = etiquetasDeBanda(ventana.edges, ventana.days)
+  const bandas = ventana.edges.map((corte, indice) => ({
+    id: `banda-${indice}`,
+    label: etiquetas[indice],
+    color: BANDA_COLORS[indice] || BANDA_COLORS.at(-1),
+    limit: corte,
+    value: 0,
+  }))
+
+  let vencidas = 0
   let sinRitmo = 0
   let masAlla = 0
 
@@ -167,32 +220,38 @@ export const buildDueProjection = (rows = [], { usageRates = {} } = {}) => {
         return
       }
 
-      if (dias < 0) cubetas.vencidas += 1
-      else if (dias <= 30) cubetas["30"] += 1
-      else if (dias <= 60) cubetas["60"] += 1
-      else if (dias <= 90) cubetas["90"] += 1
+      if (dias < 0) {
+        vencidas += 1
+
+        return
+      }
+
+      const banda = bandas.find((item) => dias <= item.limit)
+
+      if (banda) banda.value += 1
       else masAlla += 1
     })
   })
 
+  const buckets = [
+    {
+      id: "vencidas",
+      label: "Ya vencidas",
+      color: MAINTENANCE_CHART_COLORS.vencida,
+      value: vencidas,
+    },
+    ...bandas,
+  ]
+
   return {
-    buckets: PROJECTION_WINDOWS.map((ventana) => ({
-      ...ventana,
-      value: cubetas[ventana.id],
-    })),
+    range: ventana,
+    buckets,
     unknown: sinRitmo,
     beyond: masAlla,
-    total: Object.values(cubetas).reduce((suma, valor) => suma + valor, 0),
+    total: buckets.reduce((suma, cubeta) => suma + cubeta.value, 0),
   }
 }
 
-/**
- * Cuanto camina cada vehiculo por dia.
- *
- * Esto no lo puede dibujar un sistema donde el kilometraje se tipea:
- * sale del odometro del equipo. Contesta por que a un camion se le vence
- * todo antes que al resto.
- */
 export const buildUsageRanking = (rows = [], usageRates = {}, { limit = 10 } = {}) => {
   const conRitmo = rows
     .map((row) => ({ row, rate: usageRates[String(row.assetId)] }))
@@ -209,6 +268,11 @@ export const buildUsageRanking = (rows = [], usageRates = {}, { limit = 10 } = {
 
   return {
     items: conRitmo.slice(0, limit),
+    // Cuantos tienen ritmo en total, no cuantos entraron en el grafico:
+    // sin esto una flota de cuarenta camiones mostraria diez barras sin
+    // decir que son las diez primeras.
+    withRate: conRitmo.length,
+    truncated: Math.max(0, conRitmo.length - limit),
     withoutRate: rows.length - conRitmo.length,
   }
 }

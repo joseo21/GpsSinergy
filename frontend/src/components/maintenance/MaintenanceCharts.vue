@@ -9,13 +9,39 @@
   <div class="grid min-h-0 gap-2.5 overflow-auto pb-1 xl:grid-cols-2">
     <!-- QUÉ SE VIENE -->
     <section class="rounded-xl border border-[#dfe5ee] bg-white p-3">
-      <header class="mb-2">
-        <h3 class="text-[12px] font-black text-[#102372]">Qué vence en el trimestre</h3>
-        <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-          {{ projection.total }}
-          {{ projection.total === 1 ? "mantención ubicada" : "mantenciones ubicadas" }} en el
-          tiempo<span v-if="projection.beyond"> · {{ projection.beyond }} más allá de 90 días</span>
-        </p>
+      <header class="mb-2 flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-[12px] font-black text-[#102372]">Qué vence en {{ rangeLabel }}</h3>
+          <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
+            {{ projection.total }}
+            {{ projection.total === 1 ? "mantención ubicada" : "mantenciones ubicadas" }} en la
+            ventana<span v-if="projection.beyond">
+              · {{ projection.beyond }} más allá de {{ rangeLabel }}</span
+            >
+          </p>
+        </div>
+
+        <!--
+          El rango es de este grafico y no del panel: los otros tres no
+          miran hacia adelante. Ver "el costo de los proximos 90 dias" no
+          quiere decir nada.
+        -->
+        <div class="flex shrink-0 overflow-hidden rounded-lg border border-[#dfe5ee]">
+          <button
+            v-for="rango in PROJECTION_RANGES"
+            :key="rango.id"
+            type="button"
+            class="h-6 border-l border-[#dfe5ee] px-2 text-[9.5px] font-black transition first:border-l-0"
+            :class="
+              rango.id === range
+                ? 'bg-[#102372] text-white'
+                : 'bg-white text-slate-500 hover:bg-[#f1f5fb] hover:text-[#102372]'
+            "
+            @click="$emit('update:range', rango.id)"
+          >
+            {{ rango.label }}
+          </button>
+        </div>
       </header>
 
       <MaintenanceChartCanvas
@@ -25,7 +51,7 @@
       />
 
       <p v-else class="py-12 text-center text-[11px] font-bold text-slate-400">
-        Todavía no hay ninguna mantención que ubicar en los próximos 90 días.
+        Ninguna mantención vence en {{ rangeLabel }}.
       </p>
 
       <!--
@@ -47,9 +73,9 @@
     <!-- COBERTURA -->
     <section class="rounded-xl border border-[#dfe5ee] bg-white p-3">
       <header class="mb-2">
-        <h3 class="text-[12px] font-black text-[#102372]">Cobertura por tipo de mantención</h3>
+        <h3 class="text-[12px] font-black text-[#102372]">Vehículos con cada plan configurado</h3>
         <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-          Cuántos de los {{ fleetSize }} vehículos tienen cada tipo configurado
+          La barra entera son los {{ fleetSize }} vehículos; el gris es lo que falta configurar
         </p>
       </header>
 
@@ -70,6 +96,7 @@
         <h3 class="text-[12px] font-black text-[#102372]">Ritmo de uso</h3>
         <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
           Kilómetros por día del odómetro del equipo, promedio de los últimos 30 días
+          <span v-if="usage.truncated">· los {{ usage.items.length }} que más andan</span>
         </p>
       </header>
 
@@ -136,11 +163,14 @@ import { computed } from "vue"
 
 import MaintenanceChartCanvas from "./MaintenanceChartCanvas.vue"
 import {
+  DEFAULT_PROJECTION_RANGE,
+  PROJECTION_RANGES,
   buildCostByAsset,
   buildCostByMonth,
   buildDueProjection,
   buildTypeCoverage,
   buildUsageRanking,
+  getProjectionRange,
 } from "../../utils/maintenance/maintenanceChartData.js"
 import {
   costByAssetChartDefinition,
@@ -155,11 +185,16 @@ const props = defineProps({
   orders: { type: Array, default: () => [] },
   usageRates: { type: Object, default: () => ({}) },
   fleetSize: { type: Number, default: 0 },
+  range: { type: String, default: DEFAULT_PROJECTION_RANGE },
 })
 
+defineEmits(["update:range"])
+
 const projection = computed(() => {
-  return buildDueProjection(props.rows, { usageRates: props.usageRates })
+  return buildDueProjection(props.rows, { usageRates: props.usageRates, range: props.range })
 })
+
+const rangeLabel = computed(() => getProjectionRange(props.range).label.toLowerCase())
 const coverage = computed(() => buildTypeCoverage(props.rows, { fleetSize: props.fleetSize }))
 const usage = computed(() => buildUsageRanking(props.rows, props.usageRates))
 const costByMonth = computed(() => buildCostByMonth(props.orders))

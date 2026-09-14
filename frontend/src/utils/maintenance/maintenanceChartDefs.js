@@ -100,9 +100,54 @@ export const projectionChartDefinition = (proyeccion) => ({
 })
 
 /**
- * Cobertura: la parte cubierta pintada por el peor estado de ese tipo y
- * la que falta en gris de pista. La barra siempre mide la flota entera,
- * asi que lo que falta se ve como hueco y no como una barra corta.
+ * El numero adentro de la barra.
+ *
+ * Con la etiqueta afuera habia que leer el eje para saber cuantos son, y
+ * el porcentaje no estaba en ningun lado. Va adentro del tramo cubierto
+ * mientras entre; si el tramo es muy corto, sale al lado en tinta
+ * oscura, que es el unico caso en que no hay lugar.
+ */
+const etiquetaDeCobertura = (cobertura) => ({
+  id: "etiquetaDeCobertura",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart
+    const meta = chart.getDatasetMeta(0)
+
+    meta.data.forEach((barra, posicion) => {
+      const tipo = cobertura[posicion]
+
+      if (!tipo) return
+
+      const parte = tipo.fleetSize ? Math.round((tipo.covered / tipo.fleetSize) * 100) : 0
+      const texto = `${tipo.covered} de ${tipo.fleetSize} · ${parte}%`
+      const inicio = chart.scales.x.getPixelForValue(0)
+      const ancho = barra.x - inicio
+
+      ctx.save()
+      ctx.font = "700 10px " + FUENTE.family
+      ctx.textBaseline = "middle"
+
+      if (ancho > ctx.measureText(texto).width + 14) {
+        ctx.fillStyle = "#ffffff"
+        ctx.textAlign = "center"
+        ctx.fillText(texto, inicio + ancho / 2, barra.y)
+      } else {
+        ctx.fillStyle = "#334155"
+        ctx.textAlign = "left"
+        ctx.fillText(texto, barra.x + 6, barra.y)
+      }
+
+      ctx.restore()
+    })
+  },
+})
+
+/**
+ * Cuantos vehiculos tienen cada plan configurado.
+ *
+ * La barra mide SIEMPRE la flota entera: el tramo pintado es la parte
+ * que lo tiene y el gris lo que falta, asi que el hueco se ve como
+ * hueco. Una barra corta sin el resto no dice contra que es corta.
  */
 export const coverageChartDefinition = (cobertura) => ({
   type: "bar",
@@ -110,18 +155,18 @@ export const coverageChartDefinition = (cobertura) => ({
     labels: cobertura.map((tipo) => tipo.label),
     datasets: [
       {
-        label: "Con el plan",
+        label: "Lo tienen configurado",
         data: cobertura.map((tipo) => tipo.covered),
         backgroundColor: cobertura.map((tipo) => tipo.color),
         borderRadius: 3,
-        maxBarThickness: 22,
+        maxBarThickness: 26,
       },
       {
-        label: "Sin configurar",
+        label: "Les falta",
         data: cobertura.map((tipo) => tipo.missing),
         backgroundColor: CHART_INK.track,
         borderRadius: 3,
-        maxBarThickness: 22,
+        maxBarThickness: 26,
       },
     ],
   },
@@ -145,6 +190,7 @@ export const coverageChartDefinition = (cobertura) => ({
       y: { stacked: true, grid: { display: false }, border: { display: false }, ticks: TICK },
     },
   }),
+  plugins: [etiquetaDeCobertura(cobertura)],
 })
 
 export const usageChartDefinition = (ranking) => ({
