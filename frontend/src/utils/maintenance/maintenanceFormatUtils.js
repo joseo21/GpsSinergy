@@ -221,6 +221,45 @@ export const readAssetTelemetry = (asset = {}) => {
   }
 }
 
+/**
+ * Como se llama un vehiculo en pantalla.
+ *
+ * Media flota no tiene patente ni nombre cargado, asi que el nombre ES
+ * el IMEI: quince digitos que no se leen y que encima empiezan igual
+ * entre equipos hermanos. Se muestran los ultimos siete, que es lo que
+ * los distingue, y el numero completo queda en el `title`.
+ *
+ * No se inventa un nombre: si no hay patente, se dice que no hay.
+ */
+const ES_IMEI = /^\d{14,17}$/
+
+export const formatAssetLabel = ({ assetPatente = "", assetName = "" } = {}) => {
+  const patente = String(assetPatente || "").trim()
+  const nombre = String(assetName || "").trim()
+
+  if (patente) {
+    return {
+      primary: patente,
+      secondary: nombre && nombre !== patente ? nombre : "",
+      title: nombre || patente,
+    }
+  }
+
+  if (ES_IMEI.test(nombre)) {
+    return {
+      primary: `···${nombre.slice(-7)}`,
+      secondary: "Sin patente",
+      title: `IMEI ${nombre}`,
+    }
+  }
+
+  return {
+    primary: nombre || "Sin identificar",
+    secondary: "Sin patente",
+    title: nombre,
+  }
+}
+
 export const formatOdometer = (km) => {
   if (km === null || km === undefined) return null
 

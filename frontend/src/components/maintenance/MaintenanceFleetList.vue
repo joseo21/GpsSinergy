@@ -1,101 +1,133 @@
 <template>
   <!--
-    Una fila por vehiculo, no por plan.
-    El jefe de flota piensa en camiones: "que le pasa al ABCD12". La
-    grilla de planes de antes obligaba a reconstruir el camion leyendo
-    tres filas distintas.
+    Una tarjeta por vehiculo, no una fila de planilla.
+    Antes todo pesaba igual -- texto gris en columnas -- y la mirada no
+    tenia donde apoyarse. Ahora la tarjeta se lee en dos mitades:
+
+      izquierda  = el VEHICULO   (que esta haciendo ahora mismo)
+      derecha    = la MANTENCION (que le falta y que se puede hacer)
+
+    Los dos colores no se pisan porque no comparten lugar: el estado del
+    equipo va en relleno pleno a la izquierda, la urgencia del plan en
+    una barra fina al borde y en la pastilla de la derecha.
   -->
-  <div
-    class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-[#d8dee8] bg-white"
-  >
-    <div class="min-h-0 flex-1 divide-y divide-[#eef2f7] overflow-y-auto">
+  <div class="flex h-full min-h-0 flex-col gap-1.5">
+    <div class="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
       <article
         v-for="row in rows"
         :key="row.assetId"
-        class="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 transition hover:bg-[#f8fafc]"
-        :class="selectedId === row.assetId ? 'bg-[#f1f5fb]' : ''"
+        class="group relative flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2.5 overflow-hidden rounded-xl border bg-white py-3 pl-4 pr-3 transition"
+        :class="
+          selectedId === row.assetId
+            ? 'border-[#ff6600] shadow-[0_1px_3px_rgba(255,102,0,0.18)]'
+            : 'border-[#dfe5ee] hover:border-[#c3cede] hover:shadow-[0_2px_6px_rgba(16,35,114,0.07)]'
+        "
         @click="$emit('select', row)"
       >
-        <!-- Identidad: patente primero, que es como se nombra un camion -->
-        <div class="flex min-w-[190px] flex-1 items-center gap-2.5">
+        <!-- Urgencia del plan: una barra al filo. Lo vencido se ve antes
+             de leer nada, sin gritar en el medio de la tarjeta. -->
+        <span class="absolute inset-y-0 left-0 w-1" :class="ACENTO[row.status] || ''"></span>
+
+        <!-- ===================================================== -->
+        <!-- EL VEHICULO: lo primero que se nota                   -->
+        <!-- ===================================================== -->
+        <div
+          class="flex w-[68px] shrink-0 flex-col items-center gap-1 self-stretch border-r border-slate-100 pr-3"
+        >
           <span
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded"
-            :class="TONOS[row.status] || TONOS['sin-configurar']"
+            class="relative flex h-10 w-10 items-center justify-center rounded-lg"
+            :class="vehiculo(row).caja"
           >
-            <MaintenanceTabIcon name="fleet" class="h-4 w-4" />
+            <MaintenanceTabIcon name="fleet" class="h-5 w-5" />
+            <span
+              v-if="row.onRoute"
+              class="absolute -right-1 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400 ring-2 ring-white"
+            ></span>
           </span>
 
-          <span class="min-w-0">
-            <span class="block truncate text-[12px] font-black leading-tight text-[#102372]">
-              {{ row.assetPatente || row.assetName }}
-            </span>
-            <span class="block truncate text-[10px] font-semibold text-slate-500">
-              {{ row.assetPatente ? row.assetName : "Sin patente configurada" }}
+          <span
+            class="text-center text-[8.5px] font-black uppercase leading-tight tracking-wide"
+            :class="vehiculo(row).texto"
+          >
+            {{ vehiculo(row).label }}
+            <span v-if="row.onRoute && row.speed" class="block font-black">
+              {{ row.speed }} km/h
             </span>
           </span>
         </div>
 
-        <!--
-          La lectura del equipo. No es un campo que alguien tipeo: es lo
-          que mando el GPS. Cuando no hay, se dice, en vez de mostrar un
-          cero que se lee como camion nuevo.
-        -->
-        <div class="flex min-w-[150px] flex-col gap-0.5">
-          <span class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+        <!-- Identidad y lectura del equipo -->
+        <div class="min-w-[160px] flex-1">
+          <p
+            class="truncate text-[15px] font-black leading-none text-[#102372]"
+            :title="etiqueta(row).title"
+          >
+            {{ etiqueta(row).primary }}
+          </p>
+
+          <p
+            class="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[11px] font-bold text-slate-600"
+          >
             <template v-if="formatOdometer(row.odometerKm)">
               {{ formatOdometer(row.odometerKm) }}
             </template>
-            <span v-else class="font-semibold text-slate-400">Sin odómetro</span>
+            <!-- Sin lectura es un guion, no una frase gris repetida en
+                 cada fila: la ausencia no puede pesar mas que el dato. -->
+            <span v-else class="text-slate-300" title="El equipo no reporta odómetro">—</span>
 
             <template v-if="formatEngineHours(row.engineHours)">
               <span class="text-slate-300">·</span>
               <span>{{ formatEngineHours(row.engineHours) }}</span>
             </template>
-          </span>
 
-          <span
-            v-if="row.onRoute"
-            class="inline-flex w-fit items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[9.5px] font-black uppercase tracking-wide text-emerald-700"
-          >
-            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
-            En ruta{{ row.speed ? ` · ${row.speed} km/h` : "" }}
-          </span>
-          <span v-else class="text-[9.5px] font-bold uppercase tracking-wide text-slate-400">
-            {{ ESTADO_EQUIPO[row.state] || "Sin reporte" }}
-          </span>
+            <span v-if="etiqueta(row).secondary" class="truncate font-semibold text-slate-400">
+              · {{ etiqueta(row).secondary }}
+            </span>
+          </p>
         </div>
 
-        <!-- Que mantencion y cuanto falta -->
-        <div class="flex min-w-[190px] flex-1 flex-col gap-0.5">
+        <!-- ===================================================== -->
+        <!-- LA MANTENCION                                         -->
+        <!-- ===================================================== -->
+        <div class="min-w-[190px] flex-1">
           <template v-if="row.focusPlan">
-            <span class="truncate text-[11.5px] font-bold text-slate-700">
-              {{ row.focusPlan.name }}
-            </span>
-            <span class="text-[10.5px] font-black" :class="getPlanStatus(row.status).textClass">
+            <p class="truncate text-[12px] font-bold text-slate-700">{{ row.focusPlan.name }}</p>
+            <p class="mt-1 text-[11px] font-black" :class="getPlanStatus(row.status).textClass">
               {{ formatRemaining(row.focusPlan.remaining, row.focusPlan.criterion) }}
               <span v-if="row.planCount > 1" class="font-bold text-slate-400">
                 · {{ row.planCount }} planes
               </span>
-            </span>
+            </p>
           </template>
 
-          <template v-else>
-            <span class="text-[11.5px] font-bold text-slate-400">
-              {{ typeLabel ? `Sin “${typeLabel}” configurada` : "Sin mantención configurada" }}
-            </span>
-            <span
-              v-if="typeLabel && row.planCount"
-              class="text-[10.5px] font-semibold text-slate-400"
-            >
-              tiene otras {{ row.planCount }}
-            </span>
-          </template>
+          <!-- Sin plan la tarjeta no repite un cartel gris: ofrece el
+               unico paso que tiene sentido. El mensaje y la accion son
+               la misma cosa, asi que ocupan un solo elemento. -->
+          <button
+            v-else-if="canManage"
+            type="button"
+            class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-[#cfd8e6] px-3 text-[10.5px] font-black text-slate-500 transition hover:border-[#ff6600] hover:bg-[#fff7ed] hover:text-[#ff6600]"
+            @click.stop="$emit('new-plan', row)"
+          >
+            <MaintenanceTabIcon name="plus" class="h-3.5 w-3.5" />
+            {{ typeLabel ? `Configurar “${typeLabel}”` : "Configurar mantención" }}
+          </button>
+
+          <p v-else class="text-[11px] font-semibold text-slate-400">Sin mantención configurada</p>
+
+          <p
+            v-if="typeLabel && !row.focusPlan && row.planCount"
+            class="mt-1 text-[10px] font-semibold text-slate-400"
+          >
+            tiene otras {{ row.planCount }}
+          </p>
         </div>
 
-        <!-- Estado y acciones -->
-        <div class="flex shrink-0 items-center gap-1.5">
+        <!-- Estado del plan y acciones, juntos y a la derecha -->
+        <div class="ml-auto flex shrink-0 items-center gap-2">
           <span
-            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black"
+            v-if="row.focusPlan"
+            class="inline-flex min-w-[88px] items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[10.5px] font-black"
             :class="PILDORAS[row.status] || PILDORAS['sin-configurar']"
           >
             <span
@@ -105,37 +137,37 @@
             {{ getPlanStatus(row.status).label }}
           </span>
 
-          <button
-            type="button"
-            class="inline-flex h-7 items-center gap-1 rounded border border-[#cfd8e6] bg-white px-2 text-[10px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
-            @click.stop="$emit('select', row)"
-          >
-            <MaintenanceTabIcon name="eye" class="h-3.5 w-3.5" />
-            Ver
-          </button>
+          <!-- Un solo control con dos botones, en vez de tres botones
+               sueltos repetidos siete veces. -->
+          <div class="flex overflow-hidden rounded-lg border border-[#dfe5ee]">
+            <button
+              type="button"
+              class="grid h-8 w-8 place-items-center text-slate-500 transition hover:bg-[#f1f5fb] hover:text-[#102372]"
+              title="Ver el detalle del vehículo"
+              @click.stop="$emit('select', row)"
+            >
+              <MaintenanceTabIcon name="eye" class="h-4 w-4" />
+            </button>
 
-          <button
-            v-if="canManage"
-            type="button"
-            class="inline-flex h-7 items-center gap-1 rounded border border-[#cfd8e6] bg-white px-2 text-[10px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
-            title="Agregar una mantención a este vehículo"
-            @click.stop="$emit('new-plan', row)"
-          >
-            <MaintenanceTabIcon name="plus" class="h-3.5 w-3.5" />
-            Agregar
-          </button>
+            <button
+              v-if="canManage && row.focusPlan"
+              type="button"
+              class="grid h-8 w-8 place-items-center border-l border-[#dfe5ee] text-slate-500 transition hover:bg-[#fff7ed] hover:text-[#ff6600]"
+              title="Agregar una mantención a este vehículo"
+              @click.stop="$emit('new-plan', row)"
+            >
+              <MaintenanceTabIcon name="plus" class="h-4 w-4" />
+            </button>
+          </div>
         </div>
       </article>
 
-      <p v-if="!rows.length" class="px-3 py-10 text-center text-[11px] font-bold text-slate-400">
+      <p v-if="!rows.length" class="py-12 text-center text-[11px] font-bold text-slate-400">
         {{ emptyLabel }}
       </p>
     </div>
 
-    <footer
-      v-if="rows.length"
-      class="shrink-0 border-t border-[#eef2f7] bg-[#f8fafc] px-3 py-1.5 text-[10px] font-bold text-slate-500"
-    >
+    <footer v-if="rows.length" class="shrink-0 px-1 text-[10px] font-bold text-slate-500">
       {{ rows.length }} de {{ totalCount }} vehículos
       <span v-if="onRouteCount" class="text-emerald-700">· {{ onRouteCount }} en ruta ahora</span>
     </footer>
@@ -147,6 +179,7 @@ import { computed } from "vue"
 
 import MaintenanceTabIcon from "./MaintenanceTabIcon.vue"
 import {
+  formatAssetLabel,
   formatEngineHours,
   formatOdometer,
   formatRemaining,
@@ -164,13 +197,31 @@ const props = defineProps({
 
 defineEmits(["select", "new-plan"])
 
-const TONOS = {
-  "al-dia": "bg-emerald-50 text-emerald-600",
-  proxima: "bg-amber-50 text-amber-600",
-  vencida: "bg-rose-50 text-rose-600",
-  "en-taller": "bg-blue-50 text-blue-600",
-  "sin-lectura": "bg-slate-100 text-slate-400",
-  "sin-configurar": "bg-slate-100 text-slate-400",
+/*
+ * El estado del equipo va en relleno pleno: es lo unico de la tarjeta
+ * que cambia solo, minuto a minuto, y tiene que verse de lejos.
+ *
+ * El ambar queda reservado para "proxima mantencion", asi que un motor
+ * encendido usa el azul corporativo: no es una advertencia.
+ */
+const VEHICULO = {
+  moving: { caja: "bg-emerald-500 text-white", texto: "text-emerald-700", label: "En ruta" },
+  idle: { caja: "bg-[#3b5bbf] text-white", texto: "text-[#3b5bbf]", label: "Encendido" },
+  stopped: { caja: "bg-slate-500 text-white", texto: "text-slate-500", label: "Detenido" },
+  offline: { caja: "bg-slate-200 text-slate-400", texto: "text-slate-400", label: "Sin señal" },
+}
+
+const SIN_DATOS = {
+  caja: "bg-slate-200 text-slate-400",
+  texto: "text-slate-400",
+  label: "Sin datos",
+}
+
+/* La urgencia del plan, al filo de la tarjeta. */
+const ACENTO = {
+  vencida: "bg-[#d03b3b]",
+  proxima: "bg-[#fab219]",
+  "en-taller": "bg-[#3b5bbf]",
 }
 
 const PILDORAS = {
@@ -182,13 +233,9 @@ const PILDORAS = {
   "sin-configurar": "bg-slate-100 text-slate-500",
 }
 
-/* Lo que dice el equipo cuando no esta andando. */
-const ESTADO_EQUIPO = {
-  moving: "En ruta",
-  idle: "Motor encendido",
-  stopped: "Detenido",
-  offline: "Sin señal",
-}
+const vehiculo = (row) => VEHICULO[row.state] || SIN_DATOS
+
+const etiqueta = (row) => formatAssetLabel(row)
 
 const onRouteCount = computed(() => props.rows.filter((fila) => fila.onRoute).length)
 </script>

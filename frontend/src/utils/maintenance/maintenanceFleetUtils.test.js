@@ -10,7 +10,7 @@ import {
   focusRowsOnType,
   planTypeKey,
 } from "./maintenanceFleetUtils.js"
-import { buildFleetRows, readAssetTelemetry } from "./maintenanceFormatUtils.js"
+import { buildFleetRows, formatAssetLabel, readAssetTelemetry } from "./maintenanceFormatUtils.js"
 
 const plan = (extra = {}) => ({
   id: String(Math.random()),
@@ -254,4 +254,31 @@ test("una tarjeta vacia dice que esta vacia en vez de dejar la linea muda", () =
     tarjetas.map((tarjeta) => tarjeta.support),
     ["ninguno al día todavía", "ninguna cerca", "ninguna vencida", "toda la flota configurada"],
   )
+})
+
+test("con patente, la patente manda y el nombre queda abajo", () => {
+  const etiqueta = formatAssetLabel({ assetPatente: "ABCD12", assetName: "Camión 3" })
+
+  assert.equal(etiqueta.primary, "ABCD12")
+  assert.equal(etiqueta.secondary, "Camión 3")
+})
+
+test("un IMEI se corta por donde se distingue, y entero queda en el title", () => {
+  // Estos dos equipos comparten los primeros nueve digitos: mostrarlos
+  // completos era pedirle al usuario que compare quince numeros.
+  const uno = formatAssetLabel({ assetName: "863719067362203" })
+  const otro = formatAssetLabel({ assetName: "863719067669425" })
+
+  assert.equal(uno.primary, "···7362203")
+  assert.equal(otro.primary, "···7669425")
+  assert.notEqual(uno.primary, otro.primary)
+  assert.equal(uno.secondary, "Sin patente")
+  assert.equal(uno.title, "IMEI 863719067362203")
+})
+
+test("un nombre de verdad sin patente se muestra tal cual", () => {
+  const etiqueta = formatAssetLabel({ assetName: "Equipo prueba 2" })
+
+  assert.equal(etiqueta.primary, "Equipo prueba 2")
+  assert.equal(etiqueta.secondary, "Sin patente")
 })
