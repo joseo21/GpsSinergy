@@ -9,6 +9,8 @@
     >
       <div class="relative flex min-h-0 flex-col overflow-hidden bg-white">
         <FleetListPanel
+          ref="fleetListRef"
+          @sort-change="setFleetSortState"
           :activos="personalFilteredActivos"
           :all-activos="personalTableActivos"
           :company-id="activeCompanyId"
@@ -104,6 +106,7 @@
             @geofence-deleted="handleGeofenceDeleted"
             @clear-geofence-selection="handleClearGeofenceSelection"
             @open-geofence-section="setSidebarSection('geocercas')"
+            @map-view-change="setMapViewState"
           />
         </div>
       </div>
@@ -185,6 +188,7 @@ import { useActivosPermissions } from "../composables/activos/view/useActivosPer
 import { useActivosSelection } from "../composables/activos/view/useActivosSelection.js"
 import { useActivosTelemetrySync } from "../composables/activos/view/useActivosTelemetrySync.js"
 import { useActivosWorkspacePersistence } from "../composables/activos/view/useActivosWorkspacePersistence.js"
+import { normalizeMapViewState } from "../utils/activos/mapViewStateUtils.js"
 import { useAssetCityFilter } from "../composables/activos/fleet/useAssetCityFilter.js"
 import { useAssetVehicleGroupFilter } from "../composables/activos/fleet/useAssetVehicleGroupFilter.js"
 import { useAssetVehicleGroupManagement } from "../composables/activos/fleet/useAssetVehicleGroupManagement.js"
@@ -611,6 +615,28 @@ let personalMapActivos = null
 const { mapPanelRef, applyMapTelemetryBatch, flushPendingMapTelemetryBatch } =
   useActivosMapTelemetryBridge()
 
+/*
+ * El encuadre del mapa, para el espacio de trabajo. Lo publica el panel
+ * con retardo -- arrastrar dispara `move` decenas de veces por segundo --
+ * y aca solo se guarda para que la persistencia lo vea.
+ */
+const mapViewState = ref(normalizeMapViewState({}))
+
+const setMapViewState = (estado) => {
+  mapViewState.value = normalizeMapViewState(estado)
+}
+
+/* El criterio de orden de la lista de flota, para el espacio. */
+const fleetListRef = ref(null)
+const fleetSortState = ref({ columnKey: "", direction: "asc" })
+
+const setFleetSortState = (estado) => {
+  fleetSortState.value = {
+    columnKey: String(estado?.columnKey || ""),
+    direction: estado?.direction === "desc" ? "desc" : "asc",
+  }
+}
+
 const filters = useActivosFilters({
   refreshMapLayout,
 
@@ -676,6 +702,10 @@ const {
   useGeofenceLocationAddress,
 } = useActivosWorkspacePersistence({
   activeCompanyId,
+  applyMapViewState: (estado) => mapPanelRef.value?.applyMapViewState?.(estado),
+  mapViewState,
+  applyFleetSortState: (estado) => fleetListRef.value?.applySortState?.(estado),
+  fleetSortState,
   activeSidebarSection,
   ensureSelectedActivo,
   leftPanelWidth,

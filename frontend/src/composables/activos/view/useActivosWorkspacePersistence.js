@@ -1,6 +1,7 @@
 import { ref, watch } from "vue"
 
 import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
+import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
 import { normalizeId } from "../../../utils/idUtils.js"
 
 const GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY = "sinergy-geofence-location-address-enabled"
@@ -72,6 +73,10 @@ export const normalizeFleetTableColumnPreferences = (preferences = {}) => {
 export function useActivosWorkspacePersistence({
   activeCompanyId,
   activeSidebarSection,
+  applyFleetSortState,
+  applyMapViewState,
+  fleetSortState,
+  mapViewState,
   ensureSelectedActivo,
   leftPanelWidth,
   pendingWorkspaceViewRestore,
@@ -117,6 +122,14 @@ export function useActivosWorkspacePersistence({
       },
       fleetTableColumns: normalizeFleetTableColumnPreferences(fleetTableColumnPreferences.value),
       useGeofenceLocationAddress: Boolean(useGeofenceLocationAddress.value),
+      // Donde esta parado el mapa, con que capa y que se ve encima. Es lo
+      // que mas cuesta reconstruir a mano al volver a una vista guardada.
+      map: normalizeMapViewState(mapViewState?.value),
+      // Por que columna esta ordenada la lista y en que sentido.
+      fleetSort: {
+        columnKey: String(fleetSortState?.value?.columnKey || ""),
+        direction: fleetSortState?.value?.direction === "desc" ? "desc" : "asc",
+      },
     }
   }
 
@@ -170,6 +183,14 @@ export function useActivosWorkspacePersistence({
       setUseGeofenceLocationAddress(settings.useGeofenceLocationAddress)
     }
 
+    if (settings.map && typeof applyMapViewState === "function") {
+      applyMapViewState(settings.map)
+    }
+
+    if (settings.fleetSort && typeof applyFleetSortState === "function") {
+      applyFleetSortState(settings.fleetSort)
+    }
+
     if (settings.selectedGeofenceId !== undefined) {
       selectedGeofenceId.value = normalizeId(settings.selectedGeofenceId) || null
     }
@@ -201,6 +222,8 @@ export function useActivosWorkspacePersistence({
       leftPanelWidth,
       fleetTableColumnPreferences,
       useGeofenceLocationAddress,
+      mapViewState,
+      fleetSortState,
     ],
     publishActivosWorkspaceState,
     {

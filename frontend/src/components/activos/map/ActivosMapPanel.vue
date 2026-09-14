@@ -114,9 +114,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import "leaflet/dist/leaflet.css"
 import "../../../assets/styles/activos-map.css"
+import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
 
 import MapFloatingTools from "./MapFloatingTools.vue"
 import TopStatsBar from "./TopStatsBar.vue"
@@ -201,6 +202,7 @@ const emit = defineEmits([
   "geofence-deleted",
   "clear-geofence-selection",
   "open-geofence-section",
+  "map-view-change",
 ])
 
 const panelRef = ref(null)
@@ -335,6 +337,9 @@ const {
   updateEditingGeofenceMeta,
 
   applyActivoTelemetryBatch,
+  leafletMap,
+  showMovementTrails,
+  toggleMovementTrails,
 } = useActivosMap({
   props: mapProps,
   emit,
@@ -485,9 +490,85 @@ onMounted(() => {
   }, 0)
 })
 
+/**
+ * El encuadre del mapa, para el espacio de trabajo.
+ *
+ * Lo lee de Leaflet en el momento y no de una copia: el mapa se mueve
+ * por inercia, por un "centrar en el activo" o por el propio usuario, y
+ * mantener un espejo al dia seria mantener dos verdades.
+ */
+const getMapViewState = () => {
+  const mapa = leafletMap.value
+  const centro = mapa?.getCenter?.()
+
+  return normalizeMapViewState({
+    mapType: mapType.value,
+    center: centro ? { lat: centro.lat, lng: centro.lng } : null,
+    zoom: mapa?.getZoom?.() ?? null,
+    showGeofences: showGeofences.value,
+    showKpis: showKpis.value,
+    showMovementTrails: showMovementTrails.value,
+  })
+}
+
+const applyMapViewState = (estado) => {
+  const deseado = normalizeMapViewState(estado)
+
+  handleChangeMapType(deseado.mapType)
+  showKpis.value = deseado.showKpis
+
+  if (showGeofences.value !== deseado.showGeofences) handleToggleGeofenceVisibility()
+  if (showMovementTrails.value !== deseado.showMovementTrails) toggleMovementTrails()
+
+  const mapa = leafletMap.value
+
+  // Sin centro guardado no se toca el encuadre: mejor dejar donde esta
+  // que saltar a un default que nadie eligio.
+  if (mapa && deseado.center && deseado.zoom !== null) {
+    mapa.setView([deseado.center.lat, deseado.center.lng], deseado.zoom, { animate: false })
+  }
+}
+
+/*
+ * Avisar afuera cuando cambia el encuadre. Va con retardo porque
+ * arrastrar el mapa dispara `move` decenas de veces por segundo y cada
+ * una encenderia el boton Guardar.
+ */
+let avisoPendiente = null
+
+const avisarCambioDeVista = () => {
+  window.clearTimeout(avisoPendiente)
+  avisoPendiente = window.setTimeout(() => emit("map-view-change", getMapViewState()), 400)
+}
+
+watch(
+  leafletMap,
+  (mapa, anterior) => {
+    anterior?.off?.("moveend", avisarCambioDeVista)
+    anterior?.off?.("zoomend", avisarCambioDeVista)
+
+    if (!mapa) return
+
+    mapa.on("moveend", avisarCambioDeVista)
+    mapa.on("zoomend", avisarCambioDeVista)
+    avisarCambioDeVista()
+  },
+  { immediate: true },
+)
+
+watch([mapType, showGeofences, showKpis, showMovementTrails], avisarCambioDeVista)
+
+onBeforeUnmount(() => {
+  window.clearTimeout(avisoPendiente)
+  leafletMap.value?.off?.("moveend", avisarCambioDeVista)
+  leafletMap.value?.off?.("zoomend", avisarCambioDeVista)
+})
+
 defineExpose({
   applyTelemetryBatch: applyTelemetryBatchFromOutside,
   editGeofenceSelection,
   focusGeofenceSelection,
+  getMapViewState,
+  applyMapViewState,
 })
 </script>

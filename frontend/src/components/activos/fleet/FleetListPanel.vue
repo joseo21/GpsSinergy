@@ -223,6 +223,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
+  "sort-change",
   "select",
   "update:search",
   "select-filter",
@@ -356,12 +357,46 @@ const {
   normalizeText,
 })
 
-const { sortColumnKey, sortedActivos, toggleSort, clearSort, getSortIcon } = useFleetSorting({
-  activos: computed(() => props.activos),
-  columns: fleetColumns,
-  getCellValue,
-  normalizeText,
-})
+const { sortColumnKey, sortDirection, sortedActivos, toggleSort, clearSort, getSortIcon } =
+  useFleetSorting({
+    activos: computed(() => props.activos),
+    columns: fleetColumns,
+    getCellValue,
+    normalizeText,
+  })
+
+/*
+ * El criterio de orden es parte de como quedo armada la vista, asi que
+ * sale hacia arriba para que el espacio de trabajo lo guarde. Va como
+ * aviso y no como prop: el duenio del orden sigue siendo esta lista.
+ */
+watch(
+  [sortColumnKey, sortDirection],
+  ([columna, direccion]) => {
+    emit("sort-change", { columnKey: columna || "", direction: direccion || "asc" })
+  },
+  { immediate: true },
+)
+
+const applySortState = (estado = {}) => {
+  const columna = String(estado.columnKey || "")
+
+  if (!columna) {
+    clearSort()
+
+    return
+  }
+
+  if (sortColumnKey.value !== columna) toggleSort(columna)
+
+  // `toggleSort` deja la columna en ascendente; si se guardo al reves,
+  // un segundo toque la da vuelta.
+  if (sortDirection.value !== (estado.direction === "desc" ? "desc" : "asc")) {
+    toggleSort(columna)
+  }
+}
+
+defineExpose({ applySortState })
 
 const {
   activeFirstVisibleColumnKey,
