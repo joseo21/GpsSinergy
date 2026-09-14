@@ -143,6 +143,31 @@
           >
             Limpiar
           </button>
+
+          <!-- Se lleva LO QUE SE ESTA VIENDO, y el archivo lo aclara en
+               su cabecera: un export que trae la flota entera cuando la
+               pantalla mostraba tres camiones es una trampa. -->
+          <div
+            v-if="activeTab === 'fleet'"
+            class="flex overflow-hidden rounded border border-[#cfd8e6]"
+          >
+            <span
+              class="grid h-7 place-items-center bg-[#f8fafc] px-2 text-[9.5px] font-black uppercase tracking-wide text-slate-500"
+            >
+              {{ exporting ? "Generando..." : "Exportar" }}
+            </span>
+
+            <button
+              v-for="formato in exportFormats"
+              :key="formato.id"
+              type="button"
+              class="h-7 border-l border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-[#102372] transition hover:bg-[#f1f5fb] hover:text-[#ff6600] disabled:cursor-not-allowed disabled:opacity-45"
+              :disabled="exporting || !visibleFleetRows.length"
+              @click="exportarFlota(formato.id)"
+            >
+              {{ formato.label }}
+            </button>
+          </div>
         </div>
 
         <MaintenanceContextSummary v-if="activeTab === 'fleet'" :summary="contextSummary" />
@@ -389,6 +414,50 @@ const banner = computed(() => buildActionBanner(fleetRows.value, plans.value))
 /* El gasto no se fue del modulo, se fue de su propia tarjeta: vive en la
    barra de arriba, que es donde se mira de reojo. */
 const monthCost = computed(() => formatCurrency(buildCostSummary(orders.value).thisMonth))
+
+const exportFormats = [
+  { id: "excel", label: "Excel" },
+  { id: "pdf", label: "PDF" },
+]
+
+const exporting = ref(false)
+
+/*
+ * Las dos librerias pesan mas que la pantalla entera, asi que el modulo
+ * se carga recien cuando alguien aprieta el boton.
+ */
+const exportarFlota = async (formato) => {
+  if (exporting.value || !visibleFleetRows.value.length) return
+
+  exporting.value = true
+
+  try {
+    const { exportMaintenanceFleetExcel, exportMaintenanceFleetPdf } =
+      await import("../services/maintenance/maintenanceExportService.js")
+
+    const opciones = {
+      rows: visibleFleetRows.value,
+      fleetSize: fleetRows.value.length,
+      typeLabel: typeLabel.value,
+      // La misma etiqueta que dice la tarjeta apretada, no la del
+      // catalogo: el archivo tiene que nombrar el filtro como lo vio
+      // quien lo genero.
+      statusLabel:
+        fleetCards.value.find((tarjeta) => tarjeta.id === statusFilter.value)?.label || "",
+      search: search.value,
+    }
+
+    if (formato === "pdf") {
+      await exportMaintenanceFleetPdf(opciones)
+    } else {
+      await exportMaintenanceFleetExcel(opciones)
+    }
+  } catch (e) {
+    avisar(e)
+  } finally {
+    exporting.value = false
+  }
+}
 
 const hayFiltros = computed(() => {
   return (
