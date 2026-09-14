@@ -12,6 +12,7 @@ import {
   DEFAULT_PROJECTION_RANGE,
   buildCostByAsset,
   buildCostByMonth,
+  buildCriterionMix,
   buildDueProjection,
   buildStatusDistribution,
   buildTypeCoverage,
@@ -21,6 +22,7 @@ import {
   costByAssetChartDefinition,
   costByMonthChartDefinition,
   coverageChartDefinition,
+  criterionMixChartDefinition,
   projectionChartDefinition,
   statusChartDefinition,
 } from "../../utils/maintenance/maintenanceChartDefs.js"
@@ -78,6 +80,7 @@ export const buildMaintenanceChartImages = async ({
   const distribucion = buildStatusDistribution(rows)
   const proyeccion = buildDueProjection(rows, { usageRates, range: projectionRange })
   const cobertura = buildTypeCoverage(rows, { fleetSize })
+  const mezcla = buildCriterionMix(rows, usageRates)
   const porMes = buildCostByMonth(orders)
   const porActivo = buildCostByAsset(orders)
 
@@ -96,6 +99,11 @@ export const buildMaintenanceChartImages = async ({
       id: "cobertura",
       label: "Vehículos con cada plan configurado",
       definition: coverageChartDefinition(cobertura),
+    },
+    mezcla.length && {
+      id: "criterio",
+      label: "Planes por criterio",
+      definition: criterionMixChartDefinition(mezcla),
     },
     porMes.hasData && {
       id: "costo-mes",

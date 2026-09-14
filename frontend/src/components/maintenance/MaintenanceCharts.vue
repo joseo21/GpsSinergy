@@ -55,18 +55,17 @@
       </p>
 
       <!--
-        Lo que no se puede proyectar se dice. Un plan por odómetro en un
-        equipo que no reporta no es un plan que no vence: es uno que no
-        sabemos cuándo vence, y son cosas opuestas.
+        Lo que no se puede proyectar se dice, y se dice QUE falta. Un
+        plan por tiempo nunca cae acá: no necesita que el equipo reporte
+        nada. El aviso viejo sonaba a que la flota estaba rota cuando lo
+        único que pasaba era que un camión se controla por calendario.
       -->
       <p
         v-if="projection.unknown"
         class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10px] font-bold leading-4 text-amber-800"
       >
-        {{ projection.unknown }}
-        {{
-          projection.unknown === 1 ? "plan no se puede proyectar" : "planes no se pueden proyectar"
-        }}: el equipo no reporta odómetro ni horómetro, así que no hay ritmo de uso con qué estimar.
+        {{ unknownLabel }}. Hasta que el equipo reporte esa lectura no se puede estimar cuándo
+        vence; los planes por tiempo no dependen de esto.
       </p>
     </section>
 
@@ -95,30 +94,103 @@
       <header class="mb-2">
         <h3 class="text-[12px] font-black text-[#102372]">Ritmo de uso</h3>
         <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-          Kilómetros por día del odómetro del equipo, promedio de los últimos 30 días
-          <span v-if="usage.truncated">· los {{ usage.items.length }} que más andan</span>
+          Promedio de los últimos 30 días, cada equipo en su unidad
+        </p>
+      </header>
+
+      <!--
+        Dos series separadas: kilómetros y horas no comparten escala. Una
+        retroexcavadora hace 12 km y trabaja 6 horas; en un eje de
+        kilómetros queda última cuando es la que más trabaja.
+      -->
+      <div v-if="usage.km.items.length" class="mb-2">
+        <p class="mb-1 text-[10.5px] font-black text-slate-600">
+          Kilómetros por día
+          <span v-if="usage.km.truncated" class="font-semibold text-slate-400">
+            · los {{ usage.km.items.length }} que más andan
+          </span>
+        </p>
+        <MaintenanceChartCanvas
+          :definition="usageKmDefinition"
+          :height="Math.max(110, usage.km.items.length * 30 + 44)"
+        />
+      </div>
+
+      <div
+        v-if="usage.hours.items.length"
+        :class="usage.km.items.length ? 'border-t border-[#eef2f7] pt-2' : ''"
+      >
+        <p class="mb-1 text-[10.5px] font-black text-slate-600">
+          Horas de motor por día
+          <span v-if="usage.hours.truncated" class="font-semibold text-slate-400">
+            · las {{ usage.hours.items.length }} que más trabajan
+          </span>
+        </p>
+        <MaintenanceChartCanvas
+          :definition="usageHoursDefinition"
+          :height="Math.max(110, usage.hours.items.length * 30 + 44)"
+        />
+      </div>
+
+      <p
+        v-if="!usage.km.items.length && !usage.hours.items.length"
+        class="py-10 text-center text-[11px] font-bold text-slate-400"
+      >
+        Ningún equipo reporta odómetro ni horómetro todavía.
+      </p>
+
+      <!--
+        Sólo se cuenta como carencia el equipo que TIENE un plan de ese
+        criterio. Un vehículo con todo por tiempo y sin odómetro está
+        perfectamente cubierto.
+      -->
+      <p v-if="gaps.count" class="mt-2 text-[10px] font-semibold leading-4 text-slate-500">
+        {{ gapsLabel }}
+      </p>
+    </section>
+
+    <!-- CÓMO ESTÁ ARMADA LA ESTRATEGIA -->
+    <section class="rounded-xl border border-[#dfe5ee] bg-white p-3">
+      <header class="mb-2">
+        <h3 class="text-[12px] font-black text-[#102372]">Planes por criterio</h3>
+        <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
+          Con qué se cuenta el vencimiento de cada mantención
         </p>
       </header>
 
       <MaintenanceChartCanvas
-        v-if="usage.items.length"
-        :definition="usageDefinition"
-        :height="Math.max(140, usage.items.length * 34 + 50)"
+        v-if="criterionMix.length"
+        :definition="criterionMixDefinition"
+        :height="120"
       />
 
       <p v-else class="py-10 text-center text-[11px] font-bold text-slate-400">
-        Ningún equipo reporta odómetro todavía.
+        Todavía no hay planes cargados.
       </p>
 
-      <p v-if="usage.withoutRate" class="mt-2 text-[10px] font-semibold text-slate-500">
-        {{ usage.withoutRate }} de {{ fleetSize }}
-        {{ usage.withoutRate === 1 ? "equipo no reporta" : "equipos no reportan" }} odómetro; de
-        esos no se puede saber el ritmo.
-      </p>
-
-      <p v-if="horasDeMotor" class="mt-1 text-[10px] font-semibold text-slate-500">
-        Horas de motor del CAN: {{ horasDeMotor }}
-      </p>
+      <dl v-if="criterionMix.length" class="mt-2 grid gap-1.5 sm:grid-cols-3">
+        <div
+          v-for="criterio in criterionMix"
+          :key="criterio.id"
+          class="rounded-lg border border-[#eef2f7] px-2.5 py-1.5"
+        >
+          <dt
+            class="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-wide text-slate-500"
+          >
+            <span class="h-2 w-2 rounded-sm" :style="{ backgroundColor: criterio.color }"></span>
+            {{ criterio.label }}
+          </dt>
+          <dd class="mt-0.5 text-[11px] font-bold text-slate-600">
+            {{ criterio.value }}
+            {{ criterio.value === 1 ? "plan" : "planes" }} en
+            {{ criterio.assetCount }}
+            {{ criterio.assetCount === 1 ? "vehículo" : "vehículos" }}
+            <span v-if="criterio.blind" class="font-black text-amber-700">
+              · {{ criterio.blind }} sin lectura
+            </span>
+          </dd>
+        </div>
+      </dl>
     </section>
 
     <!-- COSTOS -->
@@ -167,15 +239,18 @@ import {
   PROJECTION_RANGES,
   buildCostByAsset,
   buildCostByMonth,
+  buildCriterionMix,
   buildDueProjection,
+  buildReadingGaps,
   buildTypeCoverage,
-  buildUsageRanking,
+  buildUsageSeries,
   getProjectionRange,
 } from "../../utils/maintenance/maintenanceChartData.js"
 import {
   costByAssetChartDefinition,
   costByMonthChartDefinition,
   coverageChartDefinition,
+  criterionMixChartDefinition,
   projectionChartDefinition,
   usageChartDefinition,
 } from "../../utils/maintenance/maintenanceChartDefs.js"
@@ -196,22 +271,53 @@ const projection = computed(() => {
 
 const rangeLabel = computed(() => getProjectionRange(props.range).label.toLowerCase())
 const coverage = computed(() => buildTypeCoverage(props.rows, { fleetSize: props.fleetSize }))
-const usage = computed(() => buildUsageRanking(props.rows, props.usageRates))
+const usage = computed(() => buildUsageSeries(props.rows, props.usageRates))
+const gaps = computed(() => buildReadingGaps(props.rows, props.usageRates))
+const criterionMix = computed(() => buildCriterionMix(props.rows, props.usageRates))
 const costByMonth = computed(() => buildCostByMonth(props.orders))
 const costByAsset = computed(() => buildCostByAsset(props.orders))
 
 const projectionDefinition = computed(() => projectionChartDefinition(projection.value))
 const coverageDefinition = computed(() => coverageChartDefinition(coverage.value))
-const usageDefinition = computed(() => usageChartDefinition(usage.value))
+const usageKmDefinition = computed(() => usageChartDefinition(usage.value.km))
+const usageHoursDefinition = computed(() => usageChartDefinition(usage.value.hours))
+const criterionMixDefinition = computed(() => criterionMixChartDefinition(criterionMix.value))
 const costByMonthDefinition = computed(() => costByMonthChartDefinition(costByMonth.value))
 const costByAssetDefinition = computed(() => costByAssetChartDefinition(costByAsset.value))
 
-/* Las horas del CAN son una linea, no otro grafico: hoy las reporta un
-   equipo, y un grafico de una barra es una barra. */
-const horasDeMotor = computed(() => {
-  return usage.value.items
-    .filter((item) => item.hoursPerDay)
-    .map((item) => `${item.label} ${item.hoursPerDay} h/día`)
-    .join(" · ")
+/* El aviso nombra la lectura que falta, no "una lectura". */
+const frase = (cantidad, singular, plural) => {
+  return `${cantidad} ${cantidad === 1 ? singular : plural}`
+}
+
+const unknownLabel = computed(() => {
+  const { odometro = 0, horometro = 0 } = projection.value.unknownByCriterion || {}
+  const partes = []
+
+  if (odometro) {
+    partes.push(
+      `${frase(odometro, "plan por kilometraje", "planes por kilometraje")} en equipos que no reportan odómetro`,
+    )
+  }
+
+  if (horometro) {
+    partes.push(
+      `${frase(horometro, "plan por horómetro", "planes por horómetro")} en equipos que no reportan horas de motor`,
+    )
+  }
+
+  return partes.length
+    ? partes.join(" y ")
+    : `${frase(projection.value.unknown, "plan", "planes")} sin lectura`
+})
+
+const gapsLabel = computed(() => {
+  const { odometro = 0, horometro = 0 } = gaps.value.byCriterion
+  const partes = []
+
+  if (odometro) partes.push(`${frase(odometro, "vehículo", "vehículos")} sin odómetro`)
+  if (horometro) partes.push(`${frase(horometro, "vehículo", "vehículos")} sin horómetro`)
+
+  return `${partes.join(" y ")} que sí lo necesitan para sus planes.`
 })
 </script>

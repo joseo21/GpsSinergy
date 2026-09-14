@@ -193,14 +193,21 @@ export const coverageChartDefinition = (cobertura) => ({
   plugins: [etiquetaDeCobertura(cobertura)],
 })
 
-export const usageChartDefinition = (ranking) => ({
+/**
+ * Una serie de uso, en su unidad.
+ *
+ * Se llama una vez por unidad -- km/dia y h/dia -- y nunca con las dos
+ * juntas: dos escalas en un mismo eje es el error que arruina mas
+ * graficos que ningun otro.
+ */
+export const usageChartDefinition = (serie) => ({
   type: "bar",
   data: {
-    labels: ranking.items.map((item) => item.label),
+    labels: serie.items.map((item) => item.label),
     datasets: [
       {
-        data: ranking.items.map((item) => item.kmPerDay),
-        backgroundColor: CHART_INK.orange,
+        data: serie.items.map((item) => item.value),
+        backgroundColor: serie.color,
         borderRadius: 3,
         maxBarThickness: 20,
       },
@@ -219,7 +226,71 @@ export const usageChartDefinition = (ranking) => ({
       y: { grid: { display: false }, border: { display: false }, ticks: TICK },
     },
   }),
-  plugins: [etiquetaDeBarra((valor) => `${valor} km/día`)],
+  plugins: [etiquetaDeBarra((valor) => `${valor} ${serie.unit}`)],
+})
+
+/**
+ * Como esta armada la estrategia: cuantos planes por cada criterio.
+ *
+ * Una barra apilada y no tres separadas, porque la pregunta es la
+ * proporcion entre los tres y no el valor de cada uno. Cada tramo lleva
+ * su numero adentro, que ademas es el segundo canal que la paleta pide.
+ */
+export const criterionMixChartDefinition = (mezcla) => ({
+  type: "bar",
+  data: {
+    labels: [""],
+    datasets: mezcla.map((criterio) => ({
+      label: `${criterio.label} (${criterio.value})`,
+      data: [criterio.value],
+      backgroundColor: criterio.color,
+      borderColor: "#ffffff",
+      borderWidth: 2,
+      maxBarThickness: 46,
+    })),
+  },
+  options: base({
+    indexAxis: "y",
+    plugins: {
+      legend: {
+        display: true,
+        position: "bottom",
+        labels: { boxWidth: 9, boxHeight: 9, font: { ...FUENTE, size: 10, weight: "700" } },
+      },
+    },
+    scales: {
+      x: { stacked: true, display: false, beginAtZero: true },
+      y: { stacked: true, display: false },
+    },
+  }),
+  plugins: [
+    {
+      id: "etiquetaDeCriterio",
+      afterDatasetsDraw(chart) {
+        const { ctx } = chart
+
+        chart.data.datasets.forEach((dataset, indice) => {
+          const barra = chart.getDatasetMeta(indice).data[0]
+          const valor = dataset.data[0]
+
+          if (!valor || !barra) return
+
+          const inicio = indice === 0 ? chart.scales.x.getPixelForValue(0) : barra.base
+          const ancho = barra.x - inicio
+
+          if (ancho < 22) return
+
+          ctx.save()
+          ctx.fillStyle = "#ffffff"
+          ctx.font = "700 11px " + FUENTE.family
+          ctx.textAlign = "center"
+          ctx.textBaseline = "middle"
+          ctx.fillText(String(valor), inicio + ancho / 2, barra.y)
+          ctx.restore()
+        })
+      },
+    },
+  ],
 })
 
 export const costByMonthChartDefinition = (resumen) => ({

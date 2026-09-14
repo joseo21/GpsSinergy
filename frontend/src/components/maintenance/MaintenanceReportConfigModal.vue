@@ -175,7 +175,9 @@ const opciones = reactive({ includeAssets: true, includeDetail: true })
 
 const resumen = computed(() => {
   const grupos = buildMaintenanceDetailGroups(props.rows)
-  const planes = props.rows.flatMap((row) => (row.focusPlan ? [row.focusPlan] : row.plans || []))
+  const planes = props.rows.flatMap((row) =>
+    row.typeFocused ? (row.focusPlan ? [row.focusPlan] : []) : row.plans || [],
+  )
   const vencidas = planes.filter((plan) => plan.status === "vencida").length
 
   return [

@@ -134,9 +134,11 @@
             </div>
 
             <!--
-              Un equipo que no reporta odometro no puede evaluarse solo.
-              Esta casilla es lo que hace que el plan igual sirva: el
-              taller anota la lectura y el plan cuenta desde ahi.
+              Un equipo que no reporta la lectura que este plan necesita
+              -- odometro u horometro, segun el criterio -- no puede
+              evaluarse solo. Esta casilla es lo que hace que el plan
+              igual sirva: el taller anota la lectura y cuenta desde ahi.
+              Los planes por tiempo no la necesitan, y por eso no sale.
             -->
             <label
               v-if="draft.criterion !== 'fecha'"

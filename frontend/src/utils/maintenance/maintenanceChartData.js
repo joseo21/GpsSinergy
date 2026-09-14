@@ -23,6 +23,63 @@
 
 const AUSENCIA = "#64748b"
 
+/**
+ * Los tres criterios, con el mismo peso.
+ *
+ * Una mantencion no es "por kilometraje o nada": la revision tecnica
+ * vence por calendario y un grupo electrogeno por horas de motor. Tratar
+ * la falta de odometro como un problema general convertia en alarma a un
+ * vehiculo que esta perfectamente cubierto por tiempo.
+ *
+ * Los colores son categoricos, NO del semaforo: pintar "por tiempo" de
+ * rojo lo haria leer como vencido. Azul, naranja y teal pasan el
+ * validador con --pairs all y no chocan con ningun estado.
+ */
+export const CRITERION_META = {
+  odometro: {
+    id: "odometro",
+    label: "Por kilometraje",
+    short: "km",
+    unit: "km/día",
+    reading: "odómetro",
+    rateKey: "kmPerDay",
+    color: "#2f6fd0",
+  },
+  horometro: {
+    id: "horometro",
+    label: "Por horómetro",
+    short: "h",
+    unit: "h/día",
+    reading: "horómetro",
+    rateKey: "hoursPerDay",
+    color: "#c76a00",
+  },
+  fecha: {
+    id: "fecha",
+    label: "Por tiempo",
+    short: "días",
+    unit: "",
+    reading: "",
+    rateKey: null,
+    color: "#0d9488",
+  },
+}
+
+export const CRITERION_ORDER = ["odometro", "horometro", "fecha"]
+
+/** Un plan por tiempo no necesita que el equipo reporte nada. */
+export const criterionNeedsReading = (criterion) => criterion !== "fecha"
+
+const tasaDe = (rate, criterion) => {
+  const clave = CRITERION_META[criterion]?.rateKey
+
+  if (!clave) return null
+
+  const valor = Number(rate?.[clave])
+
+  return Number.isFinite(valor) && valor > 0 ? valor : null
+}
+
 export const MAINTENANCE_CHART_COLORS = {
   vencida: "#c2321f",
   proxima: "#bf8a12",
@@ -50,7 +107,19 @@ const ESTADOS = [
 
 const DIA = 86400000
 
-const planesDe = (row) => (row.focusPlan ? [row.focusPlan] : row.plans || [])
+/**
+ * Los planes que cuenta un grafico.
+ *
+ * Con un tipo filtrado, la fila ES ese plan y se cuenta ese. Sin filtro
+ * hay que contarlos todos: `focusPlan` es el mas urgente, elegido para
+ * mostrarlo en la lista, y tomarlo como si fuera el unico dejaba afuera
+ * las otras mantenciones del mismo camion.
+ */
+const planesDe = (row) => {
+  if (row.typeFocused) return row.focusPlan ? [row.focusPlan] : []
+
+  return row.plans || []
+}
 
 /**
  * La foto de la flota por estado.
@@ -207,6 +276,7 @@ export const buildDueProjection = (
   let vencidas = 0
   let sinRitmo = 0
   let masAlla = 0
+  const sinRitmoPorCriterio = { odometro: 0, horometro: 0 }
 
   rows.forEach((row) => {
     const rate = usageRates[String(row.assetId)]
@@ -215,7 +285,13 @@ export const buildDueProjection = (
       const dias = daysUntilDue(plan, rate)
 
       if (dias === null) {
+        // Un plan por tiempo nunca cae aca: no necesita que el equipo
+        // reporte nada. Si cayera seria un dato roto, no un equipo mudo.
         sinRitmo += 1
+
+        if (sinRitmoPorCriterio[plan.criterion] !== undefined) {
+          sinRitmoPorCriterio[plan.criterion] += 1
+        }
 
         return
       }
@@ -247,34 +323,122 @@ export const buildDueProjection = (
     range: ventana,
     buckets,
     unknown: sinRitmo,
+    // Desglosado, porque el aviso tiene que decir QUE lectura falta:
+    // "dos planes por kilometraje" no es lo mismo que "dos planes".
+    unknownByCriterion: sinRitmoPorCriterio,
     beyond: masAlla,
     total: buckets.reduce((suma, cubeta) => suma + cubeta.value, 0),
   }
 }
 
-export const buildUsageRanking = (rows = [], usageRates = {}, { limit = 10 } = {}) => {
-  const conRitmo = rows
-    .map((row) => ({ row, rate: usageRates[String(row.assetId)] }))
-    .filter((item) => Number.isFinite(Number(item.rate?.kmPerDay)))
-    .map((item) => ({
-      label: item.row.assetPatente || item.row.assetName,
-      kmPerDay: Number(item.rate.kmPerDay),
-      hoursPerDay: Number.isFinite(Number(item.rate.hoursPerDay))
-        ? Number(item.rate.hoursPerDay)
-        : null,
-      days: item.rate.days,
-    }))
-    .sort((primero, segundo) => segundo.kmPerDay - primero.kmPerDay)
+/**
+ * Como esta armada la estrategia de mantencion.
+ *
+ * Cuantos planes se cuentan por kilometraje, cuantos por horas de motor
+ * y cuantos por calendario. Contesta algo que no estaba en ningun lado:
+ * si una flota tiene todo por tiempo, no le falta odometro -- eligio no
+ * depender de el.
+ */
+export const buildCriterionMix = (rows = [], usageRates = {}) => {
+  const conteo = CRITERION_ORDER.reduce((acumulado, id) => {
+    acumulado[id] = { plans: 0, assets: new Set(), blind: 0 }
 
-  return {
-    items: conRitmo.slice(0, limit),
-    // Cuantos tienen ritmo en total, no cuantos entraron en el grafico:
-    // sin esto una flota de cuarenta camiones mostraria diez barras sin
-    // decir que son las diez primeras.
-    withRate: conRitmo.length,
-    truncated: Math.max(0, conRitmo.length - limit),
-    withoutRate: rows.length - conRitmo.length,
+    return acumulado
+  }, {})
+
+  rows.forEach((row) => {
+    const rate = usageRates[String(row.assetId)]
+
+    planesDe(row).forEach((plan) => {
+      const grupo = conteo[plan.criterion]
+
+      if (!grupo) return
+
+      grupo.plans += 1
+      grupo.assets.add(String(row.assetId))
+
+      if (criterionNeedsReading(plan.criterion) && tasaDe(rate, plan.criterion) === null) {
+        grupo.blind += 1
+      }
+    })
+  })
+
+  return CRITERION_ORDER.filter((id) => conteo[id].plans).map((id) => ({
+    ...CRITERION_META[id],
+    value: conteo[id].plans,
+    assetCount: conteo[id].assets.size,
+    blind: conteo[id].blind,
+  }))
+}
+
+/**
+ * Cuanto se usa cada vehiculo, en la unidad que le corresponde.
+ *
+ * Van dos series separadas y no una mezclada: kilometros y horas no
+ * comparten escala, y meterlos en el mismo eje es el peor error que se
+ * puede cometer en un grafico. Una retroexcavadora hace 12 km y trabaja
+ * 6 horas: ordenada junto a los camiones por kilometros queda ultima
+ * cuando es la que mas trabaja.
+ */
+export const buildUsageSeries = (rows = [], usageRates = {}, { limit = 10 } = {}) => {
+  const serie = (criterion) => {
+    const meta = CRITERION_META[criterion]
+    const items = rows
+      .map((row) => ({ row, valor: tasaDe(usageRates[String(row.assetId)], criterion) }))
+      .filter((item) => item.valor !== null)
+      .map((item) => ({
+        label: item.row.assetPatente || item.row.assetName,
+        value: item.valor,
+        unit: meta.unit,
+      }))
+      .sort((primero, segundo) => segundo.value - primero.value)
+
+    return {
+      id: criterion,
+      label: meta.label,
+      unit: meta.unit,
+      color: meta.color,
+      items: items.slice(0, limit),
+      total: items.length,
+      truncated: Math.max(0, items.length - limit),
+    }
   }
+
+  return { km: serie("odometro"), hours: serie("horometro") }
+}
+
+/**
+ * Los equipos a los que les falta la lectura QUE NECESITAN.
+ *
+ * No "los que no reportan odometro": un vehiculo con todas sus
+ * mantenciones por tiempo y sin odometro esta perfectamente cubierto, y
+ * contarlo como carencia convertia el panel en una alarma falsa.
+ */
+export const buildReadingGaps = (rows = [], usageRates = {}) => {
+  const faltantes = []
+  const porCriterio = { odometro: 0, horometro: 0 }
+
+  rows.forEach((row) => {
+    const rate = usageRates[String(row.assetId)]
+    const necesita = new Set()
+
+    planesDe(row).forEach((plan) => {
+      if (!criterionNeedsReading(plan.criterion)) return
+      if (tasaDe(rate, plan.criterion) !== null) return
+
+      necesita.add(plan.criterion)
+    })
+
+    if (!necesita.size) return
+
+    necesita.forEach((criterion) => {
+      porCriterio[criterion] += 1
+    })
+
+    faltantes.push({ label: row.assetPatente || row.assetName, criteria: [...necesita] })
+  })
+
+  return { items: faltantes, count: faltantes.length, byCriterion: porCriterio }
 }
 
 const claveDeMes = (fecha) =>

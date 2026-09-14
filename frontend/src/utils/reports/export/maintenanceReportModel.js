@@ -116,7 +116,9 @@ export const buildMaintenanceDetailGroups = (rows = []) => {
   const sinPlan = []
 
   rows.forEach((row) => {
-    const planes = row.focusPlan ? [row.focusPlan] : row.plans || []
+    // Igual que en los graficos: con un tipo filtrado la fila es ese
+    // plan; sin filtro, el detalle los lleva todos.
+    const planes = row.typeFocused ? (row.focusPlan ? [row.focusPlan] : []) : row.plans || []
 
     if (!planes.length) {
       sinPlan.push(row)
@@ -202,7 +204,9 @@ export const buildMaintenanceReportModel = ({
   if (statusLabel) criterios.push(`estado "${statusLabel}"`)
   if (search) criterios.push(`busqueda "${search}"`)
 
-  const planes = rows.flatMap((row) => (row.focusPlan ? [row.focusPlan] : row.plans || []))
+  const planes = rows.flatMap((row) =>
+    row.typeFocused ? (row.focusPlan ? [row.focusPlan] : []) : row.plans || [],
+  )
   const fecha = formatDate(generatedAt)
   const sello = new Intl.DateTimeFormat("es-CL", {
     dateStyle: "short",

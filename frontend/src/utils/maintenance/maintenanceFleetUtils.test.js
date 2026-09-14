@@ -282,3 +282,11 @@ test("un nombre de verdad sin patente se muestra tal cual", () => {
   assert.equal(etiqueta.primary, "Equipo prueba 2")
   assert.equal(etiqueta.secondary, "Sin patente")
 })
+
+test("la fila sabe si esta mirada a traves de un tipo o entera", () => {
+  const [sinFiltro] = focusRowsOnType([fila("al-dia", { plans: [plan()] })], "")
+  const [conFiltro] = focusRowsOnType([fila("al-dia", { plans: [plan()] })], "tipo:cambio-aceite")
+
+  assert.equal(sinFiltro.typeFocused, false)
+  assert.equal(conFiltro.typeFocused, true)
+})

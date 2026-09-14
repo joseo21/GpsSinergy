@@ -115,6 +115,7 @@ test("con un tipo filtrado el detalle habla de ese tipo y no de todos", () => {
   const grupos = buildMaintenanceDetailGroups([
     fila({
       focusPlan: plan({ typeId: "frenos", name: "Frenos" }),
+      typeFocused: true,
       plans: [plan(), plan({ typeId: "frenos", name: "Frenos" })],
     }),
   ])

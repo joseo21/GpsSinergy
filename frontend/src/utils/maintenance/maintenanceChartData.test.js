@@ -8,7 +8,9 @@ import {
   buildDueProjection,
   buildStatusDistribution,
   buildTypeCoverage,
-  buildUsageRanking,
+  buildCriterionMix,
+  buildReadingGaps,
+  buildUsageSeries,
   daysUntilDue,
   indexUsageRates,
 } from "./maintenanceChartData.js"
@@ -158,7 +160,13 @@ test("un rango desconocido cae en el trimestre en vez de romper", () => {
 
 test("con un tipo filtrado la proyeccion mira ese plan y no todos", () => {
   const proyeccion = buildDueProjection(
-    [fila({ focusPlan: plan({ criterion: "fecha", remaining: 10 }), plans: [plan(), plan()] })],
+    [
+      fila({
+        focusPlan: plan({ criterion: "fecha", remaining: 10 }),
+        typeFocused: true,
+        plans: [plan(), plan()],
+      }),
+    ],
     { usageRates: {}, range: "90" },
   )
 
@@ -166,28 +174,128 @@ test("con un tipo filtrado la proyeccion mira ese plan y no todos", () => {
   assert.equal(proyeccion.unknown, 0)
 })
 
-test("el ranking de uso ordena por km diarios y cuenta a los que no reportan", () => {
+test("cada equipo va en su unidad, y las dos series no se mezclan", () => {
+  // Kilometros y horas no comparten escala. La retroexcavadora hace 12
+  // km y trabaja 6 horas: en un eje de kilometros queda ultima cuando es
+  // la que mas trabaja.
   const ritmos = indexUsageRates([
-    { assetId: "1", kmPerDay: 28.35, hoursPerDay: 1.3, days: 10 },
-    { assetId: "2", kmPerDay: 140.2, hoursPerDay: null, days: 30 },
+    { assetId: "1", kmPerDay: 285, hoursPerDay: 6.5 },
+    { assetId: "2", kmPerDay: 110, hoursPerDay: null },
+    { assetId: "3", kmPerDay: 12, hoursPerDay: 6 },
   ])
-  const ranking = buildUsageRanking(
+  const series = buildUsageSeries(
     [
-      fila({ assetId: "1", assetPatente: "ABCD12" }),
-      fila({ assetId: "2", assetPatente: "XYZW98" }),
-      fila({ assetId: "3", assetPatente: "", assetName: "863719067362203" }),
+      fila({ assetId: "1", assetPatente: "JKLP-34" }),
+      fila({ assetId: "2", assetPatente: "NDPR-42" }),
+      fila({ assetId: "3", assetPatente: "STLM-29" }),
     ],
     ritmos,
   )
 
   assert.deepEqual(
-    ranking.items.map((item) => [item.label, item.kmPerDay]),
+    series.km.items.map((item) => [item.label, item.value]),
     [
-      ["XYZW98", 140.2],
-      ["ABCD12", 28.35],
+      ["JKLP-34", 285],
+      ["NDPR-42", 110],
+      ["STLM-29", 12],
     ],
   )
-  assert.equal(ranking.withoutRate, 1)
+  assert.deepEqual(
+    series.hours.items.map((item) => [item.label, item.value]),
+    [
+      ["JKLP-34", 6.5],
+      ["STLM-29", 6],
+    ],
+  )
+  assert.equal(series.km.unit, "km/día")
+  assert.equal(series.hours.unit, "h/día")
+})
+
+test("el ranking dice cuantos quedaron afuera", () => {
+  const filas = Array.from({ length: 14 }, (unused, indice) =>
+    fila({ assetId: String(indice), assetPatente: `P-${indice}` }),
+  )
+  const ritmos = indexUsageRates(
+    filas.map((item, indice) => ({ assetId: String(indice), kmPerDay: 10 + indice })),
+  )
+
+  const series = buildUsageSeries(filas, ritmos)
+
+  assert.equal(series.km.items.length, 10)
+  assert.equal(series.km.total, 14)
+  assert.equal(series.km.truncated, 4)
+})
+
+test("un vehiculo sin odometro pero con todo por tiempo NO es una carencia", () => {
+  // Es el bug que hacia sonar la alarma: estaba perfectamente cubierto y
+  // el panel lo contaba como equipo que "no reporta".
+  const huecos = buildReadingGaps(
+    [
+      fila({
+        assetId: "1",
+        assetPatente: "RHJK-07",
+        plans: [plan({ criterion: "fecha", remaining: 120 })],
+      }),
+    ],
+    {},
+  )
+
+  assert.equal(huecos.count, 0)
+})
+
+test("un plan por kilometraje sin odometro si es una carencia, y se dice cual", () => {
+  const huecos = buildReadingGaps(
+    [
+      fila({ assetId: "1", assetPatente: "PGTS-83", plans: [plan({ criterion: "odometro" })] }),
+      fila({ assetId: "2", assetPatente: "STLM-29", plans: [plan({ criterion: "horometro" })] }),
+      // Este tiene el dato: no falta nada.
+      fila({ assetId: "3", assetPatente: "JKLP-34", plans: [plan({ criterion: "odometro" })] }),
+    ],
+    indexUsageRates([{ assetId: "3", kmPerDay: 285 }]),
+  )
+
+  assert.equal(huecos.count, 2)
+  assert.deepEqual(huecos.byCriterion, { odometro: 1, horometro: 1 })
+  assert.deepEqual(huecos.items[0], { label: "PGTS-83", criteria: ["odometro"] })
+})
+
+test("la proyeccion desglosa que lectura falta, y nunca culpa a los planes por tiempo", () => {
+  const proyeccion = buildDueProjection(
+    [
+      fila({ assetId: "1", plans: [plan({ criterion: "odometro" })] }),
+      fila({ assetId: "2", plans: [plan({ criterion: "horometro", remaining: 40 })] }),
+      fila({ assetId: "3", plans: [plan({ criterion: "fecha", remaining: 20 })] }),
+    ],
+    { usageRates: {}, range: "90" },
+  )
+
+  assert.equal(proyeccion.unknown, 2)
+  assert.deepEqual(proyeccion.unknownByCriterion, { odometro: 1, horometro: 1 })
+  // El plan por tiempo se ubico igual: no necesita que el equipo reporte.
+  assert.equal(proyeccion.total, 1)
+})
+
+test("la mezcla por criterio cuenta planes, vehiculos y los que estan ciegos", () => {
+  const mezcla = buildCriterionMix(
+    [
+      fila({
+        assetId: "1",
+        plans: [plan({ criterion: "odometro" }), plan({ criterion: "fecha", remaining: 90 })],
+      }),
+      fila({ assetId: "2", plans: [plan({ criterion: "odometro" })] }),
+      fila({ assetId: "3", plans: [plan({ criterion: "horometro" })] }),
+    ],
+    indexUsageRates([{ assetId: "1", kmPerDay: 200 }]),
+  )
+
+  assert.deepEqual(
+    mezcla.map((item) => [item.id, item.value, item.assetCount, item.blind]),
+    [
+      ["odometro", 2, 2, 1],
+      ["horometro", 1, 1, 1],
+      ["fecha", 1, 1, 0],
+    ],
+  )
 })
 
 test("el gasto mensual rellena los meses sin movimiento, pero avisa si no hay nada", () => {
@@ -237,18 +345,43 @@ test("el gasto por vehiculo ordena de mas caro a mas barato y descarta los ceros
   assert.equal(buildCostByAsset([]).hasData, false)
 })
 
-test("el ranking dice cuantos quedaron afuera en vez de mostrar diez barras mudas", () => {
-  const filas = Array.from({ length: 14 }, (unused, indice) =>
-    fila({ assetId: String(indice), assetPatente: `P-${indice}` }),
-  )
-  const ritmos = indexUsageRates(
-    filas.map((item, indice) => ({ assetId: String(indice), kmPerDay: 10 + indice })),
-  )
+test("sin filtro por tipo los graficos cuentan TODOS los planes del vehiculo", () => {
+  // El bug: `focusPlan` es el mas urgente, elegido para mostrarlo en la
+  // lista. Tomarlo como si fuera el unico dejaba afuera las otras
+  // mantenciones del mismo camion, y la mezcla por criterio contaba un
+  // plan por vehiculo en vez de todos.
+  const filaConTres = {
+    ...fila({
+      assetId: "1",
+      plans: [
+        plan({ criterion: "odometro" }),
+        plan({ criterion: "fecha", remaining: 90 }),
+        plan({ criterion: "horometro", remaining: 40 }),
+      ],
+    }),
+    focusPlan: plan({ criterion: "odometro" }),
+    typeFocused: false,
+  }
 
-  const ranking = buildUsageRanking(filas, ritmos)
+  const mezcla = buildCriterionMix([filaConTres], indexUsageRates([]))
 
-  assert.equal(ranking.items.length, 10)
-  assert.equal(ranking.withRate, 14)
-  assert.equal(ranking.truncated, 4)
-  assert.equal(ranking.withoutRate, 0)
+  assert.equal(
+    mezcla.reduce((suma, item) => suma + item.value, 0),
+    3,
+  )
+})
+
+test("con un tipo filtrado cuenta solo ese plan", () => {
+  const filaEnfocada = {
+    ...fila({ assetId: "1", plans: [plan(), plan({ criterion: "fecha", remaining: 90 })] }),
+    focusPlan: plan({ criterion: "fecha", remaining: 90 }),
+    typeFocused: true,
+  }
+
+  const mezcla = buildCriterionMix([filaEnfocada], indexUsageRates([]))
+
+  assert.deepEqual(
+    mezcla.map((item) => [item.id, item.value]),
+    [["fecha", 1]],
+  )
 })

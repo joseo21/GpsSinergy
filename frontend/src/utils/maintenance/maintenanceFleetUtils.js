@@ -75,7 +75,15 @@ export const buildTypeOptions = (plans = []) => {
  * este filtro quiere decir "sin ESTA mantencion".
  */
 export const focusRowsOnType = (rows = [], typeKey = "") => {
-  if (!typeKey) return rows.map((fila) => ({ ...fila, focusPlan: fila.nextPlan }))
+  /*
+   * Sin tipo elegido, `focusPlan` es solo "cual mostrar en la fila" y la
+   * fila sigue teniendo todos sus planes. Con un tipo elegido, la fila
+   * ES ese plan. `typeFocused` distingue los dos casos: sin el, los
+   * graficos contaban un plan por vehiculo y se comian el resto.
+   */
+  if (!typeKey) {
+    return rows.map((fila) => ({ ...fila, focusPlan: fila.nextPlan, typeFocused: false }))
+  }
 
   return rows.map((fila) => {
     const suyos = sortPlansByUrgency(
@@ -88,6 +96,7 @@ export const focusRowsOnType = (rows = [], typeKey = "") => {
       focusPlan: elegido,
       status: elegido?.status || "sin-configurar",
       matchesType: Boolean(elegido),
+      typeFocused: true,
     }
   })
 }
