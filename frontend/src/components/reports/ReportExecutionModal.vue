@@ -1219,6 +1219,13 @@ const { tripMapImageDataUrl, isBuildingTripMap, resetTripMapPreview } = useRoute
  * los imprime el PDF. Son las mismas imagenes: se dibujan una sola vez
  * en `buildDailyMileageReport` y las tres salidas muestran esa.
  */
+const formatearNumero = (valor, decimales = 0) => {
+  return Number(valor || 0).toLocaleString("es-CL", {
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  })
+}
+
 const fleetComparison = computed(() => {
   if (dedicatedRenderer.value !== "daily-mileage") return null
 
@@ -1420,13 +1427,6 @@ const canExportActivePreview = computed(() => {
 
   return isPdfPreview.value ? shouldAllowPdfExport.value : shouldAllowExcelExport.value
 })
-
-const formatearNumero = (valor, decimales = 0) => {
-  return Number(valor || 0).toLocaleString("es-CL", {
-    minimumFractionDigits: decimales,
-    maximumFractionDigits: decimales,
-  })
-}
 
 /*
  * Las cuatro tarjetas del informe de recorrido son las MISMAS que
