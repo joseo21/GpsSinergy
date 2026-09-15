@@ -365,6 +365,22 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    * conductor se caen si ninguno de ellos las tiene en su ficha. Ver
    * `dropUnconfiguredAssetColumns`.
    */
+  /*
+   * Las columnas de la tabla de kilometraje: las mismas que imprime el
+   * PDF y las mismas que baja el Excel. Los dias se agregan al vuelo
+   * porque dependen del periodo consultado.
+   */
+  const COLUMNAS_DE_KILOMETRAJE = [
+    { key: "vehiculo", label: "Vehículo" },
+    { key: "patente", label: "Patente" },
+    { key: "totalKm", label: "Distancia" },
+    { key: "activeDays", label: "Días con recorrido" },
+    { key: "movingHours", label: "Horas en marcha" },
+    { key: "idleHours", label: "Ralentí" },
+    { key: "averageSpeed", label: "Vel. promedio" },
+    { key: "maxSpeed", label: "Vel. máxima" },
+  ]
+
   /* Las columnas de la bitacora: las mismas que imprime el PDF. */
   const COLUMNAS_DE_RECORRIDO = [
     { key: "fecha", label: "Fecha y hora" },
@@ -375,6 +391,19 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
   const reportColumns = computed(() => {
     if (vistaDedicada.value?.renderer === "route-detail") return COLUMNAS_DE_RECORRIDO
+
+    if (vistaDedicada.value?.renderer === "daily-mileage") {
+      const informe = vistaDedicada.value.informe
+      const hayPatente = informe.model.allRows.some((fila) => fila.patente)
+      const dias = informe.model.days.map((dia) => ({ key: `dia-${dia.key}`, label: dia.label }))
+
+      return [
+        ...COLUMNAS_DE_KILOMETRAJE.filter((columna) => {
+          return columna.key !== "patente" || hayPatente
+        }),
+        ...dias,
+      ]
+    }
 
     return dropUnconfiguredAssetColumns(createReportColumns(template.value), selectedAssets.value)
   })
@@ -517,6 +546,55 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     selectedAssetIds.value = []
   }
 
+  /* Excluir del informe los que no se movieron. */
+  const incluirSinMovimiento = ref(true)
+
+  /**
+   * Las filas de la vista previa del kilometraje.
+   *
+   * Son las MISMAS que exporta el Excel, porque la pantalla y el archivo
+   * leen este arreglo. Los kilometros van como texto formateado y no como
+   * numero suelto porque la tabla y la hoja los muestran igual.
+   */
+  const filasDeKilometraje = (informe) => {
+    const km = (valor) =>
+      `${Number(valor).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km`
+    const horas = (minutos) => {
+      const total = Math.max(0, Math.round(minutos))
+
+      return total >= 60 ? `${Math.floor(total / 60)} h ${total % 60} min` : `${total} min`
+    }
+
+    const filas = informe.includeWithoutMovement
+      ? [...informe.model.rows, ...informe.model.idleRows]
+      : informe.model.rows
+
+    return filas.map((fila) => ({
+      id: `kilometraje-${fila.assetId}`,
+      asset: { id: fila.assetId, vehiculo: fila.label, patente: fila.patente },
+      values: {
+        vehiculo: fila.label,
+        patente: fila.patente || "—",
+        totalKm: km(fila.totalKm),
+        activeDays: `${fila.activeDays} de ${informe.model.days.length}`,
+        movingHours: horas(fila.movingMinutes),
+        idleHours: fila.reportsIgnition ? horas(fila.idleMinutes) : "no reporta",
+        averageSpeed:
+          fila.averageSpeed === null
+            ? "sin dato"
+            : `${Number(fila.averageSpeed).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km/h`,
+        maxSpeed: `${fila.maxSpeed} km/h`,
+        ...Object.fromEntries(
+          informe.model.days.map((dia, indice) => {
+            const valor = fila.kmPerDay[indice] || 0
+
+            return [`dia-${dia.key}`, valor > 0 ? km(valor) : "-"]
+          }),
+        ),
+      },
+    }))
+  }
+
   const executeReport = async () => {
     if (!canExecuteReport.value) {
       clearReportPreview()
@@ -645,6 +723,52 @@ export function useAssetReportExecution({ template, assets, companies, geofences
           },
         }))
       }
+    } else if (templateSnapshot?.pdfRenderer === "daily-mileage") {
+      const { buildDailyMileageReport } =
+        await import("../../services/reports/routeReportService.js")
+      const { buildPreviousPeriod } = await import("../../utils/reports/route/dailyMileageModel.js")
+
+      /*
+       * El periodo anterior es otra pasada de /api/history. Es la unica
+       * forma de decir "recorrio un 12 % menos que la semana pasada", que
+       * es lo que se mira antes que cualquier tabla. Si falla, el informe
+       * sale sin la comparacion y lo dice: no se inventa una base.
+       */
+      const anterior = buildPreviousPeriod(dateFromSnapshot, dateToSnapshot)
+      let getPreviousReportsForAsset = null
+
+      if (anterior) {
+        try {
+          await precargarHistorial({
+            assets: selectedAssetsSnapshot,
+            desde: anterior.dateFrom,
+            hasta: anterior.dateTo,
+          })
+
+          getPreviousReportsForAsset = crearProveedorDeHistorial({
+            desde: anterior.dateFrom,
+            hasta: anterior.dateTo,
+          })
+        } catch (error) {
+          console.error("[informe] no se pudo traer el período anterior:", error)
+        }
+      }
+
+      if (currentRunId !== reportExecutionRunId) return reportRows.value
+
+      const informe = await buildDailyMileageReport({
+        assets: selectedAssetsSnapshot,
+        getReportsForAsset,
+        getPreviousReportsForAsset,
+        dateFrom: dateFromSnapshot,
+        dateTo: dateToSnapshot,
+        includeWithoutMovement: incluirSinMovimiento.value,
+      })
+
+      if (currentRunId !== reportExecutionRunId) return reportRows.value
+
+      vistaDedicada.value = { renderer: "daily-mileage", informe }
+      reportRows.value = filasDeKilometraje(informe)
     } else {
       vistaDedicada.value = null
     }
@@ -665,9 +789,71 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return reportRows.value
   }
 
+  /**
+   * Los graficos del Excel del kilometraje.
+   *
+   * Son las mismas dos series que dibuja el PDF -- la tendencia de la
+   * flota y el ranking -- pero como grafico nativo de Excel y no como
+   * imagen pegada: en la hoja se puede filtrar, reordenar y seguir
+   * mirando el grafico. Lo que no cambia es de donde salen los numeros.
+   */
+  const graficosDelKilometraje = (informe) => {
+    const ranking = informe.model.rows.slice(0, 10)
+
+    return {
+      enabled: true,
+      items: [
+        {
+          id: "km-por-dia",
+          type: "bar",
+          key: "totalKm",
+          label: "Kilómetros por día de la flota",
+          unit: "km",
+          decimals: 1,
+          color: "#102372",
+          labels: informe.model.fleetKmPerDay.map((dia) => `${dia.weekday} ${dia.label}`),
+          values: informe.model.fleetKmPerDay.map((dia) => Number(dia.km.toFixed(1))),
+        },
+        {
+          id: "ranking",
+          type: "bar",
+          key: "totalKm",
+          label: "Vehículos que más recorrieron",
+          unit: "km",
+          decimals: 1,
+          color: "#ff6600",
+          labels: ranking.map((fila) => fila.label),
+          values: ranking.map((fila) => Number(fila.totalKm.toFixed(1))),
+        },
+      ].filter((item) => item.values.length > 1),
+    }
+  }
+
   const exportExcel = async (charts = {}, reportRowsOverride = null) => {
     if (!hasReport.value || dateRangeError.value) {
       return false
+    }
+
+    /*
+     * El informe de kilometraje exporta lo que la pantalla esta
+     * mostrando -- sus filas y sus dos series -- y no un recalculo del
+     * motor generico. Es la misma regla que el PDF.
+     */
+    if (vistaDedicada.value?.renderer === "daily-mileage") {
+      const informe = vistaDedicada.value.informe
+      const { exportAssetReportExcel } =
+        await import("../../utils/reports/export/assetReportExportUtils.js")
+
+      await exportAssetReportExcel({
+        template: { ...template.value, name: informe.title },
+        reportColumns: [...reportColumns.value],
+        reportRows: reportRows.value,
+        dateFrom: dateFrom.value,
+        dateTo: dateTo.value,
+        charts: graficosDelKilometraje(informe),
+      })
+
+      return true
     }
 
     const { exportAssetReportExcel } =
@@ -706,6 +892,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     if (renderer === "daily-mileage") {
       await servicio.exportDailyMileagePdf({
+        // Lo que ya se armo para la pantalla, graficos incluidos.
+        report: vistaDedicada.value?.informe || null,
         assets: ejecucion.assets,
         getReportsForAsset: ejecucion.getReportsForAsset,
         dateFrom: ejecucion.dateFrom,
@@ -805,6 +993,21 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
   })
 
+  /*
+   * Incluir o sacar los que no se movieron no vuelve a calcular nada:
+   * el informe ya esta armado y esto solo elige que filas se muestran.
+   * Volver a ejecutar seria pedir de nuevo el historial de veintiun
+   * vehiculos para tachar dieciseis filas.
+   */
+  watch(incluirSinMovimiento, (incluir) => {
+    if (vistaDedicada.value?.renderer !== "daily-mileage") return
+
+    const informe = { ...vistaDedicada.value.informe, includeWithoutMovement: incluir }
+
+    vistaDedicada.value = { renderer: "daily-mileage", informe }
+    reportRows.value = filasDeKilometraje(informe)
+  })
+
   watch(
     groupOptions,
     (options) => {
@@ -846,7 +1049,10 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportSummary,
     dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
     dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),
+    dedicatedRenderer: computed(() => vistaDedicada.value?.renderer || ""),
     singleAssetReport: esDeUnSoloActivo,
+    fleetMileageReport: computed(() => template.value?.pdfRenderer === "daily-mileage"),
+    incluirSinMovimiento,
     hasReport,
     hasExecutedReport,
     dateRangeError,

@@ -20,7 +20,12 @@ import {
   asignarVelocidades,
   snapRouteToStreets,
 } from "../../utils/reports/route/routeStreetSnapping.js"
-import { buildDailyMileageModel } from "../../utils/reports/route/dailyMileageModel.js"
+import {
+  buildDailyMileageModel,
+  buildPeriodComparison,
+  buildPreviousPeriod,
+} from "../../utils/reports/route/dailyMileageModel.js"
+import { identificacionDeActivo, nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
 import { downloadBlob } from "../itinerarios/itineraryExportFormatUtils.js"
 
@@ -29,40 +34,6 @@ const HORA = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digi
 
 /** Cuantas detenciones se geocodifican: cada una es una llamada de red. */
 const MAX_DIRECCIONES = 25
-
-const ES_IMEI = /^\d{14,17}$/
-
-/**
- * Como se llama el vehiculo en el informe.
- *
- * Media flota no tiene patente ni nombre cargado, asi que el nombre ES el
- * IMEI: quince digitos que no se leen y que encima empiezan igual entre
- * equipos hermanos. Se muestran los ultimos siete, que es lo que los
- * distingue. No se inventa un nombre: si no hay patente, se dice.
- */
-const nombreDeActivo = (activo) => {
-  const patente = String(activo?.patente || activo?.patent || "").trim()
-
-  if (patente) return patente
-
-  const nombre = String(
-    activo?.nombrePantalla || activo?.vehiculo || activo?.name || activo?.imei || "",
-  ).trim()
-
-  if (!nombre) return "Activo sin identificar"
-
-  return ES_IMEI.test(nombre) ? `Equipo ···${nombre.slice(-7)}` : nombre
-}
-
-/** La linea de identificacion: patente si hay, y el equipo siempre. */
-const identificacionDeActivo = (activo) => {
-  const patente = String(activo?.patente || activo?.patent || "").trim()
-  const imei = String(activo?.imei || activo?.deviceId || "").trim()
-
-  if (patente) return imei ? `Patente ${patente} · IMEI ${imei}` : `Patente ${patente}`
-
-  return imei ? `Sin patente cargada · IMEI ${imei}` : "Sin patente cargada"
-}
 
 const etiquetaDePeriodo = (desde, hasta) => {
   const inicio = new Date(`${String(desde).slice(0, 10)}T00:00:00`)
@@ -328,26 +299,228 @@ export const exportRouteDetailPdf = async ({ report: informePrevio, ...opciones 
   return report
 }
 
-export const buildDailyMileageReport = ({
+/* Navy y naranja de la marca. Cada grafico lleva UNA serie, asi que no
+ * hay pares de color que distinguir: el color identifica al grafico, no
+ * a una categoria dentro de el. */
+const NAVY = "#102372"
+const NARANJA = "#ff6600"
+const TINTA = "#64748b"
+
+const conCanvas = async (ancho, alto, dibujar) => {
+  if (typeof document === "undefined") return ""
+
+  try {
+    const modulo = await import("chart.js/auto")
+    const Chart = modulo.default || modulo.Chart
+    const canvas = document.createElement("canvas")
+
+    canvas.width = ancho
+    canvas.height = alto
+
+    const contexto = canvas.getContext("2d")
+
+    contexto.fillStyle = "#ffffff"
+    contexto.fillRect(0, 0, ancho, alto)
+
+    const chart = dibujar(Chart, canvas)
+
+    try {
+      chart.update("none")
+
+      return chart.toBase64Image("image/png", 1)
+    } finally {
+      chart.destroy()
+    }
+  } catch (error) {
+    console.error("[informe] no se pudo dibujar el gráfico:", error)
+
+    return ""
+  }
+}
+
+/* La etiqueta encima de cada barra: el numero exacto, sin obligar a
+ * estimarlo contra la grilla. */
+const etiquetasArriba = (formato) => ({
+  id: "etiquetasArriba",
+  afterDatasetsDraw(instancia) {
+    const { ctx } = instancia
+
+    instancia.getDatasetMeta(0).data.forEach((barra, indice) => {
+      const valor = instancia.data.datasets[0].data[indice]
+
+      if (!valor) return
+
+      ctx.save()
+      ctx.font = "700 15px system-ui, sans-serif"
+      ctx.textAlign = "center"
+      ctx.fillStyle = TINTA
+      ctx.fillText(formato(valor), barra.x, barra.y - 7)
+      ctx.restore()
+    })
+  },
+})
+
+const etiquetasALaDerecha = (formato) => ({
+  id: "etiquetasALaDerecha",
+  afterDatasetsDraw(instancia) {
+    const { ctx } = instancia
+
+    instancia.getDatasetMeta(0).data.forEach((barra, indice) => {
+      const valor = instancia.data.datasets[0].data[indice]
+
+      if (!valor) return
+
+      ctx.save()
+      ctx.font = "700 15px system-ui, sans-serif"
+      ctx.textAlign = "left"
+      ctx.textBaseline = "middle"
+      ctx.fillStyle = TINTA
+      ctx.fillText(formato(valor), barra.x + 8, barra.y)
+      ctx.restore()
+    })
+  },
+})
+
+const ejes = (horizontal = false) => ({
+  [horizontal ? "y" : "x"]: {
+    grid: { display: false },
+    ticks: { color: TINTA, font: { size: 15, weight: "700" }, autoSkip: false },
+  },
+  [horizontal ? "x" : "y"]: {
+    beginAtZero: true,
+    grid: { color: "#e6ebf3" },
+    ticks: { color: TINTA, font: { size: 14, weight: "700" } },
+    // El maximo se estira para que la etiqueta del valor no quede
+    // pisando el borde del lienzo.
+    grace: "12%",
+  },
+})
+
+const km1 = (valor) => `${Number(valor).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km`
+
+/** La tendencia: cuanto recorrio TODA la flota cada dia del periodo. */
+const construirGraficoDeTendencia = (modelo) => {
+  const dias = modelo.fleetKmPerDay
+
+  if (dias.length < 2) return ""
+
+  return conCanvas(1400, 420, (Chart, canvas) => {
+    return new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: dias.map((dia) => `${dia.weekday} ${dia.label}`),
+        datasets: [
+          {
+            data: dias.map((dia) => Number(dia.km.toFixed(1))),
+            backgroundColor: NAVY,
+            borderRadius: 4,
+            maxBarThickness: 64,
+          },
+        ],
+      },
+      options: {
+        responsive: false,
+        animation: false,
+        devicePixelRatio: 1,
+        layout: { padding: { top: 26 } },
+        plugins: { legend: { display: false } },
+        scales: ejes(),
+      },
+      plugins: [etiquetasArriba(km1)],
+    })
+  })
+}
+
+/** El ranking: quien recorrio mas. Diez filas, que es lo que se lee. */
+const construirGraficoDeRanking = (modelo) => {
+  const top = modelo.rows.slice(0, 10)
+
+  if (top.length < 2) return ""
+
+  return conCanvas(1400, Math.max(320, 70 + top.length * 46), (Chart, canvas) => {
+    return new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: top.map((fila) => fila.label),
+        datasets: [
+          {
+            data: top.map((fila) => Number(fila.totalKm.toFixed(1))),
+            backgroundColor: NARANJA,
+            borderRadius: 4,
+            maxBarThickness: 26,
+          },
+        ],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: false,
+        animation: false,
+        devicePixelRatio: 1,
+        layout: { padding: { right: 130 } },
+        plugins: { legend: { display: false } },
+        scales: ejes(true),
+      },
+      plugins: [etiquetasALaDerecha(km1)],
+    })
+  })
+}
+
+/**
+ * El informe completo de kilometraje.
+ *
+ * Es asincrono porque dibuja: la pantalla, el PDF y el Excel muestran
+ * las MISMAS imagenes, calculadas una sola vez aca. Que cada salida
+ * arme su propio grafico es como terminaron siendo distintos el informe
+ * de recorrido en pantalla y en PDF.
+ *
+ * `getPreviousReportsForAsset` es opcional: si quien llama pudo traer el
+ * historial del periodo anterior, el informe compara; si no, lo dice.
+ */
+export const buildDailyMileageReport = async ({
   assets = [],
   getReportsForAsset,
+  getPreviousReportsForAsset = null,
   dateFrom,
   dateTo,
+  includeWithoutMovement = true,
 } = {}) => {
   const model = buildDailyMileageModel({ assets, getReportsForAsset, dateFrom, dateTo })
   const periodo = etiquetaDePeriodo(dateFrom, dateTo)
+  const anterior = buildPreviousPeriod(dateFrom, dateTo)
+
+  const modeloPrevio =
+    typeof getPreviousReportsForAsset === "function" && anterior
+      ? buildDailyMileageModel({
+          assets,
+          getReportsForAsset: getPreviousReportsForAsset,
+          dateFrom: anterior.dateFrom,
+          dateTo: anterior.dateTo,
+        })
+      : null
+
+  const comparison = buildPeriodComparison(model, modeloPrevio)
+
+  const [fleetTrendImage, rankingImage] = await Promise.all([
+    construirGraficoDeTendencia(model),
+    construirGraficoDeRanking(model),
+  ])
 
   return {
     title: "Kilometraje diario",
     periodLabel: periodo,
-    subtitle: `${model.totals.assets} ${model.totals.assets === 1 ? "vehículo" : "vehículos"} · Período consultado ${periodo}`,
+    subtitle: `${model.totals.assets} ${model.totals.assets === 1 ? "vehículo" : "vehículos"} · ${model.totals.moved} con recorrido · Período consultado ${periodo}`,
     filename: nombreDeArchivo("kilometraje-diario", "", dateFrom),
     model,
+    comparison,
+    previousPeriodLabel: anterior ? etiquetaDePeriodo(anterior.dateFrom, anterior.dateTo) : "",
+    includeWithoutMovement,
+    fleetTrendImage,
+    rankingImage,
   }
 }
 
-export const exportDailyMileagePdf = async (opciones) => {
-  const report = buildDailyMileageReport(opciones)
+export const exportDailyMileagePdf = async ({ report: informePrevio, ...opciones } = {}) => {
+  const report = informePrevio || (await buildDailyMileageReport(opciones))
   const [{ jsPDF }, { autoTable }, { renderDailyMileagePdf }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),

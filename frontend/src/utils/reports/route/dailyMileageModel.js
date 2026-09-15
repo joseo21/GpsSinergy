@@ -12,8 +12,13 @@
  */
 
 import { resumirPorDia } from "../execution/assetReportDailySummaryUtils.js"
+import { nombreDeActivo, patenteDeActivo } from "./assetLabels.js"
 
 const DIA_MS = 86400000
+
+/* Cuanto hay que apartarse del promedio para que valga mencionarlo. */
+const MUY_ARRIBA = 1.5
+const MUY_ABAJO = 0.4
 
 const soloFecha = (valor) => String(valor || "").slice(0, 10)
 
@@ -38,6 +43,7 @@ export const buildDayColumns = (desde, hasta) => {
     dias.push({
       key: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}-${String(cursor.getDate()).padStart(2, "0")}`,
       label: `${String(cursor.getDate()).padStart(2, "0")}/${String(cursor.getMonth() + 1).padStart(2, "0")}`,
+      weekday: ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa"][cursor.getDay()],
     })
     cursor.setTime(cursor.getTime() + DIA_MS)
     cursor.setHours(0, 0, 0, 0)
@@ -46,16 +52,133 @@ export const buildDayColumns = (desde, hasta) => {
   return dias
 }
 
-const nombreDeActivo = (activo) => {
-  return (
-    activo?.patente ||
-    activo?.patent ||
-    activo?.nombrePantalla ||
-    activo?.vehiculo ||
-    activo?.name ||
-    activo?.imei ||
-    String(activo?.id || "")
-  )
+/**
+ * El periodo inmediatamente anterior, del mismo largo.
+ *
+ * Sirve para la comparacion: una semana contra la semana pasada, un mes
+ * contra el mes pasado. Se corre por dias enteros para que el rango
+ * comparado tenga exactamente la misma cantidad de dias.
+ */
+export const buildPreviousPeriod = (desde, hasta) => {
+  const inicio = new Date(`${soloFecha(desde)}T00:00:00`)
+  const fin = new Date(`${soloFecha(hasta)}T00:00:00`)
+
+  if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime()) || fin < inicio) return null
+
+  const dias = Math.round((fin - inicio) / DIA_MS) + 1
+  const clave = (fecha) => {
+    return [
+      fecha.getFullYear(),
+      String(fecha.getMonth() + 1).padStart(2, "0"),
+      String(fecha.getDate()).padStart(2, "0"),
+    ].join("-")
+  }
+
+  const finPrevio = new Date(inicio)
+
+  finPrevio.setDate(finPrevio.getDate() - 1)
+
+  const inicioPrevio = new Date(finPrevio)
+
+  inicioPrevio.setDate(inicioPrevio.getDate() - (dias - 1))
+
+  return { dateFrom: clave(inicioPrevio), dateTo: clave(finPrevio), days: dias }
+}
+
+/* `undefined` y `null` no son "apagado": son "el equipo no lo manda". */
+const reportaIgnicion = (reportes = []) => {
+  return reportes.some((reporte) => {
+    const valor = reporte?.ignition ?? reporte?.ignicion ?? reporte?.contacto
+
+    return valor !== null && valor !== undefined && valor !== ""
+  })
+}
+
+/**
+ * El promedio en marcha, o null si el equipo no lo deja calcular.
+ *
+ * El tiempo en marcha se mide con los puntos que reportan velocidad
+ * mayor a 3 km/h. Un equipo que manda posicion pero no velocidad acumula
+ * kilometros y casi ningun minuto, y la division da cosas como 706 km/h
+ * para un vehiculo cuya maxima registrada fue 8. Un promedio no puede
+ * superar la maxima: cuando eso pasa, el denominador esta mal medido y
+ * el informe dice que no hay dato en vez de imprimir un disparate.
+ */
+const velocidadPromedio = (km, minutos, maxima) => {
+  if (!(minutos > 0) || !(km > 0)) return 0
+
+  const promedio = km / (minutos / 60)
+
+  // La maxima viene redondeada: un poco de tolerancia para no descartar
+  // un promedio legitimo que quedo justo encima.
+  return promedio <= Math.max(1, maxima) * 1.05 ? promedio : null
+}
+
+const filaDeActivo = ({ activo, reportes, dias, dateFrom, dateTo }) => {
+  const resumenes = resumirPorDia({
+    reportes: reportes || [],
+    desde: soloFecha(dateFrom),
+    hasta: soloFecha(dateTo),
+  })
+  const porDia = new Map(resumenes.map((resumen) => [resumen.dia, resumen]))
+
+  const kmPorDia = dias.map((dia) => (porDia.get(dia.key)?.metros || 0) / 1000)
+  const total = kmPorDia.reduce((suma, km) => suma + km, 0)
+
+  const minutosEnMovimiento = resumenes.reduce((suma, r) => suma + r.minutosEnMovimiento, 0)
+  const minutosMotor = resumenes.reduce((suma, r) => suma + r.minutosMotorEncendido, 0)
+  const velocidadMaxima = resumenes.reduce((mayor, r) => Math.max(mayor, r.velocidadMaxima), 0)
+
+  return {
+    assetId: String(activo?.id || ""),
+    label: nombreDeActivo(activo),
+    patente: patenteDeActivo(activo),
+    kmPerDay: kmPorDia,
+    totalKm: total,
+    // Dias en los que efectivamente se movio, no dias del periodo: un
+    // camion que anduvo dos de siete no promedia sobre siete.
+    activeDays: kmPorDia.filter((km) => km > 0).length,
+    movingMinutes: minutosEnMovimiento,
+    /*
+     * Motor encendido sin avanzar. No es "el tiempo que estuvo quieto"
+     * -- eso seria casi todo el periodo y no dice nada -- sino el que
+     * gasta combustible sin recorrer un metro, que es lo accionable.
+     */
+    idleMinutes: Math.max(0, minutosMotor - minutosEnMovimiento),
+    engineMinutes: minutosMotor,
+    reportsIgnition: reportaIgnicion(reportes || []),
+    maxSpeed: Math.round(velocidadMaxima),
+    // Promedio EN MARCHA: dividir por las horas del periodo daria la
+    // velocidad de un camion que durmio en el patio seis dias.
+    averageSpeed: velocidadPromedio(total, minutosEnMovimiento, velocidadMaxima),
+    // Un vehiculo sin un solo punto no es lo mismo que uno que
+    // reporto y no se movio: el informe los cuenta distinto.
+    reported: (reportes || []).length > 0,
+  }
+}
+
+const ordenar = (uno, otro) => {
+  return otro.totalKm - uno.totalKm || uno.label.localeCompare(otro.label, "es")
+}
+
+/**
+ * Lo que pide una mirada.
+ *
+ * El promedio se calcula SOLO sobre los que se movieron: con dieciseis
+ * de veintiun vehiculos quietos, el promedio de la flota entera es un
+ * numero que no describe a ninguno.
+ */
+const buildAttention = (activas) => {
+  const promedio = activas.length
+    ? activas.reduce((suma, fila) => suma + fila.totalKm, 0) / activas.length
+    : 0
+
+  return {
+    averageKm: promedio,
+    aboveAverage: activas.filter((fila) => promedio > 0 && fila.totalKm > promedio * MUY_ARRIBA),
+    belowAverage: activas.filter((fila) => promedio > 0 && fila.totalKm < promedio * MUY_ABAJO),
+    thresholds: { above: MUY_ARRIBA, below: MUY_ABAJO },
+  }
 }
 
 /**
@@ -76,48 +199,93 @@ export const buildDailyMileageModel = ({
   const filas = assets
     .map((activo) => {
       const reportes = typeof getReportsForAsset === "function" ? getReportsForAsset(activo) : []
-      const resumenes = resumirPorDia({
-        reportes: reportes || [],
-        desde: soloFecha(dateFrom),
-        hasta: soloFecha(dateTo),
-      })
-      const porDia = new Map(resumenes.map((resumen) => [resumen.dia, resumen]))
 
-      const kmPorDia = dias.map((dia) => (porDia.get(dia.key)?.metros || 0) / 1000)
-      const total = kmPorDia.reduce((suma, km) => suma + km, 0)
-
-      return {
-        assetId: String(activo?.id || ""),
-        label: nombreDeActivo(activo),
-        name: activo?.nombrePantalla || activo?.vehiculo || activo?.name || "",
-        kmPerDay: kmPorDia,
-        totalKm: total,
-        // Un vehiculo sin un solo punto no es lo mismo que uno que
-        // reporto y no se movio: el informe los cuenta distinto.
-        reported: (reportes || []).length > 0,
-      }
+      return filaDeActivo({ activo, reportes, dias, dateFrom, dateTo })
     })
     // Lo que mas anduvo arriba: es lo que se mira primero.
-    .sort((uno, otro) => otro.totalKm - uno.totalKm || uno.label.localeCompare(otro.label, "es"))
+    .sort(ordenar)
 
-  const maximo = filas.reduce((mayor, fila) => Math.max(mayor, fila.totalKm), 0)
+  /*
+   * Los que no se movieron van a su propia seccion y no mezclados en la
+   * tabla. Dieciseis filas de guiones entre las que si tienen datos
+   * hacen que la tabla parezca rota y esconden a las cinco que importan.
+   */
+  const activas = filas.filter((fila) => fila.totalKm > 0)
+  const quietas = filas.filter((fila) => fila.totalKm <= 0)
+
+  const maximo = activas.reduce((mayor, fila) => Math.max(mayor, fila.totalKm), 0)
   const totalKm = filas.reduce((suma, fila) => suma + fila.totalKm, 0)
-  const sinMovimiento = filas.filter((fila) => fila.totalKm <= 0).length
+  const conBarra = (fila) => ({
+    ...fila,
+    // Para la barra de recorrido relativo: contra el que mas anduvo.
+    share: maximo > 0 ? fila.totalKm / maximo : 0,
+  })
+
+  const minutosEnMovimiento = filas.reduce((suma, fila) => suma + fila.movingMinutes, 0)
 
   return {
     days: dias,
-    rows: filas.map((fila) => ({
-      ...fila,
-      // Para la barra de recorrido relativo: contra el que mas anduvo.
-      share: maximo > 0 ? fila.totalKm / maximo : 0,
-    })),
+    /* La flota dia por dia: la tendencia de la semana en una linea. */
+    fleetKmPerDay: dias.map((dia, indice) => {
+      return {
+        ...dia,
+        km: filas.reduce((suma, fila) => suma + (fila.kmPerDay[indice] || 0), 0),
+      }
+    }),
+    rows: activas.map(conBarra),
+    idleRows: quietas.map(conBarra),
+    /* Todas juntas, para quien quiera la matriz completa (el Excel). */
+    allRows: filas.map(conBarra),
+    attention: {
+      ...buildAttention(activas),
+      // "No mando un punto" y "mando y no se movio" se arreglan en
+      // lugares distintos: uno es el equipo, el otro es la operacion.
+      silent: quietas.filter((fila) => !fila.reported),
+      parked: quietas.filter((fila) => fila.reported),
+    },
     totals: {
       assets: filas.length,
+      moved: activas.length,
       totalKm,
       averageKm: filas.length ? totalKm / filas.length : 0,
-      withoutMovement: sinMovimiento,
+      averageMovedKm: activas.length
+        ? activas.reduce((suma, fila) => suma + fila.totalKm, 0) / activas.length
+        : 0,
+      withoutMovement: quietas.length,
       days: dias.length,
       kmPerDay: dias.length ? totalKm / dias.length : 0,
+      movingMinutes: minutosEnMovimiento,
+      idleMinutes: filas.reduce((suma, fila) => suma + fila.idleMinutes, 0),
+      maxSpeed: filas.reduce((mayor, fila) => Math.max(mayor, fila.maxSpeed), 0),
+      averageSpeed: velocidadPromedio(
+        totalKm,
+        minutosEnMovimiento,
+        filas.reduce((mayor, fila) => Math.max(mayor, fila.maxSpeed), 0),
+      ),
     },
+  }
+}
+
+/**
+ * La variacion contra el periodo anterior.
+ *
+ * Sin periodo anterior devuelve null y el informe no dibuja la
+ * comparacion: un "0 %" cuando no se pudo traer el dato seria peor que
+ * no mostrarla.
+ */
+export const buildPeriodComparison = (actual, previo) => {
+  if (!previo) return null
+
+  const antes = Number(previo.totals?.totalKm) || 0
+  const ahora = Number(actual.totals?.totalKm) || 0
+
+  return {
+    previousKm: antes,
+    currentKm: ahora,
+    deltaKm: ahora - antes,
+    // Sin base no hay porcentaje: "infinito por ciento" no es un dato.
+    changePercent: antes > 0 ? ((ahora - antes) / antes) * 100 : null,
+    previousMoved: previo.totals?.moved ?? 0,
+    currentMoved: actual.totals?.moved ?? 0,
   }
 }

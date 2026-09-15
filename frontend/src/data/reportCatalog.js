@@ -581,7 +581,7 @@ export const defaultReportTemplates = [
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
     description:
-      "Toda la flota: una columna por dia, total por patente y barra de recorrido relativo.",
+      "Toda la flota: tendencia del periodo, ranking, horas y velocidades por vehiculo, y lo que requiere atencion.",
     filters: ["dateRange", "assetStatus"],
     columns: ["fecha", "patente", "vehiculo", "odometro", "ultimoDato"],
     widgets: ["summaryCards", "table"],

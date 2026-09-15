@@ -116,6 +116,18 @@
             </template>
           </p>
 
+          <label
+            v-if="fleetMileageReport"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-[#102372] transition hover:border-[#ff6600]"
+          >
+            <input
+              v-model="incluirSinMovimiento"
+              type="checkbox"
+              class="h-3.5 w-3.5 accent-[#ff6600]"
+            />
+            Incluir los que no se movieron
+          </label>
+
           <div v-if="!singleAssetReport" class="flex flex-wrap items-center gap-1">
             <button
               type="button"
@@ -396,6 +408,104 @@
                     </div>
                   </div>
                 </template>
+              </section>
+
+              <section v-if="fleetComparison" class="px-5 py-3 sm:px-7">
+                <div class="border-b-2 border-[#ff6600] pb-1">
+                  <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h4 class="text-[12px] font-black text-[#102372]">
+                      Comparación con el período anterior
+                    </h4>
+
+                    <p class="text-[10px] font-bold text-slate-500">
+                      {{ fleetComparison.periodLabel }}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="mt-2 grid border border-[#d8dee8] sm:grid-cols-2 xl:grid-cols-4">
+                  <div class="border-b border-r border-[#d8dee8] px-3 py-3 xl:border-b-0">
+                    <p class="text-center text-[9px] font-bold text-slate-500">Período anterior</p>
+
+                    <p class="mt-1 text-center text-[16px] font-black text-slate-600">
+                      {{ fleetComparison.previous }}
+                    </p>
+                  </div>
+
+                  <div class="border-b border-[#d8dee8] px-3 py-3 xl:border-b-0 xl:border-r">
+                    <p class="text-center text-[9px] font-bold text-slate-500">Este período</p>
+
+                    <p class="mt-1 text-center text-[16px] font-black text-[#102372]">
+                      {{ fleetComparison.current }}
+                    </p>
+                  </div>
+
+                  <div class="border-b border-r border-[#d8dee8] px-3 py-3 sm:border-b-0">
+                    <p class="text-center text-[9px] font-bold text-slate-500">Diferencia</p>
+
+                    <p
+                      class="mt-1 text-center text-[16px] font-black"
+                      :class="fleetComparison.changeClass"
+                    >
+                      {{ fleetComparison.delta }}
+                    </p>
+                  </div>
+
+                  <div class="px-3 py-3">
+                    <p class="text-center text-[9px] font-bold text-slate-500">Variación</p>
+
+                    <p
+                      class="mt-1 text-center text-[18px] font-black"
+                      :class="fleetComparison.changeClass"
+                    >
+                      {{ fleetComparison.change }}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <section v-if="fleetChartImages.length" class="px-5 py-3 sm:px-7">
+                <div class="border-b-2 border-[#ff6600] pb-1">
+                  <h4 class="text-[12px] font-black text-[#102372]">Tendencia y ranking</h4>
+                </div>
+
+                <div class="mt-2 grid gap-3 xl:grid-cols-2">
+                  <figure
+                    v-for="grafico in fleetChartImages"
+                    :key="grafico.id"
+                    class="border border-[#d8dee8] bg-white p-2"
+                  >
+                    <figcaption class="mb-1 text-[10px] font-black text-[#102372]">
+                      {{ grafico.title }}
+                    </figcaption>
+
+                    <img :src="grafico.image" :alt="grafico.title" class="block w-full" />
+                  </figure>
+                </div>
+              </section>
+
+              <section v-if="fleetAttention.length" class="px-5 py-3 sm:px-7">
+                <div class="border-b-2 border-[#ff6600] pb-1">
+                  <h4 class="text-[12px] font-black text-[#102372]">Requiere atención</h4>
+                </div>
+
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                  <article
+                    v-for="bloque in fleetAttention"
+                    :key="bloque.id"
+                    class="border border-[#d8dee8] bg-white px-3 py-2"
+                  >
+                    <p class="text-[11px] font-black text-[#102372]">
+                      {{ bloque.title }} ({{ bloque.rows.length }})
+                    </p>
+
+                    <p class="mt-1 text-[11px] font-bold leading-4 text-slate-700">
+                      {{ bloque.names }}
+                    </p>
+
+                    <p class="mt-1 text-[9px] font-semibold text-slate-500">{{ bloque.detail }}</p>
+                  </article>
+                </div>
               </section>
 
               <section v-if="isMapReport && shouldShowTripMap" class="px-5 py-3 sm:px-7">
@@ -1004,7 +1114,10 @@ const {
   reportSummary,
   dedicatedPdfRenderer,
   dedicatedPreview,
+  dedicatedRenderer,
   singleAssetReport,
+  fleetMileageReport,
+  incluirSinMovimiento,
   hasReport,
   hasExecutedReport,
   dateRangeError,
@@ -1101,6 +1214,96 @@ const { tripMapImageDataUrl, isBuildingTripMap, resetTripMapPreview } = useRoute
  * flota, que era justamente lo que hacia que la pantalla y el PDF
  * parecieran dos informes distintos.
  */
+/*
+ * La comparacion con el periodo anterior y los dos graficos, tal como
+ * los imprime el PDF. Son las mismas imagenes: se dibujan una sola vez
+ * en `buildDailyMileageReport` y las tres salidas muestran esa.
+ */
+const fleetComparison = computed(() => {
+  if (dedicatedRenderer.value !== "daily-mileage") return null
+
+  const informe = dedicatedPreview.value
+  const comparacion = informe?.comparison
+
+  if (!comparacion) return null
+
+  const porcentaje = comparacion.changePercent
+  const sinBase = porcentaje === null || porcentaje === undefined
+
+  return {
+    periodLabel: informe.previousPeriodLabel,
+    previous: `${formatearNumero(comparacion.previousKm, 1)} km`,
+    current: `${formatearNumero(comparacion.currentKm, 1)} km`,
+    delta: `${comparacion.deltaKm >= 0 ? "+" : "−"}${formatearNumero(Math.abs(comparacion.deltaKm), 1)} km`,
+    change: sinBase
+      ? "sin base de comparación"
+      : `${porcentaje >= 0 ? "+" : "−"}${formatearNumero(Math.abs(porcentaje), 1)} %`,
+    // Verde y rojo solo cuando hay un dato que interpretar.
+    changeClass: sinBase
+      ? "text-slate-500"
+      : porcentaje >= 0
+        ? "text-emerald-600"
+        : "text-[#ff6600]",
+    assets: `${comparacion.currentMoved} vs ${comparacion.previousMoved}`,
+  }
+})
+
+const fleetChartImages = computed(() => {
+  if (dedicatedRenderer.value !== "daily-mileage") return []
+
+  const informe = dedicatedPreview.value
+
+  return [
+    {
+      id: "tendencia",
+      title: "Kilómetros por día de la flota",
+      image: informe.fleetTrendImage,
+    },
+    {
+      id: "ranking",
+      title: "Vehículos que más recorrieron",
+      image: informe.rankingImage,
+    },
+  ].filter((grafico) => grafico.image)
+})
+
+/* Lo que pide una mirada: los mismos cuatro grupos que el PDF. */
+const fleetAttention = computed(() => {
+  if (dedicatedRenderer.value !== "daily-mileage") return []
+
+  const { attention } = dedicatedPreview.value.model
+  const nombres = (filas) => filas.map((fila) => fila.label).join(", ")
+
+  return [
+    {
+      id: "arriba",
+      title: "Muy por encima del promedio",
+      rows: attention.aboveAverage,
+      detail: "más del 150 % del promedio de los vehículos activos",
+    },
+    {
+      id: "abajo",
+      title: "Muy por debajo del promedio",
+      rows: attention.belowAverage,
+      detail: "menos del 40 % del promedio",
+    },
+    {
+      id: "detenidos",
+      title: "Reportaron y no se movieron",
+      rows: attention.parked,
+      detail: "el equipo funciona; el vehículo no salió",
+    },
+    {
+      id: "mudos",
+      title: "Sin un solo reporte",
+      rows: attention.silent,
+      detail: "no hay dato: revisar el equipo",
+    },
+  ]
+    .filter((bloque) => bloque.rows.length)
+    .map((bloque) => ({ ...bloque, names: nombres(bloque.rows) }))
+})
+
 const previewMapImage = computed(() => {
   /*
    * Si el informe de recorrido no pudo dibujar su mapa, la pantalla
@@ -1236,7 +1439,36 @@ const formatearNumero = (valor, decimales = 0) => {
  * recorrido en la misma pantalla.
  */
 const dedicatedSummaryMetrics = computed(() => {
-  const metrics = dedicatedPreview.value?.metrics
+  const informe = dedicatedPreview.value
+
+  if (dedicatedRenderer.value === "daily-mileage") {
+    const { totals } = informe.model
+
+    return [
+      {
+        label: "Vehículos",
+        value: `${formatearNumero(totals.assets)} · ${formatearNumero(totals.moved)} con recorrido`,
+        colorKey: "navy",
+      },
+      {
+        label: "Distancia total",
+        value: `${formatearNumero(totals.totalKm, 1)} km`,
+        colorKey: "orange",
+      },
+      {
+        label: "Promedio por vehículo activo",
+        value: `${formatearNumero(totals.averageMovedKm, 1)} km`,
+        colorKey: "blue",
+      },
+      {
+        label: "Sin movimiento",
+        value: formatearNumero(totals.withoutMovement),
+        colorKey: "teal",
+      },
+    ]
+  }
+
+  const metrics = informe?.metrics
 
   if (!metrics) return null
 
