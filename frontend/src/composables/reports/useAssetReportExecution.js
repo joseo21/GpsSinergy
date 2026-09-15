@@ -64,6 +64,10 @@ const listarActivos = (activos) => {
  * reporta combustible, mirarlos juntos deja de avisar y los otros cuatro
  * aportan cero filas sin que nadie sepa por que. La respuesta util no es
  * "falta el dato", es "a estos tres les falta".
+ *
+ * Las variables se agrupan por el conjunto de equipos al que le faltan.
+ * Un reporte de CAN necesita tres, y sin agrupar salia la misma frase
+ * tres veces con la misma lista de patentes: nadie lee eso.
  */
 const describirVariablesFaltantes = (reportTypeId, activos, obtenerReportes) => {
   const faltas = activosSinVariable(reportTypeId, activos, obtenerReportes)
@@ -71,17 +75,33 @@ const describirVariablesFaltantes = (reportTypeId, activos, obtenerReportes) => 
   if (!faltas.length) return ""
 
   const total = activos.length
-  const partes = faltas.map((falta) => {
-    const cuantos = falta.activos.length
+  const porConjunto = new Map()
 
-    if (cuantos === total) {
-      return `${total === 1 ? "El equipo seleccionado no reporta" : "Ninguno de los equipos seleccionados reporta"} ${falta.etiqueta}`
-    }
+  faltas.forEach((falta) => {
+    const clave = falta.activos
+      .map((activo) => String(activo?.id ?? nombreDeActivo(activo)))
+      .sort()
+      .join("|")
 
-    return `${cuantos} de ${total} equipos no reportan ${falta.etiqueta} (${listarActivos(falta.activos)})`
+    if (!porConjunto.has(clave)) porConjunto.set(clave, { activos: falta.activos, etiquetas: [] })
+
+    porConjunto.get(clave).etiquetas.push(falta.etiqueta)
   })
 
-  return `${enumerar(partes)}. No es que no haya ocurrido: el dato no llega desde el equipo.`
+  const partes = [...porConjunto.values()].map(({ activos: sinDato, etiquetas }) => {
+    const lista = enumerar(etiquetas)
+    const cuantos = sinDato.length
+
+    if (cuantos === total) {
+      return total === 1
+        ? `El equipo seleccionado no reporta ${lista}`
+        : `Ninguno de los equipos seleccionados reporta ${lista}`
+    }
+
+    return `${cuantos} de ${total} equipos no reportan ${lista} (${listarActivos(sinDato)})`
+  })
+
+  return `${partes.join(". ")}. No es que no haya ocurrido: el dato no llega desde el equipo.`
 }
 
 export function useAssetReportExecution({ template, assets, companies, geofences, groups }) {

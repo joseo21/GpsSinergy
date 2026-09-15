@@ -232,7 +232,7 @@ test("se distingue lo que el equipo no mide de lo que no ocurrio", async () => {
   ]
 
   assert.deepEqual(variablesNoReportadas("can", fmc130), [
-    "codigos de falla",
+    "códigos de falla",
     "temperatura de motor",
   ])
 
@@ -334,5 +334,5 @@ test("la ignicion apagada todo el rango no es un equipo mudo", async () => {
 
   assert.deepEqual(reportaApagado, [])
   assert.equal(noReporta.length, 1)
-  assert.equal(noReporta[0].etiqueta, "estado de ignicion")
+  assert.equal(noReporta[0].etiqueta, "estado de ignición")
 })

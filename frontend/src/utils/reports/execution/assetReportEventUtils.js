@@ -397,11 +397,11 @@ export const eventosDeEncendido = (reportes = []) => {
  * entiende una persona.
  */
 const VARIABLES_POR_REPORTE = {
-  "gps-signal": [["gpsSatellites", "satelites"]],
+  "gps-signal": [["gpsSatellites", "satélites"]],
   fuel: [["fuelPercent", "nivel de combustible"]],
   can: [
-    ["canDtcCount", "codigos de falla"],
-    ["canBatteryVoltage", "voltaje de bateria"],
+    ["canDtcCount", "códigos de falla"],
+    ["canBatteryVoltage", "voltaje de batería"],
     ["canEngineTemp", "temperatura de motor"],
   ],
   // La ignicion faltaba en esta tabla y es la que mas se nota: hasta que
@@ -411,7 +411,7 @@ const VARIABLES_POR_REPORTE = {
   // Va marcada como booleana porque se mide distinto: un equipo que
   // reporta ignicion y estuvo apagado todo el rango manda `false`, y
   // buscar "algun valor distinto de cero" lo daria por mudo.
-  ignition: [["ignicion", "estado de ignicion", "booleano"]],
+  ignition: [["ignicion", "estado de ignición", "booleano"]],
 }
 
 /**
