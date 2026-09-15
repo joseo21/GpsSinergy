@@ -141,6 +141,9 @@ export const renderRouteDetailPdf = async ({ jsPDF, autoTable, report }) => {
     log = [],
     mapImage = "",
     speedChartImage = "",
+    trackNotice = "",
+    logTotal = 0,
+    logLimit = 0,
   } = report
 
   const brandImage = await cargarLogo()
@@ -233,7 +236,7 @@ export const renderRouteDetailPdf = async ({ jsPDF, autoTable, report }) => {
     y: cursor + 6,
     width: util,
     title: "Trazado del recorrido",
-    subtitle: "color según velocidad",
+    subtitle: trackNotice || "ajustado a calles · color según velocidad",
   })
 
   addMapa({
@@ -337,13 +340,17 @@ export const renderRouteDetailPdf = async ({ jsPDF, autoTable, report }) => {
 
   cursor = doc.lastAutoTable.finalY + 6
 
+  const recortada = logTotal > log.length
+
   addSectionTitle({
     doc,
     x: MARGEN,
     y: cursor,
     width: util,
     title: "Bitácora de posiciones GPS",
-    subtitle: `${nf(0).format(log.length)} registros`,
+    subtitle: recortada
+      ? `mostrando ${nf(0).format(logLimit)} de ${nf(0).format(logTotal)} · exportá a Excel para el detalle completo`
+      : `${nf(0).format(log.length)} registros`,
   })
 
   const indiceMaximo = log.findIndex((fila) => fila.isTopSpeed)

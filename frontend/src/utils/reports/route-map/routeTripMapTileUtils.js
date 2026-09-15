@@ -1,6 +1,21 @@
 export const TILE_SIZE = 256
 
-const TILE_SUBDOMAINS = ["a", "b", "c", "d"]
+/*
+ * Teselas de OpenStreetMap, no de CartoDB.
+ *
+ * Los `rastertiles` de CartoDB dejaron de servirse sin clave: devuelven
+ * 200 y un PNG con "API KEY REQUIRED · carto.com/basemaps/apikey"
+ * estampado en diagonal. Como la respuesta es 200 y la imagen existe,
+ * nada fallaba: el cartel salia impreso en los informes que se le mandan
+ * al cliente.
+ *
+ * OSM estandar no pide clave. A cambio exige atribucion visible, que se
+ * dibuja sobre el mapa, y un uso razonable: estos mapas se arman de a uno
+ * cuando alguien pide un informe, no en masa.
+ */
+export const TILE_ATTRIBUTION = "© OpenStreetMap"
+
+const TILE_SUBDOMAINS = ["a", "b", "c"]
 const TILE_LOAD_TIMEOUT_MS = 3500
 const TILE_LOAD_CONCURRENCY = 6
 const TILE_IMAGE_CACHE_LIMIT = 180
@@ -9,7 +24,7 @@ const tileImageCache = new Map()
 const getTileUrl = ({ x, y, zoom }) => {
   const subdomain = TILE_SUBDOMAINS[Math.abs(x + y) % TILE_SUBDOMAINS.length]
 
-  return `https://${subdomain}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${x}/${y}.png`
+  return `https://${subdomain}.tile.openstreetmap.org/${zoom}/${x}/${y}.png`
 }
 
 const trimTileImageCache = () => {

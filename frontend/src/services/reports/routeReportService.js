@@ -16,6 +16,10 @@ import {
   normalizeRoutePoints,
 } from "../../utils/reports/route/routeReportModel.js"
 import { buildRouteSpeedMapImage } from "../../utils/reports/route/routeSpeedMapImage.js"
+import {
+  asignarVelocidades,
+  snapRouteToStreets,
+} from "../../utils/reports/route/routeStreetSnapping.js"
 import { buildDailyMileageModel } from "../../utils/reports/route/dailyMileageModel.js"
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
 import { downloadBlob } from "../itinerarios/itineraryExportFormatUtils.js"
@@ -26,16 +30,38 @@ const HORA = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digi
 /** Cuantas detenciones se geocodifican: cada una es una llamada de red. */
 const MAX_DIRECCIONES = 25
 
+const ES_IMEI = /^\d{14,17}$/
+
+/**
+ * Como se llama el vehiculo en el informe.
+ *
+ * Media flota no tiene patente ni nombre cargado, asi que el nombre ES el
+ * IMEI: quince digitos que no se leen y que encima empiezan igual entre
+ * equipos hermanos. Se muestran los ultimos siete, que es lo que los
+ * distingue. No se inventa un nombre: si no hay patente, se dice.
+ */
 const nombreDeActivo = (activo) => {
-  return (
-    activo?.patente ||
-    activo?.patent ||
-    activo?.nombrePantalla ||
-    activo?.vehiculo ||
-    activo?.name ||
-    activo?.imei ||
-    "Activo"
-  )
+  const patente = String(activo?.patente || activo?.patent || "").trim()
+
+  if (patente) return patente
+
+  const nombre = String(
+    activo?.nombrePantalla || activo?.vehiculo || activo?.name || activo?.imei || "",
+  ).trim()
+
+  if (!nombre) return "Activo sin identificar"
+
+  return ES_IMEI.test(nombre) ? `Equipo ···${nombre.slice(-7)}` : nombre
+}
+
+/** La linea de identificacion: patente si hay, y el equipo siempre. */
+const identificacionDeActivo = (activo) => {
+  const patente = String(activo?.patente || activo?.patent || "").trim()
+  const imei = String(activo?.imei || activo?.deviceId || "").trim()
+
+  if (patente) return imei ? `Patente ${patente} · IMEI ${imei}` : `Patente ${patente}`
+
+  return imei ? `Sin patente cargada · IMEI ${imei}` : "Sin patente cargada"
 }
 
 const etiquetaDePeriodo = (desde, hasta) => {
@@ -202,27 +228,78 @@ export const buildRouteDetailReport = async ({ asset, points = [], dateFrom, dat
     ? `Registros GPS desde ${HORA.format(metrics.firstAt)} del ${FECHA.format(metrics.firstAt)} hasta ${HORA.format(metrics.lastAt)} del ${FECHA.format(metrics.lastAt)}.`
     : "Sin registros GPS en el período consultado."
 
+  /*
+   * El trazado se ajusta a las calles antes de dibujarlo. Si OSRM no
+   * pudo con algun tramo, ese pedazo queda en linea recta y el informe lo
+   * dice: degradar en silencio seria mentir sobre la precision del mapa.
+   */
+  const ajuste = await snapRouteToStreets(puntos)
+  const trazado = ajuste.snapped ? asignarVelocidades(ajuste.points, puntos) : puntos
+
   const [mapImage, speedChartImage] = await Promise.all([
-    buildRouteSpeedMapImage(puntos),
+    buildRouteSpeedMapImage(puntos, { track: trazado }),
     construirGraficoDeVelocidad(puntos, metrics.topSpeedPoint),
   ])
+
+  const avisoDeTrazado = (() => {
+    if (!ajuste.snapped)
+      return "No se pudo ajustar a calles: el trazado une los puntos GPS en línea recta."
+
+    const partes = []
+
+    if (ajuste.failedSegments) {
+      partes.push(
+        `${ajuste.failedSegments} de ${ajuste.requests} tramos no se pudieron ajustar y quedaron en línea recta`,
+      )
+    }
+
+    if (ajuste.skippedJumps) {
+      partes.push(
+        `${ajuste.skippedJumps} ${ajuste.skippedJumps === 1 ? "salto largo sin reportes" : "saltos largos sin reportes"} se dibujan rectos`,
+      )
+    }
+
+    return partes.join(" · ")
+  })()
+
+  const LOG_MAXIMO = 200
+  const bitacora = puntos.map((punto) => ({
+    fecha: punto.fecha,
+    speed: punto.speed,
+    lat: punto.lat,
+    lng: punto.lng,
+    isTopSpeed: punto === metrics.topSpeedPoint,
+  }))
+
+  /*
+   * La bitacora completa de un dia son miles de filas y doscientas
+   * paginas de PDF, que no se leen ni se imprimen. Se muestran las
+   * primeras y se dice cuantas hay: el detalle completo es trabajo del
+   * Excel, que para eso se puede filtrar y ordenar.
+   *
+   * La fila de la velocidad maxima se conserva aunque caiga fuera del
+   * tope: es el dato que el resto del informe viene anunciando.
+   */
+  const logRecortado = bitacora.slice(0, LOG_MAXIMO)
+  const maximaAdentro = logRecortado.some((fila) => fila.isTopSpeed)
+  const filaMaxima = bitacora.find((fila) => fila.isTopSpeed)
+
+  if (!maximaAdentro && filaMaxima) logRecortado.push(filaMaxima)
 
   return {
     title: "Informe de recorrido",
     assetLabel: etiqueta,
+    assetIdentity: identificacionDeActivo(asset),
+    trackNotice: avisoDeTrazado,
+    logTotal: bitacora.length,
+    logLimit: LOG_MAXIMO,
     periodLabel: periodo,
-    subtitle: `${etiqueta} · Período consultado ${periodo}. ${conRegistros}`,
+    subtitle: `${identificacionDeActivo(asset)} · Período consultado ${periodo}. ${conRegistros}`,
     filename: nombreDeArchivo("recorrido", etiqueta, dateFrom),
     metrics,
     speedRanges,
     stops,
-    log: puntos.map((punto) => ({
-      fecha: punto.fecha,
-      speed: punto.speed,
-      lat: punto.lat,
-      lng: punto.lng,
-      isTopSpeed: punto === metrics.topSpeedPoint,
-    })),
+    log: logRecortado,
     mapImage,
     speedChartImage,
   }

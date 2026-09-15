@@ -28,6 +28,18 @@ import { normalizeReportTemplateEventRuleIds } from "./useReportTemplates.js"
 
 const REPORT_ASSET_BATCH_SIZE = 20
 
+const FECHA_HORA_BITACORA = new Intl.DateTimeFormat("es-CL", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+})
+
+const formatearFechaHoraDeBitacora = (fecha) => {
+  return fecha ? FECHA_HORA_BITACORA.format(new Date(fecha)) : "-"
+}
+
 const waitForReportBatch = () => {
   return new Promise((resolve) => {
     globalThis.setTimeout(resolve, 0)
@@ -140,6 +152,14 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    * no coincida con lo que se vio en pantalla.
    */
   const ultimaEjecucion = ref(null)
+
+  /*
+   * Lo que el informe dedicado va a mostrar. La vista previa tiene que
+   * ensenar LO MISMO que el PDF: si la pantalla arma un mapa de toda la
+   * flota y una tabla de viajes, y el archivo arma el recorrido de un
+   * camion, son dos informes distintos con el mismo nombre.
+   */
+  const vistaDedicada = ref(null)
 
   /*
    * El reporte es un snapshot.
@@ -345,7 +365,17 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    * conductor se caen si ninguno de ellos las tiene en su ficha. Ver
    * `dropUnconfiguredAssetColumns`.
    */
+  /* Las columnas de la bitacora: las mismas que imprime el PDF. */
+  const COLUMNAS_DE_RECORRIDO = [
+    { key: "fecha", label: "Fecha y hora" },
+    { key: "velocidad", label: "Velocidad" },
+    { key: "lat", label: "Latitud" },
+    { key: "lng", label: "Longitud" },
+  ]
+
   const reportColumns = computed(() => {
+    if (vistaDedicada.value?.renderer === "route-detail") return COLUMNAS_DE_RECORRIDO
+
     return dropUnconfiguredAssetColumns(createReportColumns(template.value), selectedAssets.value)
   })
 
@@ -406,7 +436,18 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     )
   })
 
+  /**
+   * Hay informes que son de UN vehiculo.
+   *
+   * El de recorrido arma dos paginas sobre un camion: metricas, su mapa,
+   * su bitacora. Dejar elegir diecisiete y sacar el del primero es una
+   * trampa, por mas que se avise: el selector tiene que decir la verdad
+   * sobre lo que se puede pedir.
+   */
+  const esDeUnSoloActivo = computed(() => template.value?.pdfRenderer === "route-detail")
+
   const clearReportPreview = () => {
+    vistaDedicada.value = null
     reportExecutionRunId += 1
     executedAt.value = null
     reportEmptyReason.value = ""
@@ -417,15 +458,26 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     assetSearch.value = ""
     selectedVehicleGroupId.value = "all"
 
-    selectedAssetIds.value = groupFilteredAssets.value.map((asset) => {
-      return normalizeReportId(asset.id)
-    })
+    const todos = groupFilteredAssets.value.map((asset) => normalizeReportId(asset.id))
+
+    // Un informe de un solo vehiculo arranca con uno, no con la flota
+    // entera marcada y un aviso de que casi todo se va a ignorar.
+    selectedAssetIds.value = esDeUnSoloActivo.value ? todos.slice(0, 1) : todos
 
     clearReportPreview()
   }
 
   const toggleAsset = (assetId) => {
     const normalizedAssetId = normalizeReportId(assetId)
+
+    if (esDeUnSoloActivo.value) {
+      // Se comporta como un radio: elegir otro reemplaza, y volver a
+      // tocar el elegido no deja el informe sin vehiculo.
+      selectedAssetIds.value = [normalizedAssetId]
+
+      return
+    }
+
     const nextIds = new Set(selectedAssetIds.value.map(normalizeReportId))
 
     if (nextIds.has(normalizedAssetId)) {
@@ -438,6 +490,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   }
 
   const selectFilteredAssets = () => {
+    if (esDeUnSoloActivo.value) return
+
     const nextIds = new Set(selectedAssetIds.value.map(normalizeReportId))
 
     filteredAssets.value.forEach((asset) => {
@@ -544,6 +598,43 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       getReportsForAsset,
       dateFrom: dateFromSnapshot,
       dateTo: dateToSnapshot,
+    }
+
+    /*
+     * Para el informe de recorrido, la vista previa se rehace con el
+     * mismo modelo que usa el PDF -- metricas, mapa del trazado y
+     * bitacora recortada -- en vez de las filas de viajes del motor
+     * generico.
+     */
+    if (templateSnapshot?.pdfRenderer === "route-detail") {
+      const [activo] = selectedAssetsSnapshot
+
+      if (activo) {
+        const { buildRouteDetailReport } =
+          await import("../../services/reports/routeReportService.js")
+        const informe = await buildRouteDetailReport({
+          asset: activo,
+          points: getReportsForAsset(activo) || [],
+          dateFrom: dateFromSnapshot,
+          dateTo: dateToSnapshot,
+        })
+
+        if (currentRunId !== reportExecutionRunId) return reportRows.value
+
+        vistaDedicada.value = { renderer: "route-detail", informe }
+        reportRows.value = informe.log.map((fila, indice) => ({
+          id: `recorrido-${indice}`,
+          asset: activo,
+          values: {
+            fecha: formatearFechaHoraDeBitacora(fila.fecha),
+            velocidad: `${Math.round(fila.speed)} km/h`,
+            lat: fila.lat.toFixed(5),
+            lng: fila.lng.toFixed(5),
+          },
+        }))
+      }
+    } else {
+      vistaDedicada.value = null
     }
 
     executedAt.value = new Date().toISOString()
@@ -744,6 +835,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportEmptyReason,
     reportSummary,
     dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
+    dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),
+    singleAssetReport: esDeUnSoloActivo,
     hasReport,
     hasExecutedReport,
     dateRangeError,

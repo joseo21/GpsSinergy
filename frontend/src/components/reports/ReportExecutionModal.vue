@@ -405,7 +405,7 @@
                       class="text-[12px] font-black"
                       :class="isExcelPreview ? 'text-white' : 'text-[#102372]'"
                     >
-                      {{ isStopsReportTemplate ? "Mapa de detenciones" : "Mapa de viajes" }}
+                      {{ previewMapTitle }}
                     </h4>
 
                     <div
@@ -440,14 +440,14 @@
                   :class="isPdfPreview ? 'mx-auto max-w-[620px]' : 'w-full'"
                 >
                   <img
-                    v-if="tripMapImageDataUrl"
-                    :src="tripMapImageDataUrl"
+                    v-if="previewMapImage"
+                    :src="previewMapImage"
                     :alt="routeMapPreviewAlt"
                     class="block w-full object-contain"
                   />
 
                   <div
-                    v-else-if="isBuildingTripMap"
+                    v-else-if="isBuildingTripMap && !dedicatedPreview"
                     class="flex h-[300px] items-center justify-center px-5 text-center text-[12px] font-black text-[#102372]"
                   >
                     Preparando imagen del mapa...
@@ -997,6 +997,7 @@ const {
   reportEmptyReason,
   reportSummary,
   dedicatedPdfRenderer,
+  dedicatedPreview,
   hasReport,
   hasExecutedReport,
   dateRangeError,
@@ -1083,6 +1084,24 @@ const routeMapPreviewEmptyText = computed(() => {
 const { tripMapImageDataUrl, isBuildingTripMap, resetTripMapPreview } = useRouteTripMapPreview({
   reportRows,
   shouldShowTripMap,
+})
+
+/*
+ * El mapa de la vista previa.
+ *
+ * El informe de recorrido trae el suyo -- un vehiculo, trazado ajustado a
+ * calles y pintado por velocidad -- y no el mapa de viajes de toda la
+ * flota, que era justamente lo que hacia que la pantalla y el PDF
+ * parecieran dos informes distintos.
+ */
+const previewMapImage = computed(() => {
+  return dedicatedPreview.value?.mapImage || tripMapImageDataUrl.value
+})
+
+const previewMapTitle = computed(() => {
+  if (dedicatedPreview.value) return "Trazado del recorrido"
+
+  return isStopsReportTemplate.value ? "Mapa de detenciones" : "Mapa de viajes"
 })
 
 const reportRenderModel = computed(() => {

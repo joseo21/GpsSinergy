@@ -11,7 +11,7 @@
  */
 
 import { createRouteTripMapProjection } from "../route-map/routeTripMapProjectionUtils.js"
-import { drawTiles } from "../route-map/routeTripMapTileUtils.js"
+import { TILE_ATTRIBUTION, drawTiles } from "../route-map/routeTripMapTileUtils.js"
 
 const ANCHO = 1000
 const ALTO = 620
@@ -75,6 +75,23 @@ const dibujarTrazado = ({ context, puntos, projectPoint, maxima }) => {
     context.stroke()
   })
 
+  context.restore()
+}
+
+/* OpenStreetMap no pide clave, pero si atribucion visible. */
+const dibujarAtribucion = ({ context, width, height }) => {
+  context.save()
+  context.font = "12px system-ui, sans-serif"
+
+  const texto = TILE_ATTRIBUTION
+  const ancho = context.measureText(texto).width + 10
+
+  context.fillStyle = "rgba(255, 255, 255, 0.78)"
+  context.fillRect(width - ancho - 6, height - 22, ancho, 16)
+  context.fillStyle = "#475569"
+  context.textAlign = "left"
+  context.textBaseline = "middle"
+  context.fillText(texto, width - ancho - 1, height - 14)
   context.restore()
 }
 
@@ -144,8 +161,16 @@ export const buildRouteSpeedMapImage = async (
 
     const maxima = puntos.reduce((mayor, punto) => Math.max(mayor, punto.speed || 0), 0)
 
-    dibujarTrazado({ context, puntos, projectPoint: proyeccion.projectPoint, maxima })
+    dibujarTrazado({
+      context,
+      puntos: trazado.length > 1 ? trazado : puntos,
+      projectPoint: proyeccion.projectPoint,
+      maxima,
+    })
+    // Los extremos van sobre los puntos GPS de verdad, no sobre la calle
+    // ajustada: donde arranco y donde termino es dato del equipo.
     dibujarExtremos({ context, puntos, projectPoint: proyeccion.projectPoint })
+    dibujarAtribucion({ context, width, height })
 
     return canvas.toDataURL("image/png")
   } catch {
