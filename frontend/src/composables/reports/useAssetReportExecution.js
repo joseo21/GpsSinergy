@@ -5,7 +5,7 @@ import {
   precargarHistorial,
 } from "../../services/activos/apiHistoryService.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
-import { variablesNoReportadas } from "../../utils/reports/execution/assetReportEventUtils.js"
+import { activosSinVariable } from "../../utils/reports/execution/assetReportEventUtils.js"
 import {
   buildAssetReportRows,
   createReportColumns,
@@ -34,21 +34,54 @@ const waitForReportBatch = () => {
   })
 }
 
+const MAX_EQUIPOS_NOMBRADOS = 4
+
+const nombreDeActivo = (activo) => {
+  return (
+    activo?.patente || activo?.nombrePantalla || activo?.vehiculo || activo?.name || activo?.imei
+  )
+}
+
+const enumerar = (textos) => {
+  if (textos.length === 1) return textos[0]
+
+  return `${textos.slice(0, -1).join(", ")} ni ${textos.at(-1)}`
+}
+
+/** "ABCD12, EFGH34 y 3 mas": nombrar todo una flota grande no se lee. */
+const listarActivos = (activos) => {
+  const nombres = activos.map(nombreDeActivo).filter(Boolean)
+  const visibles = nombres.slice(0, MAX_EQUIPOS_NOMBRADOS)
+  const resto = nombres.length - visibles.length
+
+  return resto > 0 ? `${visibles.join(", ")} y ${resto} mas` : visibles.join(", ")
+}
+
 /**
- * Texto que explica un reporte vacio cuando la causa es que el equipo no
- * reporta las variables que ese reporte necesita.
+ * Por que este reporte no tiene lo que se esperaba.
+ *
+ * Se mira equipo por equipo y no la flota junta: si de cinco camiones uno
+ * reporta combustible, mirarlos juntos deja de avisar y los otros cuatro
+ * aportan cero filas sin que nadie sepa por que. La respuesta util no es
+ * "falta el dato", es "a estos tres les falta".
  */
-const describirVariablesFaltantes = (reportTypeId, reportes) => {
-  const faltantes = variablesNoReportadas(reportTypeId, reportes)
+const describirVariablesFaltantes = (reportTypeId, activos, obtenerReportes) => {
+  const faltas = activosSinVariable(reportTypeId, activos, obtenerReportes)
 
-  if (!faltantes.length) return ""
+  if (!faltas.length) return ""
 
-  const lista =
-    faltantes.length === 1
-      ? faltantes[0]
-      : `${faltantes.slice(0, -1).join(", ")} ni ${faltantes.at(-1)}`
+  const total = activos.length
+  const partes = faltas.map((falta) => {
+    const cuantos = falta.activos.length
 
-  return `Los equipos seleccionados no reportan ${lista}, asi que este reporte no puede detectar nada. No es que no haya ocurrido: el dato no llega.`
+    if (cuantos === total) {
+      return `${total === 1 ? "El equipo seleccionado no reporta" : "Ninguno de los equipos seleccionados reporta"} ${falta.etiqueta}`
+    }
+
+    return `${cuantos} de ${total} equipos no reportan ${falta.etiqueta} (${listarActivos(falta.activos)})`
+  })
+
+  return `${enumerar(partes)}. No es que no haya ocurrido: el dato no llega desde el equipo.`
 }
 
 export function useAssetReportExecution({ template, assets, companies, geofences, groups }) {
@@ -480,12 +513,16 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     executedAt.value = new Date().toISOString()
 
-    reportEmptyReason.value = reportRows.value.length
-      ? ""
-      : describirVariablesFaltantes(
-          templateSnapshot.reportTypeId,
-          selectedAssetsSnapshot.flatMap((asset) => getReportsForAsset(asset) || []),
-        )
+    /*
+     * El aviso NO depende de que el reporte este vacio. Con una flota
+     * mixta salen filas de los equipos que si miden y los que no quedan
+     * invisibles, que es peor que un reporte vacio: parece completo.
+     */
+    reportEmptyReason.value = describirVariablesFaltantes(
+      templateSnapshot.reportTypeId,
+      selectedAssetsSnapshot,
+      getReportsForAsset,
+    )
 
     return reportRows.value
   }

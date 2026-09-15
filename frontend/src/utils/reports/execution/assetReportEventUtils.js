@@ -43,6 +43,21 @@ const ordenados = (reportes = []) => {
  * Se distingue de "la reporto y vale cero de verdad" mirando el periodo
  * entero, que es la unica forma de saberlo sin conocer cada modelo.
  */
+/**
+ * Si el equipo informa el campo, sin importar el valor.
+ *
+ * Para lo booleano `false` es un dato: el motor estuvo apagado. Medirlo
+ * con "algun valor distinto de cero" daria por mudo al equipo que
+ * reporta bien y paso el rango detenido.
+ */
+export const informaElCampo = (items = [], campo) => {
+  return items.some((item) => {
+    const valor = item.reporte?.[campo]
+
+    return valor !== null && valor !== undefined && valor !== ""
+  })
+}
+
 export const reportaLaVariable = (items = [], campo) => {
   return items.some((item) => {
     const valor = numero(item.reporte?.[campo])
@@ -389,6 +404,14 @@ const VARIABLES_POR_REPORTE = {
     ["canBatteryVoltage", "voltaje de bateria"],
     ["canEngineTemp", "temperatura de motor"],
   ],
+  // La ignicion faltaba en esta tabla y es la que mas se nota: hasta que
+  // se arreglo el diccionario de IO, NINGUN equipo la reportaba y el
+  // reporte salia vacio con el texto generico de "no ocurrio nada".
+  //
+  // Va marcada como booleana porque se mide distinto: un equipo que
+  // reporta ignicion y estuvo apagado todo el rango manda `false`, y
+  // buscar "algun valor distinto de cero" lo daria por mudo.
+  ignition: [["ignicion", "estado de ignicion", "booleano"]],
 }
 
 /**
@@ -400,6 +423,39 @@ const VARIABLES_POR_REPORTE = {
  * distincion, alguien puede esperar meses a que aparezca una alerta de
  * temperatura que su equipo jamas va a mandar.
  */
+/**
+ * Lo mismo, pero equipo por equipo.
+ *
+ * Mirar todos los reportes juntos esconde el caso mas comun de una flota
+ * mixta: si de cinco camiones uno reporta combustible, el reporte deja de
+ * avisar y los otros cuatro aportan cero filas sin que nadie sepa por
+ * que. La respuesta util no es "falta el dato", es "a estos tres les
+ * falta".
+ */
+export const activosSinVariable = (reportTypeId, activos = [], obtenerReportes) => {
+  const necesarias = VARIABLES_POR_REPORTE[String(reportTypeId || "")]
+
+  if (!necesarias || typeof obtenerReportes !== "function") return []
+
+  return necesarias
+    .map(([campo, etiqueta, tipo]) => {
+      const sinDato = activos.filter((activo) => {
+        const items = ordenados(obtenerReportes(activo) || [])
+
+        // Un equipo sin ningun punto en el rango es otro problema -- no
+        // reporto nada -- y no se cuenta como que le falta la variable.
+        if (!items.length) return false
+
+        return tipo === "booleano"
+          ? !informaElCampo(items, campo)
+          : !reportaLaVariable(items, campo)
+      })
+
+      return { campo, etiqueta, activos: sinDato }
+    })
+    .filter((falta) => falta.activos.length)
+}
+
 export const variablesNoReportadas = (reportTypeId, reportes = []) => {
   const necesarias = VARIABLES_POR_REPORTE[String(reportTypeId || "")]
 

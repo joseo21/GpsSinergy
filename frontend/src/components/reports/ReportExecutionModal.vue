@@ -237,6 +237,19 @@
           </div>
 
           <div class="min-h-0 flex-1 overflow-auto bg-[#e8edf5] p-3 sm:p-4">
+            <!--
+              Con una flota mixta salen filas de los equipos que si miden
+              la variable, y los que no quedan invisibles. Eso es peor que
+              un reporte vacio: parece completo. El aviso va arriba de la
+              tabla, no en el estado vacio.
+            -->
+            <p
+              v-if="hasReport && reportEmptyReason"
+              class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-bold leading-relaxed text-amber-900"
+            >
+              {{ reportEmptyReason }}
+            </p>
+
             <article
               v-if="hasReport"
               class="w-full overflow-hidden bg-white shadow-[0_18px_55px_rgba(15,23,42,0.18)] ring-1 ring-slate-200"

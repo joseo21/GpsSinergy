@@ -279,3 +279,60 @@ test("un equipo que no reporta contacto no genera eventos de encendido", async (
 
   assert.deepEqual(eventosDeEncendido([enMinuto(0, {}), enMinuto(5, {})]), [])
 })
+
+test("nombra los equipos a los que les falta el dato, no a la flota entera", async () => {
+  const { activosSinVariable } = await import("./assetReportEventUtils.js")
+
+  const punto = (fuelPercent) => ({
+    fecha: "2026-09-14T10:00:00.000Z",
+    timestamp: "2026-09-14T10:00:00.000Z",
+    fuelPercent,
+  })
+  const conCombustible = { id: "1", patente: "ABCD12" }
+  const sinCombustible = { id: "2", patente: "EFGH34" }
+  const otroSin = { id: "3", patente: "IJKL56" }
+  const historial = {
+    1: [punto(45), punto(44)],
+    2: [punto(0), punto(0)],
+    3: [punto(0), punto(0)],
+  }
+
+  const faltas = activosSinVariable("fuel", [conCombustible, sinCombustible, otroSin], (activo) => {
+    return historial[activo.id]
+  })
+
+  assert.equal(faltas.length, 1)
+  assert.equal(faltas[0].etiqueta, "nivel de combustible")
+  assert.deepEqual(
+    faltas[0].activos.map((activo) => activo.patente),
+    ["EFGH34", "IJKL56"],
+  )
+})
+
+test("un equipo sin puntos en el rango no cuenta como que le falta la variable", async () => {
+  const { activosSinVariable } = await import("./assetReportEventUtils.js")
+
+  // No reporto nada es otro problema -- y otro mensaje -- que no medir
+  // la variable.
+  const faltas = activosSinVariable("fuel", [{ id: "1", patente: "ABCD12" }], () => [])
+
+  assert.deepEqual(faltas, [])
+})
+
+test("la ignicion apagada todo el rango no es un equipo mudo", async () => {
+  const { activosSinVariable } = await import("./assetReportEventUtils.js")
+
+  const apagado = {
+    fecha: "2026-09-14T10:00:00.000Z",
+    timestamp: "2026-09-14T10:00:00.000Z",
+    ignicion: false,
+  }
+  const mudo = { fecha: "2026-09-14T10:00:00.000Z", timestamp: "2026-09-14T10:00:00.000Z" }
+
+  const reportaApagado = activosSinVariable("ignition", [{ id: "1" }], () => [apagado, apagado])
+  const noReporta = activosSinVariable("ignition", [{ id: "1" }], () => [mudo, mudo])
+
+  assert.deepEqual(reportaApagado, [])
+  assert.equal(noReporta.length, 1)
+  assert.equal(noReporta[0].etiqueta, "estado de ignicion")
+})
