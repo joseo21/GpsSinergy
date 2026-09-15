@@ -31,7 +31,7 @@ const SNAPSHOT_TILE_SIZE = 256
 const SNAPSHOT_MIN_ZOOM = 3
 const SNAPSHOT_MAX_ZOOM = 17
 const SNAPSHOT_MAX_MERCATOR_LAT = 85.05112878
-const SNAPSHOT_TILE_SUBDOMAINS = ["a", "b", "c", "d"]
+const SNAPSHOT_TILE_SUBDOMAINS = ["a", "b", "c"]
 
 const hasCoordinates = (point) => {
   return toFiniteNumber(point?.lat) !== null && toFiniteNumber(point?.lng) !== null
@@ -185,7 +185,10 @@ const createSnapshotProjector = ({ center, zoom }) => {
 const getSnapshotTileUrl = ({ x, y, zoom }) => {
   const subdomain = SNAPSHOT_TILE_SUBDOMAINS[Math.abs(x + y) % SNAPSHOT_TILE_SUBDOMAINS.length]
 
-  return `https://${subdomain}.basemaps.cartocdn.com/rastertiles/voyager/${zoom}/${x}/${y}.png`
+  // OpenStreetMap y no CartoDB: sus rastertiles sin clave devuelven un
+  // PNG con "API KEY REQUIRED" estampado, y el cartel terminaba impreso
+  // en el documento de desvio de ruta.
+  return `https://${subdomain}.tile.openstreetmap.org/${zoom}/${x}/${y}.png`
 }
 
 const buildSnapshotTileImages = ({ center, zoom }) => {

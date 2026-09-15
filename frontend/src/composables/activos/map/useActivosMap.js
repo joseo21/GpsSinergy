@@ -32,18 +32,26 @@ const MAP_TILE_LAYERS = {
       attribution: "Tiles &copy; Esri",
     },
   },
+  /*
+   * Estas dos estaban en CartoDB y quedaron inservibles: sus rastertiles
+   * dejaron de servirse sin clave y devuelven 200 con un PNG que tiene
+   * "API KEY REQUIRED" estampado en diagonal. Como la respuesta es 200 y
+   * la imagen existe, nada fallaba: el cartel se dibujaba sobre el mapa.
+   *
+   * Se pasan a dos estilos de OpenStreetMap que no piden clave.
+   */
   light: {
-    url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+    url: "https://{s}.tile.openstreetmap.de/{z}/{x}/{y}.png",
     options: {
-      maxZoom: 20,
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap",
     },
   },
   voyager: {
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+    url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
     options: {
-      maxZoom: 20,
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap France",
     },
   },
   hot: {

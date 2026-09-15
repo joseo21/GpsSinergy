@@ -107,7 +107,9 @@ test("buildRouteDeviationDocument renders grouped route deviations with real det
   assert.match(document.html, /Referencia/)
   assert.match(document.html, /-33\.456789, -70\.612345/)
   assert.match(document.html, /Mapa de comparación/)
-  assert.match(document.html, /basemaps\.cartocdn\.com\/rastertiles\/voyager/)
+  // OpenStreetMap: CartoDB sin clave estampa "API KEY REQUIRED" sobre
+  // la imagen, y el cartel terminaba impreso en el documento.
+  assert.match(document.html, /tile\.openstreetmap\.org/)
   assert.match(document.html, /snapshot-tile/)
   assert.match(document.html, /snapshot-route-planned/)
   assert.match(document.html, /snapshot-route-actual/)

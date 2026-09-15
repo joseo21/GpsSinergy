@@ -65,7 +65,8 @@ const MAX_DEVIATION_SEGMENT_POINTS = 55
 const MAX_DEVIATION_MARKERS = 10
 const MAX_BOUNDS_POINTS = 90
 const DEFAULT_CENTER = [-33.4489, -70.6693]
-const TILE_URL = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+/* CartoDB sin clave estampa "API KEY REQUIRED" sobre la imagen. */
+const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
 const TILE_OPTIONS = {
   attribution: "&copy; OpenStreetMap &copy; CARTO",
   detectRetina: false,
