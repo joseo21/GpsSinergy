@@ -446,6 +446,20 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    */
   const esDeUnSoloActivo = computed(() => template.value?.pdfRenderer === "route-detail")
 
+  /**
+   * El unico lugar por donde se escribe la seleccion.
+   *
+   * Habia cuatro, y dos de ellos -- el watcher que repone la seleccion
+   * cuando llegan los activos y el que sigue al grupo vehicular --
+   * volvian a marcar la flota entera por detras: el informe se declaraba
+   * de un vehiculo y el selector igual dejaba elegir veintiuno.
+   */
+  const aplicarSeleccion = (ids = []) => {
+    const normalizados = ids.map(normalizeReportId)
+
+    selectedAssetIds.value = esDeUnSoloActivo.value ? normalizados.slice(0, 1) : normalizados
+  }
+
   const clearReportPreview = () => {
     vistaDedicada.value = null
     reportExecutionRunId += 1
@@ -458,11 +472,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     assetSearch.value = ""
     selectedVehicleGroupId.value = "all"
 
-    const todos = groupFilteredAssets.value.map((asset) => normalizeReportId(asset.id))
-
     // Un informe de un solo vehiculo arranca con uno, no con la flota
     // entera marcada y un aviso de que casi todo se va a ignorar.
-    selectedAssetIds.value = esDeUnSoloActivo.value ? todos.slice(0, 1) : todos
+    aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
 
     clearReportPreview()
   }
@@ -473,7 +485,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     if (esDeUnSoloActivo.value) {
       // Se comporta como un radio: elegir otro reemplaza, y volver a
       // tocar el elegido no deja el informe sin vehiculo.
-      selectedAssetIds.value = [normalizedAssetId]
+      aplicarSeleccion([normalizedAssetId])
 
       return
     }
@@ -486,7 +498,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       nextIds.add(normalizedAssetId)
     }
 
-    selectedAssetIds.value = Array.from(nextIds)
+    aplicarSeleccion(Array.from(nextIds))
   }
 
   const selectFilteredAssets = () => {
@@ -710,6 +722,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     if (!activo) return false
 
     await servicio.exportRouteDetailPdf({
+      // Lo que ya se armo para la pantalla: el PDF imprime eso mismo.
+      report: vistaDedicada.value?.informe || null,
       asset: activo,
       points: ejecucion.getReportsForAsset(activo) || [],
       dateFrom: ejecucion.dateFrom,
@@ -779,20 +793,16 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     })
 
     if (nextSelectedAssetIds.length !== selectedAssetIds.value.length) {
-      selectedAssetIds.value = nextSelectedAssetIds
+      aplicarSeleccion(nextSelectedAssetIds)
     }
 
     if (!selectedAssetIds.value.length && availableAssets.value.length) {
-      selectedAssetIds.value = groupFilteredAssets.value.map((asset) => {
-        return normalizeReportId(asset.id)
-      })
+      aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
     }
   })
 
   watch(selectedVehicleGroupId, () => {
-    selectedAssetIds.value = groupFilteredAssets.value.map((asset) => {
-      return normalizeReportId(asset.id)
-    })
+    aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
   })
 
   watch(

@@ -124,14 +124,21 @@ const dibujarExtremos = ({ context, puntos, projectPoint }) => {
  * Devuelve el PNG en data URL, o "" si no se puede dibujar. Un informe
  * sin mapa sigue siendo un informe; uno que revienta, no.
  */
+/**
+ * `track` es el trazado ya ajustado a calles, si se pudo. Se dibuja ese y
+ * se encuadra con ese: encuadrar solo con los puntos GPS podria dejar una
+ * curva ajustada cortada por el borde.
+ */
 export const buildRouteSpeedMapImage = async (
   puntos = [],
-  { width = ANCHO, height = ALTO } = {},
+  { width = ANCHO, height = ALTO, track = [] } = {},
 ) => {
   if (puntos.length < 2 || !puedeDibujar()) return ""
 
+  const trazado = Array.isArray(track) && track.length > 1 ? track : puntos
+
   try {
-    const ruta = { points: puntos.map((punto) => ({ lat: punto.lat, lng: punto.lng })) }
+    const ruta = { points: trazado.map((punto) => ({ lat: punto.lat, lng: punto.lng })) }
     const proyeccion = createRouteTripMapProjection({ routes: [ruta], width, height })
 
     if (!proyeccion) return ""
@@ -173,7 +180,15 @@ export const buildRouteSpeedMapImage = async (
     dibujarAtribucion({ context, width, height })
 
     return canvas.toDataURL("image/png")
-  } catch {
+  } catch (error) {
+    /*
+     * Un informe sin mapa sigue siendo un informe, pero callarse el
+     * motivo hace que el recuadro diga "Mapa no disponible" sin que nadie
+     * pueda averiguar por que. Esta misma falla tapo un ReferenceError
+     * durante un dia entero.
+     */
+    console.error("[informe] no se pudo dibujar el mapa del recorrido:", error)
+
     return ""
   }
 }

@@ -105,13 +105,18 @@
               {{ dateRangeError }}
             </template>
 
+            <template v-else-if="singleAssetReport">
+              Rango obligatorio · Este informe es de un vehiculo: elegi uno de los
+              {{ groupAssetCount }} de {{ selectedGroupLabel }}
+            </template>
+
             <template v-else>
               Rango obligatorio · {{ selectedGroupLabel }} · {{ selectedAssetCount }} de
               {{ groupAssetCount }} patentes seleccionadas
             </template>
           </p>
 
-          <div class="flex flex-wrap items-center gap-1">
+          <div v-if="!singleAssetReport" class="flex flex-wrap items-center gap-1">
             <button
               type="button"
               class="rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
@@ -148,7 +153,8 @@
               class="mb-1 flex cursor-pointer items-center gap-2 rounded-lg border border-[#edf1f5] bg-white px-2.5 py-2 transition last:mb-0 hover:border-[#ff6600]/40 hover:bg-[#fff7ed]"
             >
               <input
-                type="checkbox"
+                :type="singleAssetReport ? 'radio' : 'checkbox'"
+                name="activo-del-informe"
                 class="h-3.5 w-3.5 accent-[#ff6600]"
                 :checked="selectedAssetIdSet.has(String(asset.id))"
                 @change="toggleAsset(asset.id)"
@@ -998,6 +1004,7 @@ const {
   reportSummary,
   dedicatedPdfRenderer,
   dedicatedPreview,
+  singleAssetReport,
   hasReport,
   hasExecutedReport,
   dateRangeError,
@@ -1095,7 +1102,15 @@ const { tripMapImageDataUrl, isBuildingTripMap, resetTripMapPreview } = useRoute
  * parecieran dos informes distintos.
  */
 const previewMapImage = computed(() => {
-  return dedicatedPreview.value?.mapImage || tripMapImageDataUrl.value
+  /*
+   * Si el informe de recorrido no pudo dibujar su mapa, la pantalla
+   * queda vacia igual que el PDF. Caer al mapa de viajes tapaba la falla:
+   * en pantalla se veia un mapa lindo y en el PDF "Mapa no disponible",
+   * y el informe parecia roto solo al exportarlo.
+   */
+  if (dedicatedPreview.value) return dedicatedPreview.value.mapImage || ""
+
+  return tripMapImageDataUrl.value
 })
 
 const previewMapTitle = computed(() => {
@@ -1203,18 +1218,67 @@ const canExportActivePreview = computed(() => {
   return isPdfPreview.value ? shouldAllowPdfExport.value : shouldAllowExcelExport.value
 })
 
+const formatearNumero = (valor, decimales = 0) => {
+  return Number(valor || 0).toLocaleString("es-CL", {
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  })
+}
+
+/*
+ * Las cuatro tarjetas del informe de recorrido son las MISMAS que
+ * imprime el PDF, calculadas una sola vez en `buildRouteDetailReport`.
+ *
+ * Antes la pantalla las recalculaba con el motor generico sobre las
+ * filas de la bitacora, y salia otra cosa: "Viajes 201" donde el PDF
+ * decia 7.132 puntos, y un "Km total" de treinta y un millones que era
+ * la suma de odometros absolutos. Dos numeros distintos del mismo
+ * recorrido en la misma pantalla.
+ */
+const dedicatedSummaryMetrics = computed(() => {
+  const metrics = dedicatedPreview.value?.metrics
+
+  if (!metrics) return null
+
+  return [
+    {
+      label: "Velocidad máxima",
+      value: `${formatearNumero(Math.round(metrics.topSpeed))} km/h`,
+      colorKey: "navy",
+    },
+    {
+      label: "Distancia GPS",
+      value: `${formatearNumero(metrics.distanceKm, 1)} km`,
+      colorKey: "orange",
+    },
+    {
+      label: "Vel. promedio en marcha",
+      value: `${formatearNumero(metrics.averageMovingSpeed, 1)} km/h`,
+      colorKey: "blue",
+    },
+    {
+      label: "Puntos GPS",
+      value: formatearNumero(metrics.points),
+      colorKey: "teal",
+    },
+  ]
+})
+
 const previewSummaryCards = computed(() => {
   if (!shouldShowSummary.value || !hasReport.value) return []
 
-  return withPreviewMetricClasses(reportRenderModel.value.metrics)
+  return withPreviewMetricClasses(dedicatedSummaryMetrics.value || reportRenderModel.value.metrics)
 })
 
 const excelPreviewSummaryCards = computed(() => {
   if (!shouldShowSummary.value || !hasReport.value) return []
 
-  return withPreviewMetricClasses(reportRenderModel.value.metrics, {
-    includeLabelClass: true,
-  })
+  return withPreviewMetricClasses(
+    dedicatedSummaryMetrics.value || reportRenderModel.value.metrics,
+    {
+      includeLabelClass: true,
+    },
+  )
 })
 
 const shouldResolvePreviewAddresses = computed(() => {

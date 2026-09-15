@@ -335,6 +335,34 @@ const getReportCoordinates = (row) => {
   }
 }
 
+/**
+ * Los kilometros que le corresponden a una fila, o null.
+ *
+ * Null y no cero: "no tiene distancia propia" y "recorrio cero" son cosas
+ * distintas, y solo la segunda puede entrar en un promedio.
+ */
+const getReportRowDistanceKm = (row, itineraryRow = {}) => {
+  const candidatos = [
+    itineraryRow.accumulatedDistanceKm,
+    row?.report?.accumulatedDistanceKm,
+    row?.values?.tripDistanceKm,
+    row?.report?.tripDistanceKm,
+  ]
+
+  for (const candidato of candidatos) {
+    // `parseExcelChartNumber` devuelve 0 para undefined y para texto sin
+    // digitos, asi que preguntarle directo hace pasar por "cero
+    // kilometros" a lo que en realidad es "no vino el dato".
+    if (candidato === null || candidato === undefined || candidato === "") continue
+
+    const numero = parseExcelChartNumber(candidato)
+
+    if (Number.isFinite(numero)) return numero
+  }
+
+  return null
+}
+
 const getReportDistanceLabel = (row) => {
   return asText(
     getReportRowValue(
@@ -420,6 +448,16 @@ export const buildItineraryRowsFromReport = (reportRows = []) => {
         getReportRowValue(row, "evento", getReportSourceValue(row, ["event", "evento"])),
       duration,
       distance: itineraryRow.accumulatedDistanceLabel || getReportDistanceLabel(row),
+      /*
+       * La distancia DE ESTA FILA, numerica, y solo si es suya.
+       *
+       * `distance` es una etiqueta para la tabla y cae al odometro
+       * cuando la fila no tiene distancia propia. Sumar eso daba el
+       * odometro absoluto de cada equipo acumulado: 201 viajes por
+       * 156.000 km de odometro eran 31 millones de kilometros en una
+       * semana. Un total solo puede sumar tramos, nunca lecturas.
+       */
+      distanceKm: getReportRowDistanceKm(row, itineraryRow),
       address:
         itineraryRow.address ||
         getReportRowValue(
@@ -702,12 +740,13 @@ export const buildAssetReportRenderModel = ({
   const isStopsReport = isStopsReportTemplate(template)
   const isRouteMapReport = isRouteMapReportTemplate(template)
   const rowsLabel = isRouteHistoryReport ? "viajes" : isStopsReport ? "detenciones" : "eventos"
-  const totalDistanceKm = itineraryRows.reduce((total, row) => {
-    const distance = parseExcelChartNumber(row.distance)
-
-    return total + (Number.isFinite(distance) ? distance : 0)
-  }, 0)
-  const totalDistanceLabel = `${Number(totalDistanceKm.toFixed(1)).toLocaleString("es-CL")} km`
+  const filasConDistancia = itineraryRows.filter((row) => Number.isFinite(row.distanceKm))
+  const totalDistanceKm = filasConDistancia.reduce((total, row) => total + row.distanceKm, 0)
+  // Sin una sola fila con distancia propia, el total no existe: mostrar
+  // "0,0 km" afirmaria que la flota no se movio.
+  const totalDistanceLabel = filasConDistancia.length
+    ? `${Number(totalDistanceKm.toFixed(1)).toLocaleString("es-CL")} km`
+    : "-"
   const totalStoppedMinutes = itineraryRows.reduce((total, row) => {
     return total + (parseReportDurationMinutes(row.duration) || 0)
   }, 0)

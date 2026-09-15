@@ -305,8 +305,16 @@ export const buildRouteDetailReport = async ({ asset, points = [], dateFrom, dat
   }
 }
 
-export const exportRouteDetailPdf = async (opciones) => {
-  const report = await buildRouteDetailReport(opciones)
+/**
+ * `report` es el informe que la vista previa ya armo.
+ *
+ * Recalcularlo aca era pedirle a OSRM el mismo recorrido dos veces,
+ * geocodificar las mismas detenciones dos veces y dibujar el mapa dos
+ * veces -- y sobre todo era dejar abierta la puerta a que la pantalla y
+ * el PDF salieran distintos. Exportar es imprimir lo que se esta viendo.
+ */
+export const exportRouteDetailPdf = async ({ report: informePrevio, ...opciones } = {}) => {
+  const report = informePrevio || (await buildRouteDetailReport(opciones))
   const [{ jsPDF }, { autoTable }, { renderRouteDetailPdf }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
