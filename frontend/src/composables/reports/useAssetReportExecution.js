@@ -134,6 +134,14 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   const reportEmptyReason = ref("")
 
   /*
+   * Con que se ejecuto la ultima vista previa. Los informes con armado
+   * propio de PDF necesitan los PUNTOS, no las filas: volver a pedir el
+   * historial seria pedir dos veces lo mismo y arriesgar que el archivo
+   * no coincida con lo que se vio en pantalla.
+   */
+  const ultimaEjecucion = ref(null)
+
+  /*
    * El reporte es un snapshot.
    * Vue solo observa el reemplazo del arreglo y no cada propiedad
    * de miles de filas.
@@ -531,6 +539,13 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     reportRows.value = sortAssetReportRowsByVehicle(generatedRows)
 
+    ultimaEjecucion.value = {
+      assets: selectedAssetsSnapshot,
+      getReportsForAsset,
+      dateFrom: dateFromSnapshot,
+      dateTo: dateToSnapshot,
+    }
+
     executedAt.value = new Date().toISOString()
 
     /*
@@ -571,9 +586,55 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return true
   }
 
+  /**
+   * Los informes con armado propio de pagina.
+   *
+   * No pasan por el motor generico porque no son una tabla con membrete:
+   * tienen mapa, grafico y sus propias secciones. Lo que si comparten es
+   * la cabecera, el pie y la paleta -- son el mismo informe de la misma
+   * empresa.
+   */
+  const exportarInformeDedicado = async (renderer) => {
+    const ejecucion = ultimaEjecucion.value
+
+    if (!ejecucion) return false
+
+    const servicio = await import("../../services/reports/routeReportService.js")
+
+    if (renderer === "daily-mileage") {
+      await servicio.exportDailyMileagePdf({
+        assets: ejecucion.assets,
+        getReportsForAsset: ejecucion.getReportsForAsset,
+        dateFrom: ejecucion.dateFrom,
+        dateTo: ejecucion.dateTo,
+      })
+
+      return true
+    }
+
+    // El informe de recorrido es de UN vehiculo: con varios elegidos se
+    // hace el del primero, y quien llama avisa cuantos quedaron afuera.
+    const [activo] = ejecucion.assets
+
+    if (!activo) return false
+
+    await servicio.exportRouteDetailPdf({
+      asset: activo,
+      points: ejecucion.getReportsForAsset(activo) || [],
+      dateFrom: ejecucion.dateFrom,
+      dateTo: ejecucion.dateTo,
+    })
+
+    return true
+  }
+
   const exportPdf = async (charts = {}, reportRowsOverride = null) => {
     if (!hasReport.value || dateRangeError.value) {
       return false
+    }
+
+    if (template.value?.pdfRenderer) {
+      return exportarInformeDedicado(template.value.pdfRenderer)
     }
 
     const { exportAssetReportPdf } =
@@ -682,6 +743,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportRows,
     reportEmptyReason,
     reportSummary,
+    dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
     hasReport,
     hasExecutedReport,
     dateRangeError,

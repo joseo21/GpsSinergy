@@ -238,6 +238,18 @@
 
           <div class="min-h-0 flex-1 overflow-auto bg-[#e8edf5] p-3 sm:p-4">
             <!--
+              El informe de recorrido es de UN vehiculo. Con varios
+              elegidos hay que decir cual sale, no elegir en silencio.
+            -->
+            <p
+              v-if="hasReport && dedicatedPdfRenderer === 'route-detail' && selectedAssetCount > 1"
+              class="mb-3 rounded-lg border border-[#c7d7f0] bg-[#f1f6fe] px-3 py-2 text-[11px] font-bold leading-relaxed text-[#102372]"
+            >
+              El informe de recorrido se arma por vehículo. El PDF va a salir con el primero de los
+              {{ selectedAssetCount }} seleccionados; para los demás, generalos de a uno.
+            </p>
+
+            <!--
               Con una flota mixta salen filas de los equipos que si miden
               la variable, y los que no quedan invisibles. Eso es peor que
               un reporte vacio: parece completo. El aviso va arriba de la
@@ -984,6 +996,7 @@ const {
   reportRows,
   reportEmptyReason,
   reportSummary,
+  dedicatedPdfRenderer,
   hasReport,
   hasExecutedReport,
   dateRangeError,

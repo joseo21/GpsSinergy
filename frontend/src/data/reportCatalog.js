@@ -543,6 +543,52 @@ export const defaultReportTemplates = [
     updatedAt: "2026-01-01T09:00:00.000Z",
   },
   {
+    /*
+     * Los dos informes de calidad de presentacion. Reusan la ejecucion
+     * que ya existe para la vista previa -- misma clase de datos que
+     * "Reporte de viajes" y "Kilometraje por activo" -- y solo cambian el
+     * PDF, que tiene su propio armado de pagina.
+     */
+    id: "route-detail-report",
+    reportTypeId: "route-history",
+    eventRuleId: "movement",
+    eventRuleIds: ["movement", "stops", "idle", "tripEnd"],
+    pdfRenderer: "route-detail",
+    name: "Informe de recorrido",
+    category: "itineraries",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    description:
+      "Informe de un vehiculo: metricas, trazado en el mapa segun velocidad, rangos de velocidad, detenciones y bitacora GPS.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "patente", "vehiculo", "velocidad", "evento", "detalle"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-09-15T09:00:00.000Z",
+    updatedAt: "2026-09-15T09:00:00.000Z",
+  },
+  {
+    id: "daily-mileage-report",
+    reportTypeId: "mileage",
+    eventRuleId: "movement",
+    eventRuleIds: ["movement"],
+    pdfRenderer: "daily-mileage",
+    name: "Kilometraje diario",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    description:
+      "Toda la flota: una columna por dia, total por patente y barra de recorrido relativo.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "patente", "vehiculo", "odometro", "ultimoDato"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-09-15T09:00:00.000Z",
+    updatedAt: "2026-09-15T09:00:00.000Z",
+  },
+  {
     id: "asset-detail",
     reportTypeId: "speed",
     eventRuleId: "speeding",
