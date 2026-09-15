@@ -30,7 +30,7 @@ export const REPORT_DETAIL_TONES = {
   "sin-configurar": { pdf: [100, 116, 139], fill: "FFF1F5F9", font: "FF64748B" },
 }
 
-const PDF_COLORS = {
+export const PDF_COLORS = {
   navy: [16, 35, 114],
   orange: [255, 102, 0],
   blue: [37, 99, 235],
