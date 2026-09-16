@@ -152,12 +152,30 @@ const normalizeAssetTableColumn = (column = {}) => {
   }
 }
 
+/**
+ * Las columnas que el informe pidio esconder.
+ *
+ * Patente y conductor son las de siempre: media flota no las tiene
+ * cargadas y la columna sale entera de guiones, ocupando el ancho de una
+ * columna con datos sin decir nada. Quien arma el informe decide, porque
+ * es el que vio los activos.
+ */
+const sinColumnasOcultas = (columnas, report = {}) => {
+  const ocultas = new Set(
+    (Array.isArray(report.hiddenColumns) ? report.hiddenColumns : []).map(String),
+  )
+
+  if (!ocultas.size) return columnas
+
+  return columnas.filter((columna) => !ocultas.has(String(columna.key)))
+}
+
 const getAssetTableColumns = (report = {}) => {
   if (Array.isArray(report.assetColumns) && report.assetColumns.length) {
-    return report.assetColumns.map(normalizeAssetTableColumn)
+    return sinColumnasOcultas(report.assetColumns.map(normalizeAssetTableColumn), report)
   }
 
-  return ASSET_TABLE_COLUMNS
+  return sinColumnasOcultas(ASSET_TABLE_COLUMNS, report)
 }
 
 const DEFAULT_DETAIL_COLUMNS = [
@@ -177,9 +195,12 @@ const DEFAULT_DETAIL_COLUMNS = [
 ]
 
 const getDetailColumns = (report = {}) => {
-  return Array.isArray(report.detailColumns) && report.detailColumns.length
-    ? report.detailColumns
-    : DEFAULT_DETAIL_COLUMNS
+  return sinColumnasOcultas(
+    Array.isArray(report.detailColumns) && report.detailColumns.length
+      ? report.detailColumns
+      : DEFAULT_DETAIL_COLUMNS,
+    report,
+  )
 }
 
 const PDF_DETAIL_TABLE_WIDTH = 273
@@ -213,7 +234,7 @@ const getPdfAssetColumnStyles = (assetColumns = [], tableWidth = PDF_DETAIL_TABL
 
 const getPdfDetailColumns = (report = {}) => {
   return Array.isArray(report.pdfDetailColumns) && report.pdfDetailColumns.length
-    ? report.pdfDetailColumns
+    ? sinColumnasOcultas(report.pdfDetailColumns, report)
     : getDetailColumns(report)
 }
 

@@ -1,4 +1,5 @@
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
+import { nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
 
 const EXPORT_ADDRESS_RESOLVE_LIMIT = 8
 
@@ -69,6 +70,55 @@ const getExportAssets = (context) => {
   if (context.routeResult?.assets?.length) return context.routeResult.assets
 
   return [context.routeResult?.asset].filter(Boolean)
+}
+
+/**
+ * Patente y conductor solo aparecen si alguien los tiene cargados.
+ *
+ * Media flota no los tiene, y una columna entera de guiones ocupa el
+ * ancho de una columna con datos sin decir nada: el que lee termina
+ * creyendo que el sistema perdio el dato en vez de que nunca se cargo.
+ * Es la misma regla que ya aplican los informes de activos
+ * (`dropUnconfiguredAssetColumns`) y el de kilometraje.
+ *
+ * Se decide sobre los activos Y sobre las filas: el detalle GPS trae su
+ * propia patente por fila, que puede existir aunque la ficha del activo
+ * venga vacia.
+ */
+const hayValor = (valor) => {
+  const texto = String(valor ?? "").trim()
+
+  return Boolean(texto) && texto !== "-"
+}
+
+export const getItineraryExportColumnFlags = (context) => {
+  const assets = getExportAssets(context)
+  const rows = context.rows || []
+
+  return {
+    patente:
+      assets.some((asset) => hayValor(asset?.patente)) ||
+      rows.some((row) => hayValor(row?.assetPatente)),
+    conductor: assets.some((asset) => hayValor(asset?.conductor)),
+  }
+}
+
+/* Solo las columnas que tienen algo que mostrar. */
+const siHay = (mostrar, ...valores) => (mostrar ? valores : [])
+
+/**
+ * El nombre del activo, con la misma regla que los informes: primero el
+ * nombre cargado, despues la patente, y el equipo abreviado al final. Un
+ * IMEI de quince digitos no identifica un camion.
+ */
+const etiquetaDeActivo = (asset) => {
+  if (!asset) return "-"
+
+  return nombreDeActivo({
+    nombrePantalla: asset.displayName || asset.nombre,
+    patente: asset.patente,
+    imei: asset.deviceId || asset.imei,
+  })
 }
 
 const buildRowsByAssetId = (context) => {
@@ -145,6 +195,7 @@ const buildItineraryCsv = (context) => {
   const summary = context.routeResult?.summary || {}
   const assets = getExportAssets(context)
   const rowsByAssetId = buildRowsByAssetId(context)
+  const columnas = getItineraryExportColumnFlags(context)
   const csvRows = [
     ["REPORTE DE ITINERARIO"],
     ["Generado", context.generatedAt],
@@ -160,7 +211,15 @@ const buildItineraryCsv = (context) => {
     ["Puntos GPS", summary.pointsCount || context.rows.length || 0],
     [],
     ["ACTIVOS"],
-    ["Activo", "Patente", "Dispositivo", "Conductor", "Puntos", "En ruta", "Distancia"],
+    [
+      "Activo",
+      ...siHay(columnas.patente, "Patente"),
+      "Dispositivo",
+      ...siHay(columnas.conductor, "Conductor"),
+      "Puntos",
+      "En ruta",
+      "Distancia",
+    ],
     ...assets.map((asset) => {
       const rows = getRowsForAsset(context, rowsByAssetId, asset)
       const movingRows = rows.filter((row) => row.status === "moving")
@@ -169,10 +228,10 @@ const buildItineraryCsv = (context) => {
       }, 0)
 
       return [
-        asset.displayName || asset.patente || asset.id || "-",
-        asset.patente || "-",
+        etiquetaDeActivo(asset),
+        ...siHay(columnas.patente, asset.patente || "-"),
         asset.deviceId || "-",
-        asset.conductor || "Sin conductor",
+        ...siHay(columnas.conductor, asset.conductor || "-"),
         rows.length,
         movingRows.length,
         `${maxDistance.toFixed(1)} km`,
@@ -183,7 +242,7 @@ const buildItineraryCsv = (context) => {
     [
       "#",
       "Activo",
-      "Patente",
+      ...siHay(columnas.patente, "Patente"),
       "Dispositivo",
       "Fecha",
       "Hora",
@@ -198,7 +257,7 @@ const buildItineraryCsv = (context) => {
     ...context.rows.map((row, index) => [
       index + 1,
       getRouteAssetLabel(context, row),
-      getRouteAssetPatente(context, row),
+      ...siHay(columnas.patente, getRouteAssetPatente(context, row)),
       getRouteAssetDevice(context, row),
       row.dateLabel || "",
       row.timeLabel || "",
@@ -266,6 +325,7 @@ const buildReportMetricCardsHtml = (context) => {
 
 const buildReportAssetsHtml = (context) => {
   const rowsByAssetId = buildRowsByAssetId(context)
+  const columnas = getItineraryExportColumnFlags(context)
 
   return getExportAssets(context)
     .map((asset) => {
@@ -278,10 +338,10 @@ const buildReportAssetsHtml = (context) => {
       return `
         <tr>
           <td>
-            <strong>${escapeHtml(asset.displayName || asset.patente || asset.id || "-")}</strong>
-            <span>${escapeHtml(asset.conductor || "Sin conductor")}</span>
+            <strong>${escapeHtml(etiquetaDeActivo(asset))}</strong>
+            ${columnas.conductor ? `<span>${escapeHtml(asset.conductor || "-")}</span>` : ""}
           </td>
-          <td>${escapeHtml(asset.patente || "-")}</td>
+          ${columnas.patente ? `<td>${escapeHtml(asset.patente || "-")}</td>` : ""}
           <td>${escapeHtml(asset.deviceId || "-")}</td>
           <td>${rows.length}</td>
           <td>${movingRows.length}</td>
@@ -754,6 +814,7 @@ const buildReportStyles = () => {
 
 export const buildItineraryPrintableHtml = (context, charts = {}) => {
   const summary = context.routeResult?.summary || {}
+  const columnasDelInforme = getItineraryExportColumnFlags(context)
   const csv = buildItineraryCsvContent(context)
   const csvHref = `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`
 
@@ -811,7 +872,7 @@ export const buildItineraryPrintableHtml = (context, charts = {}) => {
           <thead>
             <tr>
               <th>Activo</th>
-              <th>Patente</th>
+              ${columnasDelInforme.patente ? "<th>Patente</th>" : ""}
               <th>Dispositivo</th>
               <th>Puntos</th>
               <th>En ruta</th>
@@ -995,6 +1056,7 @@ const buildExcelChartsTableHtml = (charts = {}) => {
 
 const buildExcelAssetsRowsHtml = (context) => {
   const rowsByAssetId = buildRowsByAssetId(context)
+  const columnas = getItineraryExportColumnFlags(context)
 
   return getExportAssets(context)
     .map((asset) => {
@@ -1006,10 +1068,10 @@ const buildExcelAssetsRowsHtml = (context) => {
 
       return `
         <tr>
-          <td>${escapeHtml(asset.displayName || asset.patente || asset.id || "-")}</td>
-          <td>${escapeHtml(asset.patente || "-")}</td>
+          <td>${escapeHtml(etiquetaDeActivo(asset))}</td>
+          ${columnas.patente ? `<td>${escapeHtml(asset.patente || "-")}</td>` : ""}
           <td>${escapeHtml(asset.deviceId || "-")}</td>
-          <td>${escapeHtml(asset.conductor || "Sin conductor")}</td>
+          ${columnas.conductor ? `<td>${escapeHtml(asset.conductor || "-")}</td>` : ""}
           <td>${rows.length}</td>
           <td>${movingRows.length}</td>
           <td>${maxDistance.toFixed(1)} km</td>
@@ -1020,6 +1082,8 @@ const buildExcelAssetsRowsHtml = (context) => {
 }
 
 const buildExcelDetailRowsHtml = (context) => {
+  const columnas = getItineraryExportColumnFlags(context)
+
   return context.rows
     .map((row, index) => {
       const statusClass = row.status === "moving" ? "moving" : "stopped"
@@ -1028,7 +1092,7 @@ const buildExcelDetailRowsHtml = (context) => {
         <tr>
           <td>${index + 1}</td>
           <td>${escapeHtml(getRouteAssetLabel(context, row))}</td>
-          <td>${escapeHtml(getRouteAssetPatente(context, row))}</td>
+          ${columnas.patente ? `<td>${escapeHtml(getRouteAssetPatente(context, row))}</td>` : ""}
           <td>${escapeHtml(getRouteAssetDevice(context, row))}</td>
           <td>${escapeHtml(row.dateLabel || "")}</td>
           <td>${escapeHtml(row.timeLabel || "")}</td>
@@ -1047,6 +1111,12 @@ const buildExcelDetailRowsHtml = (context) => {
 
 export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
   const summary = context.routeResult?.summary || {}
+  const columnasDelInforme = getItineraryExportColumnFlags(context)
+  // El colspan del titulo de seccion sigue al ancho real de la tabla: si
+  // se cae una columna y el colspan no, Excel abre la hoja descuadrada.
+  const opcionales = Number(columnasDelInforme.patente) + Number(columnasDelInforme.conductor)
+  const anchoActivos = 5 + opcionales
+  const anchoDetalle = 12 + Number(columnasDelInforme.patente)
 
   return `<!doctype html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" lang="es">
@@ -1073,12 +1143,12 @@ export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
     ${buildExcelChartsTableHtml(charts)}
 
     <table>
-      <tr><td colspan="7" class="section-title">Activos incluidos</td></tr>
+      <tr><td colspan="${anchoActivos}" class="section-title">Activos incluidos</td></tr>
       <tr>
         <th>Activo</th>
-        <th>Patente</th>
+        ${columnasDelInforme.patente ? "<th>Patente</th>" : ""}
         <th>Dispositivo</th>
-        <th>Conductor</th>
+        ${columnasDelInforme.conductor ? "<th>Conductor</th>" : ""}
         <th>Puntos</th>
         <th>En ruta</th>
         <th>Distancia</th>
@@ -1087,11 +1157,11 @@ export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
     </table>
 
     <table>
-      <tr><td colspan="13" class="section-title">Detalle GPS</td></tr>
+      <tr><td colspan="${anchoDetalle}" class="section-title">Detalle GPS</td></tr>
       <tr>
         <th>#</th>
         <th>Activo</th>
-        <th>Patente</th>
+        ${columnasDelInforme.patente ? "<th>Patente</th>" : ""}
         <th>Dispositivo</th>
         <th>Fecha</th>
         <th>Hora</th>
@@ -1111,6 +1181,7 @@ export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
 
 export const buildItineraryExportReportData = (context, charts = {}) => {
   const rowsByAssetId = buildRowsByAssetId(context)
+  const columnas = getItineraryExportColumnFlags(context)
   const assets = getExportAssets(context).map((asset) => {
     const rows = getRowsForAsset(context, rowsByAssetId, asset)
     const movingRows = rows.filter((row) => row.status === "moving")
@@ -1119,10 +1190,10 @@ export const buildItineraryExportReportData = (context, charts = {}) => {
     }, 0)
 
     return {
-      name: asset.displayName || asset.patente || asset.id || "-",
+      name: etiquetaDeActivo(asset),
       patent: asset.patente || "-",
       deviceId: asset.deviceId || "-",
-      driver: asset.conductor || "Sin conductor",
+      driver: asset.conductor || "-",
       points: rows.length,
       movingPoints: movingRows.length,
       distanceLabel: `${maxDistance.toFixed(1)} km`,
@@ -1146,7 +1217,14 @@ export const buildItineraryExportReportData = (context, charts = {}) => {
 
   return {
     filename: buildItineraryExportBaseName(context),
-    title: context.routeResult?.asset?.patente || "Itinerario de activos",
+    title: context.routeResult?.asset
+      ? etiquetaDeActivo(context.routeResult.asset)
+      : "Itinerario de activos",
+    /* El PDF y el XLSX nativos las sacan de sus tablas. */
+    hiddenColumns: [
+      ...(columnas.patente ? [] : ["patent"]),
+      ...(columnas.conductor ? [] : ["driver"]),
+    ],
     selectedAssetsSummary: context.selectedAssetsSummary,
     generatedAt: context.generatedAt,
     fromDate: context.fromDate,
