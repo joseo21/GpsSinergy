@@ -83,6 +83,21 @@
                 {{ cancelLabel }}
               </button>
 
+              <!--
+                La tercera salida, opcional: hay decisiones que no son
+                "seguir o volver". Cuando se sale de algo con cambios sin
+                guardar, descartarlos es una eleccion legitima, y sin
+                boton el unico camino seria deshacerlos a mano.
+              -->
+              <button
+                v-if="secondaryLabel"
+                type="button"
+                class="h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-4 text-[11px] font-black text-slate-500 transition hover:border-[#FF6600] hover:text-[#FF6600]"
+                @click="handleSecondary"
+              >
+                {{ secondaryLabel }}
+              </button>
+
               <button
                 type="button"
                 class="h-9 cursor-pointer rounded-lg px-4 text-[11px] font-black text-white shadow-sm transition"
@@ -127,13 +142,18 @@ const props = defineProps({
     type: String,
     default: "Cancelar",
   },
+  /* Vacio = dos botones, como siempre. */
+  secondaryLabel: {
+    type: String,
+    default: "",
+  },
   variant: {
     type: String,
     default: "danger",
   },
 })
 
-const emit = defineEmits(["update:modelValue", "confirm", "cancel"])
+const emit = defineEmits(["update:modelValue", "confirm", "cancel", "secondary"])
 
 const iconClass = computed(() => {
   if (props.variant === "warning") {
@@ -161,6 +181,11 @@ const confirmButtonClass = computed(() => {
 
 const handleConfirm = () => {
   emit("confirm")
+  emit("update:modelValue", false)
+}
+
+const handleSecondary = () => {
+  emit("secondary")
   emit("update:modelValue", false)
 }
 

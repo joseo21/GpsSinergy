@@ -268,6 +268,20 @@
         </div>
       </div>
     </header>
+
+    <ConfirmDialog
+      v-model="mostrarAvisoDeCambios"
+      variant="warning"
+      title="Hay cambios sin guardar"
+      :message="mensajeDeCambiosSinGuardar"
+      detail="Si cambiás de espacio sin guardar, la vista actual vuelve a como estaba guardada."
+      confirm-label="Guardar y cambiar"
+      secondary-label="Cambiar sin guardar"
+      cancel-label="Quedarme acá"
+      @confirm="confirmarCambioGuardando"
+      @secondary="confirmarCambioDescartando"
+      @cancel="cancelarCambioDeEspacio"
+    />
   </div>
 </template>
 
@@ -297,6 +311,7 @@ import { normalizeId } from "../../utils/idUtils.js"
 import HeaderFleetAssetFilterMenu from "./HeaderFleetAssetFilterMenu.vue"
 import HeaderGlobalSearch from "./HeaderGlobalSearch.vue"
 import WorkspaceSelector from "./WorkspaceSelector.vue"
+import ConfirmDialog from "../ui/ConfirmDialog.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 
 const emit = defineEmits(["toggle-sidebar"])
@@ -570,6 +585,7 @@ const {
   workspaces,
   activeWorkspaceId,
   activeWorkspace,
+  resolveWorkspace,
   selectWorkspace,
   createWorkspace,
   renameWorkspace,
@@ -745,14 +761,36 @@ const requestRestoreForWorkspace = (workspace) => {
   })
 }
 
-const handleSelectWorkspace = async (workspaceId) => {
-  const workspace = selectWorkspace(workspaceId)
+/*
+ * Cambiar de espacio pisa la vista actual.
+ *
+ * Hasta ahora lo hacia en silencio: quien acomodo columnas, filtros y
+ * mapa durante media hora y despues tocaba otro espacio perdia todo sin
+ * enterarse, y como el cambio no es una accion destructiva evidente,
+ * tampoco sospechaba que habia perdido algo.
+ *
+ * El aviso ofrece las tres salidas reales -- guardar y cambiar, cambiar
+ * igual, o quedarse -- porque descartar tambien es una decision valida y
+ * sin ese boton el unico camino seria deshacer los cambios a mano.
+ */
+const mostrarAvisoDeCambios = ref(false)
+const espacioPendiente = ref(null)
 
-  if (!workspace) return
+const mensajeDeCambiosSinGuardar = computed(() => {
+  const destino = espacioPendiente.value?.name || "otro espacio"
+  const actual = activeWorkspace.value?.name || "el espacio actual"
+
+  return `Hiciste cambios en «${actual}» que no están guardados. Vas a cambiar a «${destino}».`
+})
+
+const aplicarEspacio = async (workspace) => {
+  const espacio = selectWorkspace(workspace.id)
+
+  if (!espacio) return
 
   closeAllDropdowns()
 
-  const targetPath = workspace.routePath || "/activos"
+  const targetPath = espacio.routePath || "/activos"
 
   if (targetPath && targetPath !== route.fullPath) {
     try {
@@ -762,8 +800,58 @@ const handleSelectWorkspace = async (workspaceId) => {
     }
   }
 
-  applyWorkspaceAssetGroup(workspace)
-  requestRestoreForWorkspace(workspace)
+  applyWorkspaceAssetGroup(espacio)
+  requestRestoreForWorkspace(espacio)
+}
+
+const handleSelectWorkspace = async (workspaceId) => {
+  const workspace = resolveWorkspace(workspaceId)
+
+  if (!workspace) return
+
+  // Volver a elegir el espacio que ya esta abierto no pisa nada.
+  const esElMismo = normalizeId(workspace.id) === normalizeId(activeWorkspace.value?.id)
+
+  if (!esElMismo && hasUnsavedWorkspaceChanges.value) {
+    espacioPendiente.value = workspace
+    mostrarAvisoDeCambios.value = true
+    closeAllDropdowns()
+
+    return
+  }
+
+  await aplicarEspacio(workspace)
+}
+
+const tomarEspacioPendiente = () => {
+  const espacio = espacioPendiente.value
+
+  espacioPendiente.value = null
+
+  return espacio
+}
+
+const confirmarCambioGuardando = async () => {
+  const espacio = tomarEspacioPendiente()
+
+  if (!espacio) return
+
+  /*
+   * Se guarda ANTES de cambiar. Al reves, el snapshot que se guardaria
+   * seria el del espacio nuevo con el nombre del viejo.
+   */
+  await saveCurrentWorkspaceView()
+  await aplicarEspacio(espacio)
+}
+
+const confirmarCambioDescartando = async () => {
+  const espacio = tomarEspacioPendiente()
+
+  if (espacio) await aplicarEspacio(espacio)
+}
+
+const cancelarCambioDeEspacio = () => {
+  espacioPendiente.value = null
 }
 
 const handleCreateWorkspace = ({ name, sharedWithUserIds = [] }) => {

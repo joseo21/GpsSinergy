@@ -307,3 +307,37 @@ test("lo que quedo en el navegador se sube una sola vez", async () => {
     )
   })
 })
+
+test("mirar un espacio no lo abre", async () => {
+  /*
+   * El aviso de cambios sin guardar necesita el nombre del espacio al que
+   * se va ANTES de decidir. Si mirarlo lo abriera, el aviso llegaria
+   * tarde: la vista ya estaria pisada.
+   */
+  await conEntorno(async () => {
+    const { resolveWorkspace, createWorkspace, activeWorkspaceId, workspaces } = montar()
+
+    await esperar()
+
+    await createWorkspace({ name: "Taller" })
+    await esperar()
+
+    const otro = workspaces.value.find((espacio) => espacio.name !== "Taller")
+    const activoAntes = activeWorkspaceId.value
+
+    const mirado = resolveWorkspace(otro.id)
+
+    assert.equal(mirado.name, otro.name)
+    assert.equal(activeWorkspaceId.value, activoAntes)
+  })
+})
+
+test("un espacio que no existe no se resuelve", async () => {
+  await conEntorno(async () => {
+    const { resolveWorkspace } = montar()
+
+    await esperar()
+
+    assert.equal(resolveWorkspace("no-existe"), null)
+  })
+})

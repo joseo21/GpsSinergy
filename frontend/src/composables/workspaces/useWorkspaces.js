@@ -315,6 +315,9 @@ export function useWorkspaces({
     activeWorkspaceId: computed(() => activeWorkspace.value?.id || null),
     activeWorkspace,
 
+    // Mirar un espacio sin abrirlo: quien avisa de cambios sin guardar
+    // necesita su nombre antes de decidir si cambia.
+    resolveWorkspace,
     selectWorkspace,
     createWorkspace,
     renameWorkspace,
