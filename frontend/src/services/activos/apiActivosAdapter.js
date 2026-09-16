@@ -1,6 +1,7 @@
 import { ref } from "vue"
 
 import { recargarAcceso } from "../access/apiAccessAdapter.js"
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { aplanarVariablesDeEquipo } from "../../data/apiTelemetryStream.js"
 
 /**
@@ -20,31 +21,22 @@ import { aplanarVariablesDeEquipo } from "../../data/apiTelemetryStream.js"
  * pasaba con useMockDatabase.
  */
 
-const API_BASE = (import.meta.env?.VITE_API_BASE || "").replace(/\/$/, "")
-
 const activos = ref([])
 const cargando = ref(false)
 const error = ref(null)
 let cargaInicial = null
 
-const pedir = async (ruta, opciones = {}) => {
-  const r = await fetch(`${API_BASE}${ruta}`, {
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    ...opciones,
-  })
-  if (!r.ok) {
-    let detalle = `HTTP ${r.status}`
-    try {
-      const cuerpo = await r.json()
-      if (cuerpo?.detail) detalle = cuerpo.detail
-    } catch {
-      /* respuesta sin JSON */
-    }
-    throw new Error(detalle)
-  }
-  return r.status === 204 ? null : r.json()
-}
+/**
+ * Toda la flota pasa por aca, y por el mismo camino que el resto.
+ *
+ * Esto era un `fetch` crudo que hacia exactamente lo mismo que
+ * `pedirAutenticado` -- credenciales, cabecera, detalle del error, 204
+ * sin cuerpo -- salvo lo unico que importaba: refrescar el token cuando
+ * vence. El acceso dura quince minutos, asi que una pestana abierta mas
+ * que eso dejaba de poder recargar la lista de activos y daba "HTTP 401"
+ * al crear o editar uno. Era la misma falla que tenia la telemetria.
+ */
+const pedir = (ruta, opciones = {}) => pedirAutenticado(ruta, opciones)
 
 /**
  * Deja las variables del equipo aplanadas como `io:<nombre>` en cada
