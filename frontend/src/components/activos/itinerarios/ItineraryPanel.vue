@@ -418,7 +418,15 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue"
 import { useRoute } from "vue-router"
 
 import { useGeofences } from "../../../composables/activos/geocercas/useGeofences.js"
@@ -453,8 +461,17 @@ const isRoutePlanConfiguratorOpen = ref(false)
 const rutaActual = useRoute()
 const empresaActiva = computed(() => String(rutaActual.params.empresaId || ""))
 
-const { plannedRoutes, savePlannedRoutes } = usePlannedRouteCatalog({
+const { plannedRoutes, savePlannedRoutes, cargarRutasPlanificadas } = usePlannedRouteCatalog({
   companyId: empresaActiva,
+})
+
+// El plan vive en la base: hay que pedirlo. Se dispara al montar el
+// panel y no al importar el catalogo, porque sin sesion abierta la
+// llamada daria 401 antes de que nadie mire una ruta.
+onMounted(() => {
+  cargarRutasPlanificadas().catch((e) => {
+    console.error("[rutas esperadas] no se pudieron cargar:", e)
+  })
 })
 
 const { geofences } = useGeofences({ companyId: empresaActiva })
@@ -770,8 +787,15 @@ const openRoutePlanConfigurator = (payload = "") => {
   isRoutePlanConfiguratorOpen.value = true
 }
 
-const handleSavePlannedRoutes = (routes) => {
-  savePlannedRoutes(routes)
+const handleSavePlannedRoutes = async (routes) => {
+  try {
+    await savePlannedRoutes(routes)
+  } catch (e) {
+    // Guardar contra la base puede fallar; en localStorage no podia. Si
+    // se calla, quien acomodo diez paradas cree que quedaron guardadas.
+    formError.value = "No se pudieron guardar las rutas esperadas. Revisá la conexión."
+    console.error("[rutas esperadas] no se pudieron guardar:", e)
+  }
 }
 
 const handleSelectPlannedRoute = (routeId) => {

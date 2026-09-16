@@ -1,6 +1,13 @@
-import { computed, ref, unref } from "vue"
+import { computed, unref, watch } from "vue"
 
-import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
+import {
+  asegurarRutasPlanificadas,
+  borrarRutaPlanificada,
+  guardarRutaPlanificada,
+  migrarRutasDelNavegador,
+  recargarRutasPlanificadas,
+  usePlannedRoutesService,
+} from "../../../services/activos/apiPlannedRoutesAdapter.js"
 import { TOLERANCIA_RUTA_POR_DEFECTO } from "../map/geofences/geofenceCreation.js"
 
 /**
@@ -20,12 +27,11 @@ import { TOLERANCIA_RUTA_POR_DEFECTO } from "../map/geofences/geofenceCreation.j
  * funcionando con su geometria propia: se marcan como heredadas en vez
  * de romperlas.
  *
- * Sigue en localStorage porque no hay endpoint para el plan. Lo que si
- * se corrigio es que ahora guarda `companyId`: antes la lista era una
- * sola para todas las empresas del navegador.
+ * Vive en la base. Estuvo en localStorage hasta que quedo claro que no
+ * es una preferencia de pantalla sino el plan de reparto: lo arma una
+ * persona y lo consulta otra, y en el navegador la segunda no lo veia
+ * nunca. Lo que habia guardado se sube una sola vez.
  */
-
-const ROUTE_PLAN_STORAGE_KEY = "activos.planned-routes.v1"
 
 /**
  * El mismo valor que usa una geocerca de ruta. Antes eran dos: 300 m
@@ -246,11 +252,7 @@ export const createPlannedRouteFromPoints = ({
   }
 }
 
-/**
- * Todas las rutas guardadas, de todas las empresas. La vista siempre
- * trabaja con `plannedRoutes`, que ya viene filtrado.
- */
-const todasLasRutas = ref(normalizePlannedRoutes(readJsonStorage(ROUTE_PLAN_STORAGE_KEY, [])))
+const { plannedRoutes: rutasDelServidor } = usePlannedRoutesService()
 
 const mismaEmpresa = (ruta, companyId) => {
   // Una ruta guardada antes de que existiera el campo no tiene empresa:
@@ -258,43 +260,92 @@ const mismaEmpresa = (ruta, companyId) => {
   return !ruta.companyId || ruta.companyId === companyId
 }
 
+/* Lo que el servidor devolvio, con los campos que la vista espera. */
+const rutasNormalizadas = computed(() => normalizePlannedRoutes(rutasDelServidor.value))
+
+/* Para comparar una ruta contra su version guardada sin mirar campo por
+ * campo: si el JSON es igual, no hay nada que mandar. `actualPoints` se
+ * excluye porque no se guarda -- sale de la telemetria cada vez. */
+const huellaDeRuta = (ruta = {}) => {
+  const { actualPoints: _puntosReales, createdAt: _creada, updatedAt: _tocada, ...resto } = ruta
+
+  return JSON.stringify(resto)
+}
+
 export const usePlannedRouteCatalog = ({ companyId = "" } = {}) => {
   const empresaActiva = computed(() => String(unref(companyId) || ""))
 
   const plannedRoutes = computed(() => {
-    if (!empresaActiva.value) return todasLasRutas.value
+    if (!empresaActiva.value) return rutasNormalizadas.value
 
-    return todasLasRutas.value.filter((ruta) => mismaEmpresa(ruta, empresaActiva.value))
+    return rutasNormalizadas.value.filter((ruta) => mismaEmpresa(ruta, empresaActiva.value))
+  })
+
+  /*
+   * Traer lo guardado y subir lo que hubiera quedado en el navegador. Se
+   * dispara al usar el catalogo y no al importarlo: sin sesion abierta,
+   * pedirlo daria 401 antes de que nadie mire una ruta.
+   */
+  const cargar = async () => {
+    await asegurarRutasPlanificadas(empresaActiva.value)
+    await migrarRutasDelNavegador(empresaActiva.value)
+  }
+
+  /*
+   * El servidor acota por empresa, asi que la lista cargada es la de UNA:
+   * cambiar de empresa obliga a pedirla de nuevo. Mientras tanto
+   * `plannedRoutes` filtra, para que no se vean por un instante las
+   * rutas de la empresa anterior.
+   */
+  watch(empresaActiva, (empresa) => {
+    if (!empresa) return
+
+    recargarRutasPlanificadas(empresa).catch((e) => {
+      console.error("[rutas esperadas] no se pudieron recargar:", e)
+    })
   })
 
   /**
-   * Guarda la lista de la empresa activa sin tocar la de las demas.
+   * Guarda la lista de la empresa activa.
    *
-   * Una lista vacia se guarda vacia. Antes se reemplazaba por tres rutas
-   * de ejemplo de Santiago, asi que borrarlas todas las resucitaba y no
+   * Quien llama pasa la lista COMPLETA despues de agregar, editar o
+   * borrar, asi que aca se compara contra lo guardado: se mandan las que
+   * cambiaron y se dan de baja las que ya no estan. Mandar las diez cada
+   * vez que se toca una seria reescribir el plan entero para mover una
+   * parada.
+   *
+   * Una lista vacia borra todas. Antes se reemplazaba por tres rutas de
+   * ejemplo de Santiago, asi que borrarlas todas las resucitaba y no
    * habia forma de quedarse sin ninguna.
    */
-  const savePlannedRoutes = (routes = []) => {
+  const savePlannedRoutes = async (routes = []) => {
     const deLaEmpresa = normalizePlannedRoutes(routes).map((ruta) => ({
       ...ruta,
       companyId: ruta.companyId || empresaActiva.value,
     }))
 
-    const deOtrasEmpresas = empresaActiva.value
-      ? todasLasRutas.value.filter((ruta) => !mismaEmpresa(ruta, empresaActiva.value))
-      : []
+    const guardadas = plannedRoutes.value
+    const huellas = new Map(guardadas.map((ruta) => [ruta.id, huellaDeRuta(ruta)]))
+    const quedan = new Set(deLaEmpresa.map((ruta) => ruta.id))
 
-    todasLasRutas.value = [...deOtrasEmpresas, ...deLaEmpresa]
+    for (const ruta of deLaEmpresa) {
+      if (huellas.get(ruta.id) === huellaDeRuta(ruta)) continue
 
-    writeJsonStorage(ROUTE_PLAN_STORAGE_KEY, todasLasRutas.value)
+      await guardarRutaPlanificada(ruta, empresaActiva.value)
+    }
+
+    for (const ruta of guardadas) {
+      if (!quedan.has(ruta.id)) await borrarRutaPlanificada(ruta.id, empresaActiva.value)
+    }
+
+    return plannedRoutes.value
   }
 
-  const resetPlannedRoutes = () => {
-    savePlannedRoutes([])
-  }
+  const resetPlannedRoutes = () => savePlannedRoutes([])
 
   return {
     plannedRoutes,
+    cargarRutasPlanificadas: cargar,
     savePlannedRoutes,
     resetPlannedRoutes,
   }
