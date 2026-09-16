@@ -134,6 +134,21 @@
                     {{ formatRemaining(plan.remaining, plan.criterion) }}
                   </p>
 
+                  <!--
+                    La cuenta salio de una lectura anotada a mano, no del
+                    equipo. Sirve igual, pero no avanza sola: sin decirlo,
+                    el numero parece medido y envejece sin que nadie lo
+                    note.
+                  -->
+                  <p
+                    v-if="plan.readingSource === 'declarada'"
+                    class="mt-1 text-[9.5px] font-bold leading-4 text-slate-500"
+                  >
+                    Calculado sobre la lectura anotada a mano ({{
+                      formatReading(plan.effectiveReading, plan.criterion)
+                    }}): el equipo no reporta, así que no avanza solo.
+                  </p>
+
                   <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px]">
                     <div
                       v-for="campo in campos(plan)"
