@@ -1,7 +1,19 @@
 import { createApp } from "vue"
 import App from "./App.vue"
 import router from "./router"
+import {
+  instalarRecargaPorVersion,
+  limpiarMarcaDeRecarga,
+} from "./services/app/staleBuildReload.js"
 
 import "./style.css"
 
+// Antes de montar: si esta pestana quedo abierta durante un despliegue,
+// los trozos que va a pedir ya no existen.
+instalarRecargaPorVersion()
+
 createApp(App).use(router).mount("#app")
+
+// Monto con la version actual, asi que la proxima falla de carga es una
+// falla de verdad y no un despliegue a medias.
+limpiarMarcaDeRecarga()

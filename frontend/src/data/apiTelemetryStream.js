@@ -306,21 +306,35 @@ export const createApiTelemetryStream = ({
     return lote
   }
 
+  /**
+   * La primera carga, por el mismo camino que el resto de la aplicacion.
+   *
+   * Hacia `fetch` crudo. El token de acceso dura quince minutos, asi que
+   * una pestana abierta mas que eso empezaba a recibir 401 y NADIE
+   * refrescaba: el mapa se quedaba sin posiciones para siempre, llenando
+   * la consola cada pocos segundos. Todo lo demas se recuperaba solo
+   * porque pasa por `pedirAutenticado`, que refresca y reintenta.
+   *
+   * Devuelve si se pudo cargar, porque conectar el socket con la sesion
+   * vencida es repetir el mismo 401 con otro protocolo.
+   */
   const cargaInicial = async () => {
     try {
-      const r = await fetch(`${API_BASE}/api/live?tenant_id=${tenantId}`, {
-        credentials: "include",
-      })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      const lista = await r.json()
+      const { pedirAutenticado } = await import("../services/auth/apiAuthAdapter.js")
+      const lista = (await pedirAutenticado(`/api/live?tenant_id=${tenantId}`)) || []
+
       lista.forEach(registrar)
       // La primera carga se entrega completa, sin recortar por batchSize:
       // el mapa tiene que dibujarse entero de una sola vez.
       const inicial = Array.from(pendientes.values())
       pendientes.clear()
       if (inicial.length) onBatch(inicial)
+
+      return true
     } catch (error) {
       console.warn("[telemetria] carga inicial fallo:", error)
+
+      return false
     }
   }
 
@@ -328,9 +342,18 @@ export const createApiTelemetryStream = ({
     if (!corriendo || reconnectTimer) return
     // Espera creciente: si el backend esta caido, no se lo castiga con un
     // socket nuevo cada segundo.
-    reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = window.setTimeout(async () => {
       reconnectTimer = null
-      conectar()
+
+      /*
+       * Antes de reabrir el socket se vuelve a pedir el estado por HTTP.
+       * Eso hace dos cosas: repuebla el mapa con lo que paso mientras no
+       * habia conexion, y -- lo importante -- pasa por el refresco de
+       * token. Reintentar solo el socket con un token vencido es un bucle
+       * que no sale nunca.
+       */
+      if (await cargaInicial()) conectar()
+      else programarReconexion()
     }, reconnectMs)
     reconnectMs = Math.min(reconnectMs * 2, RECONNECT_MAX_MS)
   }
@@ -366,7 +389,13 @@ export const createApiTelemetryStream = ({
   const start = () => {
     if (corriendo) return
     corriendo = true
-    cargaInicial().finally(conectar)
+    // Si la carga inicial fallo por sesion vencida, `pedirAutenticado` ya
+    // intento refrescar. Conectar igual seria abrir un socket con la
+    // misma credencial que acaba de ser rechazada.
+    cargaInicial().then((pudo) => {
+      if (pudo) conectar()
+      else programarReconexion()
+    })
     timerId = window.setInterval(tick, intervalMs)
   }
 
