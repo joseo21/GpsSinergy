@@ -377,8 +377,19 @@ export const createApiTelemetryStream = ({
         console.warn("[telemetria] mensaje ilegible:", error)
       }
     }
-    socket.onclose = () => {
+    socket.onclose = (evento) => {
       socket = null
+
+      /*
+       * 1008 es "policy violation": el servidor rechazo la sesion, no se
+       * cayo. Reintentar con la misma credencial es un bucle; hay que
+       * renovarla primero, y eso lo hace la carga por HTTP.
+       */
+      if (evento?.code === 1008) {
+        console.warn("[telemetria] el socket rechazo la sesion; renovando")
+        reconnectMs = RECONNECT_BASE_MS
+      }
+
       programarReconexion()
     }
     socket.onerror = () => {
