@@ -14,6 +14,12 @@
  * hueco existe para los tests, no para rellenar huecos de telemetria.
  */
 
+import {
+  STOP_MINUTES,
+  buildStops,
+  normalizeRoutePoints,
+} from "../utils/reports/route/routeReportModel.js"
+
 export const addDays = (dateString, amount) => {
   const date = new Date(`${dateString}T00:00:00`)
   date.setDate(date.getDate() + amount)
@@ -81,8 +87,33 @@ const haversineDistanceKm = (pointA, pointB) => {
   return earthRadiusKm * c
 }
 
+/**
+ * Una lectura por marca de tiempo.
+ *
+ * El equipo puede reenviar el mismo paquete -- reintento, buffer que se
+ * vacia dos veces -- y esa fila repetida no agrega recorrido pero si
+ * infla el conteo de puntos y aparece dos veces en el CSV con la misma
+ * hora. Se queda la primera: son el mismo reporte.
+ */
+const sinRepetidos = (puntos = []) => {
+  const vistas = new Set()
+
+  return puntos.filter((punto) => {
+    const marca = new Date(punto?.timestamp || "").getTime()
+
+    if (Number.isNaN(marca)) return true
+    if (vistas.has(marca)) return false
+
+    vistas.add(marca)
+
+    return true
+  })
+}
+
 export const buildItineraryResult = ({ asset, points }) => {
-  const sortedPoints = [...points].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+  const sortedPoints = sinRepetidos(
+    [...points].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)),
+  )
 
   let accumulatedDistanceKm = 0
   let movingMinutes = 0
@@ -121,7 +152,21 @@ export const buildItineraryResult = ({ asset, points }) => {
   })
 
   const movingPoints = rows.filter((point) => point.speed > 0)
-  const stops = rows.filter((point) => point.speed === 0)
+
+  /*
+   * UNA PARADA NO ES UNA FILA EN CERO.
+   *
+   * Contar las filas con velocidad cero daba "17 paradas" en un viaje con
+   * una sola detencion real: cada lectura aislada en cero entre dos a 100
+   * km/h -- un semaforo, un rebote del GPS, un reporte justo al frenar --
+   * sumaba una parada.
+   *
+   * Se usa `buildStops`, la MISMA del informe de recorrido: una parada es
+   * una secuencia de lecturas detenidas de 10 minutos o mas. Compartir la
+   * funcion es lo unico que garantiza que los dos informes digan el mismo
+   * numero.
+   */
+  const stops = buildStops(normalizeRoutePoints(rows))
   const averageSpeed = movingPoints.length
     ? movingPoints.reduce((sum, point) => sum + point.speed, 0) / movingPoints.length
     : 0
@@ -144,7 +189,9 @@ export const buildItineraryResult = ({ asset, points }) => {
       stoppedLabel: formatMinutes(stoppedMinutes),
       averageSpeed,
       averageSpeedLabel: `${averageSpeed.toFixed(0)} km/h`,
+      stops,
       stopsCount: stops.length,
+      stopsMinMinutes: STOP_MINUTES,
       pointsCount: rows.length,
       firstReport: firstPoint?.timeLabel || "-",
       lastReport: lastPoint?.timeLabel || "-",

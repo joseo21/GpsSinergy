@@ -1,5 +1,6 @@
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
 import { nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
+import { buildFuelConsumption } from "../../utils/reports/fuel/fuelConsumptionModel.js"
 
 const EXPORT_ADDRESS_RESOLVE_LIMIT = 8
 
@@ -51,6 +52,8 @@ export const createItineraryExportContext = ({
   activeRangeLabel = "",
   generatedAt = "",
   exportRows = null,
+  columns = null,
+  getCellValue = null,
 } = {}) => {
   const normalizedRouteResult = routeResult || {}
   const rows = Array.isArray(exportRows) ? exportRows : normalizedRouteResult.rows || []
@@ -58,6 +61,10 @@ export const createItineraryExportContext = ({
   return {
     routeResult: normalizedRouteResult,
     rows,
+    // Las columnas visibles de la tabla y como leer cada celda. Si no
+    // llegan, el detalle cae a las de siempre.
+    columns: Array.isArray(columns) && columns.length ? columns : null,
+    getCellValue: typeof getCellValue === "function" ? getCellValue : null,
     fromDate,
     toDate,
     selectedAssetsSummary,
@@ -91,6 +98,44 @@ const hayValor = (valor) => {
   return Boolean(texto) && texto !== "-"
 }
 
+/**
+ * El consumo del periodo para el resumen.
+ *
+ * Es la DIFERENCIA entre la ultima y la primera lectura del contador CAN,
+ * no la suma: el contador es acumulado y sumarlo daria cientos de miles
+ * de litros. Sale de `can_total_fuel_used` si el equipo lo manda y de
+ * `can_fuel_consumed` si no, una sola por vehiculo y periodo.
+ */
+const lineasDeCombustible = (context) => {
+  const consumo = buildFuelConsumption(context.rows || [])
+
+  if (!consumo.reported) {
+    return [["Consumo de combustible", "el equipo no reporta consumo"]]
+  }
+
+  if (!consumo.measurable) {
+    return [
+      ["Consumo de combustible", "una sola lectura: no alcanza para medir el período"],
+      ["Fuente del consumo", consumo.sourceLabel],
+    ]
+  }
+
+  const km = Number(context.routeResult?.summary?.distanceKm) || 0
+  const litros = consumo.liters
+  // Km por litro, que es como se lee un rendimiento en la calle. El
+  // informe de flota usa L/100km; son el mismo dato al reves.
+  const rendimiento = litros > 0 && km > 0 ? km / litros : null
+
+  return [
+    ["Consumo de combustible", `${litros.toFixed(1)} L`],
+    ["Fuente del consumo", `${consumo.sourceLabel} (${consumo.sourceDetail})`],
+    ["Rendimiento", rendimiento ? `${rendimiento.toFixed(2)} km/L` : "-"],
+    ...(consumo.resets
+      ? [["Reinicios del contador", `${consumo.resets} (tramos sumados por separado)`]]
+      : []),
+  ]
+}
+
 export const getItineraryExportColumnFlags = (context) => {
   const assets = getExportAssets(context)
   const rows = context.rows || []
@@ -101,6 +146,53 @@ export const getItineraryExportColumnFlags = (context) => {
       rows.some((row) => hayValor(row?.assetPatente)),
     conductor: assets.some((asset) => hayValor(asset?.conductor)),
   }
+}
+
+/**
+ * Las columnas del DETALLE GPS.
+ *
+ * Eran nueve fijas y dejaban afuera todo lo del equipo -- encendido,
+ * combustible, consumo, RPM, horas de motor, voltaje, satelites,
+ * senal -- asi que quien exportaba creia bajar la tabla y bajaba un
+ * recorte. Ahora se usan las que la tabla esta mostrando, con el orden y
+ * lo que el usuario escondio.
+ *
+ * `columns` llega desde la tabla. Sin ella -- una exportacion sin tabla
+ * montada -- se cae a las de siempre para no quedarse sin detalle.
+ */
+const COLUMNAS_DE_DETALLE_BASE = [
+  { key: "dateLabel", label: "Fecha" },
+  { key: "timestamp", label: "Hora" },
+  { key: "status", label: "Estado" },
+  { key: "speed", label: "Velocidad" },
+  { key: "address", label: "Direccion" },
+  { key: "event", label: "Evento" },
+  { key: "accumulatedDistanceKm", label: "Km acumulado" },
+  { key: "lat", label: "Latitud" },
+  { key: "lng", label: "Longitud" },
+]
+
+/*
+ * El detalle ya abre con Activo, Patente y Dispositivo, asi que las
+ * columnas de la tabla que dicen lo mismo se sacan: si no, el CSV sale
+ * con "Activo" y "Dispositivo" dos veces y la segunda copia confunde al
+ * abrirlo en una planilla.
+ */
+const COLUMNAS_YA_EN_LA_CABECERA = new Set(["assetDisplayName", "assetPatente", "assetDeviceId"])
+
+export const columnasDeDetalle = (context) => {
+  const elegidas = context?.columns?.length ? context.columns : COLUMNAS_DE_DETALLE_BASE
+
+  return elegidas.filter((columna) => !COLUMNAS_YA_EN_LA_CABECERA.has(columna.key))
+}
+
+/* El mismo valor que muestra la celda de la tabla, o el campo crudo. */
+export const valorDeDetalle = (context, row, columna) => {
+  if (typeof context?.getCellValue === "function") {
+    return context.getCellValue(row, columna) ?? ""
+  }
+
+  return row?.[columna.key] ?? ""
 }
 
 /* Solo las columnas que tienen algo que mostrar. */
@@ -196,6 +288,7 @@ const buildItineraryCsv = (context) => {
   const assets = getExportAssets(context)
   const rowsByAssetId = buildRowsByAssetId(context)
   const columnas = getItineraryExportColumnFlags(context)
+  const detalle = columnasDeDetalle(context)
   const csvRows = [
     ["REPORTE DE ITINERARIO"],
     ["Generado", context.generatedAt],
@@ -206,9 +299,13 @@ const buildItineraryCsv = (context) => {
     ["Distancia total", summary.distanceLabel || "0 km"],
     ["Tiempo en movimiento", summary.movingLabel || "0 min"],
     ["Tiempo detenido", summary.stoppedLabel || "0 min"],
-    ["Velocidad promedio", summary.averageSpeedLabel || "0 km/h"],
-    ["Paradas", summary.stopsCount || 0],
+    ["Velocidad promedio en marcha", summary.averageSpeedLabel || "0 km/h"],
+    [
+      "Paradas",
+      `${summary.stopsCount || 0} (detenciones de ${summary.stopsMinMinutes || 10} min o más)`,
+    ],
     ["Puntos GPS", summary.pointsCount || context.rows.length || 0],
+    ...lineasDeCombustible(context),
     [],
     ["ACTIVOS"],
     [
@@ -244,30 +341,14 @@ const buildItineraryCsv = (context) => {
       "Activo",
       ...siHay(columnas.patente, "Patente"),
       "Dispositivo",
-      "Fecha",
-      "Hora",
-      "Estado",
-      "Velocidad",
-      "Direccion",
-      "Evento",
-      "Km acumulado",
-      "Latitud",
-      "Longitud",
+      ...detalle.map((columna) => columna.label),
     ],
     ...context.rows.map((row, index) => [
       index + 1,
       getRouteAssetLabel(context, row),
       ...siHay(columnas.patente, getRouteAssetPatente(context, row)),
       getRouteAssetDevice(context, row),
-      row.dateLabel || "",
-      row.timeLabel || "",
-      getRouteStatusLabel(row),
-      row.speedLabel || row.speed || "",
-      row.address || "",
-      row.event || "",
-      row.accumulatedDistanceLabel || "",
-      row.lat ?? "",
-      row.lng ?? "",
+      ...detalle.map((columna) => valorDeDetalle(context, row, columna)),
     ]),
   ]
 
@@ -300,7 +381,7 @@ const buildReportMetricCardsHtml = (context) => {
       footer: `${summary.stopsCount || 0} paradas`,
     },
     {
-      label: "Velocidad promedio",
+      label: "Velocidad promedio en marcha",
       value: summary.averageSpeedLabel || "0 km/h",
       accent: "#2563eb",
       footer: "Solo puntos en movimiento",
@@ -1001,7 +1082,7 @@ const buildExcelMetricRowsHtml = (context) => {
     ["Distancia total", summary.distanceLabel || "0 km"],
     ["Tiempo en movimiento", summary.movingLabel || "0 min"],
     ["Tiempo detenido", summary.stoppedLabel || "0 min"],
-    ["Velocidad promedio", summary.averageSpeedLabel || "0 km/h"],
+    ["Velocidad promedio en marcha", summary.averageSpeedLabel || "0 km/h"],
     ["Paradas", summary.stopsCount || 0],
     ["Puntos GPS", summary.pointsCount || context.rows.length || 0],
   ]
@@ -1083,6 +1164,7 @@ const buildExcelAssetsRowsHtml = (context) => {
 
 const buildExcelDetailRowsHtml = (context) => {
   const columnas = getItineraryExportColumnFlags(context)
+  const detalle = columnasDeDetalle(context)
 
   return context.rows
     .map((row, index) => {
@@ -1094,15 +1176,13 @@ const buildExcelDetailRowsHtml = (context) => {
           <td>${escapeHtml(getRouteAssetLabel(context, row))}</td>
           ${columnas.patente ? `<td>${escapeHtml(getRouteAssetPatente(context, row))}</td>` : ""}
           <td>${escapeHtml(getRouteAssetDevice(context, row))}</td>
-          <td>${escapeHtml(row.dateLabel || "")}</td>
-          <td>${escapeHtml(row.timeLabel || "")}</td>
-          <td class="${statusClass}">${escapeHtml(getRouteStatusLabel(row))}</td>
-          <td>${escapeHtml(row.speedLabel || row.speed || "")}</td>
-          <td>${escapeHtml(row.event || "")}</td>
-          <td>${escapeHtml(row.accumulatedDistanceLabel || "")}</td>
-          <td>${escapeHtml(row.address || "")}</td>
-          <td>${escapeHtml(row.lat ?? "")}</td>
-          <td>${escapeHtml(row.lng ?? "")}</td>
+          ${detalle
+            .map((columna) => {
+              const clase = columna.key === "status" ? ` class="${statusClass}"` : ""
+
+              return `<td${clase}>${escapeHtml(valorDeDetalle(context, row, columna))}</td>`
+            })
+            .join("")}
         </tr>
       `
     })
@@ -1116,7 +1196,7 @@ export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
   // se cae una columna y el colspan no, Excel abre la hoja descuadrada.
   const opcionales = Number(columnasDelInforme.patente) + Number(columnasDelInforme.conductor)
   const anchoActivos = 5 + opcionales
-  const anchoDetalle = 12 + Number(columnasDelInforme.patente)
+  const anchoDetalle = 3 + Number(columnasDelInforme.patente) + columnasDeDetalle(context).length
 
   return `<!doctype html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" lang="es">
@@ -1163,15 +1243,9 @@ export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
         <th>Activo</th>
         ${columnasDelInforme.patente ? "<th>Patente</th>" : ""}
         <th>Dispositivo</th>
-        <th>Fecha</th>
-        <th>Hora</th>
-        <th>Estado</th>
-        <th>Velocidad</th>
-        <th>Evento</th>
-        <th>Km acumulado</th>
-        <th>Direccion</th>
-        <th>Latitud</th>
-        <th>Longitud</th>
+        ${columnasDeDetalle(context)
+          .map((columna) => `<th>${escapeHtml(columna.label)}</th>`)
+          .join("")}
       </tr>
       ${buildExcelDetailRowsHtml(context)}
     </table>
@@ -1199,20 +1273,16 @@ export const buildItineraryExportReportData = (context, charts = {}) => {
       distanceLabel: `${maxDistance.toFixed(1)} km`,
     }
   })
+  const detalle = columnasDeDetalle(context)
   const rows = context.rows.map((row, index) => ({
     index: index + 1,
     asset: getRouteAssetLabel(context, row),
     patent: getRouteAssetPatente(context, row),
     deviceId: getRouteAssetDevice(context, row),
-    date: row.dateLabel || "",
-    time: row.timeLabel || "",
-    status: getRouteStatusLabel(row),
-    speed: row.speedLabel || row.speed || "",
-    event: row.event || "",
-    distance: row.accumulatedDistanceLabel || "",
-    address: row.address || "",
-    lat: row.lat ?? "",
-    lng: row.lng ?? "",
+    // Cada columna visible con el valor que muestra su celda.
+    ...Object.fromEntries(
+      detalle.map((columna) => [columna.key, valorDeDetalle(context, row, columna)]),
+    ),
   }))
 
   return {
@@ -1220,6 +1290,22 @@ export const buildItineraryExportReportData = (context, charts = {}) => {
     title: context.routeResult?.asset
       ? etiquetaDeActivo(context.routeResult.asset)
       : "Itinerario de activos",
+    /*
+     * Las columnas del detalle, tal como estan en la tabla. El PDF y el
+     * XLSX nativos ya sabian recibirlas (`detailColumns`); lo que faltaba
+     * era mandarselas, asi que imprimian su lista fija de nueve.
+     */
+    detailColumns: [
+      { key: "index", label: "#", width: 8 },
+      { key: "asset", label: "Activo", width: 27 },
+      { key: "patent", label: "Patente", width: 16 },
+      { key: "deviceId", label: "Dispositivo", width: 22 },
+      ...columnasDeDetalle(context).map((columna) => ({
+        key: columna.key,
+        label: columna.label,
+        width: Number.parseFloat(columna.width) / 8 || 16,
+      })),
+    ],
     /* El PDF y el XLSX nativos las sacan de sus tablas. */
     hiddenColumns: [
       ...(columnas.patente ? [] : ["patent"]),

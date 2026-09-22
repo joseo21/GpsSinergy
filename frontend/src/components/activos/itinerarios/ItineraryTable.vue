@@ -499,4 +499,22 @@ const startColumnResize = (event, column) => {
 onBeforeUnmount(() => {
   stopColumnResize()
 })
+
+/*
+ * La exportacion necesita las MISMAS columnas que se ven, y el mismo
+ * valor en cada celda.
+ *
+ * El CSV traia nueve columnas fijas y dejaba afuera todo lo del equipo:
+ * encendido, combustible, consumo, RPM, horas de motor, voltaje,
+ * satelites, senal. Quien exportaba creia estar bajando la tabla y bajaba
+ * un recorte.
+ *
+ * Las columnas viven aca -- el usuario las elige, las ordena y las
+ * esconde en esta tabla -- asi que se exponen en vez de duplicar la lista
+ * en el exportador, que se separaria a la primera variable nueva.
+ */
+defineExpose({
+  visibleColumns,
+  getCellValue,
+})
 </script>

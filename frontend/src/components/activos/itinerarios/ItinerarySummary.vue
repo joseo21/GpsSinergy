@@ -69,7 +69,7 @@ const summaryItems = computed(() => {
       valueClass: "text-[#FF6600]",
     },
     {
-      label: "Vel. promedio",
+      label: "Vel. prom. en marcha",
       value: summary.averageSpeedLabel || "0 km/h",
       footer: "solo en movimiento",
       dot: "bg-sky-500",

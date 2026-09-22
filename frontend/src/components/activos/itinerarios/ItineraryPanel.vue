@@ -396,6 +396,7 @@
 
         <ItineraryTable
           v-else
+          ref="itineraryTableRef"
           :rows="routeResult.rows"
           :route="routeResult"
           :selected-point-id="selectedPointId"
@@ -912,6 +913,8 @@ const getItineraryPanelExportService = () => {
   return import("../../../services/itinerarios/itineraryPanelExportService.js")
 }
 
+const itineraryTableRef = ref(null)
+
 const getItineraryExportContextInput = (exportRows = null) => {
   return {
     routeResult: routeResult.value,
@@ -920,6 +923,13 @@ const getItineraryExportContextInput = (exportRows = null) => {
     selectedAssetsSummary: selectedAssetsSummary.value,
     activeRangeLabel: activeRangeLabel.value,
     exportRows,
+    /*
+     * Las columnas que el usuario esta viendo, con su orden y lo que
+     * escondio. El exportador no las arma: las recibe, porque quien las
+     * decide es la tabla.
+     */
+    columns: itineraryTableRef.value?.visibleColumns || null,
+    getCellValue: itineraryTableRef.value?.getCellValue || null,
   }
 }
 
