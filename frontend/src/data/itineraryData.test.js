@@ -96,3 +96,53 @@ test("sin consumo no hay eficiencia, ni cero ni inventada", () => {
   assert.equal(rows.at(-1).fuelEfficiencyKmL, null)
   assert.equal(summary.fuelEfficiencyKmL, null)
 })
+
+test("el kilometraje sale del CAN cuando el equipo lo manda", () => {
+  /*
+   * Una sola columna para todos; lo que cambia es de donde sale el
+   * numero. El CAN mide las ruedas; el GPS pierde recorrido en cada curva
+   * que queda entre dos reportes.
+   */
+  const conCan = (minuto, metrosGps, metrosCan) => ({
+    ...punto(minuto, 90, metrosGps),
+    "io:can_total_mileage": metrosCan,
+  })
+
+  const { rows, summary } = buildItineraryResult({
+    asset: {},
+    points: [conCan(0, 0, 500000), conCan(30, 40000, 542000)],
+  })
+
+  // 42 km del odometro, no los 40 que da la linea recta entre puntos.
+  assert.equal(summary.distanceKm, 42)
+  assert.equal(summary.distanceSource, "can")
+  assert.equal(rows[0].accumulatedDistanceKm, 0)
+  assert.equal(rows[1].accumulatedDistanceKm, 42)
+  // La distancia GPS se conserva para poder contrastar.
+  assert.ok(summary.gpsDistanceKm > 39 && summary.gpsDistanceKm < 41)
+})
+
+test("sin CAN, el kilometraje sigue saliendo de las coordenadas", () => {
+  const { summary } = buildItineraryResult({
+    asset: {},
+    points: [punto(0, 90, 0), punto(30, 90, 40000)],
+  })
+
+  assert.equal(summary.distanceSource, "gps")
+  assert.ok(summary.distanceKm > 39 && summary.distanceKm < 41)
+})
+
+test("un reinicio del odometro CAN no borra el recorrido", () => {
+  const conCan = (minuto, metrosCan) => ({
+    ...punto(minuto, 90, minuto * 1000),
+    "io:can_total_mileage": metrosCan,
+  })
+
+  const { summary } = buildItineraryResult({
+    asset: {},
+    points: [conCan(0, 500000), conCan(10, 510000), conCan(20, 0), conCan(30, 5000)],
+  })
+
+  // 10 km antes del reinicio + 5 km despues: 15, nunca -495.
+  assert.equal(summary.distanceKm, 15)
+})

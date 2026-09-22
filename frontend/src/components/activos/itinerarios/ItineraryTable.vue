@@ -266,6 +266,7 @@ import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tabl
 import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
 import { useFleetColumns } from "../../../composables/activos/fleet/useFleetColumns"
 import { useItineraryTableRows } from "../../../composables/activos/itinerarios/useItineraryTableRows.js"
+import { columnasDisponibles } from "../../../utils/activos/availableColumns.js"
 import {
   itineraryTableColumns,
   normalizeItineraryTableText,
@@ -397,34 +398,11 @@ const rangoDeVariosDias = computed(() => {
   return dias.size > 1
 })
 
-/* Un campo ya resuelto de la fila que trae algo en algun punto. Se usa
- * para las variables que el diccionario promueve a columna y por eso no
- * quedan en `io_extra`. */
-const campoConDatos = (campos) => {
-  const nombres = campos.split("|")
-
-  return props.rows.some((fila) => {
-    return nombres.some((nombre) => {
-      const valor = fila?.[nombre]
-
-      return valor !== null && valor !== undefined && valor !== "" && valor !== 0
-    })
-  })
-}
-
 const columnasBaseDisponibles = computed(() => {
-  return itineraryTableColumns.filter((columna) => {
-    if (columna.key === "dateLabel") return rangoDeVariosDias.value
-
-    if (columna.requiresVariable) {
-      return columna.requiresVariable
-        .split("|")
-        .some((variable) => reportedVariables.value.has(variable))
-    }
-
-    if (columna.requiresField) return campoConDatos(columna.requiresField)
-
-    return true
+  return columnasDisponibles(itineraryTableColumns, {
+    rows: props.rows,
+    reportedVariables: reportedVariables.value,
+    multiDay: rangoDeVariosDias.value,
   })
 })
 

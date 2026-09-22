@@ -121,6 +121,24 @@
                 </span>
               </template>
 
+              <!--
+                Encendido con la misma pildora que Estado, igual que en
+                Itinerarios: son dos hechos del mismo tipo y leerlos con
+                formas distintas obliga a frenar en cada columna.
+              -->
+              <template v-else-if="cell.column.key === 'ignition'">
+                <span
+                  class="inline-flex max-w-full items-center rounded-md px-1.5 py-0.5 text-[10px] font-black"
+                  :class="
+                    esEncendido(row.activo)
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-rose-50 text-rose-700'
+                  "
+                >
+                  <span class="truncate">{{ cell.value }}</span>
+                </span>
+              </template>
+
               <template v-else-if="cell.column.key === 'vehiculo'">
                 <span class="block truncate font-black text-[#102372]">
                   {{ cell.value }}
@@ -403,6 +421,14 @@ const statusDotClass = (estado) => {
   }
 
   return classes[estado] || "bg-slate-400"
+}
+
+/* El color sigue al booleano y no al texto: la etiqueta puede cambiar y
+ * el color tiene que seguir al dato. */
+const esEncendido = (activo) => {
+  const valor = activo?.ignition ?? activo?.ignicion ?? activo?.contacto
+
+  return valor === true || valor === 1 || valor === "1"
 }
 
 const statusChipClass = (estado) => {

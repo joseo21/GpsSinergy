@@ -126,6 +126,7 @@ import {
   analyzeReportedVariables,
   buildDeviceVariableColumns,
 } from "../../../utils/activos/deviceVariableColumns.js"
+import { columnasDisponibles } from "../../../utils/activos/availableColumns.js"
 import {
   cargarDefinicionesIo,
   definicionesDeModelo,
@@ -337,8 +338,35 @@ const deviceVariableColumns = computed(() => {
   })
 })
 
+/*
+ * Solo las columnas que estos equipos reportan.
+ *
+ * Las variables del equipo ya se filtraban asi; las fijas no, asi que el
+ * selector ofrecia las del CAN a cualquier dispositivo y al encenderlas
+ * quedaban vacias. Es la misma funcion que usa Itinerarios: la pregunta
+ * es la misma, lo que cambia es que aca cada fila es un activo con su
+ * ultimo estado en vez de un punto de un recorrido.
+ *
+ * "Fecha" no aplica: esta tabla no tiene rango, muestra el ahora.
+ */
+const columnasFijasDisponibles = computed(() => {
+  const filas = props.activos || []
+
+  if (!filas.length) return FLEET_TELEMETRY_COLUMNS
+
+  const { presentes, utiles } = analyzeReportedVariables(filas)
+
+  return columnasDisponibles(FLEET_TELEMETRY_COLUMNS, {
+    rows: filas,
+    reportedVariables: filas.length > 1 ? utiles : presentes,
+    multiDay: true,
+    // Esta tabla muestra el ahora de cada equipo, no un tramo.
+    hasPeriod: false,
+  })
+})
+
 const fleetColumns = computed(() => {
-  return [...FLEET_TELEMETRY_COLUMNS, ...deviceVariableColumns.value]
+  return [...columnasFijasDisponibles.value, ...deviceVariableColumns.value]
 })
 
 const {

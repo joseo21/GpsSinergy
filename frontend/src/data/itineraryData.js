@@ -20,6 +20,7 @@ import {
   normalizeRoutePoints,
 } from "../utils/reports/route/routeReportModel.js"
 import {
+  acumuladoPorLectura,
   buildFuelUsageSeries,
   rendimientoAcumulado,
 } from "../utils/reports/fuel/fuelConsumptionModel.js"
@@ -145,8 +146,32 @@ export const buildItineraryResult = ({ asset, points }) => {
    * cada fila eligiera por su cuenta, el acumulado saltaria al cambiar
    * de contador a mitad de tabla.
    */
+  /*
+   * EL KILOMETRAJE, DE LA MEJOR FUENTE QUE TENGA EL EQUIPO.
+   *
+   * Es una sola columna para todos; lo que cambia es de donde sale el
+   * numero. Con CAN se usa el odometro del vehiculo, que mide las ruedas;
+   * sin CAN se suman los saltos entre coordenadas, que es lo unico que
+   * hay. Sobre el mismo tramo los dos dan casi lo mismo -- 157,90 km el
+   * CAN contra 156,10 por GPS -- pero el GPS pierde recorrido en cada
+   * curva que queda entre dos reportes, y esa diferencia crece con el
+   * intervalo.
+   *
+   * El odometro CAN es un contador acumulado en metros, asi que lo del
+   * periodo es la diferencia contra la primera lectura -- y con la misma
+   * tolerancia a reinicios que el consumo, por la misma razon.
+   */
+  const odometroCan = acumuladoPorLectura(
+    sortedPoints.map((punto) => {
+      const valor = punto?.["io:can_total_mileage"] ?? punto?.ioExtra?.can_total_mileage
+
+      return valor === null || valor === undefined || valor === "" ? null : Number(valor)
+    }),
+  )
+  const hayOdometroCan = odometroCan.some((valor) => Number.isFinite(valor))
+
   const combustible = buildFuelUsageSeries(sortedPoints, {
-    km: distanciaEstimadaKm(sortedPoints),
+    km: hayOdometroCan ? (odometroCan.at(-1) ?? 0) / 1000 : distanciaEstimadaKm(sortedPoints),
     assetType: asset?.assetType || asset?.tipo || "",
   })
 
@@ -157,6 +182,10 @@ export const buildItineraryResult = ({ asset, points }) => {
     if (previousPoint) {
       accumulatedDistanceKm += haversineDistanceKm(previousPoint, point)
     }
+
+    // El CAN gana cuando esta: mide las ruedas, no la linea entre dos
+    // reportes. Viene en metros.
+    const kmDeLaFila = hayOdometroCan ? (odometroCan[index] ?? 0) / 1000 : accumulatedDistanceKm
 
     if (nextPoint) {
       const currentTime = new Date(point.timestamp).getTime()
@@ -176,8 +205,11 @@ export const buildItineraryResult = ({ asset, points }) => {
       dateLabel: formatDateLabel(point.timestamp),
       timeLabel: formatTimeLabel(point.timestamp),
       speedLabel: `${point.speed} km/h`,
-      accumulatedDistanceKm,
-      accumulatedDistanceLabel: `${accumulatedDistanceKm.toFixed(1)} km`,
+      accumulatedDistanceKm: kmDeLaFila,
+      accumulatedDistanceLabel: `${kmDeLaFila.toFixed(1)} km`,
+      // Distancia por GPS, que se conserva aunque mande el CAN: es con la
+      // que se puede contrastar si el odometro del vehiculo miente.
+      gpsDistanceKm: accumulatedDistanceKm,
       status: point.speed > 0 ? "moving" : "stopped",
       // Litros gastados desde el primer punto del periodo hasta este.
       fuelUsedPeriodL: combustible.valores[index],
@@ -185,6 +217,9 @@ export const buildItineraryResult = ({ asset, points }) => {
       fuelEfficiencyKmL: rendimientoAcumulado(accumulatedDistanceKm, combustible.valores[index]),
     }
   })
+
+  /* Lo que recorrio en el periodo, de la fuente que haya. */
+  const distanciaDelPeriodo = rows.length ? rows.at(-1).accumulatedDistanceKm : 0
 
   const movingPoints = rows.filter((point) => point.speed > 0)
 
@@ -216,8 +251,16 @@ export const buildItineraryResult = ({ asset, points }) => {
     points: rows,
     routeLine: rows.map((point) => [point.lat, point.lng]),
     summary: {
-      distanceKm: accumulatedDistanceKm,
-      distanceLabel: `${accumulatedDistanceKm.toFixed(1)} km`,
+      distanceKm: distanciaDelPeriodo,
+      distanceLabel: `${distanciaDelPeriodo.toFixed(1)} km`,
+      // De donde salio el kilometraje. El informe lo dice, igual que con
+      // el consumo: dos fuentes para el mismo dato sin decir cual se uso
+      // obliga a confiar.
+      distanceSource: hayOdometroCan ? "can" : "gps",
+      distanceSourceLabel: hayOdometroCan
+        ? "odómetro del vehículo (CAN)"
+        : "suma de coordenadas GPS",
+      gpsDistanceKm: accumulatedDistanceKm,
       movingMinutes,
       movingLabel: formatMinutes(movingMinutes),
       stoppedMinutes,

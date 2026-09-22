@@ -8,130 +8,24 @@
  * Una sola por tabla: dos columnas peleando por el mismo sobrante lo
  * parten al medio y ninguna termina de entrar.
  */
+
+import { DEVICE_TELEMETRY_COLUMNS } from "./deviceTelemetryColumns.js"
 export const FLEET_TELEMETRY_COLUMNS = [
+  /*
+   * Las del equipo salen del catalogo compartido: estaban repetidas aca y
+   * en Itinerarios, y ya se habian separado. Lo de abajo es lo propio de
+   * esta tabla, donde cada fila es un activo con su ultimo estado.
+   */
+  ...DEVICE_TELEMETRY_COLUMNS,
+
   { key: "estado", label: "Estado", width: "92px", locked: true },
   { key: "vehiculo", label: "Activo", width: "160px", locked: true },
-  { key: "ignition", label: "Encendido", width: "104px", defaultVisible: false },
   { key: "velocidad", label: "Vel.", width: "82px", align: "right" },
-  { key: "combustible", label: "Comb.", width: "86px", align: "right", defaultVisible: false },
-  {
-    key: "gpsSatellites",
-    label: "Satelites",
-    width: "90px",
-    align: "right",
-    defaultVisible: false,
-  },
-  { key: "lat", label: "Lat.", width: "96px", align: "right", defaultVisible: false },
-  { key: "lng", label: "Long.", width: "96px", align: "right", defaultVisible: false },
   { key: "lastPosition", label: "Direccion", width: "240px", grow: true, minWidth: "180px" },
   { key: "datosUlt", label: "Ult. reporte", width: "110px" },
-  { key: "canRpm", label: "RPM", width: "90px", align: "right", defaultVisible: false },
-  {
-    key: "canEngineTemp",
-    label: "Temp. motor",
-    width: "105px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canBatteryVoltage",
-    label: "Voltaje",
-    width: "90px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canEngineLoad",
-    label: "Carga motor",
-    width: "105px",
-    align: "right",
-    defaultVisible: false,
-  },
   { key: "canSummary", label: "Resumen CAN", width: "175px", defaultVisible: false },
-  {
-    key: "gpsSignal",
-    label: "Senal GPS",
-    width: "95px",
-    align: "right",
-    defaultVisible: false,
-  },
   { key: "coordinates", label: "Coord.", width: "145px", defaultVisible: false },
-  {
-    key: "horometroTotal",
-    label: "Horometro",
-    width: "105px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "odometro",
-    label: "Odometro",
-    width: "112px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "horometroDiario",
-    label: "Hor. diario",
-    width: "100px",
-    align: "right",
-    defaultVisible: false,
-  },
   { key: "gpsFix", label: "Fix GPS", width: "90px", defaultVisible: false },
-  {
-    key: "canThrottle",
-    label: "Acelerador",
-    width: "105px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canFuelRate",
-    label: "Cons. L/h",
-    width: "95px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canFuelUsed",
-    label: "Comb. usado",
-    width: "112px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canOilPressure",
-    label: "Pres. aceite",
-    width: "108px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canAdBlueLevel",
-    label: "AdBlue",
-    width: "88px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "canDtcCount",
-    label: "DTC",
-    width: "76px",
-    align: "right",
-    defaultVisible: false,
-  },
-  {
-    key: "digitalInput1",
-    label: "Entrada 1",
-    width: "96px",
-    defaultVisible: false,
-  },
-  {
-    key: "digitalInput2",
-    label: "Entrada 2",
-    width: "96px",
-    defaultVisible: false,
-  },
   {
     key: "trackerModelLabel",
     label: "Modelo GPS",
