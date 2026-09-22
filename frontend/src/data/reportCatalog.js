@@ -387,7 +387,9 @@ export const REPORT_AVAILABLE_COLUMNS = [
   },
   {
     id: "canFuelUsed",
-    label: "Comb. usado",
+    // El contador del equipo en esa lectura, no el consumo del periodo:
+    // en un reporte cada fila es una lectura y no un tramo.
+    label: "Comb. acumulado",
     group: "CAN",
   },
   {

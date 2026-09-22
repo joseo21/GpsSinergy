@@ -67,7 +67,13 @@ export const ASSET_REPORT_COLUMN_LABELS = {
   canSummary: "Resumen CAN",
   canThrottle: "Acelerador",
   canFuelRate: "Cons. L/h",
-  canFuelUsed: "Comb. usado",
+  /*
+   * En un reporte cada fila es una LECTURA, no un tramo: esto es el
+   * contador del equipo en ese instante, no lo consumido en el periodo.
+   * En las tablas de flota e itinerarios la misma clave se llama "Comb.
+   * período" y muestra lo acumulado desde el inicio, que es otro dato.
+   */
+  canFuelUsed: "Comb. acumulado",
   canOilPressure: "Pres. aceite",
   canAdBlueLevel: "AdBlue",
   canDtcCount: "DTC",

@@ -45,3 +45,26 @@ test("toda columna condicional dice de que depende", () => {
     )
   })
 })
+
+test("la misma clave no dice dos cosas distintas en dos pantallas", async () => {
+  /*
+   * `canFuelUsed` muestra lo acumulado del periodo en flota e
+   * itinerarios, y el contador del equipo en un reporte, donde cada fila
+   * es una lectura y no un tramo. Son dos datos distintos, asi que la
+   * etiqueta del reporte NO puede heredarse del catalogo compartido: eso
+   * dejaba un encabezado que promete consumo del periodo y entrega el
+   * acumulado historico.
+   */
+  const { ASSET_REPORT_COLUMN_LABELS } =
+    await import("../reports/execution/assetReportColumnUtils.js")
+  const { REPORT_AVAILABLE_COLUMNS } = await import("../../data/reportCatalog.js")
+
+  const compartida = DEVICE_TELEMETRY_COLUMNS.find((c) => c.key === "canFuelUsed")
+  const enReporte = ASSET_REPORT_COLUMN_LABELS.canFuelUsed
+  const enSelector = REPORT_AVAILABLE_COLUMNS.find((c) => c.id === "canFuelUsed")?.label
+
+  assert.equal(compartida.label, "Comb. período")
+  assert.notEqual(enReporte, compartida.label)
+  // Y el selector de plantillas dice lo mismo que el encabezado.
+  assert.equal(enSelector, enReporte)
+})
