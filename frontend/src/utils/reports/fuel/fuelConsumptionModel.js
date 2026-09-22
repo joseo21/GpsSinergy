@@ -69,13 +69,29 @@ const marcaDeTiempo = (punto) => {
   return Number.isNaN(fecha.getTime()) ? null : fecha
 }
 
-/**
- * Cuanto subio un contador, tolerando reinicios.
+/*
+ * Cuanto tiene que bajar un contador para que sea un reinicio y no ruido.
  *
- * Si el valor BAJA de una lectura a la otra no hubo consumo negativo: se
- * reinicio el adaptador o se cambio el equipo. Se cierra el tramo
- * anterior y se sigue contando desde el valor nuevo. Tratar la bajada
- * como consumo daria negativo; ignorarla perderia todo el tramo nuevo.
+ * No toda bajada es un reinicio. En esta flota hay saltos de -6 y -627
+ * metros en el odometro: ruido del equipo, no un contador que volvio a
+ * cero. Tratar esos como reinicio sumaria el contador ENTERO -- ochocientos
+ * mil metros por un retroceso de seis -- que es el mismo error de sumar
+ * valores absolutos, disfrazado.
+ *
+ * Un reinicio de verdad deja el contador cerca de cero. La mitad del
+ * valor anterior separa las dos cosas con margen de sobra: ningun ruido
+ * de medicion borra la mitad de un acumulado historico.
+ */
+const FRACCION_DE_REINICIO = 0.5
+
+/**
+ * Cuanto subio un contador, tolerando reinicios y ruido.
+ *
+ * Si el valor BAJA mucho -- queda por debajo de la mitad del anterior --
+ * se reinicio el adaptador o se cambio el equipo: se cierra el tramo y se
+ * sigue contando desde el valor nuevo. Si baja poco es ruido del equipo y
+ * no aporta nada, porque el vehiculo no desconsumio combustible ni
+ * desanduvo kilometros.
  */
 export const acumularContador = (lecturas = []) => {
   const valores = lecturas.filter((valor) => Number.isFinite(valor))
@@ -88,20 +104,29 @@ export const acumularContador = (lecturas = []) => {
   let resets = 0
 
   for (let indice = 1; indice < valores.length; indice += 1) {
-    const salto = valores[indice] - valores[indice - 1]
+    const anterior = valores[indice - 1]
+    const actual = valores[indice]
+    const salto = actual - anterior
 
     if (salto >= 0) {
       total += salto
       continue
     }
 
+    // Bajada chica: ruido. No se suma nada y no es un reinicio.
+    if (actual >= anterior * FRACCION_DE_REINICIO) continue
+
     /*
-     * Tras un reinicio, lo que marca el contador ya es consumo del tramo
-     * nuevo: se suma entero. Uno que arranca en cero suma cero, que es
-     * lo correcto.
+     * Reinicio de verdad. Lo que paso ENTRE la ultima lectura vieja y la
+     * primera nueva no se sabe, asi que no se suma nada: se cierra el
+     * tramo y se sigue contando desde el valor nuevo.
+     *
+     * Sumar el valor nuevo entero -- que es lo que hacia antes -- solo
+     * seria correcto si el contador arrancara siempre en cero. Un equipo
+     * de reemplazo puede traer kilometros propios, y entonces ese numero
+     * es recorrido inventado.
      */
     resets += 1
-    total += valores[indice]
   }
 
   return { total, resets, first: valores[0], last: valores.at(-1) }

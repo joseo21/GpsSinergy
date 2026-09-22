@@ -68,11 +68,25 @@ test("un contador que baja es un reinicio, no consumo negativo", () => {
   assert.equal(resets, 1)
 })
 
+test("tras un reinicio no se inventa lo que paso en el medio", () => {
+  /*
+   * Entre la ultima lectura vieja y la primera nueva no se sabe que
+   * paso. Sumar el valor nuevo entero solo seria correcto si el contador
+   * arrancara siempre en cero, y un equipo de reemplazo puede traer
+   * kilometros propios.
+   */
+  const { total, resets } = acumularContador([800, 820, 5, 30])
+
+  // 20 antes del reinicio + 25 despues. El 5 del arranque no se suma.
+  assert.equal(total, 45)
+  assert.equal(resets, 1)
+})
+
 test("varios reinicios seguidos se cuentan todos", () => {
   const { total, resets } = acumularContador([10, 14, 2, 5, 1, 4])
 
-  // (14-10) + 2 + (5-2) + 1 + (4-1) = 4 + 2 + 3 + 1 + 3 = 13
-  assert.equal(total, 13)
+  // (14-10) + (5-2) + (4-1) = 4 + 3 + 3 = 10. Los arranques no se suman.
+  assert.equal(total, 10)
   assert.equal(resets, 2)
 })
 
@@ -229,4 +243,18 @@ test("el acumulado tambien absorbe un reinicio", () => {
   ]
 
   assert.deepEqual(buildFuelUsageSeries(puntos).valores, [0, 8, 8, 13])
+})
+
+test("una bajada chica es ruido del equipo, no un reinicio", () => {
+  /*
+   * En esta flota hay saltos de -6 y -627 metros en el odometro: ruido,
+   * no un contador que volvio a cero. Tratarlos como reinicio sumaria el
+   * contador ENTERO -- 244.364 L por un retroceso de una decima -- que es
+   * el mismo error de sumar valores absolutos, disfrazado.
+   */
+  const { total, resets } = acumularContador([244360, 244364, 244363.9, 244370])
+
+  // Sube 4, retrocede 0,1 (ruido, aporta 0), sube 6,1.
+  assert.ok(Math.abs(total - 10.1) < 0.001, `dio ${total}`)
+  assert.equal(resets, 0)
 })
