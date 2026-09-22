@@ -14,6 +14,8 @@ import { DEVICE_VARIABLE_PREFIX } from "../../data/apiTelemetryStream.js"
  * su fallback `row[column.key]` sin necesitar un caso nuevo.
  */
 
+import { etiquetaDeCodigo } from "./deviceVariableEnums.js"
+
 const ETIQUETAS = {
   can_engine_rpm: "RPM motor (CAN)",
   can_engine_worktime: "Horas motor (CAN)",
@@ -68,9 +70,15 @@ export const etiquetaDeVariable = (definicion) => {
  * traducen los booleanos. Va como `formatter` en la columna para que las
  * dos tablas que las muestran, flota e itinerario, formateen igual.
  */
-export const formatDeviceVariable = (value) => {
+export const formatDeviceVariable = (value, nombre = "") => {
   if (value === null || value === undefined || value === "") return "-"
-  if (typeof value === "boolean") return value ? "Si" : "No"
+  if (typeof value === "boolean") return value ? "Sí" : "No"
+
+  // Hay variables que son un codigo y no una medicion: `data_mode: 5` no
+  // es cinco de nada.
+  const codigo = etiquetaDeCodigo(nombre, value)
+
+  if (codigo) return codigo
 
   if (typeof value === "number" && Number.isFinite(value)) {
     return Number.isInteger(value)
@@ -127,7 +135,7 @@ export const buildDeviceVariableColumns = ({ definitions = [], presentes = new S
     return {
       key: clave,
       label: etiqueta,
-      formatter: (fila) => formatDeviceVariable(fila?.[clave]),
+      formatter: (fila) => formatDeviceVariable(fila?.[clave], definicion.name),
       width: anchoDeColumna(etiqueta),
       align: definicion.type === "number" ? "right" : "left",
       numeric: definicion.type === "number",
