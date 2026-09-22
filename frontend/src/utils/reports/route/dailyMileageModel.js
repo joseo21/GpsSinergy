@@ -12,6 +12,7 @@
  */
 
 import { resumirPorDia } from "../execution/assetReportDailySummaryUtils.js"
+import { buildFuelConsumption, buildFuelEfficiency } from "../fuel/fuelConsumptionModel.js"
 import { nombreDeActivo, patenteDeActivo } from "./assetLabels.js"
 
 const DIA_MS = 86400000
@@ -129,10 +130,28 @@ const filaDeActivo = ({ activo, reportes, dias, dateFrom, dateTo }) => {
   const minutosMotor = resumenes.reduce((suma, r) => suma + r.minutosMotorEncendido, 0)
   const velocidadMaxima = resumenes.reduce((mayor, r) => Math.max(mayor, r.velocidadMaxima), 0)
 
+  /*
+   * El consumo sale de los contadores CAN: es la DIFERENCIA entre la
+   * ultima y la primera lectura del periodo, no la suma. Y solo de los
+   * puntos de ESTE periodo, que es lo que `reportes` ya trae acotado.
+   */
+  const combustible = buildFuelConsumption(reportes || [])
+
   return {
     assetId: String(activo?.id || ""),
     label: nombreDeActivo(activo),
     patente: patenteDeActivo(activo),
+    fuelLiters: combustible.measurable ? combustible.liters : null,
+    fuelSource: combustible.source,
+    fuelSourceLabel: combustible.sourceLabel,
+    fuelReported: combustible.reported,
+    fuelResets: combustible.resets,
+    fuelPer100Km: combustible.measurable
+      ? buildFuelEfficiency(
+          combustible.liters,
+          kmPorDia.reduce((s, km) => s + km, 0),
+        )
+      : null,
     kmPerDay: kmPorDia,
     totalKm: total,
     // Dias en los que efectivamente se movio, no dias del periodo: un
@@ -255,6 +274,16 @@ export const buildDailyMileageModel = ({
       days: dias.length,
       kmPerDay: dias.length ? totalKm / dias.length : 0,
       movingMinutes: minutosEnMovimiento,
+      /*
+       * Litros de la flota: solo de los vehiculos que reportan consumo.
+       * Contar los que no reportan como cero diria "la flota gasto tanto"
+       * cuando en realidad no se sabe lo que gasto la mitad.
+       */
+      fuelLiters: filas
+        .filter((fila) => Number.isFinite(fila.fuelLiters))
+        .reduce((suma, fila) => suma + fila.fuelLiters, 0),
+      fuelAssets: filas.filter((fila) => Number.isFinite(fila.fuelLiters)).length,
+      fuelSilentAssets: filas.filter((fila) => !fila.fuelReported).length,
       idleMinutes: filas.reduce((suma, fila) => suma + fila.idleMinutes, 0),
       maxSpeed: filas.reduce((mayor, fila) => Math.max(mayor, fila.maxSpeed), 0),
       averageSpeed: velocidadPromedio(

@@ -301,3 +301,40 @@ test("un promedio que supera la maxima registrada no es un promedio", () => {
   assert.equal(modelo.rows[0].averageSpeed, null)
   assert.equal(modelo.rows[0].maxSpeed, 5)
 })
+
+test("el consumo del periodo es la diferencia y dice de donde salio", () => {
+  const conCombustible = (dia, hora, metros, litros) => ({
+    ...punto(dia, hora, metros),
+    "io:can_total_fuel_used": litros,
+  })
+
+  const modelo = buildDailyMileageModel({
+    assets: [
+      { id: "1", patente: "CAN01" },
+      { id: "2", patente: "SINCAN" },
+    ],
+    getReportsForAsset: (activo) =>
+      activo.id === "1"
+        ? [conCombustible(10, 8, 0, 244360), conCombustible(10, 9, 10000, 244410)]
+        : [punto(10, 8, 0), punto(10, 9, 10000)],
+    dateFrom: "2026-09-10",
+    dateTo: "2026-09-10",
+  })
+
+  const conCan = modelo.rows.find((fila) => fila.label === "CAN01")
+  const sinCan = modelo.rows.find((fila) => fila.label === "SINCAN")
+
+  // 244410 - 244360 = 50, no la suma de las dos lecturas.
+  assert.equal(conCan.fuelLiters, 50)
+  assert.equal(conCan.fuelSource, "can_total_fuel_used")
+  assert.ok(conCan.fuelPer100Km > 400, `rendimiento: ${conCan.fuelPer100Km}`)
+
+  // El que no manda ninguna no consumio cero: no hay dato.
+  assert.equal(sinCan.fuelReported, false)
+  assert.equal(sinCan.fuelLiters, null)
+
+  // El total de flota no cuenta al mudo como cero.
+  assert.equal(modelo.totals.fuelLiters, 50)
+  assert.equal(modelo.totals.fuelAssets, 1)
+  assert.equal(modelo.totals.fuelSilentAssets, 1)
+})

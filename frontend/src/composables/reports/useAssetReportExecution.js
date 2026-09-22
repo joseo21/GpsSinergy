@@ -379,6 +379,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     { key: "idleHours", label: "Ralentí" },
     { key: "averageSpeed", label: "Vel. promedio" },
     { key: "maxSpeed", label: "Vel. máxima" },
+    { key: "fuelLiters", label: "Consumo" },
+    { key: "fuelPer100Km", label: "L/100km" },
+    { key: "fuelSource", label: "Fuente del consumo" },
   ]
 
   /* Las columnas de la bitacora: las mismas que imprime el PDF. */
@@ -584,6 +587,20 @@ export function useAssetReportExecution({ template, assets, companies, geofences
             ? "sin dato"
             : `${Number(fila.averageSpeed).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km/h`,
         maxSpeed: `${fila.maxSpeed} km/h`,
+        /*
+         * "no reporta" y "0,0 L" son cosas distintas: el primero es que
+         * el equipo no manda la variable, el segundo que anduvo sin
+         * gastar. Mostrarlos igual invita a sumar un cero inventado.
+         */
+        fuelLiters: !fila.fuelReported
+          ? "no reporta"
+          : Number.isFinite(fila.fuelLiters)
+            ? `${Number(fila.fuelLiters).toLocaleString("es-CL", { maximumFractionDigits: 1 })} L`
+            : "sin medir",
+        fuelPer100Km: Number.isFinite(fila.fuelPer100Km)
+          ? `${Number(fila.fuelPer100Km).toLocaleString("es-CL", { maximumFractionDigits: 1 })} L/100km`
+          : "-",
+        fuelSource: fila.fuelReported ? fila.fuelSourceLabel : "-",
         ...Object.fromEntries(
           informe.model.days.map((dia, indice) => {
             const valor = fila.kmPerDay[indice] || 0

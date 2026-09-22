@@ -70,6 +70,31 @@ const formatVariacion = (porcentaje) => {
   return `${signo}${nf(1).format(Math.abs(porcentaje))} %`
 }
 
+/*
+ * El consumo no medido NO es cero litros.
+ *
+ * Mostrar "0,0 L" en un camion que si anduvo es peor que no mostrar
+ * nada: parece un dato y se suma mentalmente al total. Se dice con
+ * palabras de donde viene el hueco.
+ */
+const formatConsumo = (fila) => {
+  if (!fila.fuelReported) return "no reporta"
+  if (!Number.isFinite(fila.fuelLiters)) return "sin medir"
+
+  return `${nf(1).format(fila.fuelLiters)} L`
+}
+
+const formatRendimiento = (fila) => {
+  return Number.isFinite(fila.fuelPer100Km) ? `${nf(1).format(fila.fuelPer100Km)} L/100km` : "-"
+}
+
+/* Que variable dio el numero. Un informe que no lo dice obliga a
+ * confiar. */
+const ORIGEN_CORTO = {
+  can_total_fuel_used: "vehículo",
+  can_fuel_consumed: "adaptador",
+}
+
 /* null no es cero: es "el equipo no deja calcularlo". */
 const formatVelocidad = (valor) => {
   return valor === null || valor === undefined ? "sin dato" : `${nf(1).format(valor)} km/h`
@@ -492,6 +517,9 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
         "Ralentí",
         "Vel. promedio",
         "Vel. máxima",
+        "Consumo",
+        "L/100km",
+        "Fuente",
       ],
     ],
     body: model.rows.map((fila) => [
@@ -503,6 +531,9 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
       fila.reportsIgnition ? formatDuracion(fila.idleMinutes) : "no reporta",
       formatVelocidad(fila.averageSpeed),
       `${nf(0).format(fila.maxSpeed)} km/h`,
+      formatConsumo(fila),
+      formatRendimiento(fila),
+      fila.fuelReported ? ORIGEN_CORTO[fila.fuelSource] || fila.fuelSource : "-",
     ]),
     columnStyles: {
       0: { cellWidth: 40, fontStyle: "bold" },
@@ -523,6 +554,21 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
         : "",
       model.rows.some((fila) => fila.averageSpeed === null)
         ? "«Sin dato» en la velocidad promedio: el equipo envía posición pero casi nunca velocidad, y el tiempo en marcha queda mal medido."
+        : "",
+      /*
+       * El consumo sale de un contador acumulado del vehiculo: lo que se
+       * informa es la diferencia entre la ultima y la primera lectura del
+       * periodo. Decirlo evita que alguien intente cuadrarlo contra la
+       * suma de cargas de combustible.
+       */
+      model.rows.some((fila) => fila.fuelReported)
+        ? "El consumo es la diferencia entre la última y la primera lectura del contador CAN del período, no la suma de lecturas. «Fuente» dice si el contador es del vehículo o del adaptador."
+        : "",
+      model.rows.some((fila) => !fila.fuelReported)
+        ? "«No reporta» en Consumo: el equipo no envía ninguna de las dos variables de combustible del CAN. No es un consumo de cero."
+        : "",
+      model.rows.some((fila) => fila.fuelResets > 0)
+        ? "Un contador que baja es un reinicio del adaptador, no consumo negativo: el informe cierra el tramo y sigue contando desde ahí."
         : "",
     ],
   })
