@@ -5,6 +5,7 @@ import {
   acumularContador,
   buildFuelConsumption,
   buildFuelEfficiency,
+  buildFuelUsageSeries,
 } from "./fuelConsumptionModel.js"
 
 const punto = (minuto, variables) => ({
@@ -28,7 +29,7 @@ test("el consumo es la diferencia, nunca la suma", () => {
   assert.equal(buildFuelConsumption(puntos).liters, 6)
 })
 
-test("gana el contador del vehiculo cuando estan los dos", () => {
+test("si las dos coinciden, el dato queda verificado por dos contadores", () => {
   const puntos = [
     punto(0, { can_total_fuel_used: 1000, can_fuel_consumed: 50 }),
     punto(1, { can_total_fuel_used: 1030, can_fuel_consumed: 80 }),
@@ -36,9 +37,12 @@ test("gana el contador del vehiculo cuando estan los dos", () => {
 
   const consumo = buildFuelConsumption(puntos)
 
-  assert.equal(consumo.source, "can_total_fuel_used")
   // 30 y no 60: una sola fuente por vehiculo y periodo.
   assert.equal(consumo.liters, 30)
+  assert.equal(consumo.selection, "coinciden")
+  assert.equal(consumo.agreement.verified, true)
+  // Empatadas en confianza, gana la de escalon mas fino (0,1 contra 0,5).
+  assert.equal(consumo.source, "can_fuel_consumed")
 })
 
 test("sin el del vehiculo, cae al del adaptador", () => {
@@ -108,4 +112,121 @@ test("el rendimiento necesita los dos numeros", () => {
   assert.equal(buildFuelEfficiency(49, 156.1).toFixed(1), "31.4")
   assert.equal(buildFuelEfficiency(49, 0), null)
   assert.equal(buildFuelEfficiency(null, 100), null)
+})
+
+/* Un camion que recorrio 200 km: a 3 km/L deberia gastar unos 65 L. */
+const viaje = (litrosTotal, litrosConsumed) => [
+  punto(0, { can_total_fuel_used: 1000, can_fuel_consumed: 500 }),
+  punto(59, {
+    can_total_fuel_used: 1000 + litrosTotal,
+    can_fuel_consumed: 500 + litrosConsumed,
+  }),
+]
+
+test("si difieren, gana la que da un rendimiento creible para ese vehiculo", () => {
+  // 65 L en 200 km = 3,1 km/L (camion, creible).
+  // 12 L en 200 km = 16,7 km/L (imposible para un camion).
+  const consumo = buildFuelConsumption(viaje(65, 12), { km: 200, assetType: "truck" })
+
+  assert.equal(consumo.source, "can_total_fuel_used")
+  assert.equal(consumo.liters, 65)
+  assert.equal(consumo.selection, "por-rendimiento")
+  assert.match(consumo.selectionReason, /se descartó Consumo acumulado \(CAN\)/)
+  assert.match(consumo.selectionReason, /fuera de rango/)
+  // La descartada queda visible, no se borra.
+  assert.equal(consumo.alternative.liters, 12)
+})
+
+test("el rango depende del tipo: lo creible en camioneta no lo es en camion", () => {
+  // 15 L en 150 km = 10 km/L: creible en camioneta, imposible en camion.
+  const puntos = [
+    punto(0, { can_total_fuel_used: 1000, can_fuel_consumed: 500 }),
+    punto(59, { can_total_fuel_used: 1050, can_fuel_consumed: 515 }),
+  ]
+
+  const camioneta = buildFuelConsumption(puntos, { km: 150, assetType: "pickup" })
+  const camion = buildFuelConsumption(puntos, { km: 150, assetType: "truck" })
+
+  assert.equal(camioneta.source, "can_fuel_consumed")
+  assert.equal(camion.source, "can_total_fuel_used")
+})
+
+test("por debajo de 20 km no se juzga credibilidad: gana la resolucion", () => {
+  /*
+   * `can_total_fuel_used` sube de a 0,5 L: en un trayecto corto un
+   * escalon de mas cambia el rendimiento al doble y no alcanza para
+   * descartar nada.
+   */
+  const consumo = buildFuelConsumption(viaje(3, 1), { km: 8, assetType: "truck" })
+
+  assert.equal(consumo.selection, "sin-evaluar")
+  assert.equal(consumo.source, "can_fuel_consumed")
+  assert.match(consumo.selectionReason, /menos de 20 km/)
+})
+
+test("si ninguna es creible se informa igual, con aviso", () => {
+  // 500 L y 300 L en 200 km: 0,4 y 0,7 km/L. Ninguna cierra.
+  const consumo = buildFuelConsumption(viaje(500, 300), { km: 200, assetType: "truck" })
+
+  assert.equal(consumo.selection, "ninguna-creible")
+  // El dato se muestra: no se oculta ni se corrige en silencio.
+  assert.ok(consumo.liters > 0)
+  assert.match(consumo.warning, /ninguna da un rendimiento esperable/)
+})
+
+test("la maquinaria se juzga por litros por hora, no por km/L", () => {
+  // 40 L en 4 h = 10 L/h, creible. La otra da 250 L = 62 L/h, no.
+  const consumo = buildFuelConsumption(viaje(250, 40), {
+    km: 3,
+    hours: 4,
+    assetType: "machinery",
+  })
+
+  assert.equal(consumo.source, "can_fuel_consumed")
+  assert.equal(consumo.liters, 40)
+  assert.match(consumo.selectionReason, /L\/h/)
+})
+
+test("con una sola fuente se dice que es la unica", () => {
+  const consumo = buildFuelConsumption(
+    [punto(0, { can_fuel_consumed: 10 }), punto(1, { can_fuel_consumed: 55 })],
+    { km: 100, assetType: "truck" },
+  )
+
+  assert.equal(consumo.selection, "unica-fuente")
+  assert.match(consumo.selectionReason, /única que reporta/)
+})
+
+test("el acumulado por fila arranca en cero y cierra en el total", () => {
+  /*
+   * La columna mostraba el contador de fabrica (803,2 L) en cada fila:
+   * el mismo numero que la columna cruda de al lado y sin relacion con el
+   * viaje. Lo util es cuanto lleva gastado en este periodo.
+   */
+  const puntos = [
+    punto(0, { can_fuel_consumed: 803.2 }),
+    punto(1, { can_fuel_consumed: 830.0 }),
+    punto(2, { can_fuel_consumed: 861.8 }),
+  ]
+
+  const { valores, consumo } = buildFuelUsageSeries(puntos, { km: 200, assetType: "truck" })
+
+  // Se compara redondeado: la resta de decimales arrastra ruido binario y
+  // el informe muestra un decimal, no dieciseis.
+  assert.deepEqual(
+    valores.map((valor) => Number(valor.toFixed(1))),
+    [0, 26.8, 58.6],
+  )
+  assert.equal(valores.at(-1).toFixed(1), consumo.liters.toFixed(1))
+})
+
+test("el acumulado tambien absorbe un reinicio", () => {
+  const puntos = [
+    punto(0, { can_fuel_consumed: 100 }),
+    punto(1, { can_fuel_consumed: 108 }),
+    punto(2, { can_fuel_consumed: 0 }),
+    punto(3, { can_fuel_consumed: 5 }),
+  ]
+
+  assert.deepEqual(buildFuelUsageSeries(puntos).valores, [0, 8, 8, 13])
 })

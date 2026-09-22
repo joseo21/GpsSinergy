@@ -107,7 +107,10 @@ const hayValor = (valor) => {
  * `can_fuel_consumed` si no, una sola por vehiculo y periodo.
  */
 const lineasDeCombustible = (context) => {
-  const consumo = buildFuelConsumption(context.rows || [])
+  /* El itinerario ya eligio la fuente para toda la tabla: se reusa esa
+   * decision en vez de volver a elegir, o el resumen podria citar una
+   * variable distinta de la que muestra la columna. */
+  const consumo = context.routeResult?.summary?.fuel || buildFuelConsumption(context.rows || [])
 
   if (!consumo.reported) {
     return [["Consumo de combustible", "el equipo no reporta consumo"]]
@@ -129,7 +132,17 @@ const lineasDeCombustible = (context) => {
   return [
     ["Consumo de combustible", `${litros.toFixed(1)} L`],
     ["Fuente del consumo", `${consumo.sourceLabel} (${consumo.sourceDetail})`],
+    ["Por qué esa fuente", consumo.selectionReason || "-"],
+    ...(consumo.alternative
+      ? [
+          [
+            "Otra fuente disponible",
+            `${consumo.alternative.label}: ${consumo.alternative.liters.toFixed(1)} L`,
+          ],
+        ]
+      : []),
     ["Rendimiento", rendimiento ? `${rendimiento.toFixed(2)} km/L` : "-"],
+    ...(consumo.warning ? [["Advertencia", consumo.warning]] : []),
     ...(consumo.resets
       ? [["Reinicios del contador", `${consumo.resets} (tramos sumados por separado)`]]
       : []),

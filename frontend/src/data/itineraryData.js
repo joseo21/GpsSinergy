@@ -19,6 +19,7 @@ import {
   buildStops,
   normalizeRoutePoints,
 } from "../utils/reports/route/routeReportModel.js"
+import { buildFuelUsageSeries } from "../utils/reports/fuel/fuelConsumptionModel.js"
 
 export const addDays = (dateString, amount) => {
   const date = new Date(`${dateString}T00:00:00`)
@@ -110,6 +111,18 @@ const sinRepetidos = (puntos = []) => {
   })
 }
 
+/* La distancia del periodo, para poder juzgar el rendimiento antes de
+ * armar las filas. Es la misma suma que se acumula despues. */
+const distanciaEstimadaKm = (puntos = []) => {
+  let total = 0
+
+  for (let indice = 1; indice < puntos.length; indice += 1) {
+    total += haversineDistanceKm(puntos[indice - 1], puntos[indice])
+  }
+
+  return total
+}
+
 export const buildItineraryResult = ({ asset, points }) => {
   const sortedPoints = sinRepetidos(
     [...points].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)),
@@ -118,6 +131,21 @@ export const buildItineraryResult = ({ asset, points }) => {
   let accumulatedDistanceKm = 0
   let movingMinutes = 0
   let stoppedMinutes = 0
+
+  /*
+   * Lo consumido desde el inicio del periodo, fila por fila. La columna
+   * mostraba el contador de fabrica del vehiculo -- 803,2 L en la
+   * primera fila y en todas -- que no dice nada del viaje y ademas
+   * repetia la columna cruda de al lado.
+   *
+   * La fuente la elige el modelo una sola vez para todo el recorrido: si
+   * cada fila eligiera por su cuenta, el acumulado saltaria al cambiar
+   * de contador a mitad de tabla.
+   */
+  const combustible = buildFuelUsageSeries(sortedPoints, {
+    km: distanciaEstimadaKm(sortedPoints),
+    assetType: asset?.assetType || asset?.tipo || "",
+  })
 
   const rows = sortedPoints.map((point, index) => {
     const previousPoint = sortedPoints[index - 1]
@@ -148,6 +176,8 @@ export const buildItineraryResult = ({ asset, points }) => {
       accumulatedDistanceKm,
       accumulatedDistanceLabel: `${accumulatedDistanceKm.toFixed(1)} km`,
       status: point.speed > 0 ? "moving" : "stopped",
+      // Litros gastados desde el primer punto del periodo hasta este.
+      fuelUsedPeriodL: combustible.valores[index],
     }
   })
 
@@ -192,6 +222,7 @@ export const buildItineraryResult = ({ asset, points }) => {
       stops,
       stopsCount: stops.length,
       stopsMinMinutes: STOP_MINUTES,
+      fuel: combustible.consumo,
       pointsCount: rows.length,
       firstReport: firstPoint?.timeLabel || "-",
       lastReport: lastPoint?.timeLabel || "-",

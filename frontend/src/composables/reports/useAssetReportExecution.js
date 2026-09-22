@@ -382,6 +382,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     { key: "fuelLiters", label: "Consumo" },
     { key: "fuelPer100Km", label: "L/100km" },
     { key: "fuelSource", label: "Fuente del consumo" },
+    { key: "fuelSelectionReason", label: "Por qué esa fuente" },
   ]
 
   /* Las columnas de la bitacora: las mismas que imprime el PDF. */
@@ -601,6 +602,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
           ? `${Number(fila.fuelPer100Km).toLocaleString("es-CL", { maximumFractionDigits: 1 })} L/100km`
           : "-",
         fuelSource: fila.fuelReported ? fila.fuelSourceLabel : "-",
+        // El porque de la eleccion, en la misma fila que el numero.
+        fuelSelectionReason: fila.fuelSelectionReason || "-",
         ...Object.fromEntries(
           informe.model.days.map((dia, indice) => {
             const valor = fila.kmPerDay[indice] || 0

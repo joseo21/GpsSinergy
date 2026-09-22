@@ -106,8 +106,19 @@ const anchoDeColumna = (etiqueta) => {
  * duplicados en formato humano ("GNSS HDOP" junto a "gnss_hdop") que
  * apareceria dos veces en la lista.
  */
+/*
+ * Variables que ya tienen su columna propia, con formato y unidad.
+ *
+ * Ofrecerlas tambien como variable cruda deja dos columnas con el mismo
+ * dato al lado -- "Comb. período" y "Fuel consumed (CAN)" -- y la cruda
+ * ademas muestra el contador de fabrica, que no es lo que la otra dice.
+ */
+const YA_TIENEN_COLUMNA = new Set(["can_fuel_consumed", "can_total_fuel_used"])
+
 export const buildDeviceVariableColumns = ({ definitions = [], presentes = new Set() } = {}) => {
-  const reportadas = definitions.filter((definicion) => presentes.has(definicion.name))
+  const reportadas = definitions.filter((definicion) => {
+    return presentes.has(definicion.name) && !YA_TIENEN_COLUMNA.has(definicion.name)
+  })
 
   const columnas = reportadas.map((definicion) => {
     const etiqueta = etiquetaDeVariable(definicion)

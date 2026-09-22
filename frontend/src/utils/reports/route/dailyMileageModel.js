@@ -135,7 +135,11 @@ const filaDeActivo = ({ activo, reportes, dias, dateFrom, dateTo }) => {
    * ultima y la primera lectura del periodo, no la suma. Y solo de los
    * puntos de ESTE periodo, que es lo que `reportes` ya trae acotado.
    */
-  const combustible = buildFuelConsumption(reportes || [])
+  const combustible = buildFuelConsumption(reportes || [], {
+    km: kmPorDia.reduce((suma, km) => suma + km, 0),
+    hours: minutosEnMovimiento / 60,
+    assetType: activo?.assetType || activo?.tipo || "",
+  })
 
   return {
     assetId: String(activo?.id || ""),
@@ -146,6 +150,12 @@ const filaDeActivo = ({ activo, reportes, dias, dateFrom, dateTo }) => {
     fuelSourceLabel: combustible.sourceLabel,
     fuelReported: combustible.reported,
     fuelResets: combustible.resets,
+    // Por que se uso esa fuente y no la otra. Un informe que no lo dice
+    // obliga a confiar.
+    fuelSelection: combustible.selection,
+    fuelSelectionReason: combustible.selectionReason,
+    fuelWarning: combustible.warning,
+    fuelAlternative: combustible.alternative,
     fuelPer100Km: combustible.measurable
       ? buildFuelEfficiency(
           combustible.liters,

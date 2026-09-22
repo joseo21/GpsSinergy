@@ -533,7 +533,15 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
       `${nf(0).format(fila.maxSpeed)} km/h`,
       formatConsumo(fila),
       formatRendimiento(fila),
-      fila.fuelReported ? ORIGEN_CORTO[fila.fuelSource] || fila.fuelSource : "-",
+      fila.fuelReported
+        ? `${ORIGEN_CORTO[fila.fuelSource] || fila.fuelSource}${
+            fila.fuelSelection === "coinciden"
+              ? " ✓"
+              : fila.fuelSelection === "ninguna-creible"
+                ? " (!)"
+                : ""
+          }`
+        : "-",
     ]),
     columnStyles: {
       0: { cellWidth: 40, fontStyle: "bold" },
@@ -567,6 +575,20 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
       model.rows.some((fila) => !fila.fuelReported)
         ? "«No reporta» en Consumo: el equipo no envía ninguna de las dos variables de combustible del CAN. No es un consumo de cero."
         : "",
+      /*
+       * Cuando el equipo manda las dos variables y no coinciden, el
+       * informe dice cual uso y por que. Elegir en silencio seria pedir
+       * que confien en un numero sin poder revisarlo.
+       */
+      model.rows.some((fila) => fila.fuelSelection === "coinciden")
+        ? "Las dos variables de combustible del CAN coinciden en los vehículos marcados «verificado»: el consumo está confirmado por dos contadores independientes."
+        : "",
+      ...model.rows
+        .filter((fila) => fila.fuelSelectionReason && fila.fuelSelection === "por-rendimiento")
+        .map((fila) => `${fila.label}: ${fila.fuelSelectionReason}.`),
+      ...model.rows
+        .filter((fila) => fila.fuelWarning)
+        .map((fila) => `${fila.label}: ${fila.fuelWarning}`),
       model.rows.some((fila) => fila.fuelResets > 0)
         ? "Un contador que baja es un reinicio del adaptador, no consumo negativo: el informe cierra el tramo y sigue contando desde ahí."
         : "",

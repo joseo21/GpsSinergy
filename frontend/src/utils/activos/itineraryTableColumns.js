@@ -158,7 +158,8 @@ export const itineraryTableColumns = [
   },
   {
     key: "canFuelUsed",
-    label: "Comb. usado",
+    // "usado en el periodo", para que no se lea como el contador total.
+    label: "Comb. período",
     width: "112px",
     align: "right",
     defaultVisible: false,

@@ -428,6 +428,18 @@ export const getCellValue = (activo, column) => {
   }
 
   if (column.key === "canFuelUsed") {
+    /*
+     * Lo consumido en ESTE periodo, no el contador de fabrica.
+     *
+     * Mostraba 803,2 L en la primera fila y 861,8 en la ultima: el
+     * acumulado historico del vehiculo, que no dice nada del viaje y
+     * ademas repetia la columna cruda `can_fuel_consumed` de al lado.
+     * `fuelUsedPeriodL` lo calcula el itinerario desde el primer punto.
+     */
+    if (Number.isFinite(activo.fuelUsedPeriodL)) {
+      return formatTelemetryLiters(activo.fuelUsedPeriodL)
+    }
+
     return formatTelemetryLiters(getFirstDefined(activo.canFuelUsed, activo.fuelUsed))
   }
 
