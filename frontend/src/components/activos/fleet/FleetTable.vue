@@ -271,6 +271,11 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  /* Consumo por activo en el periodo elegido, que suma la base. */
+  fuelByAssetId: {
+    type: Map,
+    default: () => new Map(),
+  },
   selectedId: {
     type: [Number, String],
     default: null,
@@ -445,6 +450,33 @@ const statusChipClass = (estado) => {
 const resolveCellValue = (activo, column) => {
   if (column.key === "estado") {
     return statusLabel(activo.estado)
+  }
+
+  /*
+   * Consumo y rendimiento del periodo elegido. No salen del estado del
+   * activo -- ahi no hay periodo -- sino de lo que sumo la base, que el
+   * panel trae aparte y pasa en `fuelByAssetId`.
+   */
+  if (column.key === "canFuelUsed" || column.key === "fuelEfficiencyKmL") {
+    const consumo = props.fuelByAssetId?.get(String(activo.id))
+
+    if (!consumo || !consumo.reported) return "no reporta"
+    if (!consumo.measurable) return "sin medir"
+
+    if (column.key === "fuelEfficiencyKmL") {
+      if (!Number.isFinite(consumo.kmPerLiter)) return "-"
+
+      const valor = consumo.kmPerLiter.toLocaleString("es-CL", { maximumFractionDigits: 2 })
+
+      /*
+       * El asterisco avisa que el equipo mando combustible solo en una
+       * parte del periodo, asi que el rendimiento es de ese tramo y no de
+       * los treinta dias. Sin la marca, el numero parece describir todo.
+       */
+      return consumo.partialPeriod ? `${valor} km/L *` : `${valor} km/L`
+    }
+
+    return `${consumo.liters.toLocaleString("es-CL", { maximumFractionDigits: 1 })} L`
   }
 
   if (column.key === "vehiculo") {

@@ -10,10 +10,9 @@
  * proposito: si manana cambia el id o se suma otro modelo se toca el
  * diccionario, no el codigo.
  *
- * Se prefiere `can_total_fuel_used`, que sale de la computadora del
- * vehiculo. La otra la lleva el adaptador y se puede reiniciar. Para un
- * vehiculo y un periodo se usa UNA sola: mezclarlas suma dos veces los
- * mismos litros.
+ * Para un vehiculo y un periodo se usa UNA sola: mezclarlas suma dos
+ * veces los mismos litros. Cual, lo decide `seleccionarFuente` mas abajo:
+ * coincidencia, credibilidad y resolucion, en ese orden.
  *
  * SON CONTADORES ACUMULADOS, NO CONSUMO DEL PERIODO
  *
@@ -108,13 +107,6 @@ export const acumularContador = (lecturas = []) => {
   return { total, resets, first: valores[0], last: valores.at(-1) }
 }
 
-/**
- * El consumo de un vehiculo en el periodo.
- *
- * `reported: false` cuando el equipo no manda ninguna de las dos. Eso NO
- * es cero litros: es que no hay dato, y el informe tiene que decirlo con
- * esas palabras en vez de mostrar un cero que parece medido.
- */
 /* Las lecturas de una fuente, ya ordenadas, o null si no la manda. */
 const serieDe = (ordenados, fuente) => {
   const presentes = ordenados
@@ -236,8 +228,52 @@ export const buildFuelConsumption = (puntos = [], contexto = {}) => {
     .sort((uno, otro) => uno.fecha - otro.fecha)
     .map((item) => item.punto)
 
-  const series = FUENTES_DE_CONSUMO.map((fuente) => serieDe(ordenados, fuente)).filter(Boolean)
+  return seleccionarFuente(
+    FUENTES_DE_CONSUMO.map((fuente) => serieDe(ordenados, fuente)).filter(Boolean),
+    contexto,
+  )
+}
 
+/**
+ * La misma eleccion, a partir de totales ya calculados.
+ *
+ * La tabla de Activos no tiene los puntos: los litros de cada equipo los
+ * suma la base, que es una consulta contra medio millon de filas y no
+ * algo para traerse al navegador. Pero la REGLA para elegir entre las dos
+ * fuentes tiene que ser una sola, o la pantalla de flota y la de
+ * itinerarios elegirian distinto sobre el mismo vehiculo.
+ */
+export const buildFuelConsumptionFromTotals = (totales = {}, contexto = {}) => {
+  const series = FUENTES_DE_CONSUMO.map((fuente) => {
+    const dato = totales[fuente.key]
+
+    /*
+     * `Number(null)` es 0 y 0 pasa por finito, asi que descartar los
+     * vacios ANTES no es un detalle: sin esto, un equipo que no manda la
+     * variable quedaba reportando cero litros, que es justo lo que este
+     * modulo existe para no hacer.
+     */
+    if (!dato || dato.liters === null || dato.liters === undefined || dato.liters === "") {
+      return null
+    }
+
+    if (!Number.isFinite(Number(dato.liters))) return null
+
+    return {
+      fuente,
+      liters: Number(dato.liters),
+      readings: Number(dato.readings) || 0,
+      firstReading: dato.firstReading ?? null,
+      lastReading: dato.lastReading ?? null,
+      resets: Number(dato.resets) || 0,
+      measurable: (Number(dato.readings) || 0) >= 2,
+    }
+  }).filter(Boolean)
+
+  return seleccionarFuente(series, contexto)
+}
+
+const seleccionarFuente = (series, contexto = {}) => {
   if (!series.length) return { ...SIN_DATO }
 
   const porResolucion = [...series].sort(

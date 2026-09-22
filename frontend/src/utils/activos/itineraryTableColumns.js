@@ -78,15 +78,6 @@ export const itineraryTableColumns = [
     align: "right",
   },
   {
-    key: "fuelEfficiencyKmL",
-    requiresVariable: "can_fuel_consumed|can_total_fuel_used",
-    label: "Eficiencia",
-    width: "104px",
-    align: "right",
-    defaultVisible: false,
-    numeric: true,
-  },
-  {
     key: "assetDisplayName",
     label: "Activo",
     width: "150px",

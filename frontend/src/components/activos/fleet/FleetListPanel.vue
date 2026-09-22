@@ -16,6 +16,10 @@
       :visible-column-keys="activeHeaderVisibleColumnKeys"
       :column-search="columnSearch"
       :show-search-actions="localActiveSection !== 'geocercas'"
+      :fuel-period-id="fuelPeriodId"
+      :fuel-periods="PERIODOS_DE_CONSUMO"
+      :show-fuel-period="hayColumnaDePeriodo"
+      @update:fuel-period-id="fuelPeriodId = $event"
       @set-section="setSection"
       @search-input="handleSearchInput"
       @clear-search="clearSearch"
@@ -29,6 +33,7 @@
     />
 
     <FleetSectionContent
+      :fuel-by-asset-id="fuelPorActivo"
       :active-section="localActiveSection"
       :allowed-sections="allowedSections"
       :sorted-activos="activeSortedActivos"
@@ -127,6 +132,10 @@ import {
   buildDeviceVariableColumns,
 } from "../../../utils/activos/deviceVariableColumns.js"
 import { columnasDisponibles } from "../../../utils/activos/availableColumns.js"
+import {
+  PERIODOS_DE_CONSUMO,
+  useFleetFuelConsumption,
+} from "../../../composables/activos/fleet/useFleetFuelConsumption.js"
 import {
   cargarDefinicionesIo,
   definicionesDeModelo,
@@ -349,6 +358,20 @@ const deviceVariableColumns = computed(() => {
  *
  * "Fecha" no aplica: esta tabla no tiene rango, muestra el ahora.
  */
+/*
+ * El consumo y el rendimiento de cada activo en el periodo elegido. La
+ * base los suma; aca solo se decide que fuente usar, con la misma regla
+ * que el informe de recorrido.
+ */
+const {
+  periodId: fuelPeriodId,
+  periodo: fuelPeriodo,
+  porActivo: fuelPorActivo,
+} = useFleetFuelConsumption({
+  companyId: computed(() => props.companyId),
+  activos: computed(() => props.activos || []),
+})
+
 const columnasFijasDisponibles = computed(() => {
   const filas = props.activos || []
 
@@ -360,13 +383,31 @@ const columnasFijasDisponibles = computed(() => {
     rows: filas,
     reportedVariables: filas.length > 1 ? utiles : presentes,
     multiDay: true,
-    // Esta tabla muestra el ahora de cada equipo, no un tramo.
-    hasPeriod: false,
+    /*
+     * Ahora SI hay tramo: el selector de periodo le da uno. Sin el, lo
+     * acumulado no tenia desde donde y se ofrecia una columna que nunca
+     * podia tener valor.
+     */
+    hasPeriod: true,
   })
 })
 
+/*
+ * El encabezado dice de que periodo habla.
+ *
+ * "Eficiencia" a secas invita a leer un rendimiento de treinta dias como
+ * si fuera el de hoy: es otro dato con el mismo aspecto. El periodo va en
+ * el titulo de la columna y no solo en el selector, porque la columna se
+ * mira sola -- y se exporta sola.
+ */
+const conPeriodo = (columna) => {
+  if (!columna.requiresPeriod) return columna
+
+  return { ...columna, label: `${columna.label} (${fuelPeriodo.value.corto})` }
+}
+
 const fleetColumns = computed(() => {
-  return [...columnasFijasDisponibles.value, ...deviceVariableColumns.value]
+  return [...columnasFijasDisponibles.value.map(conPeriodo), ...deviceVariableColumns.value]
 })
 
 const {
@@ -385,6 +426,12 @@ const {
 } = useFleetColumns({
   columns: fleetColumns,
   normalizeText,
+})
+
+/* El selector solo aparece si hay alguna columna que lo use: un control
+ * que no cambia nada visible confunde mas de lo que ayuda. */
+const hayColumnaDePeriodo = computed(() => {
+  return visibleColumns.value.some((columna) => columna.requiresPeriod)
 })
 
 const { sortColumnKey, sortDirection, sortedActivos, toggleSort, clearSort, getSortIcon } =

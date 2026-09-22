@@ -164,6 +164,16 @@ export const DEVICE_TELEMETRY_COLUMNS = [
     requiresVariable: "can_fuel_consumed|can_total_fuel_used",
   },
   {
+    key: "fuelEfficiencyKmL",
+    label: "Eficiencia",
+    width: "112px",
+    align: "right",
+    numeric: true,
+    defaultVisible: false,
+    requiresPeriod: true,
+    requiresVariable: "can_fuel_consumed|can_total_fuel_used",
+  },
+  {
     key: "canOilPressure",
     label: "Pres. aceite",
     width: "108px",

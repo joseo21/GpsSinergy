@@ -3,6 +3,7 @@
     v-if="activeSection === 'activos' && allowedSections.includes('activos')"
     :activos="sortedActivos"
     :visible-columns="visibleColumns"
+    :fuel-by-asset-id="fuelByAssetId"
     :selected-id="selectedId"
     :first-visible-column-key="firstVisibleColumnKey"
     :sort-column-key="sortColumnKey"
@@ -162,6 +163,10 @@ const props = defineProps({
   visibleColumns: {
     type: Array,
     default: () => [],
+  },
+  fuelByAssetId: {
+    type: Map,
+    default: () => new Map(),
   },
   selectedId: {
     type: [Number, String],

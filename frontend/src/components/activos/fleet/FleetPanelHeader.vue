@@ -135,6 +135,30 @@
         </button>
       </div>
 
+      <!--
+        De que periodo hablan Consumo y Eficiencia. Va al lado de las
+        columnas y no escondido en un menu: un rendimiento de treinta
+        dias leido como si fuera el de hoy es otro dato con el mismo
+        aspecto.
+      -->
+      <label
+        v-if="activeSection === 'activos' && showFuelPeriod"
+        class="flex h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2 text-[10px] font-black text-[#102372]"
+        title="Período de Consumo y Eficiencia"
+      >
+        <span class="text-slate-400">Consumo</span>
+
+        <select
+          :value="fuelPeriodId"
+          class="h-full cursor-pointer bg-transparent text-[10px] font-black text-[#102372] outline-none"
+          @change="$emit('update:fuel-period-id', $event.target.value)"
+        >
+          <option v-for="periodo in fuelPeriods" :key="periodo.id" :value="periodo.id">
+            {{ periodo.label }}
+          </option>
+        </select>
+      </label>
+
       <button
         v-if="activeSection === 'activos' && sortColumnKey"
         type="button"
@@ -235,6 +259,19 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  fuelPeriodId: {
+    type: String,
+    default: "hoy",
+  },
+  fuelPeriods: {
+    type: Array,
+    default: () => [],
+  },
+  /* Solo si alguna de las columnas del periodo esta encendida. */
+  showFuelPeriod: {
+    type: Boolean,
+    default: false,
+  },
   showSearchActions: {
     type: Boolean,
     default: true,
@@ -252,6 +289,7 @@ const emit = defineEmits([
   "tidy-columns",
   "update-column-search",
   "toggle-column-key",
+  "update:fuel-period-id",
 ])
 
 const sectionOrder = ref([])
