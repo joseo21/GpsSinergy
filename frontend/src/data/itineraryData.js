@@ -19,7 +19,10 @@ import {
   buildStops,
   normalizeRoutePoints,
 } from "../utils/reports/route/routeReportModel.js"
-import { buildFuelUsageSeries } from "../utils/reports/fuel/fuelConsumptionModel.js"
+import {
+  buildFuelUsageSeries,
+  rendimientoAcumulado,
+} from "../utils/reports/fuel/fuelConsumptionModel.js"
 
 export const addDays = (dateString, amount) => {
   const date = new Date(`${dateString}T00:00:00`)
@@ -178,6 +181,8 @@ export const buildItineraryResult = ({ asset, points }) => {
       status: point.speed > 0 ? "moving" : "stopped",
       // Litros gastados desde el primer punto del periodo hasta este.
       fuelUsedPeriodL: combustible.valores[index],
+      // Rendimiento acumulado, null hasta que haya recorrido suficiente.
+      fuelEfficiencyKmL: rendimientoAcumulado(accumulatedDistanceKm, combustible.valores[index]),
     }
   })
 
@@ -223,6 +228,11 @@ export const buildItineraryResult = ({ asset, points }) => {
       stopsCount: stops.length,
       stopsMinMinutes: STOP_MINUTES,
       fuel: combustible.consumo,
+      // El rendimiento del periodo completo, con el mismo criterio.
+      fuelEfficiencyKmL: rendimientoAcumulado(
+        accumulatedDistanceKm,
+        combustible.consumo.measurable ? combustible.consumo.liters : null,
+      ),
       pointsCount: rows.length,
       firstReport: firstPoint?.timeLabel || "-",
       lastReport: lastPoint?.timeLabel || "-",

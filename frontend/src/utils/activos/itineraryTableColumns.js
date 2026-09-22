@@ -16,6 +16,27 @@ export const itineraryStatusLabels = {
   offline: "Offline",
 }
 
+/*
+ * `requiresVariable` dice de que variable del equipo depende la columna,
+ * y `requiresField` de que campo ya resuelto de la fila.
+ *
+ * Hacen falta los dos porque el diccionario PROMUEVE algunas variables a
+ * columna propia -- `gsm_signal`, `can_fuel_level_pct` -- y entonces no
+ * quedan en `io_extra`. Preguntarle a `io_extra` por esas esconderia la
+ * columna para siempre, incluso en un equipo que si las manda.
+ *
+ * El selector ofrecia las treinta y una a cualquier equipo, incluidas las
+ * del CAN en dispositivos sin CAN: el usuario las encendia y le quedaban
+ * columnas vacias sin entender por que. Ahora se ofrecen solo las que ese
+ * equipo reporta EN EL PERIODO consultado.
+ *
+ * Varias separadas por "|" significa "cualquiera de estas": la eficiencia
+ * necesita consumo, y el consumo puede venir de dos variables distintas.
+ *
+ * Sin `requiresVariable` la columna es base y se ofrece siempre: hora,
+ * estado, velocidad, direccion, odometro y el kilometraje acumulado, que
+ * sale de las coordenadas y existe aunque el equipo no tenga CAN.
+ */
 export const itineraryTableColumns = [
   {
     key: "timestamp",
@@ -56,6 +77,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "combustible",
+    requiresField: "fuelPercent|combustibleNivel|combustible",
     label: "Comb.",
     width: "86px",
     align: "right",
@@ -64,6 +86,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "gpsSatellites",
+    requiresField: "gpsSatellites|satellites|satelites",
     label: "Satelites",
     width: "90px",
     align: "right",
@@ -72,6 +95,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canRpm",
+    requiresVariable: "can_engine_rpm",
     label: "RPM",
     width: "90px",
     align: "right",
@@ -80,6 +104,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canEngineTemp",
+    requiresVariable: "can_engine_temp",
     label: "Temp. motor",
     width: "105px",
     align: "right",
@@ -88,6 +113,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canBatteryVoltage",
+    requiresVariable: "can_battery_voltage",
     label: "Voltaje",
     width: "90px",
     align: "right",
@@ -96,6 +122,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canEngineLoad",
+    requiresVariable: "can_engine_load",
     label: "Carga motor",
     width: "105px",
     align: "right",
@@ -104,6 +131,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "gpsSignal",
+    requiresField: "gpsSignal|gpsSignalLabel",
     label: "Senal GPS",
     width: "95px",
     align: "right",
@@ -122,6 +150,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "horometroTotal",
+    requiresVariable: "can_engine_worktime",
     label: "Horometro",
     width: "105px",
     align: "right",
@@ -131,6 +160,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "horometroDiario",
+    requiresVariable: "can_engine_worktime",
     label: "Hor. diario",
     width: "100px",
     align: "right",
@@ -140,6 +170,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canThrottle",
+    requiresVariable: "can_pedal_position",
     label: "Acelerador",
     width: "105px",
     align: "right",
@@ -149,6 +180,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canFuelRate",
+    requiresVariable: "can_fuel_rate",
     label: "Cons. L/h",
     width: "95px",
     align: "right",
@@ -158,6 +190,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canFuelUsed",
+    requiresVariable: "can_fuel_consumed|can_total_fuel_used",
     // "usado en el periodo", para que no se lea como el contador total.
     label: "Comb. período",
     width: "112px",
@@ -167,7 +200,17 @@ export const itineraryTableColumns = [
     numeric: true,
   },
   {
+    key: "fuelEfficiencyKmL",
+    requiresVariable: "can_fuel_consumed|can_total_fuel_used",
+    label: "Eficiencia",
+    width: "104px",
+    align: "right",
+    defaultVisible: false,
+    numeric: true,
+  },
+  {
     key: "canOilPressure",
+    requiresVariable: "can_oil_pressure",
     label: "Pres. aceite",
     width: "108px",
     align: "right",
@@ -177,6 +220,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canAdBlueLevel",
+    requiresVariable: "can_adblue_level",
     label: "AdBlue",
     width: "88px",
     align: "right",
@@ -186,6 +230,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "canDtcCount",
+    requiresVariable: "dtc_errors",
     label: "DTC",
     width: "76px",
     align: "right",
@@ -195,6 +240,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "digitalInput1",
+    requiresVariable: "digital_input_1",
     label: "Entrada 1",
     width: "96px",
     defaultVisible: false,
@@ -202,6 +248,7 @@ export const itineraryTableColumns = [
   },
   {
     key: "digitalInput2",
+    requiresVariable: "digital_input_2",
     label: "Entrada 2",
     width: "96px",
     defaultVisible: false,

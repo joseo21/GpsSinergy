@@ -2815,7 +2815,11 @@ const getExcelMetricItems = (report) => {
       ["Distancia total", report.summary?.distanceLabel || "0 km", EXCEL_COLORS.navy],
       ["En movimiento", report.summary?.movingLabel || "0 min", EXCEL_COLORS.teal],
       ["Tiempo detenido", report.summary?.stoppedLabel || "0 min", EXCEL_COLORS.orange],
-      ["Velocidad promedio en marcha", report.summary?.averageSpeedLabel || "0 km/h", EXCEL_COLORS.blue],
+      [
+        "Velocidad promedio en marcha",
+        report.summary?.averageSpeedLabel || "0 km/h",
+        EXCEL_COLORS.blue,
+      ],
     ]
   )
 }

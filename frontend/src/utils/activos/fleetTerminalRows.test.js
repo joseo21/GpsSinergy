@@ -41,7 +41,9 @@ test("terminal telemetry rows expose the same realtime GPS and CAN variables", (
 
   assert.equal(row.isTelemetry, true)
   assert.equal(details.combustible, "54%")
-  assert.equal(details.ignition, "true")
+  // "Encendido" y no "true": el valor crudo del protocolo no es una
+  // palabra, y esta columna la lee gente que mira una flota.
+  assert.equal(details.ignition, "Encendido")
   assert.equal(details.gpsSatellites, "11 sat")
   assert.equal(details.gpsSignal, "88%")
   assert.equal(details.odometro, "12.345,6 km")

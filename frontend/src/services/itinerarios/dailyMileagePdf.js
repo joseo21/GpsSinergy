@@ -88,6 +88,11 @@ const formatRendimiento = (fila) => {
   return Number.isFinite(fila.fuelPer100Km) ? `${nf(1).format(fila.fuelPer100Km)} L/100km` : "-"
 }
 
+/* El mismo dato al reves, que es como se lee en la calle. */
+const formatEficiencia = (fila) => {
+  return Number.isFinite(fila.fuelKmPerLiter) ? `${nf(2).format(fila.fuelKmPerLiter)} km/L` : "-"
+}
+
 /* Que variable dio el numero. Un informe que no lo dice obliga a
  * confiar. */
 const ORIGEN_CORTO = {
@@ -519,6 +524,7 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
         "Vel. máxima",
         "Consumo",
         "L/100km",
+        "Eficiencia",
         "Fuente",
       ],
     ],
@@ -533,6 +539,7 @@ export const renderDailyMileagePdf = async ({ jsPDF, autoTable, report }) => {
       `${nf(0).format(fila.maxSpeed)} km/h`,
       formatConsumo(fila),
       formatRendimiento(fila),
+      formatEficiencia(fila),
       fila.fuelReported
         ? `${ORIGEN_CORTO[fila.fuelSource] || fila.fuelSource}${
             fila.fuelSelection === "coinciden"

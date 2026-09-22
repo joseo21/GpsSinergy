@@ -333,11 +333,16 @@ export const getCellValue = (activo, column) => {
   }
 
   if (column.key === "ignition") {
+    /*
+     * Decia "true" y "false", que es el valor crudo del protocolo y no
+     * una palabra. Lo lee gente que mira una flota, no el que escribio el
+     * parser.
+     */
     return formatTelemetryState(
       getFirstDefined(activo.ignition, activo.ignicion, activo.contacto, activo.ignitionStatus),
       {
-        activeLabel: "true",
-        inactiveLabel: "false",
+        activeLabel: "Encendido",
+        inactiveLabel: "Apagado",
       },
     )
   }

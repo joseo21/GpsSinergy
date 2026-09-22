@@ -12,7 +12,11 @@
  */
 
 import { resumirPorDia } from "../execution/assetReportDailySummaryUtils.js"
-import { buildFuelConsumption, buildFuelEfficiency } from "../fuel/fuelConsumptionModel.js"
+import {
+  buildFuelConsumption,
+  buildFuelEfficiency,
+  rendimientoAcumulado,
+} from "../fuel/fuelConsumptionModel.js"
 import { nombreDeActivo, patenteDeActivo } from "./assetLabels.js"
 
 const DIA_MS = 86400000
@@ -160,6 +164,14 @@ const filaDeActivo = ({ activo, reportes, dias, dateFrom, dateTo }) => {
       ? buildFuelEfficiency(
           combustible.liters,
           kmPorDia.reduce((s, km) => s + km, 0),
+        )
+      : null,
+    // El mismo dato al reves, con el umbral de kilometros minimos: por
+    // debajo de eso el rendimiento salta demasiado para decir nada.
+    fuelKmPerLiter: combustible.measurable
+      ? rendimientoAcumulado(
+          kmPorDia.reduce((suma, km) => suma + km, 0),
+          combustible.liters,
         )
       : null,
     kmPerDay: kmPorDia,

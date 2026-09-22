@@ -373,6 +373,23 @@ export const buildFuelUsageSeries = (puntos = [], contexto = {}) => {
   }
 }
 
+/**
+ * Rendimiento acumulado hasta un punto del recorrido, en km/L.
+ *
+ * Devuelve `null` mientras no haya recorrido suficiente. En las primeras
+ * filas el numero salta de 5 a 50 km/L -- un litro de mas o de menos
+ * sobre dos kilometros cambia todo -- y una columna que arranca dando
+ * disparates entrena a no mirarla. Es el mismo umbral con el que se juzga
+ * credibilidad, porque es el mismo problema: el escalon del contador pesa
+ * mas que el viaje.
+ */
+export const rendimientoAcumulado = (km, litros) => {
+  if (!Number.isFinite(km) || km < KM_MINIMOS_PARA_EVALUAR) return null
+  if (!Number.isFinite(litros) || litros <= 0) return null
+
+  return km / litros
+}
+
 /** Litros por 100 km, o null si falta alguno de los dos numeros. */
 export const buildFuelEfficiency = (litros, km) => {
   if (!Number.isFinite(litros) || !Number.isFinite(km) || km <= 0 || litros <= 0) return null

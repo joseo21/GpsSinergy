@@ -205,6 +205,24 @@
                 </span>
               </template>
 
+              <!--
+                Encendido con la misma pildora que Estado: son dos hechos
+                del mismo tipo -- el vehiculo esta asi ahora -- y leerlos
+                con formas distintas obliga a frenar en cada columna.
+              -->
+              <template v-else-if="column.key === 'ignition'">
+                <span
+                  class="inline-flex max-w-full rounded-full px-2 py-0.5 text-[10px] font-black"
+                  :class="
+                    esEncendido(row) ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                  "
+                >
+                  <span class="truncate">
+                    {{ getCellValue(row, column) }}
+                  </span>
+                </span>
+              </template>
+
               <template v-else-if="column.key === 'address'">
                 <p class="line-clamp-1 font-semibold text-slate-600">
                   {{ row.address || "Sin direccion" }}
@@ -352,8 +370,66 @@ const deviceVariableColumns = computed(() => {
   })
 })
 
+/*
+ * Solo las columnas que ESTE equipo reporta en ESTE periodo.
+ *
+ * El selector ofrecia las treinta y una a cualquiera, incluidas las del
+ * CAN en equipos sin CAN: se encendian y quedaban vacias. Las de
+ * variables del equipo ya se filtraban asi; faltaba hacer lo mismo con
+ * las fijas.
+ *
+ * "Fecha" es un caso aparte: con el rango en un solo dia repite lo que ya
+ * dice el encabezado y ocupa ancho al pedo.
+ */
+/* Verde o rojo segun el valor, no segun el texto: la etiqueta puede
+ * cambiar y el color tiene que seguir al dato. */
+const esEncendido = (row) => {
+  const valor = row?.ignition ?? row?.ignicion ?? row?.contacto
+
+  return valor === true || valor === 1 || valor === "1"
+}
+
+const rangoDeVariosDias = computed(() => {
+  const dias = new Set(
+    props.rows.map((fila) => String(fila.dateLabel || "").trim()).filter(Boolean),
+  )
+
+  return dias.size > 1
+})
+
+/* Un campo ya resuelto de la fila que trae algo en algun punto. Se usa
+ * para las variables que el diccionario promueve a columna y por eso no
+ * quedan en `io_extra`. */
+const campoConDatos = (campos) => {
+  const nombres = campos.split("|")
+
+  return props.rows.some((fila) => {
+    return nombres.some((nombre) => {
+      const valor = fila?.[nombre]
+
+      return valor !== null && valor !== undefined && valor !== "" && valor !== 0
+    })
+  })
+}
+
+const columnasBaseDisponibles = computed(() => {
+  return itineraryTableColumns.filter((columna) => {
+    if (columna.key === "dateLabel") return rangoDeVariosDias.value
+
+    if (columna.requiresVariable) {
+      return columna.requiresVariable
+        .split("|")
+        .some((variable) => reportedVariables.value.has(variable))
+    }
+
+    if (columna.requiresField) return campoConDatos(columna.requiresField)
+
+    return true
+  })
+})
+
 const allColumns = computed(() => {
-  return [...itineraryTableColumns, ...deviceVariableColumns.value]
+  return [...columnasBaseDisponibles.value, ...deviceVariableColumns.value]
 })
 
 let resizeState = null

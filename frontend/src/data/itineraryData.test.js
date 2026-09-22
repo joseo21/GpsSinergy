@@ -60,3 +60,39 @@ test("dos lecturas con la misma hora son una sola", () => {
     [...new Set(rows.map((fila) => fila.timeLabel))],
   )
 })
+
+test("la eficiencia calla hasta que el recorrido alcance", () => {
+  /*
+   * En las primeras filas el numero salta de 5 a 50 km/L: un litro de
+   * mas o de menos sobre dos kilometros cambia todo. Una columna que
+   * arranca dando disparates entrena a no mirarla.
+   */
+  const conConsumo = (minuto, metros, litros) => ({
+    ...punto(minuto, 100, metros),
+    "io:can_fuel_consumed": litros,
+  })
+
+  const { rows, summary } = buildItineraryResult({
+    asset: { assetType: "truck" },
+    points: [
+      conConsumo(0, 0, 500),
+      conConsumo(5, 8000, 502.5), // 8 km: todavia no
+      conConsumo(20, 40000, 512.5), // 40 km: ya se puede
+    ],
+  })
+
+  assert.equal(rows[0].fuelEfficiencyKmL, null)
+  assert.equal(rows[1].fuelEfficiencyKmL, null)
+  assert.ok(rows[2].fuelEfficiencyKmL > 2, `dio ${rows[2].fuelEfficiencyKmL}`)
+  assert.ok(summary.fuelEfficiencyKmL > 2)
+})
+
+test("sin consumo no hay eficiencia, ni cero ni inventada", () => {
+  const { rows, summary } = buildItineraryResult({
+    asset: {},
+    points: [punto(0, 100, 0), punto(20, 100, 40000)],
+  })
+
+  assert.equal(rows.at(-1).fuelEfficiencyKmL, null)
+  assert.equal(summary.fuelEfficiencyKmL, null)
+})

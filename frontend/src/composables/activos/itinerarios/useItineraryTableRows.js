@@ -175,6 +175,16 @@ export function useItineraryTableRows({
       return row.accumulatedDistanceLabel || "0,0 km"
     }
 
+    if (column.key === "fuelEfficiencyKmL") {
+      /*
+       * Guion hasta que el recorrido alcance para que el numero signifique
+       * algo. No es "no hay dato": es que todavia no se puede decir.
+       */
+      return Number.isFinite(row.fuelEfficiencyKmL)
+        ? `${row.fuelEfficiencyKmL.toLocaleString("es-CL", { maximumFractionDigits: 2 })} km/L`
+        : "-"
+    }
+
     if (column.telemetry) return getFleetTelemetryCellValue(row, column)
 
     if (column.key === "dateLabel") return row.dateLabel || "-"

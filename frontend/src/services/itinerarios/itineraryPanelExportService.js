@@ -1,6 +1,7 @@
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
 import { nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
 import { buildFuelConsumption } from "../../utils/reports/fuel/fuelConsumptionModel.js"
+import { KM_MINIMOS_PARA_EVALUAR } from "../../utils/reports/fuel/fuelEfficiencyRanges.js"
 
 const EXPORT_ADDRESS_RESOLVE_LIMIT = 8
 
@@ -123,11 +124,14 @@ const lineasDeCombustible = (context) => {
     ]
   }
 
-  const km = Number(context.routeResult?.summary?.distanceKm) || 0
   const litros = consumo.liters
-  // Km por litro, que es como se lee un rendimiento en la calle. El
-  // informe de flota usa L/100km; son el mismo dato al reves.
-  const rendimiento = litros > 0 && km > 0 ? km / litros : null
+  /*
+   * Km por litro, que es como se lee un rendimiento en la calle. Sale del
+   * resumen del itinerario, que ya lo calculo con el umbral de kilometros
+   * minimos: recalcularlo aca podria dar un numero distinto del que
+   * muestra la columna.
+   */
+  const rendimiento = context.routeResult?.summary?.fuelEfficiencyKmL ?? null
 
   return [
     ["Consumo de combustible", `${litros.toFixed(1)} L`],
@@ -141,7 +145,12 @@ const lineasDeCombustible = (context) => {
           ],
         ]
       : []),
-    ["Rendimiento", rendimiento ? `${rendimiento.toFixed(2)} km/L` : "-"],
+    [
+      "Eficiencia",
+      rendimiento
+        ? `${rendimiento.toFixed(2)} km/L`
+        : `sin evaluar (menos de ${KM_MINIMOS_PARA_EVALUAR} km recorridos)`,
+    ],
     ...(consumo.warning ? [["Advertencia", consumo.warning]] : []),
     ...(consumo.resets
       ? [["Reinicios del contador", `${consumo.resets} (tramos sumados por separado)`]]

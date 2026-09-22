@@ -197,7 +197,9 @@ test("itinerary rows preserve and display the same realtime telemetry variables"
   assert.equal(row.canRpm, telemetryPoint.canRpm)
   assert.equal(row.canFuelRate, telemetryPoint.canFuelRate)
   assert.equal(getCellValue(row, columnsByKey.get("gpsSatellites")), "11 sat")
-  assert.equal(getCellValue(row, columnsByKey.get("ignition")), "true")
+  // "Encendido" y no "true": el valor crudo del protocolo no es una
+  // palabra, y esta columna la lee gente que mira una flota.
+  assert.equal(getCellValue(row, columnsByKey.get("ignition")), "Encendido")
   assert.equal(getCellValue(row, columnsByKey.get("digitalInput1")), "Activa")
   assert.equal(getCellValue(row, columnsByKey.get("digitalInput2")), "Inactiva")
   assert.equal(getCellValue(row, columnsByKey.get("canRpm")), "2.150 rpm")

@@ -486,7 +486,9 @@ test("asset reports include and format realtime GPS and CAN columns", () => {
   assert.equal(rows[0].values.address, "Av. Central 120")
   assert.equal(rows[0].values.velocidad, "52,5 km/h")
   assert.equal(rows[0].values.combustible, "54%")
-  assert.equal(rows[0].values.ignition, "true")
+  // "Encendido" y no "true": el valor crudo del protocolo no es una
+  // palabra, y esta columna la lee gente que mira una flota.
+  assert.equal(rows[0].values.ignition, "Encendido")
   assert.equal(rows[0].values.gpsSatellites, "11 sat")
   assert.equal(rows[0].values.gpsSignal, "88%")
   assert.equal(rows[0].values.odometro, "12.345,6 km")
@@ -1884,7 +1886,9 @@ test("asset reports match ignition rules from boolean ignition values", () => {
 
   assert.equal(rows.length, 1)
   assert.equal(rows[0].values.evento, "Encendido")
-  assert.equal(rows[0].values.ignition, "true")
+  // "Encendido" y no "true": el valor crudo del protocolo no es una
+  // palabra, y esta columna la lee gente que mira una flota.
+  assert.equal(rows[0].values.ignition, "Encendido")
 })
 
 test("asset reports respect event rules scoped to vehicle groups", () => {
