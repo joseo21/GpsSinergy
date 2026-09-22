@@ -1,5 +1,11 @@
 <template>
-  <section class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+  <!--
+    Cuatro columnas en un panel de 320 px daban "DI...", "M...", "4...".
+    El corte lo decide el ancho del PANEL, no el de la pantalla: antes
+    esto decia `lg:grid-cols-4` y en un monitor grande se quedaba en
+    cuatro por angosto que estuviera el panel.
+  -->
+  <section class="grid grid-cols-2 gap-2 @max-[360px]/panel:grid-cols-1 @lg/panel:grid-cols-4">
     <article
       v-for="item in summaryItems"
       :key="item.label"
@@ -13,7 +19,10 @@
         <span class="h-2.5 w-2.5 rounded-full" :class="item.dot"></span>
       </div>
 
-      <p class="mt-2 truncate text-[20px] font-black leading-none" :class="item.valueClass">
+      <p
+        class="mt-2 truncate text-[20px] font-black leading-none @max-md/panel:text-[16px]"
+        :class="item.valueClass"
+      >
         {{ item.value }}
       </p>
 

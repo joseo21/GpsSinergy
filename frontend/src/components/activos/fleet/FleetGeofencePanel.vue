@@ -15,7 +15,9 @@
         <section
           class="rounded-xl border border-[#d8dee8] bg-white p-3 shadow-[0_8px_22px_rgba(15,35,114,0.05)]"
         >
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            class="flex flex-col gap-3 @sm/panel:flex-row @sm/panel:items-center @sm/panel:justify-between"
+          >
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <h4 class="text-[15px] font-black text-[#102372]">Geocercas</h4>
@@ -169,7 +171,7 @@
                 class="rounded-lg border border-[#d8dee8] bg-white p-3"
               >
                 <form
-                  class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_92px]"
+                  class="grid gap-2 @sm/panel:grid-cols-[minmax(0,1fr)_92px]"
                   @submit.prevent="handleCreateGeofenceGroup"
                 >
                   <label class="min-w-0">
@@ -266,7 +268,7 @@
 
                     <form
                       v-if="isEditingGeofenceGroup(group)"
-                      class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                      class="grid gap-2 @sm/panel:grid-cols-[minmax(0,1fr)_auto_auto]"
                       @submit.prevent="handleRenameGeofenceGroup"
                     >
                       <label class="min-w-0">

@@ -2,7 +2,9 @@
   <section
     class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-sm"
   >
-    <div class="flex items-center justify-between gap-2 border-b border-[#edf0f5] px-3 py-2.5">
+    <div
+      class="flex items-center justify-between gap-2 border-b border-[#edf0f5] px-3 py-2.5 @max-md/panel:flex-col @max-md/panel:items-stretch"
+    >
       <div class="flex min-w-0 items-center gap-2">
         <p class="shrink-0 text-[11px] font-black text-[#102372]">Eventos del recorrido</p>
 
@@ -17,7 +19,7 @@
         </p>
       </div>
 
-      <div class="flex shrink-0 items-center gap-1.5">
+      <div class="flex shrink-0 items-center gap-1.5 @max-md/panel:justify-between">
         <label
           v-if="rows.length"
           class="flex h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2 text-[10px] font-black"

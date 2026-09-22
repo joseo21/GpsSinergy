@@ -160,7 +160,7 @@
     <main class="min-h-0 flex-1 overflow-auto p-3">
       <div
         v-if="visibleTemplates.length && viewMode === 'cards'"
-        class="grid content-start gap-3 sm:grid-cols-2 2xl:grid-cols-3"
+        class="grid content-start gap-3 @md/panel:grid-cols-2 @3xl/panel:grid-cols-3"
       >
         <article
           v-for="template in visibleTemplates"
@@ -341,7 +341,7 @@
         class="overflow-hidden rounded-xl border border-[#d8dee8] bg-white"
       >
         <div
-          class="hidden grid-cols-[minmax(0,1.5fr)_120px_minmax(150px,0.8fr)_220px] items-center gap-3 border-b border-[#d8dee8] bg-[#f8fafc] px-3 py-2 lg:grid"
+          class="hidden grid-cols-[minmax(0,1.5fr)_120px_minmax(150px,0.8fr)_220px] items-center gap-3 border-b border-[#d8dee8] bg-[#f8fafc] px-3 py-2 @2xl/panel:grid"
         >
           <p class="text-[8px] font-black uppercase tracking-[0.1em] text-slate-400">Reporte</p>
 
@@ -362,7 +362,7 @@
           class="group border-b border-[#edf1f5] px-3 py-3 transition last:border-b-0 hover:bg-[#f8fafc]"
         >
           <div
-            class="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_120px_minmax(150px,0.8fr)_220px] lg:items-center"
+            class="grid gap-3 @2xl/panel:grid-cols-[minmax(0,1.5fr)_120px_minmax(150px,0.8fr)_220px] @2xl/panel:items-center"
           >
             <!-- Información principal -->
             <div class="flex min-w-0 items-start gap-3">
@@ -416,7 +416,7 @@
             </div>
 
             <!-- Categoría -->
-            <div class="flex items-center lg:block">
+            <div class="flex items-center @2xl/panel:block">
               <span
                 class="rounded-md border border-[#d8dee8] bg-[#f8fafc] px-2 py-1 text-[8px] font-black uppercase tracking-wide text-slate-500"
               >

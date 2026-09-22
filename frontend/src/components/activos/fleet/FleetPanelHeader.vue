@@ -10,7 +10,8 @@
           :key="section.key"
           type="button"
           draggable="true"
-          class="group flex h-9 min-w-[72px] max-w-[150px] flex-1 basis-0 shrink cursor-grab items-center justify-center gap-1.5 overflow-hidden rounded-t-lg border border-b-0 px-2 text-[10px] font-black transition active:cursor-grabbing"
+          :title="section.count !== null ? `${section.label} (${section.count})` : section.label"
+          class="group flex h-9 min-w-[72px] max-w-[150px] flex-1 basis-0 shrink cursor-grab items-center justify-center gap-1.5 overflow-hidden rounded-t-lg border border-b-0 px-2 text-[10px] font-black transition active:cursor-grabbing @max-md/panel:min-w-0 @max-md/panel:max-w-none @max-md/panel:gap-0 @max-md/panel:px-1"
           :class="[
             activeSection === section.key
               ? 'translate-y-px border-[#102372] bg-[#102372] text-white shadow-sm'
@@ -25,7 +26,12 @@
           @drop="dropTab($event, section.key)"
           @dragend="endTabReorder"
         >
-          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            class="h-3.5 w-3.5 shrink-0 @max-md/panel:h-4 @max-md/panel:w-4"
+            fill="none"
+            aria-hidden="true"
+          >
             <path
               v-if="section.key === 'activos'"
               d="M4.75 16.5h14.5M6.75 16.5l1.15-5.75A2.25 2.25 0 0 1 10.1 9h3.8a2.25 2.25 0 0 1 2.2 1.75l1.15 5.75M7.25 16.5v1.25M16.75 16.5v1.25M9 12.25h6"
@@ -72,13 +78,13 @@
             />
           </svg>
 
-          <span class="min-w-0 truncate whitespace-nowrap">
+          <span class="min-w-0 truncate whitespace-nowrap @max-md/panel:hidden">
             {{ section.label }}
           </span>
 
           <span
             v-if="section.count !== null"
-            class="shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-black"
+            class="shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-black @max-md/panel:hidden"
             :class="
               activeSection === section.key
                 ? 'bg-white/15 text-white'
@@ -91,8 +97,15 @@
       </div>
     </div>
 
-    <div v-if="canShowSearchActions" class="mt-3 flex items-center gap-2">
-      <div class="relative min-w-0 flex-1">
+    <!--
+      Con el panel angosto los botones bajan de linea en vez de salirse:
+      el buscador se queda con el ancho completo y las acciones abajo.
+    -->
+    <div
+      v-if="canShowSearchActions"
+      class="mt-3 flex flex-wrap items-center gap-2 @max-md/panel:gap-1.5"
+    >
+      <div class="relative min-w-0 flex-1 @max-md/panel:basis-full">
         <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" aria-hidden="true">
             <path
@@ -148,7 +161,7 @@
           />
         </svg>
 
-        <span class="whitespace-nowrap"> Agregar activo </span>
+        <span class="whitespace-nowrap @max-lg/panel:hidden"> Agregar activo </span>
       </button>
 
       <ColumnVisibilityMenu

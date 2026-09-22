@@ -1,6 +1,9 @@
 <template>
   <section class="rounded-xl border border-[#d8dee8] bg-white p-3 shadow-sm">
-    <div class="mb-3 flex min-w-0 items-start justify-between gap-3">
+    <!-- Angosto: titulo arriba, acciones abajo y alineadas. -->
+    <div
+      class="mb-3 flex min-w-0 items-start justify-between gap-3 @max-md/panel:flex-col @max-md/panel:gap-2"
+    >
       <div class="min-w-0">
         <h3 class="truncate text-[12px] font-black text-[#102372]">{{ title }}</h3>
 
@@ -13,7 +16,9 @@
         </p>
       </div>
 
-      <div class="flex shrink-0 items-center gap-2">
+      <div
+        class="flex shrink-0 items-center gap-2 @max-md/panel:w-full @max-md/panel:justify-between"
+      >
         <span
           class="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-black text-slate-500 ring-1 ring-slate-200"
         >

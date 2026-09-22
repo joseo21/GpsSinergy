@@ -69,9 +69,16 @@
       <div class="space-y-2">
         <!-- Buscador + selector de dispositivos + acciones -->
         <section class="relative">
-          <div class="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] items-center gap-1.5">
+          <!--
+            Era una grilla de seis columnas fijas: no podia envolver, asi
+            que con el panel angosto la fila se salia del ancho y quedaba
+            cortada. Ahora es flex que envuelve, el buscador se lleva la
+            linea entera cuando hace falta, y las acciones secundarias se
+            agrupan en un menu.
+          -->
+          <div class="flex flex-wrap items-center gap-1.5">
             <div
-              class="flex h-8 min-w-0 overflow-hidden rounded-lg border border-[#d8dee8] bg-white transition focus-within:border-[#FF6600] focus-within:ring-2 focus-within:ring-[#FF6600]/15"
+              class="flex h-8 min-w-0 flex-1 basis-[220px] overflow-hidden rounded-lg border border-[#d8dee8] bg-white transition focus-within:border-[#FF6600] focus-within:ring-2 focus-within:ring-[#FF6600]/15 @max-lg/panel:basis-full"
             >
               <div class="relative min-w-0 flex-1">
                 <span
@@ -142,14 +149,14 @@
 
             <button
               type="button"
-              class="h-8 shrink-0 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#d8dee8] disabled:hover:text-[#102372]"
+              class="h-8 shrink-0 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#d8dee8] disabled:hover:text-[#102372] @max-lg/panel:hidden"
               :disabled="!canCompareRoute"
               @click="isRouteComparisonOpen = true"
             >
               Comparar
             </button>
 
-            <div class="relative">
+            <div class="relative @max-lg/panel:hidden">
               <button
                 type="button"
                 class="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[#d8dee8] disabled:hover:text-[#102372]"
@@ -195,11 +202,48 @@
 
             <button
               type="button"
-              class="h-8 shrink-0 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600]"
+              class="h-8 shrink-0 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600] @max-lg/panel:hidden"
               @click="clearResult"
             >
               Limpiar
             </button>
+
+            <!--
+              Las mismas acciones, agrupadas, cuando no entran en la fila.
+              Se arman desde `accionesSecundarias` y no se escriben dos
+              veces: dos copias de la misma lista se separan a la primera
+              que alguien agregue una opcion en un solo lado.
+            -->
+            <div class="relative hidden @max-lg/panel:block">
+              <button
+                type="button"
+                class="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600]"
+                title="Más acciones"
+                @click="showMoreMenu = !showMoreMenu"
+              >
+                Más
+                <span class="text-[9px]" :class="showMoreMenu ? 'rotate-180' : ''">v</span>
+              </button>
+
+              <div
+                v-if="showMoreMenu"
+                class="absolute right-0 top-[36px] z-40 w-44 overflow-hidden rounded-lg border border-[#d8dee8] bg-white shadow-xl"
+              >
+                <button
+                  v-for="accion in accionesSecundarias"
+                  :key="accion.id"
+                  type="button"
+                  class="flex h-9 w-full cursor-pointer items-center justify-between border-b border-[#edf1f5] px-3 text-left text-[10px] font-black text-[#102372] transition last:border-b-0 hover:bg-[#fff7ed] hover:text-[#FF6600] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-[#102372]"
+                  :disabled="accion.disabled"
+                  @click="ejecutarAccionSecundaria(accion)"
+                >
+                  {{ accion.label }}
+                  <span v-if="accion.detail" class="text-[9px] text-slate-400">
+                    {{ accion.detail }}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div
@@ -705,6 +749,62 @@ const routeComparisonAssets = computed(() => {
 const canCompareRoute = computed(() => {
   return Boolean(routeComparisonAssets.value.length || routeResult.value?.rows?.length)
 })
+
+const showMoreMenu = ref(false)
+
+/**
+ * Las acciones que se esconden cuando el panel no da para toda la fila.
+ *
+ * La lista vive aca y la fila y el menu la leen: escritas dos veces se
+ * separan a la primera que alguien agregue una opcion en un solo lado.
+ *
+ * Los tres formatos de exportacion van planos y no en un submenu: un
+ * menu adentro de otro, en un panel de 320 px, es peor que tres lineas.
+ */
+const accionesSecundarias = computed(() => [
+  {
+    id: "comparar",
+    label: "Comparar",
+    disabled: !canCompareRoute.value,
+    run: () => {
+      isRouteComparisonOpen.value = true
+    },
+  },
+  {
+    id: "pdf",
+    label: "Exportar PDF",
+    detail: "print",
+    disabled: !canExportItinerary.value,
+    run: () => exportItinerary("pdf"),
+  },
+  {
+    id: "excel",
+    label: "Exportar Excel",
+    detail: ".xlsx",
+    disabled: !canExportItinerary.value,
+    run: () => exportItinerary("excel"),
+  },
+  {
+    id: "csv",
+    label: "Exportar CSV",
+    detail: "datos",
+    disabled: !canExportItinerary.value,
+    run: () => exportItinerary("csv"),
+  },
+  {
+    id: "limpiar",
+    label: "Limpiar",
+    disabled: false,
+    run: () => clearResult(),
+  },
+])
+
+const ejecutarAccionSecundaria = (accion) => {
+  if (accion.disabled) return
+
+  showMoreMenu.value = false
+  accion.run()
+}
 
 const routePlanAssetOptions = computed(() => {
   const options = [

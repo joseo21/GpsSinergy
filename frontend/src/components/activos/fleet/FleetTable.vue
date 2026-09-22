@@ -159,7 +159,7 @@
 
     <footer
       v-if="activos.length"
-      class="flex shrink-0 flex-col gap-2 border-t border-[#d8dee8] bg-[#f8fafc] px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+      class="flex shrink-0 flex-col gap-2 border-t border-[#d8dee8] bg-[#f8fafc] px-3 py-2 @md/panel:flex-row @md/panel:items-center @md/panel:justify-between"
     >
       <div class="flex min-w-0 items-center gap-2">
         <span class="text-[10px] font-black uppercase tracking-[0.12em] text-[#102372]">
@@ -178,9 +178,9 @@
         </span>
       </div>
 
-      <div class="flex items-center justify-between gap-2 sm:justify-end">
+      <div class="flex items-center justify-between gap-2 @md/panel:justify-end">
         <label class="flex items-center gap-2 text-[11px] font-bold text-slate-500">
-          <span class="hidden sm:inline">Filas</span>
+          <span class="hidden @sm/panel:inline">Filas</span>
 
           <select
             v-model.number="pageSize"

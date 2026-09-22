@@ -1,12 +1,17 @@
 import { ref } from "vue"
 
 import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
+import {
+  DEFAULT_FLEET_PANEL_WIDTH,
+  MAX_FLEET_PANEL_WIDTH,
+  MIN_FLEET_PANEL_WIDTH,
+} from "./fleetPanelSizes.js"
 
 const STORAGE_KEY = "sinergy-fleet-layout"
 const LEGACY_STORAGE_KEY = "sinergy-activos-fleet-state"
-const DEFAULT_PANEL_WIDTH = 380
-const MIN_PANEL_WIDTH = 300
-const MAX_PANEL_WIDTH = 1600
+const DEFAULT_PANEL_WIDTH = DEFAULT_FLEET_PANEL_WIDTH
+const MIN_PANEL_WIDTH = MIN_FLEET_PANEL_WIDTH
+const MAX_PANEL_WIDTH = MAX_FLEET_PANEL_WIDTH
 
 const normalizePanelWidth = (value) => {
   const width = Number(value)

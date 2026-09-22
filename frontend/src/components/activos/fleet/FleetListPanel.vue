@@ -1,5 +1,7 @@
 <template>
-  <aside class="fleet-readable flex h-full min-h-0 flex-col overflow-hidden bg-white">
+  <aside
+    class="fleet-readable @container/panel flex h-full min-h-0 flex-col overflow-hidden bg-white"
+  >
     <FleetPanelHeader
       :active-section="localActiveSection"
       :sections="menuSections"
@@ -561,6 +563,34 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/*
+ * EL PANEL SE MIDE A SI MISMO, NO A LA VENTANA
+ *
+ * El ancho de este panel lo decide la barra naranja que lo separa del
+ * mapa, no el tamano de la pantalla. Por eso las media queries no
+ * servian: en un monitor grande seguian diciendo "pantalla ancha"
+ * mientras el panel estaba en 320 px, y cada bloque se acomodaba para un
+ * espacio que no tenia. De ahi salian las pestanas cortadas
+ * ("Itinera..."), las tarjetas ilegibles ("DI...", "M...") y la
+ * paginacion encima del titulo.
+ *
+ * `@container/panel` en el elemento de arriba deja que los hijos
+ * pregunten por el ancho REAL del panel. Cada bloque se reacomoda en su
+ * propio componente con variantes `@max-*\/panel:`; aca queda solo lo que
+ * vale para todo el panel.
+ */
+
+/*
+ * Ninguna tabla estira el panel: se desplaza sola.
+ *
+ * Sin esto, una tabla ancha empujaba el contenedor y arrastraba consigo
+ * al resto de la pestana -- el encabezado, los botones y el pie quedaban
+ * corridos a la derecha por culpa de una columna.
+ */
+.fleet-readable :deep(table) {
+  min-width: max-content;
+}
+
 .fleet-readable :deep(.text-\[8px\]) {
   font-size: 9px !important;
   line-height: 0.95rem !important;

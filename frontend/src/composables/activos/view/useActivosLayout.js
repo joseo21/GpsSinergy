@@ -1,11 +1,10 @@
 import { nextTick, ref } from "vue"
 
+import { MIN_FLEET_PANEL_WIDTH, MIN_MAP_PANEL_WIDTH } from "../fleet/fleetPanelSizes.js"
+
 const clamp = (value, min, max) => {
   return Math.min(Math.max(value, min), max)
 }
-
-const MIN_FLEET_PANEL_WIDTH = 300
-const MIN_MAP_PANEL_WIDTH = 260
 
 export function useActivosLayout({ leftPanelWidth, persistPanelWidth }) {
   const layoutRef = ref(null)
