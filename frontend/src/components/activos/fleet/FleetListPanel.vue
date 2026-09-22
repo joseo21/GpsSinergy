@@ -581,15 +581,21 @@ onMounted(() => {
  */
 
 /*
- * Ninguna tabla estira el panel: se desplaza sola.
+ * NO va aca una regla de ancho para todas las tablas.
  *
- * Sin esto, una tabla ancha empujaba el contenedor y arrastraba consigo
- * al resto de la pestana -- el encabezado, los botones y el pie quedaban
- * corridos a la derecha por culpa de una columna.
+ * Hubo un `min-width: max-content` global. Pisaba el `min-w-full` que
+ * cada tabla ya traia -- gana por especificidad -- y el resultado era que
+ * con pocas columnas la tabla se quedaba en su ancho natural: media
+ * pantalla de tabla y media en blanco, con el encabezado azul terminando
+ * a la mitad.
+ *
+ * Cada tabla resuelve su propio ancho: `w-full table-fixed` con un
+ * `min-width` calculado desde sus columnas visibles
+ * (`utils/activos/tableColumnWidths.js`). Asi llega siempre al borde del
+ * panel, el sobrante va a la columna marcada `grow` -- la de texto
+ * largo -- y cuando el panel se achica aparece el desplazamiento del
+ * contenedor que la envuelve.
  */
-.fleet-readable :deep(table) {
-  min-width: max-content;
-}
 
 .fleet-readable :deep(.text-\[8px\]) {
   font-size: 9px !important;

@@ -44,6 +44,9 @@ export const itineraryTableColumns = [
     key: "address",
     label: "Direccion",
     width: "260px",
+    // Se queda con el espacio que sobra: es la unica con texto largo.
+    grow: true,
+    minWidth: "200px",
   },
   {
     key: "accumulatedDistanceKm",

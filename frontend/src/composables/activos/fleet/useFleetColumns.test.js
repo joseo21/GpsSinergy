@@ -50,3 +50,28 @@ test("useFleetColumns exports and restores table column preferences", () => {
   assert.equal(visibleColumns.value[0].width, "320px")
   assert.equal(getColumnPreferences().columnWidthsByKey.unknown, undefined)
 })
+
+test("arrastrar el borde de la columna que crece gana sobre el reparto", () => {
+  /*
+   * La que crece va en `auto` para quedarse con el sobrante. Si eso
+   * sobreviviera a un arrastre, mover el borde no cambiaria nada y el
+   * control pareceria roto.
+   */
+  const { visibleColumns, setColumnWidth } = useFleetColumns({
+    columns: ref([
+      { key: "estado", label: "Estado", width: "92px", locked: true },
+      { key: "lastPosition", label: "Direccion", width: "240px", grow: true },
+    ]),
+  })
+
+  const antes = visibleColumns.value.find((columna) => columna.key === "lastPosition")
+
+  assert.equal(antes.grow, true)
+
+  setColumnWidth("lastPosition", 300)
+
+  const despues = visibleColumns.value.find((columna) => columna.key === "lastPosition")
+
+  assert.equal(despues.grow, false)
+  assert.equal(despues.width, "300px")
+})

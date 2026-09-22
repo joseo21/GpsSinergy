@@ -110,12 +110,15 @@
     </div>
 
     <div v-else class="min-h-0 max-h-[420px] overflow-auto">
-      <table class="w-max min-w-full border-collapse text-left text-[11px]">
+      <table
+        class="w-full table-fixed border-collapse text-left text-[11px]"
+        :style="{ minWidth: minTableWidth }"
+      >
         <colgroup>
           <col
             v-for="column in visibleColumns"
             :key="column.key"
-            :style="{ width: column.width || '110px' }"
+            :style="columnWidthStyle(column)"
           />
         </colgroup>
 
@@ -177,7 +180,7 @@
             <td
               v-for="column in visibleColumns"
               :key="column.key"
-              class="max-w-[260px] truncate px-3 py-2"
+              class="truncate px-3 py-2"
               :class="getCellClass(row, column)"
               :title="getCellTitle(row, column)"
             >
@@ -241,6 +244,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
+import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
 import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
 import { useFleetColumns } from "../../../composables/activos/fleet/useFleetColumns"
 import { useItineraryTableRows } from "../../../composables/activos/itinerarios/useItineraryTableRows.js"
@@ -407,6 +411,13 @@ const {
   visibleColumns,
   columnsByKey,
 })
+
+/*
+ * Lo que mide la tabla cuando ya no puede comprimirse mas. Depende de las
+ * columnas VISIBLES: esconder Direccion tiene que bajar el minimo, o la
+ * tabla seguiria pidiendo un desplazamiento que ya no hace falta.
+ */
+const minTableWidth = computed(() => minimumTableWidth(visibleColumns.value))
 
 const shouldResolveAddresses = computed(() => {
   return visibleColumns.value.some((column) => column.key === "address")

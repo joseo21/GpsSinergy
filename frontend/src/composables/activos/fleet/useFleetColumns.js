@@ -121,10 +121,21 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
       .filter((column) => {
         return column.locked || selected.has(column.key)
       })
-      .map((column) => ({
-        ...column,
-        width: `${columnWidthsByKey.value[column.key] || parseColumnWidth(column.width)}px`,
-      }))
+      .map((column) => {
+        const anchoElegido = columnWidthsByKey.value[column.key]
+
+        return {
+          ...column,
+          width: `${anchoElegido || parseColumnWidth(column.width)}px`,
+          /*
+           * Arrastrar el borde de una columna gana sobre el reparto
+           * automatico: si la que crece se queda en `auto`, el arrastre no
+           * mueve nada y el borde parece roto. Quien puso un ancho a mano
+           * pidio ese ancho.
+           */
+          grow: column.grow && !anchoElegido,
+        }
+      })
   })
 
   const firstVisibleColumnKey = computed(() => {

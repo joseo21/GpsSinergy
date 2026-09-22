@@ -1,12 +1,28 @@
 <template>
   <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
     <div class="min-h-0 min-w-0 flex-1 overflow-auto">
-      <table class="w-max min-w-full border-collapse text-[11px] text-[#172033]">
+      <!--
+        `table-fixed` y no el reparto automatico del navegador: con el
+        automatico el ancho de cada columna depende de su CONTENIDO, asi
+        que el sobrante se repartia entre todas -- Estado y Vel. se
+        estiraban sin tener nada que mostrar -- y Direccion seguia
+        cortada. Con `fixed` mandan los anchos del `colgroup`: los fijos
+        se respetan y el sobrante va entero a la columna `auto`.
+
+        `min-width` es la suma de los anchos declarados: por debajo de eso
+        la tabla no se comprime, aparece el desplazamiento horizontal y
+        Direccion se trunca, que es lo que corresponde con el panel
+        angosto.
+      -->
+      <table
+        class="w-full table-fixed border-collapse text-[11px] text-[#172033]"
+        :style="{ minWidth: minTableWidth }"
+      >
         <colgroup>
           <col
             v-for="column in visibleColumns"
             :key="column.key"
-            :style="{ width: column.width || '110px' }"
+            :style="columnWidthStyle(column)"
           />
         </colgroup>
 
@@ -80,7 +96,7 @@
             <td
               v-for="cell in row.cells"
               :key="cell.column.key"
-              class="max-w-[190px] truncate px-2"
+              class="truncate px-2"
               :class="[
                 cell.column.align === 'right' ? 'text-right' : 'text-left',
                 row.isSelected && cell.column.key === firstVisibleColumnKey
@@ -226,6 +242,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import { withGeofenceLocationAddress } from "../../../utils/activos/geofenceMembershipUtils.js"
+import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
 
 const props = defineProps({
   activos: {
@@ -302,6 +319,13 @@ const numericDetailColumnKeys = new Set([
   "horometroTotal",
   "odometro",
 ])
+
+/*
+ * Lo que mide la tabla cuando ya no puede comprimirse mas. Depende de las
+ * columnas VISIBLES: esconder Direccion tiene que bajar el minimo, o la
+ * tabla seguiria pidiendo un desplazamiento que ya no hace falta.
+ */
+const minTableWidth = computed(() => minimumTableWidth(props.visibleColumns))
 
 const selectedIdString = computed(() => {
   if (props.selectedId === null || props.selectedId === undefined) return ""

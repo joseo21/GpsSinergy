@@ -1,3 +1,13 @@
+/*
+ * `grow` marca la columna que se queda con el espacio que sobra.
+ *
+ * Sin eso, el sobrante se reparte entre todas y Direccion -- la unica con
+ * texto largo de verdad -- seguia cortada con puntos suspensivos mientras
+ * Estado y Vel. se estiraban sin tener nada que mostrar.
+ *
+ * Una sola por tabla: dos columnas peleando por el mismo sobrante lo
+ * parten al medio y ninguna termina de entrar.
+ */
 export const FLEET_TELEMETRY_COLUMNS = [
   { key: "estado", label: "Estado", width: "92px", locked: true },
   { key: "vehiculo", label: "Activo", width: "160px", locked: true },
@@ -13,7 +23,7 @@ export const FLEET_TELEMETRY_COLUMNS = [
   },
   { key: "lat", label: "Lat.", width: "96px", align: "right", defaultVisible: false },
   { key: "lng", label: "Long.", width: "96px", align: "right", defaultVisible: false },
-  { key: "lastPosition", label: "Direccion", width: "240px" },
+  { key: "lastPosition", label: "Direccion", width: "240px", grow: true, minWidth: "180px" },
   { key: "datosUlt", label: "Ult. reporte", width: "110px" },
   { key: "canRpm", label: "RPM", width: "90px", align: "right", defaultVisible: false },
   {
