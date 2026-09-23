@@ -1,4 +1,9 @@
 import { readJsonStorage, readStorageValue, writeJsonStorage } from "../storage/browserStorage.js"
+import {
+  buscarEnCacheCompartido,
+  claveCompartida,
+  guardarEnCacheCompartido,
+} from "./sharedGeocodeCache.js"
 
 const CACHE_KEY = "sinergy-reverse-geocoding-cache-v1"
 const PROVIDER_OVERRIDE_KEY = "sinergy-reverse-geocoding-url"
@@ -442,6 +447,71 @@ export const reverseGeocodeCoordinates = async (coordinates) => {
   return request
 }
 
+/**
+ * Llena el cache local con lo que el compartido ya tenga.
+ *
+ * Junta las coordenadas de todas las filas que hoy no tienen direccion,
+ * pregunta UNA vez y guarda lo que vuelve. Despues, el resolvedor fila
+ * por fila las encuentra en el cache local y no sale a la red.
+ */
+const sembrarDesdeCacheCompartido = async (
+  rows,
+  { resolveAddresses = true, resolveTripEndpoints = false } = {},
+) => {
+  const porClaveDeServidor = new Map()
+  const cache = readCache()
+
+  const anotar = (coordinates, existingAddress) => {
+    if (!coordinates || !isResolvableAddressPlaceholder(existingAddress)) return
+
+    const claveLocal = getReverseGeocodeKey(coordinates)
+
+    if (!claveLocal || cache[claveLocal]) return
+
+    porClaveDeServidor.set(claveCompartida(coordinates.lat, coordinates.lng), {
+      claveLocal,
+      lat: coordinates.lat,
+      lng: coordinates.lng,
+    })
+  }
+
+  rows.forEach((source) => {
+    if (resolveAddresses) {
+      anotar(getReverseGeocodeCoordinates(source), getExistingAddressValue(source))
+    }
+
+    if (resolveTripEndpoints) {
+      anotar(
+        getRouteTripEndpointCoordinates(source, "start"),
+        getRouteTripEndpointAddressValue(source, "start"),
+      )
+      anotar(
+        getRouteTripEndpointCoordinates(source, "end"),
+        getRouteTripEndpointAddressValue(source, "end"),
+      )
+    }
+  })
+
+  if (!porClaveDeServidor.size) return
+
+  const encontradas = await buscarEnCacheCompartido(
+    Array.from(porClaveDeServidor.values()).map(({ lat, lng }) => ({ lat, lng })),
+  )
+
+  if (!encontradas.size) return
+
+  const nuevas = {}
+
+  encontradas.forEach((direccion, claveDeServidor) => {
+    const item = porClaveDeServidor.get(claveDeServidor)
+
+    if (item) nuevas[item.claveLocal] = direccion
+  })
+
+  memoryCache = { ...readCache(), ...nuevas }
+  persistCache()
+}
+
 export const resolveReverseGeocodedSources = async (
   sources = [],
   {
@@ -461,6 +531,8 @@ export const resolveReverseGeocodedSources = async (
   const resolvedAddressByKey = new Map()
   const resolveLimit = Math.max(0, Number(limit) || 0)
   let resolvedMissingCount = 0
+  /* Lo que resuelva ESTE navegador, para dejarselo a los demas. */
+  const resueltasAhora = []
 
   const resolveAddress = async ({ existingAddress = "", coordinates = null } = {}) => {
     if (!isResolvableAddressPlaceholder(existingAddress)) {
@@ -487,6 +559,8 @@ export const resolveReverseGeocodedSources = async (
 
       if (address) {
         resolvedAddressByKey.set(key, address)
+        resueltasAhora.push({ lat: coordinates.lat, lng: coordinates.lng, address })
+
         return address
       }
     }
@@ -496,6 +570,20 @@ export const resolveReverseGeocodedSources = async (
     resolvedAddressByKey.set(key, fallbackAddress)
     return fallbackAddress
   }
+
+  /*
+   * Antes de pedirle nada al proveedor, preguntarle al cache compartido
+   * por TODAS las coordenadas que faltan, de una sola vez.
+   *
+   * Es una llamada contra decenas: resolver una por una a un pedido por
+   * segundo es lo que hacia que un informe de 200 filas tardara mas de
+   * tres minutos. Lo que el cache devuelve se siembra en el local, asi
+   * que el bucle de abajo lo encuentra y no sale a la red.
+   */
+  await sembrarDesdeCacheCompartido(rows, {
+    resolveAddresses,
+    resolveTripEndpoints,
+  })
 
   const resolvedRows = []
 
@@ -528,6 +616,12 @@ export const resolveReverseGeocodedSources = async (
     }
 
     resolvedRows.push(resolvedRow)
+  }
+
+  // Sin await: guardar es un favor para el proximo, no algo de lo que
+  // dependa esta pantalla.
+  if (resueltasAhora.length) {
+    guardarEnCacheCompartido(resueltasAhora).catch(() => {})
   }
 
   return resolvedRows
