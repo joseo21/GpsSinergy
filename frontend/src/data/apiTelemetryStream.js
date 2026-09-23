@@ -38,7 +38,21 @@ const TELEMETRY_STATUS = {
 
 const normalizeId = (value) => String(value ?? "")
 
+/**
+ * A numero, o el fallback. LO QUE NO PUEDE HACER ES INVENTAR UN CERO.
+ *
+ * `Number(null)` es 0 y `Number("")` tambien, y los dos pasan
+ * `Number.isFinite`. Asi, un equipo que NO REPORTA voltaje salia con 0,0 V
+ * -- indistinguible de una bateria muerta -- y uno sin satelites salia con
+ * 0 satelites. El dato que falta y el dato que vale cero son cosas
+ * distintas y la pantalla tiene que poder distinguirlas.
+ *
+ * Es el mismo error que ya aparecio en el modelo de combustible y en los
+ * graficos de Excel: descartar null, undefined y "" ANTES de `Number()`.
+ */
 const numero = (value, fallback = null) => {
+  if (value === null || value === undefined || value === "") return fallback
+
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
 }
@@ -123,20 +137,24 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
     else estado = TELEMETRY_STATUS.STOPPED
   }
 
-  const velocidad = Math.round(numero(pos.speed, 0))
+  const velocidadCruda = numero(pos.speed)
+  const velocidad = velocidadCruda === null ? null : Math.round(velocidadCruda)
   const odometroKm = pos.odometer_m == null ? null : redondear(pos.odometer_m / 1000, 1)
   const fuelPercent = numero(pos.fuel_level)
 
   // gsm_signal viene 0-5 del Teltonika; el frontend lo trata como porcentaje.
-  const gpsSignal = pos.gsm_signal == null ? 0 : Math.round(numero(pos.gsm_signal, 0) * 20)
+  // Sin senal reportada es null y no 0: cero es "sin cobertura", que es un
+  // dato, no la ausencia de uno.
+  const senalCruda = numero(pos.gsm_signal)
+  const gpsSignal = senalCruda === null ? null : Math.round(senalCruda * 20)
 
   // El adaptador CAN informa el trabajo del motor en minutos.
   const horasTotal =
     io.can_engine_worktime == null ? null : redondear(io.can_engine_worktime / 60, 2)
 
-  const canRpm = numero(io.can_engine_rpm, 0)
-  const canEngineTemp = numero(io.can_engine_temp, 0)
-  const canEngineLoad = numero(io.can_engine_load, 0)
+  const canRpm = numero(io.can_engine_rpm)
+  const canEngineTemp = numero(io.can_engine_temp)
+  const canEngineLoad = numero(io.can_engine_load)
   const offline = estado === TELEMETRY_STATUS.OFFLINE
 
   return {
@@ -160,7 +178,8 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
     input2: offline ? false : Boolean(io.digital_input_2),
 
     speed: velocidad,
-    velocidad: `${velocidad} km/h`,
+    // Sin "null km/h": si no hay velocidad se dice que no hay.
+    velocidad: velocidad === null ? "-" : `${velocidad} km/h`,
     velocidad_kmh: velocidad,
 
     odometro: formatKilometers(odometroKm),
@@ -176,23 +195,28 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
 
     gpsSignal,
     gpsSignalLabel: formatPercent(gpsSignal),
-    gpsSatellites: numero(pos.sats, 0),
+    gpsSatellites: numero(pos.sats),
     gpsFix: pos.gps_valid ? "Fix 3D" : "Sin fix",
 
     canStatus: offline ? "Sin datos" : "OK",
     canRpm,
     canEngineTemp,
-    canBatteryVoltage: numero(pos.ext_voltage, 0),
+    canBatteryVoltage: numero(pos.ext_voltage),
     canEngineLoad,
-    canThrottle: numero(io.can_pedal_position, 0),
-    canFuelRate: numero(io.can_fuel_rate, 0),
-    canFuelUsed: numero(io.can_fuel_consumed, 0),
-    canOilPressure: numero(io.can_oil_pressure, 0),
-    canAdBlueLevel: numero(io.can_adblue_level, 0),
-    canDtcCount: numero(io.dtc_errors, 0),
+    canThrottle: numero(io.can_pedal_position),
+    canFuelRate: numero(io.can_fuel_rate),
+    canFuelUsed: numero(io.can_fuel_consumed),
+    canOilPressure: numero(io.can_oil_pressure),
+    canAdBlueLevel: numero(io.can_adblue_level),
+    canDtcCount: numero(io.dtc_errors),
+    // Sin esto, un equipo sin CAN reventaba en `null.toLocaleString()`.
     canSummary: offline
       ? "Sin datos"
-      : `RPM ${canRpm.toLocaleString("es-CL")} / ${canEngineTemp} C / ${canEngineLoad}%`,
+      : canRpm === null && canEngineTemp === null && canEngineLoad === null
+        ? "Sin datos CAN"
+        : `RPM ${canRpm === null ? "-" : canRpm.toLocaleString("es-CL")} / ` +
+          `${canEngineTemp === null ? "-" : canEngineTemp} C / ` +
+          `${canEngineLoad === null ? "-" : canEngineLoad}%`,
 
     timestamp: pos.ts,
     lastReport: pos.ts,
