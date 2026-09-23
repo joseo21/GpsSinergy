@@ -17,11 +17,20 @@ const routeViewLoaders = {
   login: () => import("../views/LoginView.vue"),
   maintenance: () => import("../views/MaintenanceView.vue"),
   noAccess: () => import("../views/NoAccessView.vue"),
+  offline: () => import("../views/OfflineView.vue"),
   reports: () => import("../views/ReportsView.vue"),
   users: () => import("../views/UserManagementView.vue"),
 }
 
-const PRIVATE_ROUTE_VIEW_KEYS = ["activos", "reports", "maintenance", "audit", "users", "companies"]
+const PRIVATE_ROUTE_VIEW_KEYS = [
+  "activos",
+  "offline",
+  "reports",
+  "maintenance",
+  "audit",
+  "users",
+  "companies",
+]
 const preloadedRouteViewKeys = new Set()
 
 export const preloadPrivateRouteViews = ({
@@ -179,6 +188,31 @@ const routes = [
   {
     path: "/",
     redirect: "/activos",
+  },
+
+  // ==================
+  // EQUIPOS SIN REPORTE
+  // ==================
+  {
+    path: "/offline",
+    name: "Offline",
+    component: routeViewLoaders.offline,
+    meta: {
+      preloadKey: "offline",
+      requiresPlatformAdmin: true,
+    },
+  },
+  {
+    path: "/app/:empresaId/offline",
+    name: "AppOffline",
+    component: routeViewLoaders.offline,
+    meta: {
+      preloadKey: "offline",
+      // El mismo permiso que ver la flota: quien puede ver los activos
+      // puede ver cuales dejaron de reportar. No es informacion nueva,
+      // es la misma ordenada de otra manera.
+      requiresModule: "assets",
+    },
   },
 
   // ==================

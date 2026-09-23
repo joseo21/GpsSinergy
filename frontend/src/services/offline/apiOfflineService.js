@@ -1,0 +1,61 @@
+import { ref } from "vue"
+
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+
+/**
+ * Equipos sin reporte reciente.
+ *
+ * El alcance lo resuelve la API con `activos_autorizados`, la misma
+ * funcion que usa el WebSocket: el navegador no filtra nada ni puede
+ * pedir de mas.
+ */
+
+const REFRESCO_MS = 60 * 1000
+
+export const traerEquiposSinReporte = async (companyId) => {
+  const query = companyId ? `?companyId=${encodeURIComponent(companyId)}` : ""
+
+  return (await pedirAutenticado(`/api/offline${query}`)) || { equipos: [], resumen: {} }
+}
+
+export const traerResumenSinReporte = async (companyId) => {
+  const sep = companyId ? `?companyId=${encodeURIComponent(companyId)}&` : "?"
+
+  return (await pedirAutenticado(`/api/offline${sep}resumen=1`)) || {}
+}
+
+/**
+ * El contador del menu, por empresa.
+ *
+ * Se pide el RESUMEN y no la lista: el menu necesita un numero, y traerse
+ * la lista entera de cada empresa cada minuto para contarla seria pagar
+ * la consulta completa por un entero.
+ */
+const contadores = ref({})
+const timers = new Map()
+
+export const contadorSinReporte = (companyId) => {
+  const clave = String(companyId || "")
+
+  const refrescar = async () => {
+    try {
+      const resumen = await traerResumenSinReporte(companyId)
+      contadores.value = { ...contadores.value, [clave]: resumen?.requiereRevision ?? 0 }
+    } catch {
+      // Un contador que no se pudo actualizar no tiene por que romper el
+      // menu: se deja el ultimo valor conocido.
+    }
+  }
+
+  if (!timers.has(clave)) {
+    timers.set(clave, setInterval(refrescar, REFRESCO_MS))
+    refrescar()
+  }
+
+  return contadores
+}
+
+export const detenerContadores = () => {
+  timers.forEach((t) => clearInterval(t))
+  timers.clear()
+}

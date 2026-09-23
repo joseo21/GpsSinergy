@@ -96,6 +96,48 @@
             </RouterLink>
           </li>
 
+          <li v-for="item in offlineNavigationItems" :key="item.to">
+            <RouterLink
+              :to="item.to"
+              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
+              active-class="sidebar-link-active"
+              @click="$emit('update:isOpen', false)"
+            >
+              <div
+                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="h-5 w-5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M18.364 5.636a9 9 0 0 1 0 12.728M15.536 8.464a5 5 0 0 1 0 7.072M3 3l18 18"
+                  />
+                </svg>
+              </div>
+
+              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+
+              <span
+                v-if="cuentaOffline(item)"
+                class="ml-auto shrink-0 rounded-full bg-[#ff6600] px-2 py-0.5 text-[11px] font-black text-white"
+                :title="`${cuentaOffline(item)} equipos requieren revisión`"
+              >
+                {{ cuentaOffline(item) }}
+              </span>
+              <span
+                v-else
+                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
+              ></span>
+            </RouterLink>
+          </li>
+
           <li v-if="reportsNavigationItem">
             <RouterLink
               :to="reportsNavigationItem.to"
@@ -294,10 +336,14 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onBeforeUnmount, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import { useAccessControl } from "../../composables/auth/useAccessControl.js"
+import {
+  contadorSinReporte,
+  detenerContadores,
+} from "../../services/offline/apiOfflineService.js"
 
 const route = useRoute()
 const { isPlatformAdmin, accessibleCompanies, canAccessModule, canAccessFunction } =
@@ -320,6 +366,41 @@ const assetNavigationItems = computed(() => {
       label: company.name,
     }))
 })
+
+/**
+ * Equipos sin reporte, uno por empresa como Activos.
+ *
+ * El contador va en el menu porque el sentido de esta pantalla es que se
+ * note SIN entrar. Sale del resumen de la API -- un entero, no la lista
+ * -- y se refresca cada minuto.
+ */
+const offlineNavigationItems = computed(() => {
+  if (isPlatformAdmin.value) {
+    return [{ to: "/offline", label: "Sin reporte", companyId: "" }]
+  }
+
+  return accessibleCompanies.value
+    .filter((company) => canAccessModule("assets", company.id))
+    .map((company) => ({
+      to: `/app/${company.id}/offline`,
+      label: `Sin reporte · ${company.name}`,
+      companyId: `company-${String(company.id).padStart(3, "0")}`,
+    }))
+})
+
+const contadoresOffline = contadorSinReporte("")
+
+watch(
+  offlineNavigationItems,
+  (items) => {
+    items.forEach((item) => contadorSinReporte(item.companyId))
+  },
+  { immediate: true },
+)
+
+const cuentaOffline = (item) => Number(contadoresOffline.value[String(item.companyId || "")] || 0)
+
+onBeforeUnmount(() => detenerContadores())
 
 const currentRouteCompanyId = computed(() => {
   return String(route.params.empresaId || "")
