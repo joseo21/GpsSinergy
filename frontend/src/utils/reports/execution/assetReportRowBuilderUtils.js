@@ -1,6 +1,10 @@
 import { getAssetHistoryId, getAssetLabel, normalizeReportText } from "./assetReportAssetUtils.js"
 import { normalizeReportId } from "./assetReportColumnUtils.js"
 import { formatTimestamp, getCurrentDateOnly, getSourceTimestamp } from "./assetReportDateUtils.js"
+import {
+  formatClockTime,
+  formatLastReportTitle,
+} from "../../activos/lastReportLabel.js"
 import { getReportEventSourceKey } from "./assetReportRuleUtils.js"
 import {
   formatSignedSpeed,
@@ -126,12 +130,13 @@ const buildTelemetrySource = ({ asset = {}, report = {}, timestamp }) => {
       asset.digitalInput2 ??
       asset.di2,
     vehiculo: getAssetLabel(asset),
-    datosUlt:
-      report?.timeLabel ||
-      report?.datosUlt ||
-      report?.lastReport ||
-      report?.reportedAt ||
-      formatTimestamp(timestamp),
+    // Del INSTANTE y no de la etiqueta de pantalla. En la tabla de Activos
+    // "Ayer 11:03" se lee mirando en vivo; en un archivo que alguien abre
+    // el jueves, "ayer" no se sabe respecto de cuando, y una planilla no lo
+    // puede ordenar.
+    datosUlt: formatLastReportTitle(timestamp, {
+      fallback: report?.lastReport || report?.reportedAt || "-",
+    }),
     velocidad: getValueFromReportOrAsset({
       report,
       asset,
@@ -186,9 +191,16 @@ const buildTelemetrySource = ({ asset = {}, report = {}, timestamp }) => {
 }
 
 const getReportTimeLabel = ({ report = {}, timestamp }) => {
-  if (report.timeLabel || report.datosUlt) {
-    return report.timeLabel || report.datosUlt
-  }
+  /*
+   * Esta es la columna Hora, que viaja al lado de una columna Fecha. Antes
+   * tomaba `report.timeLabel || report.datosUlt`, que son las etiquetas DE
+   * PANTALLA: desde que la pantalla dice "Ayer 11:03", la columna Hora de un
+   * itinerario mostraba "Ayer 11:03" pegada a su propia fecha. Se calcula
+   * del instante y se queda en la hora.
+   */
+  const desdeElInstante = formatClockTime(timestamp, { fallback: "" })
+
+  if (desdeElInstante) return desdeElInstante
 
   const formattedTimestamp = formatTimestamp(timestamp)
 
@@ -271,12 +283,9 @@ const getColumnValue = ({ asset, report, rule = null, columnKey, companyName, ti
     ignition: getFleetTelemetryCellValue(telemetrySource, { key: "ignition" }),
     ignicion: getFleetTelemetryCellValue(telemetrySource, { key: "ignition" }),
     contacto: getFleetTelemetryCellValue(telemetrySource, { key: "ignition" }),
-    ultimoDato:
-      report?.timeLabel ||
-      report?.datosUlt ||
-      report?.lastReport ||
-      report?.reportedAt ||
-      formatTimestamp(timestamp),
+    ultimoDato: formatLastReportTitle(timestamp, {
+      fallback: report?.lastReport || report?.reportedAt || "-",
+    }),
     velocidad:
       getFleetTelemetryCellValue(telemetrySource, { key: "velocidad" }) || formatSpeed(speed),
     speed: getFleetTelemetryCellValue(telemetrySource, { key: "velocidad" }) || formatSpeed(speed),

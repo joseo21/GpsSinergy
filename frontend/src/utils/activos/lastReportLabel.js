@@ -100,6 +100,21 @@ export const formatLastReportTitle = (valor, { fallback = "-" } = {}) => {
 }
 
 /**
+ * Solo la hora, en Chile. Para las columnas que vienen en par con una
+ * columna Fecha: ahi una etiqueta relativa repetiria el dia al lado del
+ * dia, o peor, diria "Ayer" en la columna Hora.
+ */
+export const formatClockTime = (valor, { fallback = "-" } = {}) => {
+  const fecha = parseReportDate(valor)
+
+  if (!fecha) return fallback
+
+  const p = partesEnChile(fecha)
+
+  return `${p.hour}:${p.minute}:${p.second}`
+}
+
+/**
  * El instante real del ultimo reporte de un activo, para ORDENAR.
  *
  * Ordenar por la etiqueta ordenaba "Ayer 23:50" antes que "08:12" de hoy,
