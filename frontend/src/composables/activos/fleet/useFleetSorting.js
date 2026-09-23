@@ -1,5 +1,7 @@
 import { computed, ref, unref } from "vue"
 
+import { getLastReportTime } from "../../../utils/activos/lastReportLabel.js"
+
 const defaultNormalizeText = (value) => {
   return String(value || "")
     .trim()
@@ -138,6 +140,18 @@ export function useFleetSorting({
 
     if (numericColumnKeys.has(column.key)) {
       return parseSortableNumber(value)
+    }
+
+    if (column.key === "datosUlt") {
+      /*
+       * Por el INSTANTE, no por la celda. Antes la celda era solo la hora
+       * ("11:03:11") y `parseSortableDate` la leia como segundos del dia:
+       * la columna ordenaba por hora y mezclaba dias distintos, asi que un
+       * equipo mudo desde el lunes a las 23:50 quedaba arriba de uno que
+       * reporto hoy a las 08:12. Con las etiquetas nuevas seria peor
+       * todavia, porque "Ayer 11:03" no es una fecha que se pueda parsear.
+       */
+      return getLastReportTime(activo)
     }
 
     if (dateColumnKeys.has(column.key)) {

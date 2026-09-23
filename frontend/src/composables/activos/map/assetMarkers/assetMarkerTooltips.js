@@ -11,6 +11,13 @@ import {
   isResolvableAddressPlaceholder,
   reverseGeocodeCoordinates,
 } from "../../../../services/location/reverseGeocodingService.js"
+// En el mapa el hover YA es el tooltip, asi que aca no va un `title`
+// anidado: Leaflet los dibuja sin eventos de puntero y no dispararia nunca.
+// La etiqueta corta ya distingue "Ayer 11:03" de "11:03:11".
+import {
+  formatLastReportLabel,
+  getLastReportTime,
+} from "../../../../utils/activos/lastReportLabel.js"
 
 const TOOLTIP_ADDRESS_FAILED_RETRY_MS = 30 * 1000
 
@@ -57,28 +64,16 @@ const getActivoSpeedLabel = (activo) => {
 }
 
 const getActivoLastReportLabel = (activo) => {
-  const rawValue =
-    activo.datosUlt ||
-    activo.lastTelemetryAt ||
-    activo.lastReport ||
-    activo.lastReportAt ||
-    activo.reportedAt ||
-    activo.timestamp
+  // El instante crudo PRIMERO: `datosUlt` ya viene formateado y volver a
+  // parsearlo solo puede perder informacion. Antes se miraba primero y por
+  // eso el tooltip repetia la etiqueta de la tabla en vez de calcularla.
+  const instante = getLastReportTime(activo)
 
-  if (!rawValue) return "-"
+  if (instante !== null) return formatLastReportLabel(new Date(instante))
 
-  const rawText = String(rawValue)
-  const parsedDate = new Date(rawText)
-
-  if (Number.isNaN(parsedDate.getTime()) || !rawText.includes("T")) return rawText
-
-  return parsedDate.toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  })
+  return activo.datosUlt || "-"
 }
+
 
 const getActivoCoordinateLabel = (value) => {
   const numericValue = Number(value)

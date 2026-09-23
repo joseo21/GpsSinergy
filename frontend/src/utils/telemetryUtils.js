@@ -1,11 +1,8 @@
-const formatTimeLabel = (date) => {
-  return date.toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  })
-}
+import { formatLastReportLabel, formatLastReportTitle } from "./activos/lastReportLabel.js"
+
+export { formatLastReportTitle }
+
+const formatTimeLabel = (date) => formatLastReportLabel(date)
 
 export const getTelemetryTimestamp = (update = {}, fallback = new Date().toISOString()) => {
   return (

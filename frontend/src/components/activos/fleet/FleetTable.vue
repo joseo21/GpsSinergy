@@ -103,7 +103,7 @@
                   ? 'shadow-[inset_3px_0_0_#FF6600]'
                   : '',
               ]"
-              :title="cell.value"
+              :title="cell.title"
             >
               <template v-if="cell.column.key === 'estado'">
                 <span
@@ -261,6 +261,10 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import { withGeofenceLocationAddress } from "../../../utils/activos/geofenceMembershipUtils.js"
 import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
+import {
+  formatLastReportTitle,
+  getLastReportTime,
+} from "../../../utils/activos/lastReportLabel.js"
 
 const props = defineProps({
   activos: {
@@ -486,6 +490,12 @@ const resolveCellValue = (activo, column) => {
   return props.getCellValue(activo, column)
 }
 
+const resolveLastReportTitle = (activo, value) => {
+  const instante = getLastReportTime(activo)
+
+  return instante === null ? value : formatLastReportTitle(new Date(instante))
+}
+
 const parseColumnWidth = (value, fallback = 110) => {
   const match = String(value || "").match(/-?\d+(\.\d+)?/)
   const parsedValue = match ? Number(match[0]) : fallback
@@ -567,9 +577,15 @@ const paginatedTableRows = computed(() => {
       activo,
       isSelected: selectedIdString.value === activoId,
       cells: props.visibleColumns.map((column) => {
+        const value = resolveCellValue(activo, column)
+
         return {
           column,
-          value: resolveCellValue(activo, column),
+          value,
+          // Para el ultimo reporte el texto de la celda es corto a proposito
+          // ("Ayer 11:03"): el tooltip trae la fecha y hora completas, que
+          // no dependen de cuando se mire.
+          title: column.key === "datosUlt" ? resolveLastReportTitle(activo, value) : value,
         }
       }),
     }

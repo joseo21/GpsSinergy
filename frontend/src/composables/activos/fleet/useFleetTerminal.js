@@ -1,4 +1,5 @@
 import { computed, ref } from "vue"
+import { formatLastReportTitle } from "../../../utils/activos/lastReportLabel.js"
 
 const MAX_TERMINAL_HISTORY_PER_ACTIVO = 200
 
@@ -137,22 +138,16 @@ export function useFleetTerminal() {
   const createTelemetryPulseLog = (pulse = {}) => {
     const timestamp = pulse.timestamp || pulse.updatedAt || new Date().toISOString()
     const date = new Date(timestamp)
-    const time = Number.isNaN(date.getTime())
-      ? getCurrentTimeLabel()
-      : date.toLocaleTimeString("es-CL", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false,
-        })
-
-    const dateLabel = Number.isNaN(date.getTime())
-      ? getCurrentDateLabel()
-      : date.toLocaleDateString("es-CL", {
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-        })
+    /*
+     * Aca NO va la etiqueta relativa: la terminal es un registro y cada
+     * linea ya trae su fecha en una columna aparte, asi que "Ayer" seria
+     * perder precision en el unico lugar donde no sobra. Lo que si le
+     * faltaba es la zona: sin fijarla, la terminal mostraba la hora del
+     * navegador y no la de Chile, y no coincidia con la columna de al lado.
+     */
+    const completo = Number.isNaN(date.getTime()) ? null : formatLastReportTitle(date)
+    const time = completo ? completo.split(" ")[1] : getCurrentTimeLabel()
+    const dateLabel = completo ? completo.split(" ")[0] : getCurrentDateLabel()
 
     const estado = pulse.estado || pulse.status || "sin estado"
     const velocidad = formatPulseSpeed(pulse)
