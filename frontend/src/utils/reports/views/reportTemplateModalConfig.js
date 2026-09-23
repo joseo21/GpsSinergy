@@ -78,7 +78,9 @@ const REPORT_TEMPLATE_PREVIEW_VALUES = {
   ignition: ["true", "false", "true"],
   ignicion: ["true", "false", "true"],
   contacto: ["true", "false", "true"],
-  ultimoDato: ["12:24", "12:21", "12:18"],
+  // La muestra del selector tiene que parecerse a lo que sale: en un
+  // informe esta columna lleva fecha y hora completas, no solo la hora.
+  ultimoDato: ["23-09-2026 12:24:31", "23-09-2026 12:21:07", "22-09-2026 12:18:55"],
   velocidad: ["62 km/h", "0 km/h", "8 km/h"],
   odometro: ["82.440 km", "41.102 km", "66.220 km"],
   horometro: ["1.204 h", "890 h", "1.560 h"],
