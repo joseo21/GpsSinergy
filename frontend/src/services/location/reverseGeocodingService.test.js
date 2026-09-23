@@ -197,6 +197,7 @@ test("lo que el cache compartido ya tiene no vuelve a pedirse al proveedor", asy
   const storageValues = new Map()
   let proveedorCalls = 0
   let lookupCalls = 0
+  let prioridadPedida = null
 
   globalThis.window = {
     setTimeout: globalThis.setTimeout,
@@ -208,9 +209,10 @@ test("lo que el cache compartido ya tiene no vuelve a pedirse al proveedor", asy
     },
   }
 
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, opciones) => {
     if (String(url).includes("/api/geocode/lookup")) {
       lookupCalls += 1
+      prioridadPedida = JSON.parse(String(opciones?.body || "{}")).priority
 
       // El cache responde con la clave del SERVIDOR: la coordenada por
       // diez mil, redondeada. Si el frontend no la tradujera a su propia
@@ -244,6 +246,13 @@ test("lo que el cache compartido ya tiene no vuelve a pedirse al proveedor", asy
     )
 
     assert.equal(lookupCalls, 1)
+    /*
+     * Lo que sale de una pantalla abierta va como urgente: el servidor
+     * encola lo que falte con esa prioridad y se adelanta al relleno de
+     * fondo. A una consulta por segundo, un barrido historico taparia
+     * por horas al que esta esperando su informe.
+     */
+    assert.equal(prioridadPedida, "urgent")
     assert.equal(proveedorCalls, 0, "salio al proveedor teniendo la direccion en cache")
     assert.equal(filas[0].values.address, "Avenida cacheada 123")
   } finally {

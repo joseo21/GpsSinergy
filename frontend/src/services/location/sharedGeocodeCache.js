@@ -43,10 +43,14 @@ const enPedazos = (lista, tamano) => {
  * Las direcciones que el cache compartido ya tiene.
  *
  * Devuelve un Map de `"lat,lng"` -- con el mismo redondeo que la clave
- * local -- a direccion. Lo que no esta, no viene: quien pregunta lo
- * resuelve.
+ * local -- a direccion. Lo que NO esta queda encolado del lado del
+ * servidor en el mismo viaje, con la prioridad que se pase: `urgent`
+ * para lo que alguien esta mirando ahora, `background` para el relleno.
+ *
+ * Quien pregunta no espera por lo encolado. Lo resuelve el worker a una
+ * consulta por segundo y aparece la proxima vez.
  */
-export const buscarEnCacheCompartido = async (coordenadas = []) => {
+export const buscarEnCacheCompartido = async (coordenadas = [], { priority = "urgent" } = {}) => {
   const encontradas = new Map()
 
   if (!coordenadas.length) return encontradas
@@ -57,6 +61,7 @@ export const buscarEnCacheCompartido = async (coordenadas = []) => {
         method: "POST",
         body: JSON.stringify({
           coordinates: pedazo.map(({ lat, lng }) => ({ lat, lon: lng })),
+          priority,
         }),
       })
 

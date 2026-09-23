@@ -494,8 +494,15 @@ const sembrarDesdeCacheCompartido = async (
 
   if (!porClaveDeServidor.size) return
 
+  /*
+   * `urgent` porque esto sale de una pantalla o un informe que alguien
+   * esta pidiendo ahora. Lo que falte se encola del lado del servidor en
+   * este mismo viaje y se adelanta al relleno de fondo: con una consulta
+   * por segundo, un barrido historico taparia por horas al que espera.
+   */
   const encontradas = await buscarEnCacheCompartido(
     Array.from(porClaveDeServidor.values()).map(({ lat, lng }) => ({ lat, lng })),
+    { priority: "urgent" },
   )
 
   if (!encontradas.size) return
