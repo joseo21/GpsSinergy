@@ -1,4 +1,5 @@
 import { sortAssetReportRowsByVehicle } from "../execution/assetReportExecutionUtils.js"
+import { partirPorMes } from "./monthlySplit.js"
 
 const EXCEL_COLORS = {
   navy: "FF102372",
@@ -505,7 +506,11 @@ export const buildReportDataWorksheet = (
   workbook,
   { template, reportColumns, reportRows, generatedAt = "", aviso = null },
 ) => {
-  const sortedReportRows = getSortedReportRowsByDevice(reportRows)
+  const ordenadas = getSortedReportRowsByDevice(reportRows)
+  const hojasPorMes = partirPorMes(ordenadas)
+  // La primera hoja lleva el encabezado y el titulo del informe; las
+  // demas se agregan al final con su propio encabezado.
+  const sortedReportRows = hojasPorMes[0].filas
 
   const columnCount = Math.max(1, reportColumns.length)
   const lastColumn = getExcelColumnName(columnCount)
@@ -588,6 +593,30 @@ export const buildReportDataWorksheet = (
         return reportRow.values[column.key] ?? "-"
       }),
     )
+  })
+
+  /*
+   * Lo que no entra en esta hoja va a hojas por mes. Excel no admite mas
+   * de 1.048.576 filas, y un equipo a 15 segundos son 5.760 por dia: un
+   * ano son dos millones. Sin partir, el archivo no se puede abrir.
+   */
+  hojasPorMes.slice(1).forEach((hoja) => {
+    const otra = workbook.addWorksheet(hoja.nombre || "Continuacion", {
+      views: [{ state: "frozen", ySplit: 1, showGridLines: false }],
+    })
+
+    otra.columns = reportColumns.map((column) => ({
+      header: column.label,
+      key: column.key,
+      width: getExcelColumnWidth(column),
+    }))
+    styleExcelHeaderRow(otra.getRow(1), reportColumns.length)
+
+    hoja.filas.forEach((fila) => {
+      otra.addRow(reportColumns.map((column) => fila.values[column.key] ?? "-"))
+    })
+
+    otra.autoFilter = `A1:${lastColumn}1`
   })
 
   if (sortedReportRows.length) {

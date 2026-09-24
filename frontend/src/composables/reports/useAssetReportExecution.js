@@ -3,9 +3,18 @@ import { computed, ref, shallowRef, watch } from "vue"
 import {
   crearProveedorDeHistorial,
   precargarHistorial,
+  coberturaDeRango,
+  falloDeHistorial,
+  totalDeHistorial,
+  HISTORY_MAX_POINTS_PER_ASSET,
 } from "../../services/activos/apiHistoryService.js"
-import { coberturaDeRango } from "../../services/activos/apiHistoryService.js"
-import { buildArchivedRangeNotice } from "../../utils/reports/archivedRangeNotice.js"
+
+import {
+  ARCHIVO_OCUPADO,
+  buildArchivedRangeNotice,
+  buildTruncationNotice,
+  describirFalloDeHistorial,
+} from "../../utils/reports/archivedRangeNotice.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
 import { activosSinVariable } from "../../utils/reports/execution/assetReportEventUtils.js"
 import {
@@ -151,6 +160,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   // exportacion: un archivo se abre sin nadie al lado que explique por
   // que esta vacio.
   const coberturaDelRango = ref(null)
+
+  // Si la lista se corto en el tope, cuantas filas habia de verdad.
+  const avisoDeCorte = ref(null)
 
   /*
    * Con que se ejecuto la ultima vista previa. Los informes con armado
@@ -506,6 +518,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     executedAt.value = null
     reportEmptyReason.value = ""
     coberturaDelRango.value = null
+    avisoDeCorte.value = null
     reportRows.value = []
   }
 
@@ -832,7 +845,42 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     const avisoArchivo = buildArchivedRangeNotice(coberturaDelRango.value)
 
-    reportEmptyReason.value = avisoArchivo ? avisoArchivo.mensaje : faltantes
+    /*
+     * Tres motivos posibles y hay que decir el correcto. Un archivo
+     * OCUPADO no es "no hay datos": es "ahora no, proba de nuevo", y
+     * devolver vacio sin decirlo hace creer que el vehiculo no reporto.
+     * Va primero porque es el unico de los tres que se arregla
+     * reintentando.
+     */
+    const fallo = selectedAssetsSnapshot
+      .map((a) => falloDeHistorial(a?.imei || a?.deviceId))
+      .map(describirFalloDeHistorial)
+      .find((d) => d?.clase === ARCHIVO_OCUPADO)
+
+    avisoDeCorte.value = null
+
+    if (!fallo) {
+      // Si se llego al tope, cuantas filas habia en realidad. Solo se
+      // pregunta cuando se corto: en el caso normal no se paga una
+      // consulta de mas para confirmar lo obvio.
+      const primero = selectedAssetsSnapshot[0]
+      const devueltas = reportRows.value.length
+      const totales = await totalDeHistorial({
+        activo: primero, desde: dateFromSnapshot, hasta: dateToSnapshot,
+        devueltas, limite: HISTORY_MAX_POINTS_PER_ASSET,
+      })
+      avisoDeCorte.value = buildTruncationNotice({
+        mostradas: devueltas, totales, limite: HISTORY_MAX_POINTS_PER_ASSET,
+      })
+    }
+
+    reportEmptyReason.value = fallo
+      ? fallo.mensaje
+      : avisoArchivo
+        ? avisoArchivo.mensaje
+        : avisoDeCorte.value
+          ? avisoDeCorte.value.mensaje
+          : faltantes
 
     return reportRows.value
   }
@@ -1099,6 +1147,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportRows,
     reportEmptyReason,
     coberturaDelRango,
+    avisoDeCorte,
     reportSummary,
     dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
     dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),

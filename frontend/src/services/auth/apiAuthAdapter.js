@@ -74,7 +74,16 @@ export const pedirAutenticado = async (ruta, opciones = {}) => {
     }
   }
 
-  if (!r.ok) throw new Error(await detalleDeError(r))
+  if (!r.ok) {
+    // El codigo viaja con el error. Sin esto, quien llama solo tiene el
+    // texto y no puede distinguir "no hay datos" de "el archivo esta
+    // ocupado, proba de nuevo", que son cosas muy distintas para el que
+    // esta mirando la pantalla.
+    const error = new Error(await detalleDeError(r))
+    error.status = r.status
+    throw error
+  }
+
   return r.status === 204 ? null : r.json()
 }
 

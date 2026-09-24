@@ -85,6 +85,13 @@ export const limpiarCacheDeHistorial = () => {
  * tiene IMEI o si el rango es invalido: sin datos es un resultado, no un
  * error, y el reporte debe poder salir vacio sin romperse.
  */
+/**
+ * Por que fallo el ultimo intento de traer el historial de un equipo, o
+ * null si salio bien. Lo consulta la pantalla para decir "el archivo
+ * esta ocupado" en vez de "no hay datos".
+ */
+const fallos = new Map()
+
 export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
   const imei = imeiDeActivo(activo)
   const desdeIso = aIso(desde)
@@ -116,11 +123,44 @@ export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
     })
 
     cache.set(clave, puntos)
+    fallos.delete(imei)
 
     return puntos
   } catch (e) {
     console.error(`[historial] ${imei}: no se pudo cargar:`, e.message)
+    // El motivo se guarda aparte: devolver [] y callarse hace que un
+    // archivo ocupado se vea igual que un vehiculo que no reporto nada.
+    fallos.set(imei, e)
     return []
+  }
+}
+
+export const falloDeHistorial = (imei) => fallos.get(String(imei || "")) || null
+
+/**
+ * Cuantas filas HAY en total, cuando la respuesta llego al tope.
+ *
+ * Se pregunta solo si se corto: en el caso normal no se paga una
+ * consulta de mas para confirmar lo obvio.
+ */
+export const totalDeHistorial = async ({ activo, desde, hasta, devueltas, limite }) => {
+  if (!devueltas || devueltas < limite) return null
+
+  const imei = imeiDeActivo(activo)
+  const desdeIso = aIso(desde)
+  const hastaIso = aIso(hasta, { finDeDia: true })
+
+  if (!imei || !desdeIso || !hastaIso) return null
+
+  try {
+    const query = new URLSearchParams({
+      desde: desdeIso, hasta: hastaIso, imei, limite: String(limite),
+    })
+    const r = await pedirAutenticado(`/api/history/cobertura?${query}`)
+
+    return r?.filasTotales ?? null
+  } catch {
+    return null
   }
 }
 
