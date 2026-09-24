@@ -60,6 +60,13 @@ export const isReverseGeocodingEnabled = () => {
 }
 
 const parseCoordinate = (value) => {
+  // `Number("")` es 0, y `??` no descarta la cadena vacia: sin esta guarda
+  // un equipo con la longitud vacia se geocodifica en el meridiano cero --
+  // el golfo de Guinea -- y la pantalla muestra una direccion de Africa
+  // como si fuera un dato del equipo. Lo que falta no vale cero.
+  if (value === null || value === undefined) return null
+  if (typeof value === "string" && !value.trim()) return null
+
   if (Number.isFinite(Number(value))) return Number(value)
 
   const match = String(value ?? "").match(/-?\d+(?:[.,]\d+)?/)
@@ -137,6 +144,29 @@ export const formatFallbackCoordinateAddress = (coordinates) => {
   return key ? `Coordenadas ${key.replace(",", ", ")}` : "Sin direccion"
 }
 
+/* Lo que se muestra mientras la direccion todavia no llego. */
+export const DIRECCION_PENDIENTE = "Buscando dirección…"
+/* Lo que se muestra cuando ya se sabe que no va a llegar. */
+export const DIRECCION_IMPOSIBLE = "Sin dirección"
+
+/**
+ * Que poner en pantalla cuando no hay direccion todavia.
+ *
+ * Las coordenadas NO son una direccion: "Coordenadas -33.45, -70.66" en la
+ * celda de ubicacion parece un dato resuelto y es un dato que falta, y el
+ * usuario no tiene como distinguir "el geocodificador no contesto todavia"
+ * de "esta coordenada no tiene calle". Los dos estados se dicen con
+ * palabras; las coordenadas viven en el tooltip y en sus propias columnas,
+ * donde son lo que son.
+ *
+ * Sin coordenada no hay nada que esperar: es `DIRECCION_IMPOSIBLE` directo.
+ */
+export const formatPendingAddress = (coordinates, { fallo = false } = {}) => {
+  if (!getReverseGeocodeKey(coordinates)) return DIRECCION_IMPOSIBLE
+
+  return fallo ? DIRECCION_IMPOSIBLE : DIRECCION_PENDIENTE
+}
+
 export const getCachedReverseGeocodeAddress = (coordinates) => {
   const key = getReverseGeocodeKey(coordinates)
 
@@ -181,6 +211,7 @@ export const isResolvableAddressPlaceholder = (value) => {
 
   return [
     "sin direccion",
+    "buscando direccion",
     "ubicacion actual",
     "ubicacion pendiente",
     "ubicacion pendiente de reporte gps",

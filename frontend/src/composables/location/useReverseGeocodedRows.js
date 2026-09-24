@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, unref, watch } from "vue"
 
 import {
   REVERSE_GEOCODING_ATTRIBUTION,
-  formatFallbackCoordinateAddress,
+  formatPendingAddress,
   getCachedReverseGeocodeAddress,
   getExistingAddressValue,
   getReverseGeocodeCoordinates,
@@ -117,7 +117,10 @@ export function useReverseGeocodedRows(
       return cachedAddress
     }
 
-    return formatFallbackCoordinateAddress(coordinates)
+    // Todavia no esta: se dice que se esta buscando, no las coordenadas.
+    // Si ya fallo hace poco, la espera no es honesta -- no hay nada en
+    // camino hasta el reintento -- y se dice que no hay direccion.
+    return formatPendingAddress(coordinates, { fallo: key ? isRecentlyFailed(key) : false })
   }
 
   const getResolvedAddress = (row = {}) => {

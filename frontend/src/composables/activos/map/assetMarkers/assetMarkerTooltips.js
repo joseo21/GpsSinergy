@@ -4,7 +4,7 @@ import {
   getRouteProgressLabelForAsset,
 } from "../../../../utils/activos/geofenceMembershipUtils.js"
 import {
-  formatFallbackCoordinateAddress,
+  formatPendingAddress,
   getCachedReverseGeocodeAddress,
   getReverseGeocodeCoordinates,
   getReverseGeocodeKey,
@@ -86,7 +86,7 @@ const getActivoCoordinateLabel = (value) => {
 const getActivoAddressLabel = (
   activo,
   geofences = [],
-  { useGeofenceLocationAddress = true } = {},
+  { useGeofenceLocationAddress = true, direccionFallo = false } = {},
 ) => {
   // Sobre una ruta interesa mas por donde va que el nombre a secas.
   if (useGeofenceLocationAddress) {
@@ -116,7 +116,10 @@ const getActivoAddressLabel = (
 
   if (cachedAddress) return cachedAddress
 
-  return formatFallbackCoordinateAddress(coordinates)
+  // Las coordenadas ya estan en la fila GPS de este mismo tooltip: ponerlas
+  // tambien en "Dir." no agrega nada y disfraza de dato resuelto lo que
+  // todavia se esta buscando.
+  return formatPendingAddress(coordinates, { fallo: direccionFallo })
 }
 
 const escapeTooltipHtml = (value) => {
@@ -131,7 +134,7 @@ const escapeTooltipHtml = (value) => {
 const getActivoTooltipContent = (
   activo,
   geofences = [],
-  { useGeofenceLocationAddress = true } = {},
+  { useGeofenceLocationAddress = true, direccionFallo = false } = {},
 ) => {
   const label = escapeTooltipHtml(getActivoTooltipLabel(activo))
   const patent = escapeTooltipHtml(activo.patente || activo.patent || "Sin patente")
@@ -141,6 +144,7 @@ const getActivoTooltipContent = (
   const address = escapeTooltipHtml(
     getActivoAddressLabel(activo, geofences, {
       useGeofenceLocationAddress,
+      direccionFallo,
     }),
   )
   const lat = escapeTooltipHtml(getActivoCoordinateLabel(activo.lat))
@@ -220,6 +224,9 @@ export function createAssetMarkerTooltipController({
 
       if (!address) {
         failedTooltipAddressByKey.set(key, Date.now())
+        // Redibujar para que el tooltip abierto pase de "Buscando
+        // direccion..." a "Sin direccion" ahora y no en el proximo hover.
+        bindActivoTooltip(marker, activo, { permanent })
         return
       }
 
@@ -268,9 +275,19 @@ export function createAssetMarkerTooltipController({
       .join(":")
   }
 
+  // Si la busqueda de esta coordenada ya fallo y todavia no toca
+  // reintentar, no hay nada en camino: decir "Buscando direccion..."
+  // seria una espera que nadie esta esperando.
+  const direccionYaFallo = (activo) => {
+    const key = getReverseGeocodeKey(getReverseGeocodeCoordinates(activo))
+
+    return Boolean(key) && !shouldRetryAddressResolve(key)
+  }
+
   const bindActivoTooltip = (marker, activo, { permanent = false } = {}) => {
     const content = getActivoTooltipContent(activo, getGeofences(), {
       useGeofenceLocationAddress: getUseGeofenceLocationAddress(),
+      direccionFallo: direccionYaFallo(activo),
     })
     const currentTooltip = marker.getTooltip?.()
 
