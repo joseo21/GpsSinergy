@@ -327,13 +327,32 @@ export const buildDailyMileageModel = ({
 export const buildPeriodComparison = (actual, previo) => {
   if (!previo) return null
 
-  const antes = Number(previo.totals?.totalKm) || 0
+  // Un periodo anterior SIN DATOS no recorrio 0 km: no se sabe cuanto
+  // recorrio. Con 0, la comparacion mostraba "0 km" como si fuera una
+  // medicion y el delta salia igual al periodo actual entero.
+  const crudoAntes = previo.totals?.totalKm
+  const antes = crudoAntes === null || crudoAntes === undefined
+    ? null
+    : Number(crudoAntes)
   const ahora = Number(actual.totals?.totalKm) || 0
+
+  if (antes === null || !Number.isFinite(antes)) {
+    return {
+      previousKm: null,
+      currentKm: ahora,
+      deltaKm: null,
+      changePercent: null,
+      comparable: false,
+      previousMoved: previo.totals?.moved ?? null,
+      currentMoved: actual.totals?.moved ?? 0,
+    }
+  }
 
   return {
     previousKm: antes,
     currentKm: ahora,
     deltaKm: ahora - antes,
+    comparable: true,
     // Sin base no hay porcentaje: "infinito por ciento" no es un dato.
     changePercent: antes > 0 ? ((ahora - antes) / antes) * 100 : null,
     previousMoved: previo.totals?.moved ?? 0,

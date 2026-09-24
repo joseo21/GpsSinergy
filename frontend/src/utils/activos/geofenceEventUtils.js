@@ -57,9 +57,15 @@ const datosDelActivo = (activo = {}) => ({
 })
 
 const velocidadDe = (punto = {}) => {
-  const valor = Number(punto.speed ?? punto.velocidad_kmh ?? 0)
+  // Sin velocidad en el punto no se informa 0: cero significa detenido y
+  // eso es una afirmacion sobre el vehiculo, no sobre el dato que falta.
+  const crudo = punto.speed ?? punto.velocidad_kmh
 
-  return Number.isFinite(valor) ? Math.round(valor) : 0
+  if (crudo === null || crudo === undefined || crudo === "") return null
+
+  const valor = Number(crudo)
+
+  return Number.isFinite(valor) ? Math.round(valor) : null
 }
 
 const puntoValido = (punto) => {

@@ -156,6 +156,10 @@ export const formatTripDistance = (value) => {
 }
 
 export const formatTripDuration = (milliseconds) => {
+  // Sin dato no es "0 min": cero minutos es una duracion legitima y hay
+  // que poder distinguirla de no saber cuanto duro.
+  if (milliseconds === null || milliseconds === undefined) return "-"
+
   const totalMinutes = Math.max(0, Math.round(Number(milliseconds || 0) / 60000))
 
   if (!totalMinutes) return "0 min"
@@ -174,11 +178,30 @@ export const getTripRowAssetKey = (row = {}) => {
   )
 }
 
+/**
+ * Cuanto duro el viaje, o `null` si no se puede saber.
+ *
+ * Con `|| 0` la fecha que falta se volvia el 1-1-1970 y un viaje sin
+ * hora de INICIO informaba 497.292 horas: 56,7 anos. No es un redondeo
+ * feo, es un dato inventado que ademas parece enorme y creible como
+ * error de otra cosa.
+ *
+ * Devuelve `null` y no 0 porque cero es una duracion legitima (un viaje
+ * que empieza y termina en el mismo instante) y hay que poder
+ * distinguirla de "no se sabe".
+ */
 export const getTripRowDurationMs = (row = {}) => {
-  const start = new Date(row.routeTrip?.startTimestamp || 0).getTime()
-  const end = new Date(row.routeTrip?.endTimestamp || 0).getTime()
+  const inicio = row.routeTrip?.startTimestamp
+  const fin = row.routeTrip?.endTimestamp
 
-  return Number.isFinite(start) && Number.isFinite(end) && end > start ? end - start : 0
+  if (!inicio || !fin) return null
+
+  const start = new Date(inicio).getTime()
+  const end = new Date(fin).getTime()
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null
+
+  return end - start
 }
 
 export const buildTripPreviewSummary = (rows = []) => {
@@ -188,13 +211,24 @@ export const buildTripPreviewSummary = (rows = []) => {
       (Number(row.routeTrip?.distanceKm) || parseReportMetricNumber(row.values?.tripDistanceKm))
     )
   }, 0)
-  const durationMs = rows.reduce((total, row) => total + getTripRowDurationMs(row), 0)
+  // Solo se suman las duraciones CONOCIDAS. Sumar los desconocidos como
+  // cero daria un total mas chico sin decir que falta algo, que es la
+  // misma mentira de antes con otro signo.
+  const duraciones = rows.map(getTripRowDurationMs).filter((d) => d !== null)
+  const durationMs = duraciones.length
+    ? duraciones.reduce((total, d) => total + d, 0)
+    : null
+  const sinDuracion = rows.length - duraciones.length
   const assetCount = new Set(rows.map(getTripRowAssetKey).filter(Boolean)).size
 
   return {
     trips: rows.length,
     distanceLabel: formatTripDistance(distanceKm),
     durationLabel: formatTripDuration(durationMs),
+    // Cuantos viajes no tienen con que calcular la duracion, para que la
+    // pantalla pueda decirlo en vez de dejar creer que el total es de
+    // todos.
+    tripsWithoutDuration: sinDuracion,
     assets: assetCount,
   }
 }
