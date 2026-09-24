@@ -70,7 +70,13 @@ const cache = new Map()
 
 const claveDeCache = (imei, desde, hasta) => `${imei}|${desde}|${hasta}`
 
+// Declarado ANTES de quien lo limpia: al reves funciona porque la
+// limpieza es una funcion y no corre al cargar el modulo, pero es
+// exactamente la forma de TDZ que ya dejo la vista en blanco una vez.
+const cacheCobertura = new Map()
+
 export const limpiarCacheDeHistorial = () => {
+  cacheCobertura.clear()
   cache.clear()
 }
 
@@ -116,6 +122,31 @@ export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
     console.error(`[historial] ${imei}: no se pudo cargar:`, e.message)
     return []
   }
+}
+
+/**
+ * Que parte del rango sigue en linea, cacheado por rango.
+ *
+ * Va en este archivo y no en otro porque este es el unico camino del
+ * navegador hacia `/api/history`: quien pide datos de un rango puede
+ * preguntar por el mismo rango sin agregar una dependencia nueva.
+ */
+export const coberturaDeRango = async ({ desde, hasta }) => {
+  const desdeIso = aIso(desde)
+  const hastaIso = aIso(hasta, { finDeDia: true })
+
+  if (!desdeIso || !hastaIso) return { estado: "en-linea", mensaje: null }
+
+  const clave = `${desdeIso}|${hastaIso}`
+
+  if (!cacheCobertura.has(clave)) {
+    const { consultarCoberturaHistorial } = await import(
+      "../history/apiHistoryCoverage.js"
+    )
+    cacheCobertura.set(clave, await consultarCoberturaHistorial(desdeIso, hastaIso))
+  }
+
+  return cacheCobertura.get(clave)
 }
 
 /**

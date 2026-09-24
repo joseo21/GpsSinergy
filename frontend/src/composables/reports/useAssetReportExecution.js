@@ -4,6 +4,8 @@ import {
   crearProveedorDeHistorial,
   precargarHistorial,
 } from "../../services/activos/apiHistoryService.js"
+import { coberturaDeRango } from "../../services/activos/apiHistoryService.js"
+import { buildArchivedRangeNotice } from "../../utils/reports/archivedRangeNotice.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
 import { activosSinVariable } from "../../utils/reports/execution/assetReportEventUtils.js"
 import {
@@ -144,6 +146,11 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    * puede esperar meses una alerta que su equipo jamas va a mandar.
    */
   const reportEmptyReason = ref("")
+
+  // Que parte del periodo pedido sigue en linea. Viaja al modal y a la
+  // exportacion: un archivo se abre sin nadie al lado que explique por
+  // que esta vacio.
+  const coberturaDelRango = ref(null)
 
   /*
    * Con que se ejecuto la ultima vista previa. Los informes con armado
@@ -498,6 +505,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportExecutionRunId += 1
     executedAt.value = null
     reportEmptyReason.value = ""
+    coberturaDelRango.value = null
     reportRows.value = []
   }
 
@@ -800,11 +808,31 @@ export function useAssetReportExecution({ template, assets, companies, geofences
      * mixta salen filas de los equipos que si miden y los que no quedan
      * invisibles, que es peor que un reporte vacio: parece completo.
      */
-    reportEmptyReason.value = describirVariablesFaltantes(
+    const faltantes = describirVariablesFaltantes(
       templateSnapshot.reportTypeId,
       selectedAssetsSnapshot,
       getReportsForAsset,
     )
+
+    /*
+     * El periodo archivado MANDA sobre el aviso de variables. Si el rango
+     * ya no esta en linea, no hay filas de nadie, y decir "estos equipos
+     * no miden esa variable" seria explicar el vacio con el motivo
+     * equivocado. Son las dos unicas razones por las que un informe sale
+     * vacio y tienen que poder distinguirse.
+     */
+    try {
+      coberturaDelRango.value = await coberturaDeRango({
+        desde: dateFromSnapshot,
+        hasta: dateToSnapshot,
+      })
+    } catch {
+      coberturaDelRango.value = null
+    }
+
+    const avisoArchivo = buildArchivedRangeNotice(coberturaDelRango.value)
+
+    reportEmptyReason.value = avisoArchivo ? avisoArchivo.mensaje : faltantes
 
     return reportRows.value
   }
@@ -865,6 +893,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
         await import("../../utils/reports/export/assetReportExportUtils.js")
 
       await exportAssetReportExcel({
+      // El archivo tiene que explicarse solo.
+      cobertura: coberturaDelRango.value,
         template: { ...template.value, name: informe.title },
         reportColumns: [...reportColumns.value],
         reportRows: reportRows.value,
@@ -884,6 +914,8 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       : reportRows.value
 
     await exportAssetReportExcel({
+      // El archivo tiene que explicarse solo.
+      cobertura: coberturaDelRango.value,
       template: template.value,
       reportColumns: [...reportColumns.value],
       reportRows: reportRowsSnapshot,
@@ -1066,6 +1098,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportColumns,
     reportRows,
     reportEmptyReason,
+    coberturaDelRango,
     reportSummary,
     dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
     dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),

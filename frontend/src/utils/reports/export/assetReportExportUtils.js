@@ -4,6 +4,7 @@ import {
   isRouteMapReportTemplate,
 } from "../execution/assetReportRenderModelUtils.js"
 import { buildReportDataWorksheet, normalizeReportChartData } from "./assetReportExcelUtils.js"
+import { buildArchivedRangeNotice } from "../archivedRangeNotice.js"
 import {
   DEFAULT_REPORT_REVERSE_GEOCODE_EXPORT_LIMIT,
   REPORT_BEHAVIOR_OPTION_IDS,
@@ -207,6 +208,7 @@ const createRouteHistoryMapImageDataUrl = async ({ template, reportRows, format 
 }
 
 export const createAssetReportExcelWorkbook = async ({
+  cobertura = null,
   template,
   reportColumns,
   reportRows,
@@ -253,12 +255,14 @@ export const createAssetReportExcelWorkbook = async ({
     reportColumns: exportReportColumns,
     reportRows: exportReportRows,
     generatedAt: itineraryReport.generatedAt,
+    aviso: buildArchivedRangeNotice(cobertura),
   })
 
   return workbook
 }
 
 export const createAssetReportExcelBuffer = async ({
+  cobertura = null,
   template,
   reportColumns,
   reportRows,
@@ -268,6 +272,7 @@ export const createAssetReportExcelBuffer = async ({
 }) => {
   const chartData = normalizeReportChartData(charts)
   const workbook = await createAssetReportExcelWorkbook({
+    cobertura,
     template,
     reportColumns,
     reportRows,
@@ -292,6 +297,7 @@ export const createAssetReportExcelBuffer = async ({
 }
 
 export const exportAssetReportExcel = async ({
+  cobertura = null,
   template,
   reportColumns,
   reportRows,
@@ -300,6 +306,7 @@ export const exportAssetReportExcel = async ({
   dateTo = "",
 }) => {
   const buffer = await createAssetReportExcelBuffer({
+    cobertura,
     template,
     reportColumns,
     reportRows,

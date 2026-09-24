@@ -803,9 +803,7 @@
                   </div>
 
                   <p class="mt-3 text-[13px] font-black text-[#102372]">
-                    {{
-                      reportEmptyReason ? "Este reporte no puede detectar nada" : emptyReportTitle
-                    }}
+                    {{ emptyReportHeading }}
                   </p>
 
                   <p class="mt-1 text-[11px] font-semibold leading-relaxed text-slate-500">
@@ -1073,6 +1071,21 @@ const emptyReportDetail = computed(() => {
   return reportEmptyReason.value || emptyReportContext.value.detail
 })
 
+/**
+ * Las dos razones por las que un informe sale vacio dicen cosas
+ * distintas. "Este reporte no puede detectar nada" es cierto cuando los
+ * equipos no miden la variable; sobre un periodo archivado es falso y
+ * manda a buscar el problema al lado equivocado.
+ */
+const emptyReportHeading = computed(() => {
+  const estado = coberturaDelRango?.value?.estado
+
+  if (estado === "archivado") return "Este período ya fue archivado"
+  if (estado === "parcial") return "Parte de este período ya fue archivada"
+
+  return reportEmptyReason.value ? "Este reporte no puede detectar nada" : emptyReportTitle.value
+})
+
 const isReportBusy = computed(() => {
   return isExecutingReport.value || isExportingExcel.value || isExportingPdf.value
 })
@@ -1111,6 +1124,7 @@ const {
   reportColumns,
   reportRows,
   reportEmptyReason,
+  coberturaDelRango,
   reportSummary,
   dedicatedPdfRenderer,
   dedicatedPreview,

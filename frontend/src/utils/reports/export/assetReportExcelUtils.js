@@ -503,7 +503,7 @@ export const getExcelColumnWidth = (column) => {
 
 export const buildReportDataWorksheet = (
   workbook,
-  { template, reportColumns, reportRows, generatedAt = "" },
+  { template, reportColumns, reportRows, generatedAt = "", aviso = null },
 ) => {
   const sortedReportRows = getSortedReportRowsByDevice(reportRows)
 
@@ -552,6 +552,27 @@ export const buildReportDataWorksheet = (
     generatedAt,
     columnCount,
   )
+
+  /*
+   * El aviso de periodo archivado va ARRIBA del encabezado y con su
+   * propio color. Una planilla se abre sin nadie al lado que explique
+   * por que esta vacia: si el aviso quedara solo en la pantalla, el
+   * archivo seria indistinguible de un periodo sin actividad.
+   */
+  if (aviso?.mensaje) {
+    const filaAviso = worksheet.getRow(4)
+
+    filaAviso.getCell(1).value = `${aviso.titulo}: ${aviso.mensaje}`
+    worksheet.mergeCells(`A4:${lastColumn}4`)
+    filaAviso.getCell(1).font = { bold: true, size: 10, color: { argb: "FF7A4A00" } }
+    filaAviso.getCell(1).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFFFF3CD" },
+    }
+    filaAviso.getCell(1).alignment = { vertical: "middle", wrapText: true }
+    filaAviso.height = 28
+  }
 
   const headerRow = worksheet.getRow(5)
 
