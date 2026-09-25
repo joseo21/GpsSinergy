@@ -203,6 +203,7 @@ const emit = defineEmits([
   "clear-geofence-selection",
   "open-geofence-section",
   "map-view-change",
+  "alcance-change",
 ])
 
 const panelRef = ref(null)
@@ -536,9 +537,34 @@ const applyMapViewState = (estado) => {
  */
 let avisoPendiente = null
 
+/*
+ * El rectangulo que se esta mirando, para que el servidor mande solo eso
+ * por el WebSocket. Va aparte de `map-view-change` a proposito: ese estado
+ * se GUARDA en el espacio de trabajo y son centro, zoom y capa; el
+ * rectangulo no se guarda, se usa y se descarta.
+ */
+const getAlcanceVisible = () => {
+  const limites = leafletMap.value?.getBounds?.()
+
+  if (!limites) return null
+
+  return {
+    norte: limites.getNorth(),
+    sur: limites.getSouth(),
+    este: limites.getEast(),
+    oeste: limites.getWest(),
+  }
+}
+
 const avisarCambioDeVista = () => {
   window.clearTimeout(avisoPendiente)
-  avisoPendiente = window.setTimeout(() => emit("map-view-change", getMapViewState()), 400)
+  avisoPendiente = window.setTimeout(() => {
+    emit("map-view-change", getMapViewState())
+
+    const alcance = getAlcanceVisible()
+
+    if (alcance) emit("alcance-change", alcance)
+  }, 400)
 }
 
 watch(

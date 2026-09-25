@@ -636,6 +636,20 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
 
   let telemetryStreamRunId = 0
 
+  /*
+   * El rectangulo que el mapa tiene a la vista, para que el servidor mande
+   * solo eso. Se guarda aunque el stream todavia no exista: el mapa emite
+   * su encuadre al montarse y eso puede pasar ANTES de que el socket abra.
+   * Sin guardarlo, el primer alcance se perderia y la pantalla arrancaria
+   * recibiendo la flota entera hasta el proximo movimiento.
+   */
+  let ultimoAlcance = null
+
+  const setTelemetryAlcance = (caja) => {
+    ultimoAlcance = caja || null
+    telemetryStream?.setAlcance?.(caja)
+  }
+
   const startTelemetryStream = async ({
     intervalMs = options.intervalMs || DEFAULT_STREAM_INTERVAL_MS,
     batchSize = options.batchSize || DEFAULT_STREAM_BATCH_SIZE,
@@ -665,6 +679,10 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
 
     telemetryStream.start()
 
+    // Si el mapa ya avisó su encuadre antes de que el stream existiera,
+    // se lo pasa ahora.
+    if (ultimoAlcance) telemetryStream.setAlcance?.(ultimoAlcance)
+
     return telemetryStream
   }
 
@@ -690,5 +708,6 @@ export function useFleetTelemetry(initialSnapshot = [], options = {}) {
 
     startTelemetryStream,
     stopTelemetryStream,
+    setTelemetryAlcance,
   }
 }

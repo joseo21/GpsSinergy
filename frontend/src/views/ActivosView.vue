@@ -107,6 +107,7 @@
             @clear-geofence-selection="handleClearGeofenceSelection"
             @open-geofence-section="setSidebarSection('geocercas')"
             @map-view-change="setMapViewState"
+            @alcance-change="setTelemetryAlcance"
           />
         </div>
       </div>
@@ -565,6 +566,9 @@ const {
   replaceFleetSnapshot,
   startTelemetryStream: startFleetTelemetryStream,
   stopTelemetryStream: stopFleetTelemetryStream,
+  // El rectangulo visible del mapa. El servidor filtra por ahi y contesta
+  // con una foto de la zona, asi que al mover el mapa no falta ninguno.
+  setTelemetryAlcance,
 } = useFleetTelemetry([], {
   intervalMs: TELEMETRY_STREAM_INTERVAL_MS,
   batchSize: TELEMETRY_STREAM_BATCH_SIZE,

@@ -22,6 +22,8 @@
  *   VITE_API_BASE=https://gps.sinergychile.cl
  */
 
+import { crearAvisoDeAlcance } from "../utils/activos/alcanceDelMapa.js"
+
 const DEFAULT_INTERVAL_MS = 1000
 const DEFAULT_BATCH_SIZE = 25
 const RECONNECT_BASE_MS = 1000
@@ -255,6 +257,13 @@ export const createApiTelemetryStream = ({
   let reconnectTimer = null
   let corriendo = false
 
+  /*
+   * El alcance del mapa. La logica vive en `alcanceDelMapa.js` para poder
+   * probar el rebote sin levantar un socket ni HTTP.
+   */
+  const aviso = crearAvisoDeAlcance({ getSocket: () => socket })
+  const setAlcance = (caja) => aviso.programar(caja)
+
   const reconstruirIndice = (lista = []) => {
     indiceEquipos.clear()
     lista.forEach((activo) => {
@@ -393,6 +402,10 @@ export const createApiTelemetryStream = ({
     }
     socket.onopen = () => {
       reconnectMs = RECONNECT_BASE_MS
+      // El servidor arranca sin alcance y manda todo. Reenviar el ultimo
+      // restaura el filtro Y trae la foto de lo que se esta mirando, que es
+      // lo que evita que el mapa quede vacio tras una reconexion.
+      aviso.enviarAhora()
     }
     socket.onmessage = (evento) => {
       try {
@@ -436,6 +449,7 @@ export const createApiTelemetryStream = ({
 
   const stop = () => {
     corriendo = false
+    aviso.cancelar()
     if (timerId) {
       window.clearInterval(timerId)
       timerId = null
@@ -465,5 +479,6 @@ export const createApiTelemetryStream = ({
     start,
     stop,
     isRunning,
+    setAlcance,
   }
 }
