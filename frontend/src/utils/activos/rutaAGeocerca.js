@@ -21,6 +21,17 @@ const PUNTOS_DE_BORDE = 16
  */
 export const MAX_METROS_A_CALLE = 60
 
+/*
+ * Cuanto puede estar un punto de ENTRADA de la calle mas cercana. Es mas
+ * generoso que el del vehiculo (60 m) porque el borde de una geocerca rural o
+ * de un patio grande cae lejos del camino sin que eso sea un error: del
+ * vehiculo sabemos donde esta, del portón no.
+ */
+export const MAX_METROS_A_ENTRADA = 200
+
+/* Cuantos destinos se prueban contra el servidor de rutas por cada clic. */
+export const MAX_DESTINOS_A_PROBAR = 4
+
 /**
  * El multiplicador del tiempo segun el tipo de activo.
  *
@@ -146,7 +157,7 @@ export const centroDeGeocerca = (geocerca = {}) => {
  * La recta ordena bien en la practica y cuesta cero.
  */
 export const ordenarGeocercasPorCercania = (geocercas = [], vehiculo = null) => {
-  const activas = geocercas.filter((g) => g && g.activo !== false)
+  const activas = geocercas.filter((g) => g && g.activo !== false && g.active !== false)
 
   const conDistancia = activas.map((geocerca) => {
     const centro = centroDeGeocerca(geocerca)
@@ -199,7 +210,13 @@ export const candidatosDeDestino = (geocerca = {}, vehiculo = null) => {
 
   const candidatos = []
 
-  if (geocerca.tipo === "circle" || geocerca.radius) {
+  /*
+   * `type` es el campo del adaptador (`{id, type, name, ...}` + `center`/
+   * `radius` o `coordinates`). Se acepta tambien `tipo` porque el editor del
+   * mapa arma el borrador en castellano, y `radius` como ultima senal: una
+   * geocerca con radio es un circulo aunque venga sin el tipo escrito.
+   */
+  if (geocerca.type === "circle" || geocerca.tipo === "circle" || geocerca.radius) {
     const radio = numero(geocerca.radius) || 0
     const grados = radio / 111_320
 
@@ -293,4 +310,21 @@ export const resumenDeRuta = ({ distanceMeters, durationSeconds, assetType } = {
     notas,
     ajuste,
   }
+}
+
+/**
+ * Los destinos que vale la pena PROBAR contra el servidor de rutas.
+ *
+ * Cada candidato cuesta una consulta al proxy, y el proxy serializa: probar
+ * los diecisiete puntos de borde de un circulo son diecisiete consultas para
+ * un solo clic. Se prueban los mas cercanos al vehiculo y SIEMPRE el ultimo
+ * de la lista, que es el centro: es la red de seguridad de
+ * `candidatosDeDestino` y recortar de punta la dejaria afuera.
+ */
+export const destinosAProbar = (candidatos = [], max = MAX_DESTINOS_A_PROBAR) => {
+  if (candidatos.length <= max) return [...candidatos]
+
+  const centro = candidatos[candidatos.length - 1]
+
+  return [...candidatos.slice(0, max - 1), centro]
 }

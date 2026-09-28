@@ -136,6 +136,29 @@
               />
             </svg>
 
+            <!-- Un camino que dobla, con la bandera del destino. -->
+            <svg
+              v-else-if="action.icon === 'route'"
+              viewBox="0 0 24 24"
+              class="h-4 w-4"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M5.5 19.5c2.6 0 3.4-2 3.4-3.8 0-1.9-1.7-2.6-3.1-2.6-1.3 0-2.3-.9-2.3-2.2 0-1.6 1.4-2.4 3-2.4h6"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M17.5 4.25a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              />
+            </svg>
+
             <svg
               v-else-if="action.icon === 'trash'"
               viewBox="0 0 24 24"

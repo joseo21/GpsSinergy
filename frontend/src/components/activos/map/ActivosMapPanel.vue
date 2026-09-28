@@ -111,6 +111,18 @@
       @cancel-editing="handleCancelEditing"
     />
 
+    <RouteToGeofencePanel
+      v-if="rutaAbierta"
+      :activo="activoDeLaRuta"
+      :geocercas="geocercasCercanas"
+      :geocerca-elegida="geocercaDeLaRuta"
+      :calculando="calculandoRuta"
+      :error="errorDeLaRuta"
+      :resumen="resumenDeLaRuta"
+      @cerrar="cerrarRutaAGeocerca"
+      @elegir="elegirGeocercaDeRuta"
+    />
+
     <!--
       El MISMO componente que el panel de Activos. `contexto="mapa"` es lo
       unico distinto: agrega las acciones que solo tienen sentido con un mapa
@@ -136,7 +148,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import FleetContextMenu from "../fleet/FleetContextMenu.vue"
+import RouteToGeofencePanel from "./RouteToGeofencePanel.vue"
 import { useFleetDeviceContextMenu } from "../../../composables/activos/fleet/useFleetDeviceContextMenu.js"
+import { useRouteToGeofence } from "../../../composables/activos/map/useRouteToGeofence.js"
+import { crearDibujanteDeRuta } from "../../../composables/activos/map/routeToGeofenceLayer.js"
 import "leaflet/dist/leaflet.css"
 import "../../../assets/styles/activos-map.css"
 import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
@@ -264,6 +279,17 @@ const {
 } = useFleetDeviceContextMenu({
   canOpenDeviceContextMenu: () => puedeAbrirMenuDelMapa.value,
   onDeviceAction: (payload) => {
+    /*
+     * "Como llegar" se atiende ACA y no sube: la ruta se dibuja sobre este
+     * mapa, asi que la vista de arriba no tiene nada que hacer con ella. Todo
+     * lo demas sigue subiendo igual, para que el panel de Activos y el mapa
+     * hagan lo mismo con las acciones comunes.
+     */
+    if (payload?.action === "route-to-geofence") {
+      abrirRutaAGeocerca(payload.activo)
+      return
+    }
+
     emit("device-action", payload)
   },
 })
@@ -419,6 +445,30 @@ const {
     emit(nombre, ...args)
   },
   mapRef,
+})
+
+/*
+ * Va DESPUES de `useActivosMap` porque necesita `leafletMap`, que sale de
+ * ahi. El `onDeviceAction` de mas arriba lo nombra: eso corre cuando alguien
+ * hace clic en el menu, mucho despues de que el setup termino.
+ *
+ * Las geocercas se leen con una funcion y no se pasan una vez: la lista llega
+ * por props y cambia mientras el panel esta abierto.
+ */
+const {
+  abierto: rutaAbierta,
+  activo: activoDeLaRuta,
+  geocercaElegida: geocercaDeLaRuta,
+  geocercasCercanas,
+  calculando: calculandoRuta,
+  error: errorDeLaRuta,
+  resumen: resumenDeLaRuta,
+  abrir: abrirRutaAGeocerca,
+  cerrar: cerrarRutaAGeocerca,
+  elegirGeocerca: elegirGeocercaDeRuta,
+} = useRouteToGeofence({
+  dibujante: crearDibujanteDeRuta(leafletMap),
+  getGeofences: () => props.geofences || [],
 })
 
 const mapController = {
