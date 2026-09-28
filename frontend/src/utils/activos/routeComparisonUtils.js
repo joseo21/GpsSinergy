@@ -1,3 +1,4 @@
+import { formatearHoraCorta } from "../formatoHora.js"
 const EARTH_RADIUS_METERS = 6371000
 const DISTANCE_SEARCH_WINDOW = 36
 const COARSE_SEGMENT_TARGET = 120
@@ -362,10 +363,7 @@ const addTimeLabel = (point) => {
     ...point,
     timeLabel: Number.isNaN(date.getTime())
       ? "-"
-      : date.toLocaleTimeString("es-CL", {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+      : formatearHoraCorta(date),
   }
 }
 

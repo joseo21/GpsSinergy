@@ -35,6 +35,7 @@
 
 <script setup>
 import { computed } from "vue"
+import { getMaxSpeedFooter } from "../../../utils/reports/execution/assetReportRenderModelUtils.js"
 
 const props = defineProps({
   summary: {
@@ -69,9 +70,13 @@ const summaryItems = computed(() => {
       valueClass: "text-[#FF6600]",
     },
     {
-      label: "Vel. prom. en marcha",
-      value: summary.averageSpeedLabel || "0 km/h",
-      footer: "solo en movimiento",
+      // La maxima y no el promedio: el promedio de un dia entero no le dice
+      // nada a nadie, y la maxima es el numero por el que preguntan los
+      // clientes. El pie trae cuando y donde, porque un dato llamativo sin
+      // eso no se puede verificar.
+      label: "Velocidad máxima",
+      value: summary.maxSpeed?.label || "0 km/h",
+      footer: getMaxSpeedFooter(summary.maxSpeed),
       dot: "bg-sky-500",
       valueClass: "text-sky-600",
     },

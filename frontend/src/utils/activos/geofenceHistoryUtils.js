@@ -1,3 +1,4 @@
+import { formatearFechaHoraCorta } from "../formatoHora.js"
 export const DEFAULT_GEOFENCE_HISTORY_DATE_PRESET = "all"
 
 export const geofenceHistoryPageSizeOptions = [25, 50, 100, 200]
@@ -68,13 +69,7 @@ export const formatGeofenceHistoryEventDate = (rawDate, time) => {
   if (!rawDate) return "Sin fecha"
   if (!time) return rawDate
 
-  return new Intl.DateTimeFormat("es-CL", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(time))
+  return formatearFechaHoraCorta(time)
 }
 
 export const getGeofenceHistoryEventDateValue = (event) => {

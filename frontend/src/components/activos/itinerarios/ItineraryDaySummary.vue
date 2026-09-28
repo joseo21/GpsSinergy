@@ -243,6 +243,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { formatearHoraCorta } from "../../../utils/formatoHora.js"
 
 const props = defineProps({
   route: {
@@ -394,10 +395,7 @@ const formatTime = (value) => {
 
   if (Number.isNaN(date.getTime())) return String(value)
 
-  return date.toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+  return formatearHoraCorta(date)
 }
 
 const formatMinutes = (value) => {

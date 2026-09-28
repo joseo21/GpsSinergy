@@ -380,6 +380,10 @@ const buildItineraryRowFromReport = ({ rowId, asset, report, generatedEvent, tim
     address: telemetrySource.address || telemetrySource.direccion || "Sin direccion",
     event: eventLabel,
     evento: eventLabel,
+    // El fix del GPS viaja en la fila porque el resumen necesita descartar
+    // los puntos sin fix: una lectura mala da un pico de velocidad que no
+    // existio, y ese pico es justo el numero que el resumen destaca.
+    gpsFix: telemetrySource.gpsFix ?? telemetrySource.fix ?? null,
     lat,
     lng,
     accumulatedDistanceKm: 0,

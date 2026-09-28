@@ -1,3 +1,4 @@
+import { formatearFecha } from "../formatoHora.js"
 /**
  * Etiquetas, unidades y cuentas del modulo de Mantenciones.
  *
@@ -133,7 +134,7 @@ export const formatDate = (value) => {
 
   if (Number.isNaN(fecha.getTime())) return "-"
 
-  return new Intl.DateTimeFormat("es-CL", { dateStyle: "medium" }).format(fecha)
+  return formatearFecha(fecha)
 }
 
 /**

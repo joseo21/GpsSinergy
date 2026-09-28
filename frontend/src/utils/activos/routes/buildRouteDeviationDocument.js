@@ -1,4 +1,5 @@
 import { buildRouteComparisonSnapshotSvg } from "./routeDeviationSnapshotUtils.js"
+import { formatearFechaHora, formatearFechaHoraCorta } from "../../formatoHora.js"
 
 const firstValue = (...values) => {
   return values.find((value) => {
@@ -62,10 +63,7 @@ const formatDateTime = (value) => {
     return String(value)
   }
 
-  return new Intl.DateTimeFormat("es-CL", {
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(date)
+  return formatearFechaHora(date)
 }
 
 const getAssetName = (asset) => {
@@ -461,10 +459,7 @@ export const buildRouteDeviationDocument = (payload = {}) => {
     complianceLabel,
   })
 
-  const generatedAt = new Intl.DateTimeFormat("es-CL", {
-    dateStyle: "long",
-    timeStyle: "short",
-  }).format(new Date())
+  const generatedAt = formatearFechaHoraCorta(new Date())
 
   const documentTitle = `Informe de desvío - ${assetPlate}`
 

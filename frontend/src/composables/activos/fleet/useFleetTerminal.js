@@ -1,5 +1,6 @@
 import { computed, ref } from "vue"
 import { formatLastReportTitle } from "../../../utils/activos/lastReportLabel.js"
+import { horaDeAhora } from "../../../utils/formatoHora.js"
 
 const MAX_TERMINAL_HISTORY_PER_ACTIVO = 200
 
@@ -9,20 +10,11 @@ export function useFleetTerminal() {
   const terminalHistoryByActivo = ref({})
 
   const getCurrentTimeLabel = () => {
-    return new Date().toLocaleTimeString("es-CL", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    })
+    return horaDeAhora()
   }
 
   const getCurrentDateLabel = () => {
-    return new Date().toLocaleDateString("es-CL", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    })
+    return formatearFecha(new Date())
   }
 
   const createLocalId = () => {

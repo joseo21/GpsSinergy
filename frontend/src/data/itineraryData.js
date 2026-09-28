@@ -19,6 +19,7 @@ import {
   buildStops,
   normalizeRoutePoints,
 } from "../utils/reports/route/routeReportModel.js"
+import { formatearFecha, formatearHora } from "./../utils/formatoHora.js"
 import {
   acumuladoPorLectura,
   buildFuelUsageSeries,
@@ -36,11 +37,9 @@ const formatDateLabel = (timestamp) => {
 
   const date = new Date(timestamp)
 
-  return new Intl.DateTimeFormat("es-CL", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit",
-  }).format(date)
+  // Pasa de "28-09-26" a "28-09-2026": el año completo no se confunde
+  // con un dia y sale del formateador unico, con la zona de Chile fija.
+  return formatearFecha(date)
 }
 
 const formatTimeLabel = (timestamp) => {
@@ -48,11 +47,7 @@ const formatTimeLabel = (timestamp) => {
 
   const date = new Date(timestamp)
 
-  return new Intl.DateTimeFormat("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date)
+  return formatearHora(date)
 }
 
 const formatMinutes = (minutes) => {

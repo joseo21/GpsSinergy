@@ -28,9 +28,9 @@ import {
 import { identificacionDeActivo, nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
 import { downloadBlob } from "../itinerarios/itineraryExportFormatUtils.js"
+import { formatearFecha, formatearHoraCorta } from "../../utils/formatoHora.js"
 
-const FECHA = new Intl.DateTimeFormat("es-CL", { dateStyle: "short" })
-const HORA = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit" })
+/* Fecha y hora salen del formateador unico: 24 horas y hora de Chile. */
 
 /** Cuantas detenciones se geocodifican: cada una es una llamada de red. */
 const MAX_DIRECCIONES = 25
@@ -42,8 +42,8 @@ const etiquetaDePeriodo = (desde, hasta) => {
   if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime())) return ""
 
   return inicio.getTime() === fin.getTime()
-    ? FECHA.format(inicio)
-    : `${FECHA.format(inicio)} — ${FECHA.format(fin)}`
+    ? formatearFecha(inicio)
+    : `${formatearFecha(inicio)} — ${formatearFecha(fin)}`
 }
 
 const nombreDeArchivo = (prefijo, etiqueta, desde) => {
@@ -116,7 +116,7 @@ const construirGraficoDeVelocidad = async (puntos, maximo) => {
     const chart = new Chart(canvas, {
       type: "line",
       data: {
-        labels: muestra.map((punto) => HORA.format(punto.fecha)),
+        labels: muestra.map((punto) => formatearHoraCorta(punto.fecha)),
         datasets: [
           {
             data: muestra.map((punto) => Math.round(punto.speed)),
@@ -196,7 +196,7 @@ export const buildRouteDetailReport = async ({ asset, points = [], dateFrom, dat
   const etiqueta = nombreDeActivo(asset)
   const periodo = etiquetaDePeriodo(dateFrom, dateTo)
   const conRegistros = metrics.firstAt
-    ? `Registros GPS desde ${HORA.format(metrics.firstAt)} del ${FECHA.format(metrics.firstAt)} hasta ${HORA.format(metrics.lastAt)} del ${FECHA.format(metrics.lastAt)}.`
+    ? `Registros GPS desde ${formatearHoraCorta(metrics.firstAt)} del ${formatearFecha(metrics.firstAt)} hasta ${formatearHoraCorta(metrics.lastAt)} del ${formatearFecha(metrics.lastAt)}.`
     : "Sin registros GPS en el período consultado."
 
   /*

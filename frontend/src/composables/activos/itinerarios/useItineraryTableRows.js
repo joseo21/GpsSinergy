@@ -7,6 +7,7 @@ import {
   normalizeItineraryTableText,
 } from "../../../utils/activos/itineraryTableColumns.js"
 import { getCellValue as getFleetTelemetryCellValue } from "../../../utils/activos/fleetTelemetryColumns.js"
+import { formatearHora } from "../../../utils/formatoHora.js"
 
 const textCollator = new Intl.Collator("es", {
   numeric: true,
@@ -55,11 +56,7 @@ const formatTimeFromTimestamp = (timestamp) => {
 
   if (Number.isNaN(date.getTime())) return "-"
 
-  return date.toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  })
+  return formatearHora(date)
 }
 
 const compareValues = (valueA, valueB) => {

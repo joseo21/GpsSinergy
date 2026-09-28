@@ -122,6 +122,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { formatearHoraCorta } from "../../../utils/formatoHora.js"
 
 const STATUS_SEGMENTS = [
   {
@@ -410,10 +411,7 @@ const STATUS_VARIABLE = {
 const MAX_CHARTS = 4
 const MAX_VISIBLE_CHART_POINTS = 700
 
-const POINT_TIME_FORMATTER = new Intl.DateTimeFormat("es-CL", {
-  hour: "2-digit",
-  minute: "2-digit",
-})
+/* La hora de cada punto del grafico sale del formateador unico. */
 
 const chartTypeOptions = [
   { value: "bar", label: "Barras" },
@@ -677,7 +675,7 @@ const getPointLabel = (row) => {
 
   if (!timestamp) return assetLabel || "-"
 
-  const timeLabel = POINT_TIME_FORMATTER.format(new Date(timestamp))
+  const timeLabel = formatearHoraCorta(timestamp)
 
   return assetLabel ? `${timeLabel} ${assetLabel}` : timeLabel
 }

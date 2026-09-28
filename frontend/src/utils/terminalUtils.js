@@ -1,3 +1,4 @@
+import { formatearFecha, horaDeAhora } from "./formatoHora.js"
 const LOG_TEXT_CLASS = {
   server: "text-slate-700",
   report: "text-emerald-700",
@@ -41,20 +42,11 @@ const GPS_GATE_ORDER = [
 ]
 
 const getTime = () => {
-  return new Date().toLocaleTimeString("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  })
+  return horaDeAhora()
 }
 
 const getDate = () => {
-  return new Date().toLocaleDateString("es-CL", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  })
+  return formatearFecha(new Date())
 }
 
 const createId = () => {

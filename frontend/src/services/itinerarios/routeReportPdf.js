@@ -12,6 +12,7 @@
  */
 
 import { PDF_COLORS } from "./itineraryExportService.js"
+import { formatearFechaHoraCorta, formatearHoraCorta } from "../../utils/formatoHora.js"
 import {
   REPORT_BRAND,
   getReportBrandImageDataUrl,
@@ -48,18 +49,13 @@ export const formatDuracion = (minutos) => {
   return `${horas} h ${resto} min`
 }
 
-const FECHA_HORA = new Intl.DateTimeFormat("es-CL", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-})
+/* Fecha y hora salen del formateador unico: 24 horas y hora de Chile. */
 
-const HORA = new Intl.DateTimeFormat("es-CL", { hour: "2-digit", minute: "2-digit" })
 
-export const formatFechaHora = (fecha) => (fecha ? FECHA_HORA.format(new Date(fecha)) : "-")
-export const formatHora = (fecha) => (fecha ? HORA.format(new Date(fecha)) : "-")
+/* Se conservan los nombres porque los usan el PDF y el Excel; lo que cambia
+ * es que delegan en el formateador unico en vez de tener el suyo. */
+export const formatFechaHora = (fecha) => formatearFechaHoraCorta(fecha)
+export const formatHora = (fecha) => formatearHoraCorta(fecha)
 
 /**
  * La cabecera: logo a la izquierda, bajada debajo, titulo al centro y el

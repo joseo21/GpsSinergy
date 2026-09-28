@@ -19,6 +19,7 @@ import {
   getPlanStatus,
 } from "../../maintenance/maintenanceFormatUtils.js"
 import { planTypeKey } from "../../maintenance/maintenanceFleetUtils.js"
+import { formatearFechaHoraCorta } from "../../formatoHora.js"
 import { typeRankOf } from "../../maintenance/maintenanceFormatUtils.js"
 
 /* Un layout que no es el viejo apaisado: usa la portada operativa. */
@@ -215,10 +216,7 @@ export const buildMaintenanceReportModel = ({
     row.typeFocused ? (row.focusPlan ? [row.focusPlan] : []) : row.plans || [],
   )
   const fecha = formatDate(generatedAt)
-  const sello = new Intl.DateTimeFormat("es-CL", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(generatedAt)
+  const sello = formatearFechaHoraCorta(generatedAt)
 
   const grupos = buildMaintenanceDetailGroups(rows, typeRank)
 

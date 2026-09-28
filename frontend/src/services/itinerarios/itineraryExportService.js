@@ -530,7 +530,13 @@ const getPdfMetrics = (report) => {
     ["Distancia total", summary.distanceLabel || "0 km", PDF_COLORS.navy],
     ["En movimiento", summary.movingLabel || "0 min", PDF_COLORS.teal],
     ["Tiempo detenido", summary.stoppedLabel || "0 min", PDF_COLORS.orange],
-    ["Velocidad promedio en marcha", summary.averageSpeedLabel || "0 km/h", PDF_COLORS.blue],
+    [
+      "Velocidad máxima",
+      summary.maxSpeed
+        ? `${summary.maxSpeed.label} (${getMaxSpeedFooter(summary.maxSpeed)})`
+        : "0 km/h",
+      PDF_COLORS.blue,
+    ],
   ]
 }
 
@@ -2817,7 +2823,7 @@ const getExcelMetricItems = (report) => {
       ["Tiempo detenido", report.summary?.stoppedLabel || "0 min", EXCEL_COLORS.orange],
       [
         "Velocidad promedio en marcha",
-        report.summary?.averageSpeedLabel || "0 km/h",
+        report.summary?.maxSpeed?.label || "0 km/h",
         EXCEL_COLORS.blue,
       ],
     ]

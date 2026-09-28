@@ -1,4 +1,5 @@
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
+import { formatearFechaHora } from "../../utils/formatoHora.js"
 import { nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
 import { buildFuelConsumption } from "../../utils/reports/fuel/fuelConsumptionModel.js"
 import { KM_MINIMOS_PARA_EVALUAR } from "../../utils/reports/fuel/fuelEfficiencyRanges.js"
@@ -33,10 +34,8 @@ const parseReportNumber = (value) => {
 }
 
 const formatGeneratedAt = () => {
-  return new Intl.DateTimeFormat("es-CL", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date())
+  // Fecha y hora COMPLETAS en las exportaciones, sin etiqueta relativa.
+  return formatearFechaHora(new Date())
 }
 
 export const resolveItineraryExportRows = (rows = [], options = {}) => {
@@ -321,7 +320,9 @@ const buildItineraryCsv = (context) => {
     ["Distancia total", summary.distanceLabel || "0 km"],
     ["Tiempo en movimiento", summary.movingLabel || "0 min"],
     ["Tiempo detenido", summary.stoppedLabel || "0 min"],
-    ["Velocidad promedio en marcha", summary.averageSpeedLabel || "0 km/h"],
+    ["Velocidad máxima", summary.maxSpeed?.label || "0 km/h"],
+    ["Hora de la máxima", summary.maxSpeed?.timeLabel || "-"],
+    ["Dirección de la máxima", summary.maxSpeed?.address || "-"],
     [
       "Paradas",
       `${summary.stopsCount || 0} (detenciones de ${summary.stopsMinMinutes || 10} min o más)`,
@@ -404,7 +405,7 @@ const buildReportMetricCardsHtml = (context) => {
     },
     {
       label: "Velocidad promedio en marcha",
-      value: summary.averageSpeedLabel || "0 km/h",
+      value: summary.maxSpeed?.label || "0 km/h",
       accent: "#2563eb",
       footer: "Solo puntos en movimiento",
     },
@@ -1104,7 +1105,9 @@ const buildExcelMetricRowsHtml = (context) => {
     ["Distancia total", summary.distanceLabel || "0 km"],
     ["Tiempo en movimiento", summary.movingLabel || "0 min"],
     ["Tiempo detenido", summary.stoppedLabel || "0 min"],
-    ["Velocidad promedio en marcha", summary.averageSpeedLabel || "0 km/h"],
+    ["Velocidad máxima", summary.maxSpeed?.label || "0 km/h"],
+    ["Hora de la máxima", summary.maxSpeed?.timeLabel || "-"],
+    ["Dirección de la máxima", summary.maxSpeed?.address || "-"],
     ["Paradas", summary.stopsCount || 0],
     ["Puntos GPS", summary.pointsCount || context.rows.length || 0],
   ]

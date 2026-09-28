@@ -22,6 +22,7 @@
  */
 
 import { typeRankOf } from "./maintenanceFormatUtils.js"
+import { formatearMesAnio } from "../formatoHora.js"
 
 const AUSENCIA = "#64748b"
 
@@ -453,7 +454,7 @@ export const buildReadingGaps = (rows = [], usageRates = {}) => {
 const claveDeMes = (fecha) =>
   `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, "0")}`
 
-const ETIQUETA_MES = new Intl.DateTimeFormat("es-CL", { month: "short", year: "2-digit" })
+/* La etiqueta de mes sale del formateador unico. */
 
 /**
  * El gasto mes a mes.
@@ -487,7 +488,7 @@ export const buildCostByMonth = (orders = [], { today = new Date(), months = 6 }
 
     items.push({
       key: claveDeMes(fecha),
-      label: ETIQUETA_MES.format(fecha),
+      label: formatearMesAnio(fecha),
       value: porMes.get(claveDeMes(fecha)) || 0,
     })
   }

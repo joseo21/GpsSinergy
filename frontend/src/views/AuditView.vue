@@ -253,6 +253,7 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
+import { formatearFechaHoraCorta, formatearFechaLarga, formatearHoraCorta } from "../utils/formatoHora.js"
 import { useRoute } from "vue-router"
 
 import AuditActivityTable from "../components/audit/AuditActivityTable.vue"
@@ -819,10 +820,7 @@ function formatDateTime(value) {
 
   if (Number.isNaN(date.getTime())) return "-"
 
-  return new Intl.DateTimeFormat("es-CL", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date)
+  return formatearFechaHoraCorta(date)
 }
 
 function formatTime(value) {
@@ -830,10 +828,7 @@ function formatTime(value) {
 
   if (Number.isNaN(date.getTime())) return "-"
 
-  return new Intl.DateTimeFormat("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date)
+  return formatearHoraCorta(date)
 }
 
 function formatDateGroup(value) {
@@ -841,11 +836,7 @@ function formatDateGroup(value) {
 
   if (Number.isNaN(date.getTime())) return "Sin fecha"
 
-  return new Intl.DateTimeFormat("es-CL", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date)
+  return formatearFechaLarga(date)
 }
 
 function getDateKey(value) {

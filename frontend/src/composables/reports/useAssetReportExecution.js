@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, watch } from "vue"
+import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 
 import {
   crearProveedorDeHistorial,
@@ -39,16 +40,10 @@ import { normalizeReportTemplateEventRuleIds } from "./useReportTemplates.js"
 
 const REPORT_ASSET_BATCH_SIZE = 20
 
-const FECHA_HORA_BITACORA = new Intl.DateTimeFormat("es-CL", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-})
+/* La fecha de la bitacora sale del formateador unico. */
 
 const formatearFechaHoraDeBitacora = (fecha) => {
-  return fecha ? FECHA_HORA_BITACORA.format(new Date(fecha)) : "-"
+  return formatearFechaHoraCorta(fecha)
 }
 
 const waitForReportBatch = () => {

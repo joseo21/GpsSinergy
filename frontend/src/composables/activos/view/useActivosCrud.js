@@ -2,6 +2,7 @@ import { computed, ref, unref } from "vue"
 
 import { getAssetTypeOption } from "../../../utils/activos/assetTypeOptions.js"
 import { normalizeFleetAssetTagIds } from "../../../utils/activos/fleetAssetFormUtils.js"
+import { horaDeAhora } from "../../../utils/formatoHora.js"
 
 const emptyValue = (value) => {
   if (value === "" || value === null || value === undefined) return "-"
@@ -179,12 +180,7 @@ export function useActivosCrud({
   }
 
   const getCurrentTimeLabel = () => {
-    return new Date().toLocaleTimeString("es-CL", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    })
+    return horaDeAhora()
   }
 
   const buildActivoDataFromForm = (form = {}, fallbackActivo = {}) => {

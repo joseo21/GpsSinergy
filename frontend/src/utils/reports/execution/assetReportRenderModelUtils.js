@@ -1,4 +1,5 @@
 import { getPdfHiddenReportColumns, getPdfVisibleReportColumns } from "./assetReportColumnUtils.js"
+import { formatearFechaHoraCorta, formatearHoraCorta } from "../../formatoHora.js"
 import { normalizeReportText } from "./assetReportAssetUtils.js"
 import { getExcelColumnWidth, parseExcelChartNumber } from "../export/assetReportExcelUtils.js"
 
@@ -290,10 +291,7 @@ const getStopEndTimeLabel = ({ row, startDate, startTime, duration }) => {
 
   const endDateTime = new Date(startDateTime.getTime() + durationMinutes * 60 * 1000)
 
-  return new Intl.DateTimeFormat("es-CL", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(endDateTime)
+  return formatearHoraCorta(endDateTime)
 }
 
 const normalizeReportStatus = (row) => {
@@ -564,6 +562,88 @@ export const getAverageSpeedLabel = (itineraryRows = []) => {
   })} km/h`
 }
 
+/*
+ * Las etiquetas de fix que significan "no hay posicion confiable".
+ *
+ * El campo no es un booleano: segun de donde venga el dato dice "Sin fix",
+ * "2D", "3D" o "Fix 3D". Solo se descartan las que dicen explicitamente que
+ * NO hay fix. Un valor desconocido o ausente NO se descarta: tirar puntos
+ * que no sabemos juzgar dejaria el resumen vacio en vez de impreciso, y eso
+ * es peor.
+ */
+const SIN_FIX = ["sin fix", "sin señal", "sin senal", "no fix", "invalid", "0"]
+
+export const tieneFixValido = (fila = {}) => {
+  const fix = fila.gpsFix ?? fila.fix
+
+  if (fix === false) return false
+  if (fix === null || fix === undefined || fix === "") return true
+
+  const texto = String(fix)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+
+  return !SIN_FIX.includes(texto)
+}
+
+/**
+ * La velocidad MAXIMA del itinerario, con cuando y donde ocurrio.
+ *
+ * Reemplaza al promedio en marcha en el resumen: el promedio de un dia
+ * entero no le dice nada a nadie, y la maxima es el numero por el que
+ * preguntan los clientes.
+ *
+ * Se devuelve la fila entera y no solo el numero, igual que en el informe de
+ * recorrido: un dato llamativo sin cuando ni donde no se puede verificar.
+ *
+ * LOS PUNTOS SIN FIX NO CUENTAN. Una lectura mala da un pico que no
+ * existio, y el resumen lo mostraria como el numero mas grande de la
+ * pantalla. Es el mismo criterio que el informe de recorrido.
+ */
+export const getMaxSpeedInfo = (itineraryRows = []) => {
+  let mejor = null
+  let mejorVelocidad = null
+
+  itineraryRows.forEach((fila) => {
+    if (!tieneFixValido(fila)) return
+
+    const velocidad = parseExcelChartNumber(fila.speed)
+
+    if (!Number.isFinite(velocidad) || velocidad <= 0) return
+    if (mejorVelocidad !== null && velocidad <= mejorVelocidad) return
+
+    mejorVelocidad = velocidad
+    mejor = fila
+  })
+
+  if (mejor === null) return null
+
+  return {
+    speed: mejorVelocidad,
+    label: `${mejorVelocidad.toLocaleString("es-CL", { maximumFractionDigits: 1 })} km/h`,
+    timeLabel: mejor.timeLabel || formatearHoraCorta(mejor.timestamp),
+    dateLabel: mejor.dateLabel || "",
+    address: mejor.address && mejor.address !== "Sin direccion" ? mejor.address : "",
+    row: mejor,
+  }
+}
+
+/**
+ * El pie del recuadro: "14:05 · Ruta 5 Sur, Rengo".
+ *
+ * Si falta la direccion queda solo la hora, y si faltan las dos queda el
+ * texto de siempre en vez de un separador suelto.
+ */
+export const getMaxSpeedFooter = (info) => {
+  if (!info) return "sin datos de velocidad"
+
+  const partes = [info.timeLabel, info.address].filter(Boolean)
+
+  return partes.length ? partes.join(" · ") : "velocidad maxima"
+}
+
 export const getReportDateRange = ({ dateFrom, dateTo, itineraryRows }) => {
   const rowDates = itineraryRows.map((row) => row.date).filter((date) => date && date !== "-")
 
@@ -752,10 +832,7 @@ export const buildAssetReportRenderModel = ({
   }, 0)
   const generatedAtLabel =
     generatedAt ||
-    new Intl.DateTimeFormat("es-CL", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date())
+    formatearFechaHoraCorta(new Date())
   const resolvedRange = getReportDateRange({ dateFrom, dateTo, itineraryRows })
   const rangeLabel = getReportDateRangeLabel(resolvedRange)
   const headerTitle = template?.name || "Reporte de activos"
@@ -881,7 +958,10 @@ export const buildAssetReportRenderModel = ({
         : isStopsReport
           ? formatReportDurationMinutes(totalStoppedMinutes)
           : `${metrics[2]?.value || 0} eventos`,
+      // Se conserva `averageSpeedLabel` porque lo leen el PDF y el Excel
+      // por su nombre; lo que cambia es QUE muestra.
       averageSpeedLabel: getAverageSpeedLabel(itineraryRows),
+      maxSpeed: getMaxSpeedInfo(itineraryRows),
     },
     charts,
     routeMap: isRouteMapReport
