@@ -1,6 +1,6 @@
 import { computed, ref } from "vue"
 import { formatLastReportTitle } from "../../../utils/activos/lastReportLabel.js"
-import { horaDeAhora } from "../../../utils/formatoHora.js"
+import { formatearFecha, horaDeAhora } from "../../../utils/formatoHora.js"
 
 const MAX_TERMINAL_HISTORY_PER_ACTIVO = 200
 

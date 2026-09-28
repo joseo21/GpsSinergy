@@ -12,6 +12,7 @@ import {
   normalizeSortText,
   parseExcelChartNumber,
 } from "./itineraryExportFormatUtils.js"
+import { getMaxSpeedFooter } from "../../utils/reports/execution/assetReportRenderModelUtils.js"
 
 /*
  * El semaforo de estado, compartido.

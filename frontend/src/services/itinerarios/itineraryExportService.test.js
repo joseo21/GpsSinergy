@@ -727,3 +727,108 @@ test("PDF export uses the original logo and configured filename", async () => {
     }),
   )
 })
+
+/*
+ * La tarjeta de "Velocidad máxima" del PDF.
+ *
+ * La prueba de arriba no la cubria: su `summary` trae `averageSpeedLabel`, el
+ * campo VIEJO, asi que la rama nueva no se ejecutaba nunca. El PDF salio a
+ * produccion llamando a `getMaxSpeedFooter` sin importarlo y reventaba al
+ * exportar cualquier itinerario real, que siempre trae velocidad maxima.
+ */
+test("PDF export writes the max speed card with its time and address", async () => {
+  const originalAddImage = jsPDF.API.addImage
+  const originalSave = jsPDF.API.save
+  const originalText = jsPDF.API.text
+  const writtenText = []
+
+  jsPDF.API.addImage = function addImage() {
+    return this
+  }
+
+  jsPDF.API.text = function text(...args) {
+    const [value] = args
+
+    if (Array.isArray(value)) {
+      writtenText.push(...value.map((textValue) => String(textValue)))
+    } else {
+      writtenText.push(String(value))
+    }
+
+    if (typeof originalText === "function") {
+      return originalText.apply(this, args)
+    }
+
+    return this
+  }
+
+  jsPDF.API.save = function save() {
+    return this
+  }
+
+  try {
+    await exportItineraryPdfReport({
+      filename: "reporte-velocidad-maxima",
+      headerTitle: "Reporte de itinerario",
+      title: "Exportacion operativa",
+      selectedAssetsSummary: "Camion 01",
+      fromDate: "2026-06-22",
+      toDate: "2026-06-22",
+      generatedAt: "22-06-2026 17:00",
+      rowsLabel: "puntos GPS",
+      summary: {
+        distanceLabel: "128,4 km",
+        movingLabel: "2 h 10 min",
+        stoppedLabel: "35 min",
+        maxSpeed: {
+          label: "96 km/h",
+          value: 96,
+          timeLabel: "14:35",
+          dateLabel: "22-06-2026",
+          address: "Ruta 5 Sur km 42",
+        },
+      },
+      charts: {
+        enabled: false,
+      },
+      assets: [
+        {
+          name: "Camion 01",
+          patent: "TEST-01",
+          deviceId: "123456",
+          driver: "Conductor",
+          points: 1,
+          movingPoints: 1,
+          distanceLabel: "128,4 km",
+        },
+      ],
+      rows: [
+        {
+          index: 1,
+          asset: "Camion 01",
+          patent: "TEST-01",
+          deviceId: "123456",
+          date: "22-06-2026",
+          time: "14:35",
+          status: "Movimiento",
+          speed: "96 km/h",
+          event: "Reporte GPS",
+          distance: "128,4 km",
+          address: "Ruta 5 Sur km 42",
+          lat: -33.44,
+          lng: -70.66,
+        },
+      ],
+    })
+  } finally {
+    jsPDF.API.addImage = originalAddImage
+    jsPDF.API.text = originalText
+    jsPDF.API.save = originalSave
+  }
+
+  const texto = writtenText.join(" ")
+
+  assert.match(texto, /Velocidad m[aá]xima/i, "falta la tarjeta de velocidad maxima")
+  assert.match(texto, /96 km\/h/, "falta el valor de la velocidad maxima")
+  assert.match(texto, /14:35/, "la velocidad maxima tiene que decir cuando fue")
+})
