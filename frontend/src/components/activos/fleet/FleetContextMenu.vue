@@ -183,6 +183,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { accionesDelMenu } from "../../../utils/activos/fleetContextMenuActions.js"
 
 const props = defineProps({
   isOpen: {
@@ -217,6 +218,16 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  canViewGeofences: {
+    type: Boolean,
+    default: false,
+  },
+  // "panel" (la fila de Activos) o "mapa" (el icono del vehiculo). Define
+  // que acciones se muestran; las comunes son las mismas en los dos.
+  contexto: {
+    type: String,
+    default: "panel",
+  },
 })
 
 const emit = defineEmits(["close", "action"])
@@ -224,114 +235,14 @@ const emit = defineEmits(["close", "action"])
 const contextMenuRef = ref(null)
 const activeSubmenuKey = ref("")
 
-const deviceActionItems = [
-  {
-    key: "edit-device",
-    label: "Editar",
-    icon: "edit",
-    requiresManageAssets: true,
-  },
-  {
-    key: "show-daily-summary",
-    label: "Mostrar resumen diario (solo este)",
-    icon: "summary",
-    requiresItineraryView: true,
-    children: [
-      {
-        key: "show-daily-summary-today",
-        label: "Hoy",
-        range: "today",
-      },
-      {
-        key: "show-daily-summary-yesterday",
-        label: "Ayer",
-        range: "yesterday",
-      },
-      {
-        key: "show-daily-summary-this-week",
-        label: "Esta semana",
-        range: "week",
-      },
-      {
-        key: "show-daily-summary-last-week",
-        label: "Ultima semana",
-        range: "last-week",
-      },
-      {
-        key: "show-daily-summary-this-month",
-        label: "Este mes",
-        range: "month",
-      },
-      {
-        key: "show-daily-summary-last-month",
-        label: "Ultimo mes",
-        range: "last-month",
-      },
-    ],
-  },
-  {
-    key: "add-daily-summary",
-    label: "Agregar a resumen diario",
-    icon: "summary",
-    requiresItineraryView: true,
-    requiresActiveDailySummary: true,
-  },
-  {
-    key: "show-itinerary",
-    label: "Mostrar itinerario",
-    icon: "itinerary",
-    requiresItineraryView: true,
-    children: [
-      {
-        key: "show-itinerary-today",
-        label: "Hoy",
-        range: "today",
-      },
-      {
-        key: "show-itinerary-yesterday",
-        label: "Ayer",
-        range: "yesterday",
-      },
-      {
-        key: "show-itinerary-this-week",
-        label: "Esta semana",
-        range: "week",
-      },
-      {
-        key: "show-itinerary-last-week",
-        label: "Ultima semana",
-        range: "last-week",
-      },
-    ],
-  },
-  {
-    key: "open-terminal",
-    label: "Terminal",
-    icon: "terminal",
-    requiresManageAssets: true,
-  },
-  {
-    key: "open-maintenance",
-    label: "Mantenciones",
-    icon: "maintenance",
-    requiresMaintenanceView: true,
-  },
-  {
-    key: "delete-device",
-    label: "Eliminar activo",
-    icon: "trash",
-    danger: true,
-    requiresManageAssets: true,
-    separator: true,
-  },
-]
-
+const deviceActionItems = computed(() => accionesDelMenu({ contexto: props.contexto }))
 const visibleDeviceActionItems = computed(() => {
-  return deviceActionItems.filter((action) => {
+  return deviceActionItems.value.filter((action) => {
     if (action.requiresManageAssets && !props.canManageAssets) return false
     if (action.requiresItineraryView && !props.canViewItineraries) return false
     if (action.requiresMaintenanceView && !props.canViewMaintenance) return false
     if (action.requiresActiveDailySummary && !props.hasActiveDailySummary) return false
+    if (action.requiresGeofenceView && !props.canViewGeofences) return false
 
     return true
   })

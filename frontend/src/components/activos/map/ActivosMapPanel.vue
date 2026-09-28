@@ -110,11 +110,33 @@
       @save-editing="handleSaveEditing"
       @cancel-editing="handleCancelEditing"
     />
+
+    <!--
+      El MISMO componente que el panel de Activos. `contexto="mapa"` es lo
+      unico distinto: agrega las acciones que solo tienen sentido con un mapa
+      a la vista.
+    -->
+    <FleetContextMenu
+      :is-open="deviceContextMenu.isOpen"
+      :x="deviceContextMenu.x"
+      :y="deviceContextMenu.y"
+      :activo="deviceContextMenu.activo"
+      :can-manage-assets="props.canManageAssets"
+      :can-view-itineraries="props.canViewItineraries"
+      :can-view-maintenance="props.canViewMaintenance"
+      :can-view-geofences="props.canViewGeofences"
+      :has-active-daily-summary="props.hasActiveDailySummary"
+      contexto="mapa"
+      @close="closeDeviceContextMenu"
+      @action="manejarAccionDelMapa"
+    />
   </section>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import FleetContextMenu from "../fleet/FleetContextMenu.vue"
+import { useFleetDeviceContextMenu } from "../../../composables/activos/fleet/useFleetDeviceContextMenu.js"
 import "leaflet/dist/leaflet.css"
 import "../../../assets/styles/activos-map.css"
 import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
@@ -132,6 +154,13 @@ import { normalizeId } from "../../../utils/idUtils.js"
 import { usePlannedRouteMapEditor } from "../../../composables/activos/routes/usePlannedRouteMapEditor.js"
 
 const props = defineProps({
+  // Los permisos que filtran las acciones del menu contextual del mapa. Van
+  // escritos aca y no en una constante: `defineProps` se iza fuera de
+  // `setup()` y no puede referenciar variables locales.
+  canManageAssets: { type: Boolean, default: false },
+  canViewItineraries: { type: Boolean, default: false },
+  canViewMaintenance: { type: Boolean, default: false },
+  hasActiveDailySummary: { type: Boolean, default: false },
   activos: {
     type: Array,
     default: () => [],
@@ -204,7 +233,40 @@ const emit = defineEmits([
   "open-geofence-section",
   "map-view-change",
   "alcance-change",
+  // El menu contextual del mapa emite la MISMA accion que la fila del panel
+  // de Activos, para que ActivosView la maneje con el mismo handler.
+  "device-action",
 ])
+
+/*
+ * El menu contextual del vehiculo en el mapa.
+ *
+ * Es el MISMO componente y el MISMO composable que usa la fila del panel de
+ * Activos: lo unico que cambia es `contexto="mapa"`, que agrega las acciones
+ * que solo tienen sentido con un mapa a la vista. La lista comun vive en
+ * `utils/activos/fleetContextMenuActions.js` y hay una prueba que falla si
+ * las dos dejan de coincidir.
+ */
+const puedeAbrirMenuDelMapa = computed(() => {
+  return (
+    props.canManageAssets ||
+    props.canViewItineraries ||
+    props.canViewMaintenance ||
+    props.canViewGeofences
+  )
+})
+
+const {
+  deviceContextMenu,
+  closeDeviceContextMenu,
+  handleTableContextMenu: abrirMenuDelMapa,
+  handleDeviceAction: manejarAccionDelMapa,
+} = useFleetDeviceContextMenu({
+  canOpenDeviceContextMenu: () => puedeAbrirMenuDelMapa.value,
+  onDeviceAction: (payload) => {
+    emit("device-action", payload)
+  },
+})
 
 const panelRef = ref(null)
 const mapRef = ref(null)
@@ -343,7 +405,19 @@ const {
   toggleMovementTrails,
 } = useActivosMap({
   props: mapProps,
-  emit,
+  /*
+   * El `context-menu` del marcador se atiende ACA y no se reenvia hacia
+   * arriba: el menu se dibuja sobre el mapa, asi que quien lo abre tiene que
+   * ser este componente. Todo lo demas sigue subiendo igual.
+   */
+  emit: (nombre, ...args) => {
+    if (nombre === "context-menu") {
+      abrirMenuDelMapa(args[0] || {})
+      return
+    }
+
+    emit(nombre, ...args)
+  },
   mapRef,
 })
 

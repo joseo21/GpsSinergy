@@ -31,6 +31,31 @@ export const createAssetMarkerCacheController = ({
     })
   }
 
+  /*
+   * El clic derecho sobre el vehiculo abre el MISMO menu que la fila del
+   * panel de Activos.
+   *
+   * Leaflet no reenvia el evento del DOM: llega envuelto en
+   * `originalEvent`, y de ahi salen las coordenadas del puntero que el menu
+   * necesita para ubicarse. Sin `preventDefault` sale el menu del navegador
+   * encima del nuestro.
+   *
+   * Mientras se esta dibujando una geocerca no se abre, por lo mismo que el
+   * clic izquierdo: el clic derecho ahi es para cancelar el dibujo.
+   */
+  const bindMarkerContextMenu = (marker, activo) => {
+    marker.on("contextmenu", (evento) => {
+      if (drawMode.value || editingDraft.value) return
+
+      const original = evento?.originalEvent
+
+      original?.preventDefault?.()
+      original?.stopPropagation?.()
+
+      emit("context-menu", { event: original || evento, activo })
+    })
+  }
+
   const createSelectedActivoMarker = (activo, activoLatLng) => {
     const marker = L.marker(activoLatLng, {
       icon: createMarkerIcon({
@@ -42,6 +67,7 @@ export const createAssetMarkerCacheController = ({
     })
 
     bindMarkerClick(marker, activo)
+    bindMarkerContextMenu(marker, activo)
     bindSelectedActivoTooltip(marker, activo)
     bindActivoTooltipOpenRefresh(marker, activo, {
       permanent: true,
@@ -62,6 +88,7 @@ export const createAssetMarkerCacheController = ({
       })
 
       bindMarkerClick(marker, activo)
+      bindMarkerContextMenu(marker, activo)
       bindLazyActivoTooltip(marker, activo)
 
       return marker
@@ -70,6 +97,7 @@ export const createAssetMarkerCacheController = ({
     const marker = L.circleMarker(activoLatLng, getNormalMarkerStyle(activo))
 
     bindMarkerClick(marker, activo)
+    bindMarkerContextMenu(marker, activo)
     bindLazyActivoTooltip(marker, activo)
 
     return marker

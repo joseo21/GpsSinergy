@@ -106,8 +106,13 @@
             @geofence-deleted="handleGeofenceDeleted"
             @clear-geofence-selection="handleClearGeofenceSelection"
             @open-geofence-section="setSidebarSection('geocercas')"
+            :can-manage-assets="canManageAssets"
+            :can-view-itineraries="canViewItineraries"
+            :can-view-maintenance="canViewMaintenance"
+            :has-active-daily-summary="hasActiveDailySummary"
             @map-view-change="setMapViewState"
             @alcance-change="setTelemetryAlcance"
+            @device-action="handleDeviceAction"
           />
         </div>
       </div>
