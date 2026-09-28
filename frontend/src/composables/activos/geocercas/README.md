@@ -61,7 +61,7 @@ Una ruta ya no es una polilinea con un pasillo fijo. Ver
 Retroceder no se trata como infraccion: muchas operaciones son de ida y
 vuelta por el mismo camino, y un recorrido asi se informa como "mixto".
 
-**Limite conocido:** el trazado usa `router.project-osrm.org`, el servidor
+**Limite conocido:** el trazado usa el proxy `/api/rutas` de la API, que hoy reenvia al servidor
 publico de demostracion, que no garantiza disponibilidad ni admite uso
 intensivo. Para produccion conviene apuntar `VITE_OSRM_BASE_URL` a un
 OSRM propio.

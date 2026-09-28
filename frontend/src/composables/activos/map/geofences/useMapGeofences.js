@@ -17,7 +17,7 @@ import { focusGeofenceOnMap } from "./geofenceFocus.js"
 
 /**
  * El trazado por calles usa el servidor publico de demostracion de OSRM
- * (`router.project-osrm.org`), que no garantiza disponibilidad. El corte
+ * (por el proxy `/api/rutas` de la API, que controla el ritmo). El corte
  * evita que dibujar una ruta se quede colgado esperandolo: pasado ese
  * plazo se guarda con los puntos marcados.
  *
