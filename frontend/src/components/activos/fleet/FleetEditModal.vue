@@ -648,6 +648,7 @@ const emit = defineEmits(["update:modelValue", "update-activo"])
 const {
   steps,
   trackerModelOptions,
+  modelosOcultos,
   assetTypeOptions,
   currentStep,
   currentStepConfig,

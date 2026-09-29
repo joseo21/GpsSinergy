@@ -9,11 +9,42 @@ import {
 } from "../../../utils/activos/fleetAssetFormUtils.js"
 import { getAssetTypeMapIcon, getAssetTypeOption } from "../../../utils/activos/assetTypeOptions.js"
 import { getOperationalProfile } from "../../../utils/activos/operationalProfileOptions.js"
+import {
+  conModeloActual,
+  modelosSinDiccionario,
+  opcionesDeModelo,
+} from "../../../utils/activos/modelosConDiccionario.js"
+import {
+  cargarDefinicionesIo,
+  useIoDefinitions,
+} from "../../../services/activos/apiIoDefinitionsService.js"
 import { useFleetFormWizard } from "./useFleetFormWizard.js"
 
 export function useFleetCreateForm({ props, emit }) {
   const steps = fleetCreateFormSteps
-  const trackerModelOptions = fleetTrackerModelOptions
+  /*
+   * Los modelos que se ofrecen salen del DICCIONARIO, no del catalogo
+   * escrito a mano. Dar de alta un equipo con un modelo sin diccionario no
+   * rompe nada visible --conecta, reporta, aparece en el mapa-- pero ninguno
+   * de sus IO se traduce y sus reportes salen vacios. Ver
+   * `utils/activos/modelosConDiccionario.js`.
+   */
+  const { definiciones } = useIoDefinitions()
+
+  cargarDefinicionesIo()
+
+  const trackerModelOptions = computed(() =>
+    opcionesDeModelo({
+      definiciones: definiciones.value,
+      catalogo: fleetTrackerModelOptions,
+    }),
+  )
+  const modelosOcultos = computed(() =>
+    modelosSinDiccionario({
+      definiciones: definiciones.value,
+      catalogo: fleetTrackerModelOptions,
+    }),
+  )
   const assetTypeOptions = fleetAssetTypeOptions
 
   const {
@@ -38,7 +69,7 @@ export function useFleetCreateForm({ props, emit }) {
   const form = ref(createFormState())
 
   const selectedTrackerModel = computed(() => {
-    return trackerModelOptions.find((option) => option.value === form.value.trackerModel) || null
+    return trackerModelOptions.value.find((option) => option.value === form.value.trackerModel) || null
   })
 
   const selectedTrackerModelLabel = computed(() => {
@@ -243,6 +274,7 @@ export function useFleetCreateForm({ props, emit }) {
   return {
     steps,
     trackerModelOptions,
+    modelosOcultos,
     assetTypeOptions,
 
     currentStep,

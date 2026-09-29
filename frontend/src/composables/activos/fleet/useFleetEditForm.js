@@ -11,11 +11,44 @@ import {
 } from "../../../utils/activos/fleetAssetFormUtils.js"
 import { getAssetTypeMapIcon, getAssetTypeOption } from "../../../utils/activos/assetTypeOptions.js"
 import { getOperationalProfile } from "../../../utils/activos/operationalProfileOptions.js"
+import {
+  conModeloActual,
+  modelosSinDiccionario,
+  opcionesDeModelo,
+} from "../../../utils/activos/modelosConDiccionario.js"
+import {
+  cargarDefinicionesIo,
+  useIoDefinitions,
+} from "../../../services/activos/apiIoDefinitionsService.js"
 import { useFleetFormWizard } from "./useFleetFormWizard.js"
 
 export function useFleetEditForm({ props, emit }) {
   const steps = fleetCreateFormSteps
-  const trackerModelOptions = fleetTrackerModelOptions
+  const { definiciones } = useIoDefinitions()
+
+  cargarDefinicionesIo()
+
+  /*
+   * Igual que en el alta, con una diferencia: el modelo YA GUARDADO del
+   * equipo se sigue ofreciendo aunque su diccionario ya no exista. Si no,
+   * entrar a cambiarle la patente a un equipo viejo le cambiaria el modelo
+   * sin que nadie lo pida, solo porque el selector no lo encuentra.
+   */
+  const trackerModelOptions = computed(() =>
+    conModeloActual(
+      opcionesDeModelo({
+        definiciones: definiciones.value,
+        catalogo: fleetTrackerModelOptions,
+      }),
+      props?.activo?.modelo || props?.activo?.model || "",
+    ),
+  )
+  const modelosOcultos = computed(() =>
+    modelosSinDiccionario({
+      definiciones: definiciones.value,
+      catalogo: fleetTrackerModelOptions,
+    }),
+  )
   const assetTypeOptions = fleetAssetTypeOptions
 
   const {
@@ -31,7 +64,7 @@ export function useFleetEditForm({ props, emit }) {
   const form = ref(createEmptyFleetEditForm())
 
   const selectedTrackerModel = computed(() => {
-    return trackerModelOptions.find((option) => option.value === form.value.trackerModel) || null
+    return trackerModelOptions.value.find((option) => option.value === form.value.trackerModel) || null
   })
 
   const selectedTrackerModelLabel = computed(() => {
@@ -138,7 +171,7 @@ export function useFleetEditForm({ props, emit }) {
     resetWizard()
 
     if (props.activo) {
-      form.value = createFleetEditFormFromActivo(props.activo, trackerModelOptions)
+      form.value = createFleetEditFormFromActivo(props.activo, trackerModelOptions.value)
       return
     }
 
@@ -241,6 +274,7 @@ export function useFleetEditForm({ props, emit }) {
   return {
     steps,
     trackerModelOptions,
+    modelosOcultos,
     assetTypeOptions,
     currentStep,
     currentStepConfig,

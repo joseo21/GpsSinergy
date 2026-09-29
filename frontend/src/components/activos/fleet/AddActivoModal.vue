@@ -399,6 +399,21 @@
                       "Selecciona el modelo para habilitar el IMEI."
                     }}
                   </span>
+
+                  <!--
+                    Por que la lista es mas corta que antes. Sin esto, alguien
+                    que busca "GT06N" y no lo encuentra piensa que se rompio el
+                    formulario.
+                  -->
+                  <span
+                    v-if="modelosOcultos.length"
+                    class="text-[10px] font-semibold leading-snug text-[#c2410c]"
+                  >
+                    No se ofrecen {{ modelosOcultos.join(", ") }}: la plataforma no tiene
+                    diccionario de variables para esos modelos, y sin diccionario sus
+                    datos no se traducen y sus reportes salen vacíos.
+                  </span>
+
                 </label>
 
                 <label class="flex flex-col gap-1">
@@ -612,6 +627,7 @@ const emit = defineEmits(["update:modelValue", "add-activo"])
 const {
   steps,
   trackerModelOptions,
+  modelosOcultos,
   assetTypeOptions,
   currentStep,
   currentStepConfig,
