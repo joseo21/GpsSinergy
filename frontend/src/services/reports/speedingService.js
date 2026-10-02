@@ -1,0 +1,86 @@
+/**
+ * Excesos de velocidad: trae, arma y genera EL archivo.
+ *
+ * Mismo camino unico que el kilometraje: se genera una vez, la pantalla
+ * muestra esos bytes y la descarga entrega los mismos.
+ */
+
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { formatearEmision } from "../../utils/formatoHora.js"
+import {
+  buildSpeedingModel,
+  buildSpeedingObservations,
+} from "../../utils/reports/speeding/speedingModel.js"
+import { empresaActiva } from "./empresaActiva.js"
+import { etiquetaDePeriodo } from "./dailyKmReportService.js"
+
+export const VERSION_BASICO = "basico"
+export const VERSION_PROFESIONAL = "profesional"
+
+/* Las unicas duraciones que acepta la API. La pantalla ofrece estas. */
+export const DURACIONES = [
+  { valor: 0, etiqueta: "Sin mínimo" },
+  { valor: 30, etiqueta: "30 segundos" },
+  { valor: 60, etiqueta: "1 minuto" },
+  { valor: 120, etiqueta: "2 minutos" },
+  { valor: 300, etiqueta: "5 minutos" },
+]
+
+const soloFecha = (v) => {
+  if (!v) return ""
+  if (v instanceof Date) {
+    const p = (n) => String(n).padStart(2, "0")
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`
+  }
+  return String(v).slice(0, 10)
+}
+
+export const traerExcesos = async ({ desde, hasta, limite, duracion = 30, empresa } = {}) => {
+  const d1 = soloFecha(desde)
+  const d2 = soloFecha(hasta)
+  if (!d1 || !d2) throw new Error("El informe necesita un período con inicio y fin")
+
+  const query = new URLSearchParams({ desde: d1, hasta: d2, duracion: String(duracion) })
+  // Sin `limite` la API usa los configurados por tipo de vehiculo.
+  if (limite) query.set("limite", String(limite))
+  const id = empresa || empresaActiva()
+  if (id) query.set("empresa", id)
+
+  return pedirAutenticado(`/api/informes/excesos?${query}`)
+}
+
+export const buildSpeedingReport = async ({
+  desde, hasta, limite = null, duracion = 30, empresa,
+  clientLabel = "", version = VERSION_PROFESIONAL,
+  respuesta = null, ahora = new Date(),
+} = {}) => {
+  const d = respuesta || (await traerExcesos({ desde, hasta, limite, duracion, empresa }))
+
+  const model = buildSpeedingModel({
+    excesos: d.excesos || [],
+    desde: d.desde || desde,
+    hasta: d.hasta || hasta,
+    parametros: d.parametros || { limite, duracion },
+    sinTipo: d.sinTipo || [],
+  })
+
+  const t = model.totals
+
+  return {
+    version,
+    title: "Excesos de velocidad",
+    periodLabel: etiquetaDePeriodo(soloFecha(d.desde || desde), soloFecha(d.hasta || hasta)),
+    clientLabel,
+    issuedAtLabel: formatearEmision(ahora),
+    subtitle:
+      `${t.total} ${t.total === 1 ? "exceso" : "excesos"} · ` +
+      `${t.grave} grave${t.grave === 1 ? "" : "s"} · ${t.vehiculos} ` +
+      `${t.vehiculos === 1 ? "vehículo" : "vehículos"}`,
+    filename: `excesos-velocidad-${version}-${soloFecha(d.desde || desde)}`,
+    model,
+    observations: buildSpeedingObservations(model),
+    // Cuando el periodo sale de la ventana en linea no hay parametros que
+    // elegir, y el informe tiene que decir por que.
+    aviso: d.avisoFueraDeLinea || null,
+  }
+}

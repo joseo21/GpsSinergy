@@ -6,7 +6,7 @@ import { normalizeId } from "../../../utils/idUtils.js"
 
 const GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY = "sinergy-geofence-location-address-enabled"
 const ACTIVOS_WORKSPACE_MODULE = "activos"
-const ALLOWED_SIDEBAR_SECTIONS = ["activos", "reportes", "itinerarios", "geocercas", "etiquetas"]
+const ALLOWED_SIDEBAR_SECTIONS = ["activos", "reportes", "itinerarios", "geocercas", "etiquetas", "limites"]
 const ALLOWED_STATUS_FILTERS = ["all", "online", "offline", "moving", "stopped", "alerts"]
 
 const normalizeWorkspaceSidebarSection = (section) => {

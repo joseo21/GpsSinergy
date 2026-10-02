@@ -55,6 +55,14 @@ export function useFleetPanelSections({
         label: "Etiquetas",
         count: assetTags?.value?.length || 0,
       },
+      {
+        // Los limites se configuran junto a la flota y no en el informe:
+        // valen para todos los informes y para el calculo nocturno, no
+        // para una consulta suelta.
+        key: "limites",
+        label: "Límites",
+        count: null,
+      },
     ].filter((section) => allowedSectionSet.has(section.key))
   })
 

@@ -51,6 +51,38 @@
             />
           </label>
 
+          <!--
+            Los parametros del informe de excesos. Solo aparecen cuando la
+            plantilla los pide: un selector que no aplica confunde mas de
+            lo que ayuda.
+          -->
+          <label v-if="pideParametrosDeVelocidad" class="block">
+            <span class="text-[10px] font-black uppercase text-slate-400">Límite km/h</span>
+
+            <input
+              v-model="limiteVelocidad"
+              type="number"
+              min="10"
+              max="200"
+              placeholder="por tipo"
+              title="Dejalo vacío para usar los límites configurados por tipo de vehículo"
+              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+            />
+          </label>
+
+          <label v-if="pideParametrosDeVelocidad" class="block">
+            <span class="text-[10px] font-black uppercase text-slate-400">Duración mínima</span>
+
+            <select
+              v-model.number="duracionMinima"
+              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+            >
+              <option v-for="d in DURACIONES" :key="d.valor" :value="d.valor">
+                {{ d.etiqueta }}
+              </option>
+            </select>
+          </label>
+
           <label class="block">
             <span class="text-[10px] font-black uppercase text-slate-400">Grupo</span>
 
@@ -947,6 +979,7 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, ref, toRef, watch } from "vue"
 
+import { DURACIONES } from "../../services/reports/speedingService.js"
 import reportBrandLogo from "../../assets/branding/sinergy-group-report.png"
 import { useAuditTrail } from "../../composables/audit/useAuditTrail.js"
 import { useReverseGeocodedRows } from "../../composables/location/useReverseGeocodedRows.js"
@@ -1214,6 +1247,9 @@ const {
   dedicatedRenderer,
   dedicatedArtifacts,
   avanceDelInforme,
+  limiteVelocidad,
+  duracionMinima,
+  pideParametrosDeVelocidad,
   singleAssetReport,
   fleetMileageReport,
   incluirSinMovimiento,
@@ -1331,8 +1367,14 @@ const formatearNumero = (valor, decimales = 0) => {
  * pantalla mostrara algo distinto segun la version, el usuario tendria
  * que exportar para saber cual de las dos tiene razon.
  */
-const ES_KILOMETRAJE = new Set(["daily-km-basic", "daily-km-pro"])
-const esKilometraje = computed(() => ES_KILOMETRAJE.has(dedicatedRenderer.value))
+/*
+ * Los informes que generan su propio archivo: la pantalla muestra ESOS
+ * bytes, no una tabla armada aparte.
+ */
+const CON_ARTEFACTOS = new Set([
+  "daily-km-basic", "daily-km-pro", "speeding-basic", "speeding-pro",
+])
+const esKilometraje = computed(() => CON_ARTEFACTOS.has(dedicatedRenderer.value))
 
 /*
  * La URL del PDF que la pantalla muestra. Sale de los MISMOS bytes que se

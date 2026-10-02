@@ -21,6 +21,19 @@
  */
 
 import { VERSION_BASICO } from "./dailyKmReportService.js"
+import {
+  TIPO_EXCEL,
+  TIPO_PDF,
+  descargarBytes,
+  leerHojas,
+  revocarUrl,
+  urlDeBytes,
+} from "./artefactos.js"
+
+/* Los nombres que ya usa la pantalla, sobre el modulo comun. */
+const urlDelPdf = (a) => urlDeBytes(a.pdfBytes, TIPO_PDF)
+const descargarPdf = (a) => descargarBytes(a.pdfBytes, TIPO_PDF, `${a.filename}.pdf`)
+const descargarExcel = (a) => descargarBytes(a.excelBytes, TIPO_EXCEL, `${a.filename}.xlsx`)
 
 /**
  * Las celdas del libro YA GENERADO, para que la pantalla las muestre.
@@ -28,39 +41,6 @@ import { VERSION_BASICO } from "./dailyKmReportService.js"
  * Se leen del objeto `workbook`, no del modelo: si se armaran desde el
  * modelo volveriamos a tener dos caminos, que es justo el problema.
  */
-const leerHojas = (workbook) => {
-  return workbook.worksheets.map((hoja) => {
-    const filas = []
-
-    hoja.eachRow({ includeEmpty: false }, (fila) => {
-      const celdas = []
-      // `fila.cellCount` cuenta hasta la ultima celda con contenido; las
-      // combinadas devuelven el valor en la primera y null en el resto,
-      // que es exactamente lo que hay que mostrar.
-      for (let i = 1; i <= Math.max(fila.cellCount, hoja.columnCount); i += 1) {
-        const c = fila.getCell(i)
-        const v = c.value
-        celdas.push({
-          valor:
-            v === null || v === undefined
-              ? ""
-              : typeof v === "object" && "result" in v
-                ? v.result
-                : typeof v === "object" && "richText" in v
-                  ? v.richText.map((t) => t.text).join("")
-                  : v,
-          numero: typeof v === "number",
-          // El encabezado del libro lleva relleno azul; se usa para que la
-          // pantalla lo muestre como encabezado y no como un dato mas.
-          encabezado: c.fill?.fgColor?.argb === "FF102372",
-        })
-      }
-      filas.push(celdas)
-    })
-
-    return { nombre: hoja.name, filas }
-  })
-}
 
 /**
  * Genera el PDF y el Excel del informe, una sola vez.
@@ -95,35 +75,4 @@ export const buildDailyKmArtifacts = async (report) => {
   }
 }
 
-/** Una URL para el visor de la pantalla. Quien la pide la revoca. */
-export const urlDelPdf = (artefactos) => {
-  return URL.createObjectURL(new Blob([artefactos.pdfBytes], { type: "application/pdf" }))
-}
-
-/* Cada generacion deja un objeto en memoria que el navegador no suelta
- * solo mientras la pestaña vive. Un informe de 2,5 MB abierto veinte veces
- * son 50 MB que no vuelven. */
-export const revocarUrl = (url) => {
-  if (url) URL.revokeObjectURL(url)
-}
-
-const bajar = (bytes, tipo, nombre) => {
-  const url = URL.createObjectURL(new Blob([bytes], { type: tipo }))
-  const enlace = document.createElement("a")
-
-  enlace.href = url
-  enlace.download = nombre
-  enlace.click()
-  URL.revokeObjectURL(url)
-}
-
-/* Las dos descargas entregan los bytes que la pantalla ya mostro. */
-export const descargarPdf = (artefactos) =>
-  bajar(artefactos.pdfBytes, "application/pdf", `${artefactos.filename}.pdf`)
-
-export const descargarExcel = (artefactos) =>
-  bajar(
-    artefactos.excelBytes,
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    `${artefactos.filename}.xlsx`,
-  )
+export { descargarPdf, descargarExcel, urlDelPdf, revocarUrl }

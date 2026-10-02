@@ -580,5 +580,50 @@ export const defaultReportTemplates = [
     createdAt: "2026-10-02T09:00:00.000Z",
     updatedAt: "2026-10-02T09:00:00.000Z",
   },
+  {
+    id: "speeding-basic",
+    reportTypeId: "speed",
+    eventRuleId: "movement",
+    eventRuleIds: ["movement"],
+    pdfRenderer: "speeding-basic",
+    name: "Excesos de velocidad",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    // El limite y la duracion minima los elige el cliente al pedirlo.
+    parametros: ["limiteVelocidad", "duracionMinima"],
+    description:
+      "Listado de excesos con su gravedad, duración, dónde empezó y cuánto superó el límite. " +
+      "Los graves primero.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo", "patente"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-02T09:00:00.000Z",
+    updatedAt: "2026-10-02T09:00:00.000Z",
+  },
+  {
+    id: "speeding-pro",
+    reportTypeId: "speed",
+    eventRuleId: "movement",
+    eventRuleIds: ["movement"],
+    pdfRenderer: "speeding-pro",
+    name: "Excesos de velocidad — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["limiteVelocidad", "duracionMinima"],
+    description:
+      "Indicadores por gravedad, excesos por día y distribución horaria, ranking de vehículos " +
+      "ordenado por gravedad, detalle completo y observaciones.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo", "patente"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-02T09:00:00.000Z",
+    updatedAt: "2026-10-02T09:00:00.000Z",
+  },
 ]
 

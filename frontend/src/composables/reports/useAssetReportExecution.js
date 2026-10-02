@@ -386,6 +386,16 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    */
   /* Las dos versiones del kilometraje diario: misma pantalla, distinta salida. */
   const ES_KILOMETRAJE_DIARIO = new Set(["daily-km-basic", "daily-km-pro"])
+  /* Los excesos tambien leen del servidor, con los parametros del cliente. */
+  const ES_EXCESOS = new Set(["speeding-basic", "speeding-pro"])
+  const LEE_DEL_SERVIDOR = new Set([...ES_KILOMETRAJE_DIARIO, ...ES_EXCESOS])
+
+  /*
+   * Los parametros que el cliente elige al pedir el informe de excesos.
+   * Vacio = usar los limites configurados por tipo de vehiculo.
+   */
+  const limiteVelocidad = ref("")
+  const duracionMinima = ref(30)
 
   const COLUMNAS_DE_KILOMETRAJE = [
     { key: "vehiculo", label: "Vehículo" },
@@ -409,6 +419,19 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
   const reportColumns = computed(() => {
     if (vistaDedicada.value?.renderer === "route-detail") return COLUMNAS_DE_RECORRIDO
+
+    if (ES_EXCESOS.has(vistaDedicada.value?.renderer)) {
+      return [
+        { key: "gravedad", label: "Gravedad" },
+        { key: "fecha", label: "Fecha" },
+        { key: "vehiculo", label: "Vehículo" },
+        { key: "patente", label: "Patente" },
+        { key: "duracion", label: "Duración" },
+        { key: "limite", label: "Límite" },
+        { key: "velMax", label: "Máxima" },
+        { key: "exceso", label: "Exceso" },
+      ]
+    }
 
     if (ES_KILOMETRAJE_DIARIO.has(vistaDedicada.value?.renderer)) {
       const informe = vistaDedicada.value.informe
@@ -576,6 +599,25 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    * leen este arreglo. Los kilometros van como texto formateado y no como
    * numero suelto porque la tabla y la hoja los muestran igual.
    */
+  const filasDeExcesos = (informe) => {
+    const ETIQUETA = { grave: "Grave", moderado: "Moderado", leve: "Leve" }
+
+    return informe.model.detail.map((e, i) => ({
+      id: `exceso-${e.deviceId}-${i}`,
+      asset: { id: e.deviceId, vehiculo: e.vehiculo, patente: e.patente },
+      values: {
+        gravedad: ETIQUETA[e.gravedad] || e.gravedad,
+        fecha: e.fecha,
+        vehiculo: e.vehiculo,
+        patente: e.patente || "—",
+        duracion: `${Math.round(e.duracionS)} s`,
+        limite: `${e.limite} km/h`,
+        velMax: `${Math.round(e.velMax)} km/h`,
+        exceso: `+${Math.round(e.excesoMax)} km/h`,
+      },
+    }))
+  }
+
   const filasDeKilometraje = (informe) => {
     const km = (valor) =>
       `${Number(valor).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km`
@@ -641,45 +683,56 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     try {
       avanceDelInforme.value = { etapa: "Consultando el servidor", parte: 1, de: 3 }
 
-      const { buildDailyKmReport, VERSION_BASICO, VERSION_PROFESIONAL } = await import(
-        "../../services/reports/dailyKmReportService.js"
-      )
+      const esExcesos = ES_EXCESOS.has(templateSnapshot.pdfRenderer)
+      const version = templateSnapshot.pdfRenderer.endsWith("-basic")
+        ? "basico"
+        : "profesional"
 
-      const informe = await buildDailyKmReport({
-        desde,
-        hasta,
-        version:
-          templateSnapshot.pdfRenderer === "daily-km-basic"
-            ? VERSION_BASICO
-            : VERSION_PROFESIONAL,
-        clientLabel: empresa,
-      })
+      let informe
+      if (esExcesos) {
+        const { buildSpeedingReport } = await import(
+          "../../services/reports/speedingService.js"
+        )
+        informe = await buildSpeedingReport({
+          desde, hasta, version, clientLabel: empresa,
+          // Vacio = los limites configurados por tipo de vehiculo.
+          limite: Number(limiteVelocidad.value) || null,
+          duracion: Number(duracionMinima.value),
+        })
+      } else {
+        const { buildDailyKmReport } = await import(
+          "../../services/reports/dailyKmReportService.js"
+        )
+        informe = await buildDailyKmReport({ desde, hasta, version, clientLabel: empresa })
+      }
 
       if (!vigente()) return reportRows.value
 
       avanceDelInforme.value = { etapa: "Armando el documento", parte: 2, de: 3 }
 
-      const { buildDailyKmArtifacts } = await import(
-        "../../services/reports/dailyKmArtifacts.js"
-      )
-      const artefactos = await buildDailyKmArtifacts(informe)
+      const artefactos = esExcesos
+        ? await (await import("../../services/reports/speedingArtifacts.js"))
+            .buildSpeedingArtifacts(informe)
+        : await (await import("../../services/reports/dailyKmArtifacts.js"))
+            .buildDailyKmArtifacts(informe)
 
       if (!vigente()) return reportRows.value
 
       avanceDelInforme.value = { etapa: "Listo", parte: 3, de: 3 }
 
       vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe, artefactos }
-      reportRows.value = filasDeKilometraje(informe)
+      reportRows.value = esExcesos ? filasDeExcesos(informe) : filasDeKilometraje(informe)
       executedAt.value = new Date().toISOString()
-      reportEmptyReason.value = informe.model.totals.assets
-        ? ""
-        : "No hay datos para el período consultado."
+      reportEmptyReason.value =
+        (esExcesos ? informe.model.totals.total : informe.model.totals.assets)
+          ? ""
+          : "No hay datos para el período consultado."
       coberturaDelRango.value = null
       avisoDeCorte.value = null
     } catch (error) {
       if (!vigente()) return reportRows.value
 
-      console.error("[informe] kilometraje diario:", error)
+      console.error("[informe] lectura del servidor:", error)
       vistaDedicada.value = null
       reportRows.value = []
       executedAt.value = new Date().toISOString()
@@ -737,7 +790,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
      *
      * No alcanza con no usar el dato: hay que no pedirlo.
      */
-    if (ES_KILOMETRAJE_DIARIO.has(templateSnapshot?.pdfRenderer)) {
+    if (LEE_DEL_SERVIDOR.has(templateSnapshot?.pdfRenderer)) {
       return ejecutarInformeDeServidor({
         templateSnapshot,
         currentRunId,
@@ -933,11 +986,14 @@ export function useAssetReportExecution({ template, assets, companies, geofences
      * mostrando -- sus filas y sus dos series -- y no un recalculo del
      * motor generico. Es la misma regla que el PDF.
      */
-    if (ES_KILOMETRAJE_DIARIO.has(vistaDedicada.value?.renderer)) {
-      const { descargarExcel } = await import("../../services/reports/dailyKmArtifacts.js")
+    if (LEE_DEL_SERVIDOR.has(vistaDedicada.value?.renderer)) {
+      const { descargarBytes, TIPO_EXCEL } = await import(
+        "../../services/reports/artefactos.js"
+      )
+      const a = vistaDedicada.value.artefactos
 
       // Los MISMOS bytes que la pantalla esta mostrando.
-      descargarExcel(vistaDedicada.value.artefactos)
+      descargarBytes(a.excelBytes, TIPO_EXCEL, `${a.filename}.xlsx`)
 
       return true
     }
@@ -978,13 +1034,16 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     const servicio = await import("../../services/reports/routeReportService.js")
 
-    if (ES_KILOMETRAJE_DIARIO.has(renderer)) {
-      const { descargarPdf } = await import("../../services/reports/dailyKmArtifacts.js")
+    if (LEE_DEL_SERVIDOR.has(renderer)) {
+      const { descargarBytes, TIPO_PDF } = await import(
+        "../../services/reports/artefactos.js"
+      )
 
       // Los MISMOS bytes que la pantalla esta mostrando. Generar de nuevo
       // daria otros numeros si el dia en curso avanzo entre una cosa y la
       // otra, y ademas volveria a abrir el camino que este arreglo cerro.
-      descargarPdf(vistaDedicada.value.artefactos)
+      const art = vistaDedicada.value.artefactos
+      descargarBytes(art.pdfBytes, TIPO_PDF, `${art.filename}.pdf`)
 
       return true
     }
@@ -1126,6 +1185,11 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     dedicatedRenderer: computed(() => vistaDedicada.value?.renderer || ""),
     dedicatedArtifacts: computed(() => vistaDedicada.value?.artefactos || null),
     avanceDelInforme,
+    limiteVelocidad,
+    duracionMinima,
+    pideParametrosDeVelocidad: computed(() =>
+      ES_EXCESOS.has(template.value?.pdfRenderer),
+    ),
     singleAssetReport: esDeUnSoloActivo,
     fleetMileageReport: computed(() => ES_KILOMETRAJE_DIARIO.has(template.value?.pdfRenderer)),
     incluirSinMovimiento,

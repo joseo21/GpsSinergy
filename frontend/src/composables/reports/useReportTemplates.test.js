@@ -114,28 +114,46 @@ test("default alerts report is not part of the base catalog", () => {
  * MECANISMO, que es lo que tiene que seguir andando con cualquier
  * catalogo.
  */
-test("las dos versiones del kilometraje diario son las plantillas de fabrica", () => {
+test("el catalogo son los informes nuevos, en sus dos versiones", () => {
   const ids = defaultReportTemplates.map((plantilla) => plantilla.id).sort()
 
-  assert.deepEqual(ids, ["daily-km-basic", "daily-km-pro"])
+  assert.deepEqual(ids, [
+    "daily-km-basic", "daily-km-pro", "speeding-basic", "speeding-pro",
+  ])
 })
 
 test("cada version tiene su propio dibujante de PDF", () => {
-  const porId = new Map(defaultReportTemplates.map((p) => [p.id, p]))
-
-  assert.equal(porId.get("daily-km-basic").pdfRenderer, "daily-km-basic")
-  assert.equal(porId.get("daily-km-pro").pdfRenderer, "daily-km-pro")
+  for (const p of defaultReportTemplates) {
+    assert.equal(p.pdfRenderer, p.id, `${p.id} dibuja con su propio renderer`)
+  }
 })
 
-test("las dos leen el mismo periodo y el mismo filtro", () => {
+test("las dos versiones de un informe leen lo MISMO", () => {
   /*
-   * Si una pidiera filtros distintos, el mismo informe daria numeros
-   * distintos segun la version elegida, que es justo lo que no puede
-   * pasar: son dos salidas del MISMO calculo.
+   * Si una pidiera filtros o parametros distintos, el mismo informe daria
+   * numeros distintos segun la version elegida, que es justo lo que no
+   * puede pasar: son dos salidas del MISMO calculo.
    */
-  const [a, b] = defaultReportTemplates
+  const porFamilia = new Map()
+  for (const p of defaultReportTemplates) {
+    const familia = p.id.replace(/-(basic|pro)$/, "")
+    if (!porFamilia.has(familia)) porFamilia.set(familia, [])
+    porFamilia.get(familia).push(p)
+  }
 
-  assert.deepEqual(a.filters, b.filters)
-  assert.equal(a.reportTypeId, b.reportTypeId)
-  assert.deepEqual(a.eventRuleIds, b.eventRuleIds)
+  assert.equal(porFamilia.size, 2, "dos familias: kilometraje y excesos")
+
+  for (const [familia, [a, b]] of porFamilia) {
+    assert.deepEqual(a.filters, b.filters, `${familia}: mismos filtros`)
+    assert.equal(a.reportTypeId, b.reportTypeId, `${familia}: mismo tipo`)
+    assert.deepEqual(a.eventRuleIds, b.eventRuleIds, `${familia}: mismas reglas`)
+    assert.deepEqual(a.parametros, b.parametros, `${familia}: mismos parametros`)
+  }
+})
+
+test("el informe de excesos pide sus dos parametros al cliente", () => {
+  for (const id of ["speeding-basic", "speeding-pro"]) {
+    const p = defaultReportTemplates.find((x) => x.id === id)
+    assert.deepEqual(p.parametros, ["limiteVelocidad", "duracionMinima"])
+  }
 })

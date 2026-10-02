@@ -81,6 +81,10 @@
     @delete-asset-tag="emit('delete-asset-tag', $event)"
   />
 
+  <FleetSpeedLimitsPanel
+    v-else-if="activeSection === 'limites' && allowedSections.includes('limites')"
+  />
+
   <div v-else class="flex min-h-0 flex-1 items-center justify-center bg-[#eef2f7] p-4 text-center">
     <p class="text-[11px] font-black text-[#102372]">Sin funciones habilitadas</p>
   </div>
@@ -90,6 +94,7 @@
 import { defineAsyncComponent, h, onBeforeUnmount, onMounted, watch } from "vue"
 
 import FleetAssetTagsPanel from "./FleetAssetTagsPanel.vue"
+import FleetSpeedLimitsPanel from "./FleetSpeedLimitsPanel.vue"
 import FleetTable from "./FleetTable.vue"
 
 const FleetSectionLoading = {

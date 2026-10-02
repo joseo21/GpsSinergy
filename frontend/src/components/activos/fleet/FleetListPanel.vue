@@ -214,7 +214,7 @@ const props = defineProps({
   },
   allowedSections: {
     type: Array,
-    default: () => ["activos", "reportes", "itinerarios", "geocercas", "etiquetas"],
+    default: () => ["activos", "reportes", "itinerarios", "geocercas", "etiquetas", "limites"],
   },
   canManageAssets: {
     type: Boolean,

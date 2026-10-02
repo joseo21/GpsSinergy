@@ -215,20 +215,23 @@ test("la pantalla no arma la vista previa del kilometraje por su cuenta", () => 
  * No alcanza con no usar el dato: hay que NO PEDIRLO. Esta prueba falla si
  * el camino del servidor vuelve a quedar despues de la precarga.
  */
-test("el kilometraje no puede llegar a precargar el historial", () => {
+test("ningun informe de servidor puede llegar a precargar el historial", () => {
   const codigo = readFileSync(
     resolve(RAIZ, "src/composables/reports/useAssetReportExecution.js"),
     "utf8",
   )
 
-  const corte = codigo.indexOf("ES_KILOMETRAJE_DIARIO.has(templateSnapshot?.pdfRenderer)")
+  const corte = codigo.indexOf("LEE_DEL_SERVIDOR.has(templateSnapshot?.pdfRenderer)")
   const precarga = codigo.indexOf("await precargarHistorial(")
 
-  assert.ok(corte > 0, "tiene que existir la rama del kilometraje en executeReport")
+  assert.ok(
+    corte > 0,
+    "tiene que existir la rama de los informes que lee el servidor en executeReport",
+  )
   assert.ok(precarga > 0, "tiene que existir la precarga para los demas informes")
   assert.ok(
     corte < precarga,
-    "la rama del kilometraje tiene que salir ANTES de `precargarHistorial`. " +
+    "la rama del servidor tiene que salir ANTES de `precargarHistorial`. " +
       "Despues, el historial se baja igual aunque no se use: una peticion por " +
       "equipo, todas a la vez, y el informe queda girando.",
   )

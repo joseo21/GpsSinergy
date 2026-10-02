@@ -80,7 +80,7 @@ export function useActivosFilters({ onLeaveItinerarios, onFilterChanged, refresh
   }
 
   const setSidebarSection = (section) => {
-    const allowedSections = ["activos", "reportes", "itinerarios", "geocercas", "etiquetas"]
+    const allowedSections = ["activos", "reportes", "itinerarios", "geocercas", "etiquetas", "limites"]
     const nextSection = allowedSections.includes(section) ? section : "activos"
     const previousSection = activeSidebarSection.value
 
