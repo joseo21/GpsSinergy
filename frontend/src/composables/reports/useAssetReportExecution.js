@@ -617,6 +617,85 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     }))
   }
 
+  /*
+   * El avance del informe, para que la pantalla no muestre un circulito
+   * girando sin decir en que anda. Las etapas son pocas y nombradas: con
+   * un porcentaje inventado sobre un trabajo que no se puede medir, la
+   * barra miente.
+   */
+  const avanceDelInforme = ref(null)
+
+  /**
+   * Los informes que lee el servidor. NO bajan historial.
+   *
+   * Devuelve siempre, pase lo que pase: un error de red tiene que dejar un
+   * mensaje y no el informe girando. El 02-10-2026 una generacion con la
+   * flota entera quedo mas de cinco minutos en "Generando reporte" porque
+   * las peticiones de historial fallaban y nadie atrapaba el fallo.
+   */
+  const ejecutarInformeDeServidor = async ({
+    templateSnapshot, currentRunId, desde, hasta, empresa,
+  }) => {
+    const vigente = () => currentRunId === reportExecutionRunId
+
+    try {
+      avanceDelInforme.value = { etapa: "Consultando el servidor", parte: 1, de: 3 }
+
+      const { buildDailyKmReport, VERSION_BASICO, VERSION_PROFESIONAL } = await import(
+        "../../services/reports/dailyKmReportService.js"
+      )
+
+      const informe = await buildDailyKmReport({
+        desde,
+        hasta,
+        version:
+          templateSnapshot.pdfRenderer === "daily-km-basic"
+            ? VERSION_BASICO
+            : VERSION_PROFESIONAL,
+        clientLabel: empresa,
+      })
+
+      if (!vigente()) return reportRows.value
+
+      avanceDelInforme.value = { etapa: "Armando el documento", parte: 2, de: 3 }
+
+      const { buildDailyKmArtifacts } = await import(
+        "../../services/reports/dailyKmArtifacts.js"
+      )
+      const artefactos = await buildDailyKmArtifacts(informe)
+
+      if (!vigente()) return reportRows.value
+
+      avanceDelInforme.value = { etapa: "Listo", parte: 3, de: 3 }
+
+      vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe, artefactos }
+      reportRows.value = filasDeKilometraje(informe)
+      executedAt.value = new Date().toISOString()
+      reportEmptyReason.value = informe.model.totals.assets
+        ? ""
+        : "No hay datos para el período consultado."
+      coberturaDelRango.value = null
+      avisoDeCorte.value = null
+    } catch (error) {
+      if (!vigente()) return reportRows.value
+
+      console.error("[informe] kilometraje diario:", error)
+      vistaDedicada.value = null
+      reportRows.value = []
+      executedAt.value = new Date().toISOString()
+      // El motivo, no un "ocurrio un error": si el servidor dijo algo,
+      // eso es lo que hay que leer.
+      reportEmptyReason.value =
+        `No se pudo generar el informe: ${error?.message || error}. ` +
+        "Volvé a intentarlo; si sigue fallando, avisá a soporte."
+    } finally {
+      // SIEMPRE. Es lo que faltaba: sin esto el informe queda girando.
+      avanceDelInforme.value = null
+    }
+
+    return reportRows.value
+  }
+
   const executeReport = async () => {
     if (!canExecuteReport.value) {
       clearReportPreview()
@@ -646,6 +725,30 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     const dateFromSnapshot = dateFrom.value
     const dateToSnapshot = dateTo.value
     const generatedRows = []
+
+    /*
+     * LOS INFORMES QUE LEE EL SERVIDOR SALEN POR ACA Y NO BAJAN NADA MAS.
+     *
+     * Tiene que estar ANTES de `precargarHistorial`. Hasta el 02-10-2026
+     * estaba despues: la rama del kilometraje no USABA el historial, pero
+     * el historial se bajaba igual --una peticion por equipo, todas a la
+     * vez-- y con la flota entera el navegador quedaba girando mientras el
+     * servidor cortaba respuestas a medio enviar.
+     *
+     * No alcanza con no usar el dato: hay que no pedirlo.
+     */
+    if (ES_KILOMETRAJE_DIARIO.has(templateSnapshot?.pdfRenderer)) {
+      return ejecutarInformeDeServidor({
+        templateSnapshot,
+        currentRunId,
+        desde: dateFromSnapshot,
+        hasta: dateToSnapshot,
+        empresa:
+          companyNameByIdSnapshot.get(
+            normalizeReportId(selectedAssetsSnapshot[0]?.companyId),
+          ) || "",
+      })
+    }
 
     // El historial se trae de /api/history antes de calcular nada: el
     // armado de filas es sincrono y no puede esperar una promesa. Hasta
@@ -745,49 +848,6 @@ export function useAssetReportExecution({ template, assets, companies, geofences
           },
         }))
       }
-    } else if (ES_KILOMETRAJE_DIARIO.has(templateSnapshot?.pdfRenderer)) {
-      /*
-       * Estos dos NO precargan el historial. Leen `resumen_diario`, que el
-       * servidor ya calculo de noche: unas pocas filas por vehiculo y dia
-       * en vez de millones de posiciones por el cable. Por eso tampoco
-       * usan `getReportsForAsset`.
-       */
-      const { buildDailyKmReport, VERSION_BASICO, VERSION_PROFESIONAL } = await import(
-        "../../services/reports/dailyKmReportService.js"
-      )
-
-      const informe = await buildDailyKmReport({
-        desde: dateFromSnapshot,
-        hasta: dateToSnapshot,
-        version:
-          templateSnapshot.pdfRenderer === "daily-km-basic"
-            ? VERSION_BASICO
-            : VERSION_PROFESIONAL,
-        // El nombre del cliente va en la portada: un PDF que circula por
-        // mail sin eso no se sabe de que empresa es.
-        clientLabel:
-          companyNameByIdSnapshot.get(
-            normalizeReportId(selectedAssetsSnapshot[0]?.companyId),
-          ) || "",
-      })
-
-      if (currentRunId !== reportExecutionRunId) return reportRows.value
-
-      /*
-       * El archivo se genera ACA, una sola vez. La pantalla muestra estos
-       * bytes y la descarga entrega los mismos: no hay dos caminos que
-       * mantener iguales a mano.
-       */
-      const { buildDailyKmArtifacts } = await import(
-        "../../services/reports/dailyKmArtifacts.js"
-      )
-      const artefactos = await buildDailyKmArtifacts(informe)
-
-      if (currentRunId !== reportExecutionRunId) return reportRows.value
-
-      vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe, artefactos }
-      reportRows.value = filasDeKilometraje(informe)
-      reportRows.value = filasDeKilometraje(informe)
     } else {
       vistaDedicada.value = null
     }
@@ -1065,6 +1125,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),
     dedicatedRenderer: computed(() => vistaDedicada.value?.renderer || ""),
     dedicatedArtifacts: computed(() => vistaDedicada.value?.artefactos || null),
+    avanceDelInforme,
     singleAssetReport: esDeUnSoloActivo,
     fleetMileageReport: computed(() => ES_KILOMETRAJE_DIARIO.has(template.value?.pdfRenderer)),
     incluirSinMovimiento,

@@ -203,3 +203,49 @@ test("la pantalla no arma la vista previa del kilometraje por su cuenta", () => 
     "las hojas que se muestran tienen que ser las del libro generado",
   )
 })
+
+/*
+ * LA GUARDIA DEL 02-10-2026.
+ *
+ * El informe quedo mas de cinco minutos girando con la flota entera porque
+ * `precargarHistorial` se llamaba ANTES de elegir la rama: el kilometraje
+ * no USABA el historial, pero igual se bajaba uno por equipo, todos a la
+ * vez. Fueron 284 MB por el cable para un informe que necesita 550 KB.
+ *
+ * No alcanza con no usar el dato: hay que NO PEDIRLO. Esta prueba falla si
+ * el camino del servidor vuelve a quedar despues de la precarga.
+ */
+test("el kilometraje no puede llegar a precargar el historial", () => {
+  const codigo = readFileSync(
+    resolve(RAIZ, "src/composables/reports/useAssetReportExecution.js"),
+    "utf8",
+  )
+
+  const corte = codigo.indexOf("ES_KILOMETRAJE_DIARIO.has(templateSnapshot?.pdfRenderer)")
+  const precarga = codigo.indexOf("await precargarHistorial(")
+
+  assert.ok(corte > 0, "tiene que existir la rama del kilometraje en executeReport")
+  assert.ok(precarga > 0, "tiene que existir la precarga para los demas informes")
+  assert.ok(
+    corte < precarga,
+    "la rama del kilometraje tiene que salir ANTES de `precargarHistorial`. " +
+      "Despues, el historial se baja igual aunque no se use: una peticion por " +
+      "equipo, todas a la vez, y el informe queda girando.",
+  )
+
+  // Y que el camino del servidor no reciba el proveedor de historial: si lo
+  // recibiera, alguien podria usarlo sin que nada avise.
+  const servidor = codigo.slice(
+    codigo.indexOf("const ejecutarInformeDeServidor"),
+    codigo.indexOf("const executeReport"),
+  )
+  assert.ok(
+    !servidor.includes("getReportsForAsset"),
+    "el informe de servidor no debe tocar el proveedor de historial",
+  )
+  assert.ok(
+    servidor.includes("finally"),
+    "tiene que limpiar el avance en `finally`: un error que no lo limpie " +
+      "deja el informe girando para siempre, que es el sintoma que se reporto",
+  )
+})

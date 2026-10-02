@@ -915,7 +915,26 @@
               </p>
 
               <p class="mt-1 text-[10px] font-semibold leading-relaxed text-slate-500">
-                {{ reportBusyDetail }}
+                {{ avanceDelInforme ? avanceDelInforme.etapa : reportBusyDetail }}
+              </p>
+
+              <!--
+                Barra por ETAPAS y no por porcentaje: el trabajo real no se
+                puede medir de antemano, y un porcentaje inventado que se
+                queda en 80 % es peor que no mostrar nada.
+              -->
+              <div
+                v-if="avanceDelInforme"
+                class="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#e8edf5]"
+              >
+                <div
+                  class="h-full rounded-full bg-[#ff6600] transition-all duration-300"
+                  :style="{ width: `${(avanceDelInforme.parte / avanceDelInforme.de) * 100}%` }"
+                />
+              </div>
+
+              <p v-if="avanceDelInforme" class="mt-1 text-[9px] font-bold text-slate-400">
+                paso {{ avanceDelInforme.parte }} de {{ avanceDelInforme.de }}
               </p>
             </div>
           </div>
@@ -1194,6 +1213,7 @@ const {
   dedicatedPreview,
   dedicatedRenderer,
   dedicatedArtifacts,
+  avanceDelInforme,
   singleAssetReport,
   fleetMileageReport,
   incluirSinMovimiento,
