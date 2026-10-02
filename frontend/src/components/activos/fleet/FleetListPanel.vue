@@ -32,6 +32,17 @@
       @toggle-column-key="toggleColumnKey"
     />
 
+    <!--
+      Solo sobre la lista de activos, y solo para el administrador interno:
+      un IMEI rechazado todavia no tiene empresa, asi que no hay a quien
+      acotarlo. Si no hay ninguno, el componente no dibuja nada.
+    -->
+    <FleetRejectedBanner
+      v-if="localActiveSection === 'activos'"
+      :visible="esAdminDePlataforma"
+      @dar-de-alta="$emit('open-add-activo', $event)"
+    />
+
     <FleetSectionContent
       :fuel-by-asset-id="fuelPorActivo"
       :active-section="localActiveSection"
@@ -115,6 +126,8 @@
 import { computed, onMounted, ref, watch } from "vue"
 import FleetContextMenu from "./FleetContextMenu.vue"
 import FleetPanelHeader from "./FleetPanelHeader.vue"
+import FleetRejectedBanner from "./FleetRejectedBanner.vue"
+import { useAuthSession } from "../../../composables/auth/useAuthSession.js"
 import FleetSectionContent from "./FleetSectionContent.vue"
 import { useFleetColumns } from "../../../composables/activos/fleet/useFleetColumns"
 import { useFleetDeviceContextMenu } from "../../../composables/activos/fleet/useFleetDeviceContextMenu.js"
@@ -142,6 +155,9 @@ import {
   normalizarModelo,
   useIoDefinitions,
 } from "../../../services/activos/apiIoDefinitionsService.js"
+
+/* El panel de rechazados lo ve SOLO el administrador interno de Sinergy. */
+const { isPlatformAdmin: esAdminDePlataforma } = useAuthSession()
 
 const props = defineProps({
   activos: {

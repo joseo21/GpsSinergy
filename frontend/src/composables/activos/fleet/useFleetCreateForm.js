@@ -62,6 +62,12 @@ export function useFleetCreateForm({ props, emit }) {
 
     return {
       ...emptyForm,
+      /*
+       * El IMEI puede venir puesto cuando el alta se abre desde el panel de
+       * equipos rechazados: ese es el 90 % de los casos, y hacer que alguien
+       * copie quince digitos a mano es como se tipea uno mal.
+       */
+      imei: String(props.imeiInicial || emptyForm.imei || ""),
       assetTagIds: Array.isArray(emptyForm.assetTagIds) ? [...emptyForm.assetTagIds] : [],
     }
   }

@@ -620,6 +620,11 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  /* Viene del panel de equipos rechazados: el IMEI ya golpeo la puerta. */
+  imeiInicial: {
+    type: String,
+    default: "",
+  },
 })
 
 const emit = defineEmits(["update:modelValue", "add-activo"])

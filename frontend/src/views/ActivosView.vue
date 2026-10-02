@@ -122,6 +122,7 @@
       v-if="showActivoModal || hasMountedActivoModal"
       v-model="showActivoModal"
       :asset-tags="activeAssetTags"
+      :imei-inicial="imeiParaAlta"
       @add-activo="handleAddActivo"
     />
 
@@ -889,9 +890,18 @@ const {
   showTerminalModal,
 })
 
-const openAddActivoModal = () => {
+const imeiParaAlta = ref("")
+
+/*
+ * `imei` llega cuando el alta se abre desde el panel de equipos rechazados.
+ * Ese equipo ya golpeo la puerta quince mil veces: hacer que alguien copie
+ * sus quince digitos a mano es como se tipea uno mal y queda rechazado otra
+ * vez, ahora por un digito.
+ */
+const openAddActivoModal = (imei = "") => {
   if (!canCreateAssets.value) return
 
+  imeiParaAlta.value = typeof imei === "string" ? imei : ""
   openAddActivoModalBase()
 }
 
