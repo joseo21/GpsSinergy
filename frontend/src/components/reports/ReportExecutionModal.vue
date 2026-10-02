@@ -1240,8 +1240,19 @@ const formatearNumero = (valor, decimales = 0) => {
   })
 }
 
+/*
+ * Las dos versiones del kilometraje diario comparten la vista previa:
+ * leen EL MISMO modelo y solo se diferencian en el PDF y el Excel. Si la
+ * pantalla mostrara algo distinto segun la version, el usuario tendria
+ * que exportar para saber cual de las dos tiene razon.
+ */
+const ES_KILOMETRAJE = new Set(["daily-km-basic", "daily-km-pro"])
+const esKilometraje = computed(() => ES_KILOMETRAJE.has(dedicatedRenderer.value))
+
 const fleetComparison = computed(() => {
-  if (dedicatedRenderer.value !== "daily-mileage") return null
+  // El informe nuevo no compara contra el periodo anterior: para eso
+  // haria falta otra consulta del mismo largo y no esta pedido.
+  if (!esKilometraje.value) return null
 
   const informe = dedicatedPreview.value
   const comparacion = informe?.comparison
@@ -1270,7 +1281,9 @@ const fleetComparison = computed(() => {
 })
 
 const fleetChartImages = computed(() => {
-  if (dedicatedRenderer.value !== "daily-mileage") return []
+  // Los graficos se dibujan dentro del PDF con primitivas, no como
+  // imagen: asi el informe programado que corre en Node sale igual.
+  if (!esKilometraje.value) return []
 
   const informe = dedicatedPreview.value
 
@@ -1288,41 +1301,44 @@ const fleetChartImages = computed(() => {
   ].filter((grafico) => grafico.image)
 })
 
-/* Lo que pide una mirada: los mismos cuatro grupos que el PDF. */
+/* Lo que pide una mirada: los mismos grupos que el PDF. */
 const fleetAttention = computed(() => {
-  if (dedicatedRenderer.value !== "daily-mileage") return []
+  if (!esKilometraje.value) return []
 
   const { attention } = dedicatedPreview.value.model
-  const nombres = (filas) => filas.map((fila) => fila.label).join(", ")
 
   return [
     {
-      id: "arriba",
-      title: "Muy por encima del promedio",
-      rows: attention.aboveAverage,
-      detail: "más del 150 % del promedio de los vehículos activos",
+      id: "anomalos",
+      title: "Días muy por encima de lo habitual",
+      rows: attention.anomalous,
+      detail: "más de 3 veces el promedio del propio vehículo y más de 100 km",
     },
     {
-      id: "abajo",
-      title: "Muy por debajo del promedio",
-      rows: attention.belowAverage,
-      detail: "menos del 40 % del promedio",
+      id: "ralenti",
+      title: "Ralentí prolongado",
+      rows: attention.prolongedIdle,
+      detail: "motor encendido más de 2 h sin movimiento",
     },
     {
-      id: "detenidos",
-      title: "Reportaron y no se movieron",
+      id: "ignicion",
+      title: "Ignición encendida sin recorrido",
+      rows: attention.stuckIgnition,
+      detail: "a revisar en el equipo, no en la operación",
+    },
+    {
+      id: "quietos",
+      title: "Reportaron sin moverse",
       rows: attention.parked,
-      detail: "el equipo funciona; el vehículo no salió",
+      detail: "el equipo envió datos y el vehículo no salió",
     },
     {
-      id: "mudos",
+      id: "silenciosos",
       title: "Sin un solo reporte",
       rows: attention.silent,
-      detail: "no hay dato: revisar el equipo",
+      detail: "el equipo no envió nada en el período",
     },
-  ]
-    .filter((bloque) => bloque.rows.length)
-    .map((bloque) => ({ ...bloque, names: nombres(bloque.rows) }))
+  ].filter((grupo) => grupo.rows.length)
 })
 
 const previewMapImage = computed(() => {
@@ -1455,7 +1471,7 @@ const canExportActivePreview = computed(() => {
 const dedicatedSummaryMetrics = computed(() => {
   const informe = dedicatedPreview.value
 
-  if (dedicatedRenderer.value === "daily-mileage") {
+  if (esKilometraje.value) {
     const { totals } = informe.model
 
     return [

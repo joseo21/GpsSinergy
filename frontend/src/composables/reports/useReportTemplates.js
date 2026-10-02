@@ -20,8 +20,6 @@ import {
 
 const { plantillas, guardarPlantilla, eliminarPlantilla } = createApiReportsAdapter()
 const DEPRECATED_REPORT_TEMPLATE_IDS = new Set(["alerts-report"])
-const DAILY_ITINERARY_TEMPLATE_ID = "daily-itinerary"
-const GEOFENCE_EVENTS_TEMPLATE_ID = "geofence-events"
 
 const isDeprecatedReportTemplate = (template = {}) => {
   return DEPRECATED_REPORT_TEMPLATE_IDS.has(String(template?.id || ""))
@@ -104,48 +102,24 @@ const getStoredArrayOrSeedArray = (storedValue, seedValue) => {
   return Array.isArray(storedValue) && storedValue.length ? storedValue : seedValue || []
 }
 
-const getTemplatePresetVersion = (template = {}) => {
-  const version = Number(template?.presetVersion)
-
-  return Number.isFinite(version) ? version : 0
-}
-
-const shouldRestoreDailyItineraryPreset = (template = {}, seedTemplate = {}) => {
-  const templateId = String(seedTemplate?.id || template?.id || "")
-
-  return (
-    templateId === DAILY_ITINERARY_TEMPLATE_ID &&
-    getTemplatePresetVersion(template) < getTemplatePresetVersion(seedTemplate)
-  )
-}
-
-const shouldMergeGeofencePresetColumns = (template = {}, seedTemplate = {}) => {
-  const templateId = String(seedTemplate?.id || template?.id || "")
-
-  return (
-    templateId === GEOFENCE_EVENTS_TEMPLATE_ID &&
-    getTemplatePresetVersion(template) < getTemplatePresetVersion(seedTemplate)
-  )
-}
-
 export const resolveReportTemplateWidgets = (template = {}, seedTemplate = {}) => {
-  if (shouldRestoreDailyItineraryPreset(template, seedTemplate)) {
-    return seedTemplate.widgets || []
-  }
-
   return getStoredArrayOrSeedArray(template.widgets, seedTemplate.widgets)
 }
 
+/**
+ * Lo guardado gana sobre la semilla, campo por campo.
+ *
+ * Hasta el 02-10-2026 habia dos excepciones, para `daily-itinerary` y
+ * `geofence-events`: cuando la plantilla guardada tenia una
+ * `presetVersion` mas vieja que la del catalogo, se le reponia el preset
+ * entero o se le fusionaban las columnas. Las dos plantillas se fueron
+ * con el catalogo viejo, asi que las excepciones tambien.
+ *
+ * Si hiciera falta de nuevo para una plantilla nueva, el patron esta en
+ * la historia de git. Dejarlo "por las dudas" significaba un `if` que
+ * nunca se cumple y que nadie se anima a sacar.
+ */
 export const mergeStoredDefaultTemplate = (template, seedTemplate) => {
-  const shouldRestorePreset = shouldRestoreDailyItineraryPreset(template, seedTemplate)
-  const shouldMergePresetColumns = shouldMergeGeofencePresetColumns(template, seedTemplate)
-  const mergedColumns = shouldMergePresetColumns
-    ? withRequiredValues(
-        getStoredArrayOrSeedArray(template.columns, seedTemplate.columns),
-        seedTemplate.columns || [],
-      )
-    : getStoredArrayOrSeedArray(template.columns, seedTemplate.columns)
-
   return cloneReportTemplate({
     ...seedTemplate,
     ...template,
@@ -153,34 +127,21 @@ export const mergeStoredDefaultTemplate = (template, seedTemplate) => {
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     isDefault: true,
     status: template.status || seedTemplate.status,
-    presetVersion: shouldRestorePreset
-      ? seedTemplate.presetVersion
-      : shouldMergePresetColumns
-        ? seedTemplate.presetVersion
-        : template.presetVersion || seedTemplate.presetVersion,
-    eventRuleIds: shouldRestorePreset
-      ? seedTemplate.eventRuleIds || []
-      : getStoredArrayOrSeedArray(template.eventRuleIds, seedTemplate.eventRuleIds),
-    eventRuleId: shouldRestorePreset
-      ? seedTemplate.eventRuleId || seedTemplate.eventRuleIds?.[0] || null
-      : template.eventRuleId || template.eventRuleIds?.[0] || seedTemplate.eventRuleId,
-    filters: shouldRestorePreset
-      ? seedTemplate.filters || []
-      : getStoredArrayOrSeedArray(template.filters, seedTemplate.filters),
-    columns: shouldRestorePreset ? seedTemplate.columns || [] : mergedColumns,
+    presetVersion: template.presetVersion || seedTemplate.presetVersion,
+    eventRuleIds: getStoredArrayOrSeedArray(template.eventRuleIds, seedTemplate.eventRuleIds),
+    eventRuleId:
+      template.eventRuleId || template.eventRuleIds?.[0] || seedTemplate.eventRuleId,
+    filters: getStoredArrayOrSeedArray(template.filters, seedTemplate.filters),
+    columns: getStoredArrayOrSeedArray(template.columns, seedTemplate.columns),
     widgets: resolveReportTemplateWidgets(template, seedTemplate),
-    behaviorOptions: shouldRestorePreset
-      ? seedTemplate.behaviorOptions || {}
-      : {
-          ...(seedTemplate.behaviorOptions || {}),
-          ...(template.behaviorOptions || {}),
-        },
-    outputOptions: shouldRestorePreset
-      ? seedTemplate.outputOptions || {}
-      : {
-          ...(seedTemplate.outputOptions || {}),
-          ...(template.outputOptions || {}),
-        },
+    behaviorOptions: {
+      ...(seedTemplate.behaviorOptions || {}),
+      ...(template.behaviorOptions || {}),
+    },
+    outputOptions: {
+      ...(seedTemplate.outputOptions || {}),
+      ...(template.outputOptions || {}),
+    },
     createdAt: template.createdAt || seedTemplate.createdAt,
     updatedAt: template.updatedAt || seedTemplate.updatedAt,
   })

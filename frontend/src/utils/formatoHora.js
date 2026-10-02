@@ -162,3 +162,18 @@ export const partesEnChile = (valor) => {
 
   return partes
 }
+
+const F_EMISION = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: ZONA_HORARIA,
+  dateStyle: "long",
+  timeStyle: "short",
+})
+
+/**
+ * "2 de octubre de 2026, 12:00" -- el pie de los informes.
+ *
+ * Con la zona fija y no la del navegador: un informe abierto desde otro
+ * pais tiene que decir la misma hora que la que corta los dias, o la
+ * fecha de emision contradice a los datos.
+ */
+export const formatearEmision = (valor = new Date()) => F_EMISION.format(aFecha(valor) || new Date())

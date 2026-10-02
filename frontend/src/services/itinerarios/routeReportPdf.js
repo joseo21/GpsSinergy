@@ -102,8 +102,14 @@ export const addRouteReportHeader = (doc, { title, period, brandImage }) => {
   doc.line(MARGEN, 31, ancho - MARGEN, 31)
 }
 
-/** El pie, con la paginacion, en todas las hojas ya dibujadas. */
-export const addRouteReportFooter = (doc) => {
+/**
+ * El pie, con la paginacion, en todas las hojas ya dibujadas.
+ *
+ * `nota` es opcional y va al centro: la usa el informe de kilometraje
+ * diario para decir en que zona se cortaron los dias. Sin argumento el
+ * pie queda como estaba.
+ */
+export const addRouteReportFooter = (doc, { nota = "" } = {}) => {
   const paginas = doc.getNumberOfPages()
   const ancho = doc.internal.pageSize.getWidth()
   const alto = doc.internal.pageSize.getHeight()
@@ -118,6 +124,11 @@ export const addRouteReportFooter = (doc) => {
     doc.setFontSize(7)
     doc.setTextColor(...PDF_COLORS.slate)
     doc.text(PIE, MARGEN, alto - 6.5)
+
+    if (nota) {
+      doc.text(nota, ancho / 2, alto - 6.5, { align: "center" })
+    }
+
     doc.text(`Página ${pagina} de ${paginas}`, ancho - MARGEN, alto - 6.5, { align: "right" })
   }
 }
