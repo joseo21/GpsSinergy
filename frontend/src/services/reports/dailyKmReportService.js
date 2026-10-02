@@ -90,46 +90,12 @@ export const buildDailyKmReport = async ({
   }
 }
 
-/** El documento, sin bajarlo: lo usan las pruebas y la vista previa. */
-export const buildDailyKmPdfDoc = async ({ report: previo, ...opciones } = {}) => {
-  const report = previo || (await buildDailyKmReport(opciones))
-  const [{ jsPDF }, { autoTable }, pdf] = await Promise.all([
-    import("jspdf"),
-    import("jspdf-autotable"),
-    import("./dailyKmPdf.js"),
-  ])
-
-  const render =
-    report.version === VERSION_BASICO ? pdf.renderDailyKmBasicPdf : pdf.renderDailyKmProPdf
-
-  return { report, doc: await render({ jsPDF, autoTable, report }) }
-}
-
-export const exportDailyKmPdf = async (opciones = {}) => {
-  const { report, doc } = await buildDailyKmPdfDoc(opciones)
-
-  doc.save(`${report.filename}.pdf`)
-
-  return report
-}
-
-/** El Excel, en el mismo informe que se vio en pantalla. */
-export const exportDailyKmExcel = async ({ report: previo, ...opciones } = {}) => {
-  const report = previo || (await buildDailyKmReport(opciones))
-  const { buildDailyKmWorkbook } = await import("./dailyKmExcel.js")
-  const libro = await buildDailyKmWorkbook(report)
-  const buffer = await libro.xlsx.writeBuffer()
-
-  const blob = new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  })
-  const url = URL.createObjectURL(blob)
-  const enlace = document.createElement("a")
-
-  enlace.href = url
-  enlace.download = `${report.filename}.xlsx`
-  enlace.click()
-  URL.revokeObjectURL(url)
-
-  return report
-}
+/*
+ * La generacion del archivo vive en `dailyKmArtifacts.js`, y la pantalla y
+ * la descarga usan ESOS bytes. Este modulo arma el informe; no dibuja.
+ *
+ * Antes habia aca un `buildDailyKmPdfDoc` y un `exportDailyKmExcel` que
+ * generaban por su cuenta, mientras la pantalla mostraba una tabla armada
+ * aparte. Dos caminos que hay que mantener iguales a mano terminan
+ * distintos: la pantalla mostraba 100 filas y el archivo 573.
+ */

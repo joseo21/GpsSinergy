@@ -211,8 +211,13 @@
                   {{ reportPreviewTitle }} - {{ reportPreviewRangeLabel }}
                 </p>
 
+                <!--
+                  Para el kilometraje, el contador cuenta lo que hay EN EL
+                  ARCHIVO. Contar `reportRows` decia "100 filas" mientras la
+                  pantalla mostraba las 678 del documento.
+                -->
                 <p v-if="hasReport" class="mt-0.5 text-[10px] font-bold text-slate-500">
-                  Mostrando {{ previewReportRows.length }} de {{ reportRows.length }} filas
+                  {{ previewRowsLabel }}
                 </p>
               </div>
 
@@ -255,6 +260,64 @@
           </div>
 
           <div class="min-h-0 flex-1 overflow-auto bg-[#e8edf5] p-3 sm:p-4">
+            <!--
+              KILOMETRAJE DIARIO: la pantalla muestra EL ARCHIVO GENERADO.
+
+              No una tabla armada aparte. Antes eran dos caminos y
+              terminaron distintos: la pantalla mostraba 100 filas, una por
+              vehiculo y sin direcciones, y el archivo descargado traia 573,
+              una por dia y vehiculo. Lo que se ve aca son exactamente los
+              bytes que se bajan.
+            -->
+            <template v-if="esKilometraje && dedicatedArtifacts">
+              <iframe
+                v-if="!isExcelPreview"
+                :src="pdfPreviewUrl"
+                class="h-[70vh] w-full rounded-lg border border-[#d8dee8] bg-white"
+                title="Vista previa del PDF"
+              />
+
+              <div v-else class="space-y-4">
+                <section
+                  v-for="hoja in dedicatedArtifacts.hojas"
+                  :key="hoja.nombre"
+                  class="overflow-hidden rounded-lg border border-[#d8dee8] bg-white"
+                >
+                  <h4 class="bg-[#102372] px-3 py-2 text-[11px] font-black text-white">
+                    {{ hoja.nombre }}
+                  </h4>
+
+                  <div class="max-h-[50vh] overflow-auto">
+                    <table class="min-w-full border-collapse text-left text-[10px]">
+                      <tbody>
+                        <tr
+                          v-for="(filaHoja, i) in hoja.filas"
+                          :key="i"
+                          class="border-b border-[#eef2f7]"
+                        >
+                          <td
+                            v-for="(celda, j) in filaHoja"
+                            :key="j"
+                            class="whitespace-nowrap px-3 py-1.5"
+                            :class="
+                              celda.encabezado
+                                ? 'bg-[#102372] font-black text-white'
+                                : celda.numero
+                                  ? 'text-right tabular-nums text-slate-700'
+                                  : 'font-semibold text-slate-700'
+                            "
+                          >
+                            {{ celda.valor }}
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </template>
+
+            <template v-else>
             <!--
               El informe de recorrido es de UN vehiculo. Con varios
               elegidos hay que decir cual sale, no elegir en silencio.
@@ -830,6 +893,7 @@
                 </div>
               </div>
             </template>
+            </template>
           </div>
 
           <div
@@ -1129,6 +1193,7 @@ const {
   dedicatedPdfRenderer,
   dedicatedPreview,
   dedicatedRenderer,
+  dedicatedArtifacts,
   singleAssetReport,
   fleetMileageReport,
   incluirSinMovimiento,
@@ -1248,6 +1313,44 @@ const formatearNumero = (valor, decimales = 0) => {
  */
 const ES_KILOMETRAJE = new Set(["daily-km-basic", "daily-km-pro"])
 const esKilometraje = computed(() => ES_KILOMETRAJE.has(dedicatedRenderer.value))
+
+/*
+ * La URL del PDF que la pantalla muestra. Sale de los MISMOS bytes que se
+ * descargan, no de un render aparte.
+ *
+ * Se revoca al cambiar: cada generacion crea un objeto en memoria y el
+ * navegador no los suelta solo mientras la pestaña vive.
+ */
+const pdfPreviewUrl = ref("")
+
+const previewRowsLabel = computed(() => {
+  if (esKilometraje.value && dedicatedArtifacts.value) {
+    const a = dedicatedArtifacts.value
+
+    return isExcelPreview.value
+      ? `${a.hojas.length} ${a.hojas.length === 1 ? "hoja" : "hojas"} · ` +
+        `${a.hojas.reduce((s, h) => s + h.filas.length, 0)} filas`
+      : `${a.paginas} ${a.paginas === 1 ? "página" : "páginas"}`
+  }
+
+  return `Mostrando ${previewReportRows.value.length} de ${reportRows.value.length} filas`
+})
+
+watch(
+  () => dedicatedArtifacts.value,
+  async (artefactos) => {
+    if (pdfPreviewUrl.value) {
+      const { revocarUrl } = await import("../../services/reports/dailyKmArtifacts.js")
+      revocarUrl(pdfPreviewUrl.value)
+      pdfPreviewUrl.value = ""
+    }
+    if (!artefactos) return
+
+    const { urlDelPdf } = await import("../../services/reports/dailyKmArtifacts.js")
+    pdfPreviewUrl.value = urlDelPdf(artefactos)
+  },
+  { immediate: true },
+)
 
 const fleetComparison = computed(() => {
   // El informe nuevo no compara contra el periodo anterior: para eso

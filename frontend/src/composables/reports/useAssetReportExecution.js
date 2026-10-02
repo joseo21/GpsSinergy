@@ -773,7 +773,19 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
       if (currentRunId !== reportExecutionRunId) return reportRows.value
 
-      vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe }
+      /*
+       * El archivo se genera ACA, una sola vez. La pantalla muestra estos
+       * bytes y la descarga entrega los mismos: no hay dos caminos que
+       * mantener iguales a mano.
+       */
+      const { buildDailyKmArtifacts } = await import(
+        "../../services/reports/dailyKmArtifacts.js"
+      )
+      const artefactos = await buildDailyKmArtifacts(informe)
+
+      if (currentRunId !== reportExecutionRunId) return reportRows.value
+
+      vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe, artefactos }
       reportRows.value = filasDeKilometraje(informe)
       reportRows.value = filasDeKilometraje(informe)
     } else {
@@ -862,11 +874,10 @@ export function useAssetReportExecution({ template, assets, companies, geofences
      * motor generico. Es la misma regla que el PDF.
      */
     if (ES_KILOMETRAJE_DIARIO.has(vistaDedicada.value?.renderer)) {
-      const { exportDailyKmExcel } = await import(
-        "../../services/reports/dailyKmReportService.js"
-      )
+      const { descargarExcel } = await import("../../services/reports/dailyKmArtifacts.js")
 
-      await exportDailyKmExcel({ report: vistaDedicada.value.informe })
+      // Los MISMOS bytes que la pantalla esta mostrando.
+      descargarExcel(vistaDedicada.value.artefactos)
 
       return true
     }
@@ -908,12 +919,12 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     const servicio = await import("../../services/reports/routeReportService.js")
 
     if (ES_KILOMETRAJE_DIARIO.has(renderer)) {
-      const km = await import("../../services/reports/dailyKmReportService.js")
+      const { descargarPdf } = await import("../../services/reports/dailyKmArtifacts.js")
 
-      // El MISMO informe que se mostro en pantalla, no uno nuevo: volver
-      // a pedirlo daria otros numeros si el dia en curso avanzo entre una
-      // cosa y la otra.
-      await km.exportDailyKmPdf({ report: vistaDedicada.value?.informe || null })
+      // Los MISMOS bytes que la pantalla esta mostrando. Generar de nuevo
+      // daria otros numeros si el dia en curso avanzo entre una cosa y la
+      // otra, y ademas volveria a abrir el camino que este arreglo cerro.
+      descargarPdf(vistaDedicada.value.artefactos)
 
       return true
     }
@@ -1053,6 +1064,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
     dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),
     dedicatedRenderer: computed(() => vistaDedicada.value?.renderer || ""),
+    dedicatedArtifacts: computed(() => vistaDedicada.value?.artefactos || null),
     singleAssetReport: esDeUnSoloActivo,
     fleetMileageReport: computed(() => ES_KILOMETRAJE_DIARIO.has(template.value?.pdfRenderer)),
     incluirSinMovimiento,

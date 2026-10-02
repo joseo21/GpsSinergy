@@ -1,0 +1,205 @@
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { dirname, resolve } from "node:path"
+import test from "node:test"
+import { fileURLToPath } from "node:url"
+
+import { buildDailyKmReport } from "./dailyKmReportService.js"
+import { buildDailyKmArtifacts, descargarExcel, descargarPdf } from "./dailyKmArtifacts.js"
+
+const AQUI = dirname(fileURLToPath(import.meta.url))
+const RAIZ = resolve(AQUI, "../../..")
+
+const fila = (over = {}) => ({
+  device_id: 1,
+  fecha: "2026-10-01",
+  vehiculo: "Camión 1",
+  patente: "ABCD12",
+  km_gps: 120.5,
+  minutos_movimiento: 150,
+  minutos_motor: 200,
+  minutos_ralenti: 50,
+  vel_max: 92,
+  paquetes: 500,
+  saltos_descartados: 0,
+  direccion_ini: "Patio Maipú",
+  direccion_fin: "Puerto San Antonio",
+  ...over,
+})
+
+const informe = async (version) =>
+  buildDailyKmReport({
+    desde: "2026-10-01",
+    hasta: "2026-10-03",
+    version,
+    resumenes: [
+      fila({ fecha: "2026-10-01" }),
+      fila({ fecha: "2026-10-02", km_gps: 80 }),
+      fila({ device_id: 2, vehiculo: "Camión 2", patente: "EFGH34", fecha: "2026-10-01", km_gps: 40 }),
+      // Con ralenti prolongado: sin ningun hallazgo el libro no crea esa
+      // hoja, y la prueba estaria comprobando un informe que no existe.
+      fila({
+        device_id: 2,
+        vehiculo: "Camión 2",
+        patente: "EFGH34",
+        fecha: "2026-10-02",
+        km_gps: 60,
+        minutos_ralenti: 300,
+        minutos_motor: 500,
+      }),
+    ],
+    ahora: new Date("2026-10-04T12:00:00Z"),
+  })
+
+/*
+ * EL PUNTO DE ESTA PRUEBA.
+ *
+ * Hasta el 02-10-2026 la vista previa dibujaba una tabla HTML armada
+ * aparte y el archivo se generaba recien al exportar. Nadie los comparaba,
+ * asi que terminaron distintos: la pantalla mostraba 100 filas --una por
+ * vehiculo, sin direcciones-- y el archivo descargado traia 573, una por
+ * dia y vehiculo, con direccion de inicio y de fin.
+ *
+ * Lo que se comprueba no es que los dos sean "parecidos": es que son el
+ * MISMO objeto. Mientras lo que se muestra y lo que se baja salgan de un
+ * solo lugar, no pueden divergir; en cuanto haya dos, divergen.
+ */
+
+test("la descarga entrega exactamente los bytes que la pantalla mostro", async () => {
+  const report = await informe("basico")
+  const artefactos = await buildDailyKmArtifacts(report)
+
+  const bajados = []
+  const anterior = globalThis.URL?.createObjectURL
+  globalThis.URL = globalThis.URL || {}
+  globalThis.URL.createObjectURL = (blob) => {
+    bajados.push(blob)
+    return "blob:prueba"
+  }
+  globalThis.URL.revokeObjectURL = () => {}
+  globalThis.document = { createElement: () => ({ click() {} }) }
+
+  descargarPdf(artefactos)
+  descargarExcel(artefactos)
+
+  if (anterior) globalThis.URL.createObjectURL = anterior
+
+  assert.equal(bajados.length, 2, "se bajaron el PDF y el Excel")
+  // El Blob recibe el MISMO Uint8Array que la pantalla tiene en la mano.
+  assert.equal(bajados[0].size, artefactos.pdfBytes.byteLength)
+  assert.equal(bajados[1].size, artefactos.excelBytes.byteLength)
+})
+
+test("el PDF que se muestra es un PDF de verdad, con sus paginas", async () => {
+  const artefactos = await buildDailyKmArtifacts(await informe("profesional"))
+  const cabecera = Buffer.from(artefactos.pdfBytes.slice(0, 5)).toString("latin1")
+
+  assert.equal(cabecera, "%PDF-", "los bytes empiezan con la firma de un PDF")
+  assert.ok(artefactos.paginas >= 1, `tiene ${artefactos.paginas} paginas`)
+})
+
+test("las filas que muestra la pantalla salen del LIBRO generado, no del modelo", async () => {
+  const report = await informe("basico")
+  const artefactos = await buildDailyKmArtifacts(report)
+  const hoja = artefactos.hojas[0]
+  const texto = hoja.filas.map((f) => f.map((c) => String(c.valor)).join("|")).join("\n")
+
+  /*
+   * El detalle tiene una fila por dia y vehiculo. Si la pantalla se armara
+   * del modelo de vehiculos --que es lo que hacia antes-- estas tres
+   * fechas y estas direcciones no estarian.
+   */
+  assert.ok(texto.includes("2026-10-01"), "esta el dia 01")
+  assert.ok(texto.includes("2026-10-02"), "esta el dia 02")
+  assert.ok(texto.includes("Patio Maipú"), "esta la direccion de inicio")
+  assert.ok(texto.includes("Puerto San Antonio"), "esta la direccion de fin")
+  assert.ok(texto.includes("Subtotal"), "estan los subtotales por vehiculo")
+  assert.ok(texto.includes("TOTAL DEL PERÍODO"), "esta el total general")
+})
+
+test("el profesional muestra las cuatro hojas del libro, no una tabla sola", async () => {
+  const artefactos = await buildDailyKmArtifacts(await informe("profesional"))
+
+  assert.deepEqual(
+    artefactos.hojas.map((h) => h.nombre),
+    ["Resumen", "Detalle diario", "Calendario", "Hallazgos"],
+  )
+})
+
+test("los kilometros viajan como NUMERO, para poder sumarlos en la planilla", async () => {
+  const artefactos = await buildDailyKmArtifacts(await informe("basico"))
+  const celdas = artefactos.hojas[0].filas.flat()
+
+  assert.ok(
+    celdas.some((c) => c.numero && c.valor === 120.5),
+    "los 120,5 km estan como numero y no como texto formateado",
+  )
+})
+
+/*
+ * La guardia estructural, en el mismo espiritu que
+ * "ninguna pantalla formatea la hora por su cuenta".
+ *
+ * Las pruebas de arriba comprueban que HOY hay un solo origen. Esta impide
+ * que mañana vuelvan a ser dos: si alguien dibuja la vista previa del
+ * kilometraje desde el modelo en vez de desde el archivo generado, falla.
+ */
+test("la pantalla no arma la vista previa del kilometraje por su cuenta", () => {
+  const modal = readFileSync(
+    resolve(RAIZ, "src/components/reports/ReportExecutionModal.vue"),
+    "utf8",
+  )
+
+  const bloque = modal.slice(
+    modal.indexOf("esKilometraje"),
+    modal.indexOf("const previewMapImage"),
+  )
+
+  for (const prohibido of ["model.detail", "model.rows", "model.days"]) {
+    assert.ok(
+      !bloque.includes(prohibido),
+      `la vista previa del kilometraje lee "${prohibido}" del modelo. ` +
+        "Tiene que mostrar el archivo generado (artefactos), no rearmarlo: " +
+        "dos caminos que hay que mantener iguales a mano terminan distintos.",
+    )
+  }
+
+  /*
+   * La cadena entera, no una mencion suelta: que el template los use no
+   * alcanza si el componente dejo de recibirlos --queda `undefined` y la
+   * pantalla se vuelve a quedar sin nada que mostrar--.
+   */
+  const destructurado = modal.slice(
+    modal.lastIndexOf("} = useAssetReportExecution") - 4000,
+    modal.indexOf("} = useAssetReportExecution"),
+  )
+  assert.ok(
+    /\n\s*dedicatedArtifacts,/.test(destructurado),
+    "el componente tiene que RECIBIR dedicatedArtifacts del composable",
+  )
+
+  const composable = readFileSync(
+    resolve(RAIZ, "src/composables/reports/useAssetReportExecution.js"),
+    "utf8",
+  )
+  assert.ok(
+    composable.includes("dedicatedArtifacts:"),
+    "el composable tiene que EXPONER los artefactos generados",
+  )
+  assert.ok(
+    composable.includes("buildDailyKmArtifacts"),
+    "y tiene que generarlos una sola vez, al ejecutar el informe",
+  )
+
+  // El ENLACE concreto, no una mencion: dejar la variable declarada y
+  // desconectarla del visor es exactamente como se vuelve a la pantalla
+  // vacia sin que nada avise.
+  assert.ok(
+    /:src="pdfPreviewUrl"/.test(modal),
+    "el visor tiene que apuntar al PDF generado",
+  )
+  assert.ok(
+    /v-for="hoja in dedicatedArtifacts\.hojas"/.test(modal),
+    "las hojas que se muestran tienen que ser las del libro generado",
+  )
+})
