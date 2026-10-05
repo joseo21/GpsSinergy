@@ -78,7 +78,7 @@ const hojaDetalle = (libro, report, nombre = "Excesos") => {
   let fila = encabezado(hoja, 5, [
     "Gravedad", "Fecha", "Hora", "Vehículo", "Patente",
     "Dónde empezó", "Dónde alcanzó la máxima",
-    "Duración (s)", "Límite", "Máxima", "Exceso", "Km",
+    "Duración del exceso (s)", "Límite", "Máxima alcanzada", "Exceso", "Km",
   ])
 
   for (const e of m.detail) {
@@ -113,7 +113,7 @@ const hojaVehiculos = (libro, report) => {
 
   let fila = encabezado(hoja, 5, [
     "Vehículo", "Patente", "Límite", "Graves", "Moderados", "Leves", "Total",
-    "Tiempo excedido (s)", "Máxima", "Peor exceso",
+    "Tiempo total excedido (s)", "Máxima alcanzada", "Peor exceso",
   ])
   for (const v of m.vehicles) {
     hoja.getRow(fila).values = [

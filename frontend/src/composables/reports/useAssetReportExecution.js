@@ -426,9 +426,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
         { key: "fecha", label: "Fecha" },
         { key: "vehiculo", label: "Vehículo" },
         { key: "patente", label: "Patente" },
-        { key: "duracion", label: "Duración" },
+        { key: "duracion", label: "Duración del exceso" },
         { key: "limite", label: "Límite" },
-        { key: "velMax", label: "Máxima" },
+        { key: "velMax", label: "Máxima alcanzada" },
         { key: "exceso", label: "Exceso" },
       ]
     }

@@ -128,6 +128,26 @@ test("los vehiculos sin tipo se informan, no se ocultan", () => {
   assert.ok(buildSpeedingObservations(m).join(" ").includes("no fue evaluado"))
 })
 
+test("la observacion NO mezcla el pico con la duracion del tramo", () => {
+  /*
+   * "143 km/h durante 55 minutos" se lee como que fue 55 minutos a 143,
+   * que es otra cosa y mucho peor. El tramo duro 55 minutos por encima del
+   * limite; dentro de el, el pico fue 143.
+   */
+  const m = modelo([
+    ex({ vehiculo: "SVZR80", vel_max: 143, limite_kmh: 90, exceso_max_kmh: 53,
+         gravedad: "grave", duracion_s: 3300 }),
+  ])
+  const texto = buildSpeedingObservations(m).join(" ")
+
+  assert.ok(texto.includes("alcanzó 143 km/h"), "el pico se dice como pico")
+  assert.ok(texto.includes("en un exceso de 55 minutos"), "y la duracion como del tramo")
+  assert.ok(
+    !/143 km\/h[^.]*durante/.test(texto),
+    "ninguna frase puede decir '143 km/h ... durante N minutos'",
+  )
+})
+
 test("la observacion del peor nombra el vehiculo, la fecha y el numero", () => {
   const m = modelo([
     ex({ vehiculo: "SVZR80", patente: "AA11", vel_max: 143, limite_kmh: 90,

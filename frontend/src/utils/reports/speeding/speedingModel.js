@@ -205,11 +205,19 @@ export const buildSpeedingObservations = (model) => {
   }
 
   if (t.peor) {
+    /*
+     * La velocidad maxima es un PICO y la duracion es la del TRAMO. Decir
+     * "143 km/h durante 55 minutos" se lee como que fue 55 minutos a 143,
+     * que es otra cosa y mucho peor. El tramo duro 55 minutos por encima
+     * del limite; dentro de el, el pico fue 143.
+     */
+    const minutos = Math.round(t.peor.duracionS / 60)
+
     obs.push(
       `El mayor fue ${t.peor.vehiculo}${t.peor.patente ? ` (${t.peor.patente})` : ""} ` +
-        `el ${t.peor.fecha}: ${Math.round(t.peor.velMax)} km/h con límite ${t.peor.limite}, ` +
-        `${Math.round(t.peor.excesoMax)} km/h por encima, durante ` +
-        `${Math.round(t.peor.duracionS / 60)} minutos.`,
+        `el ${t.peor.fecha}: alcanzó ${Math.round(t.peor.velMax)} km/h, con límite ` +
+        `${t.peor.limite} (${Math.round(t.peor.excesoMax)} km/h por encima), en un exceso ` +
+        `de ${minutos} ${minutos === 1 ? "minuto" : "minutos"}.`,
     )
   }
 

@@ -152,8 +152,11 @@ export const renderSpeedingBasicPdf = async ({ jsPDF, autoTable, report }) => {
     ...estilosDeTabla(6.8),
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
+    // "Máxima alcanzada" y no "Máxima": la columna de al lado es la
+    // duracion del TRAMO, y leidas juntas se confunden en "fue todo ese
+    // rato a esa velocidad".
     head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Patente", "Dónde empezó",
-            "Duración", "Límite", "Máxima", "Exceso"]],
+            "Duración del exceso", "Límite", "Máxima alcanzada", "Exceso"]],
     body: model.detail.map((e) => [
       ETIQUETA_GRAVEDAD[e.gravedad],
       fechaCorta(e.fecha),
@@ -296,7 +299,7 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
       { label: "Moderados", value: n0(t.moderado), unit: "10-20", accent: COLOR_GRAVEDAD.moderado },
       { label: "Leves", value: n0(t.leve), unit: "hasta 10", accent: COLOR_GRAVEDAD.leve },
       { label: "Vehículos", value: n0(t.vehiculos), accent: PDF_COLORS.navy },
-      { label: "Tiempo excedido", value: formatDuracion(t.minutos), accent: PDF_COLORS.orange },
+      { label: "Tiempo total excedido", value: formatDuracion(t.minutos), accent: PDF_COLORS.orange },
     ],
   })
   cursor += 8
@@ -341,7 +344,7 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
     head: [["Vehículo", "Patente", "Límite", "Graves", "Moderados", "Leves", "Total",
-            "Tiempo excedido", "Máxima", "Peor exceso"]],
+            "Tiempo total excedido", "Máxima alcanzada", "Peor exceso"]],
     body: model.vehicles.slice(0, TOPE_RANKING).map((v) => [
       v.vehiculo, texto(v.patente), `${v.limite}`,
       n0(v.grave), n0(v.moderado), n0(v.leve), n0(v.total),
@@ -379,7 +382,8 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
     head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Patente", "Dónde empezó",
-            "Dónde alcanzó la máxima", "Duración", "Límite", "Máxima", "Exceso", "Km"]],
+            "Dónde alcanzó la máxima", "Duración del exceso", "Límite",
+            "Máxima alcanzada", "Exceso", "Km"]],
     body: model.detail.map((e) => [
       ETIQUETA_GRAVEDAD[e.gravedad],
       fechaCorta(e.fecha), hora(e.inicio), e.vehiculo, texto(e.patente),
