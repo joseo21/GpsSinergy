@@ -1,3 +1,4 @@
+import { descargarArchivo } from "../../descargarArchivo.js"
 import { normalizeReportText } from "../execution/assetReportExecutionUtils.js"
 import {
   buildItineraryCompatibleReport,
@@ -160,16 +161,7 @@ const createReportFilename = (templateName, extension = "xlsx") => {
 const downloadBlob = (blob, filename) => {
   if (typeof document === "undefined") return
 
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-
-  link.href = url
-  link.download = filename
-  link.click()
-
-  window.setTimeout(() => {
-    URL.revokeObjectURL(url)
-  }, 1000)
+  descargarArchivo(blob, filename)
 }
 
 const createRouteHistoryMapImageDataUrl = async ({ template, reportRows, format = "pdf" }) => {

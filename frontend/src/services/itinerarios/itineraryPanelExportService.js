@@ -1,3 +1,4 @@
+import { descargarArchivo } from "../../utils/descargarArchivo.js"
 import { resolveReverseGeocodedSources } from "../location/reverseGeocodingService.js"
 import { formatearFechaHora } from "../../utils/formatoHora.js"
 import { nombreDeActivo } from "../../utils/reports/route/assetLabels.js"
@@ -1351,16 +1352,7 @@ export const downloadTextFile = ({ content, filename, type }) => {
   const blob = new Blob([content], {
     type,
   })
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement("a")
-
-  link.href = url
-  link.download = filename
-  link.click()
-
-  window.setTimeout(() => {
-    window.URL.revokeObjectURL(url)
-  }, 1000)
+  descargarArchivo(blob, filename)
 }
 
 export const openPrintableItineraryReport = ({

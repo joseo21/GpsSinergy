@@ -253,6 +253,7 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
+import { descargarArchivo } from "../utils/descargarArchivo.js"
 import { formatearFechaHoraCorta, formatearFechaLarga, formatearHoraCorta } from "../utils/formatoHora.js"
 import { useRoute } from "vue-router"
 
@@ -921,14 +922,7 @@ const exportAuditCsv = () => {
     type: "text/csv;charset=utf-8",
   })
 
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement("a")
-
-  link.href = url
-  link.download = "auditoria-sinergy.csv"
-  link.click()
-
-  window.URL.revokeObjectURL(url)
+  descargarArchivo(blob, "auditoria-sinergy.csv")
 }
 
 watch(

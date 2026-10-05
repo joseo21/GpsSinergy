@@ -1,3 +1,4 @@
+import { descargarArchivo } from "../../utils/descargarArchivo.js"
 export const asText = (value, fallback = "-") => {
   const text = String(value ?? "").trim()
   return text || fallback
@@ -40,18 +41,7 @@ export const compareSortText = (firstValue, secondValue) => {
   })
 }
 
-export const downloadBlob = (blob, filename) => {
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement("a")
-
-  link.href = url
-  link.download = filename
-  link.click()
-
-  window.setTimeout(() => {
-    window.URL.revokeObjectURL(url)
-  }, 1000)
-}
+export const downloadBlob = (blob, filename) => descargarArchivo(blob, filename)
 
 export const parseExcelChartNumber = (value) => {
   const parsedValue = Number(

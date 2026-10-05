@@ -1,3 +1,4 @@
+import { descargarArchivo } from "../../utils/descargarArchivo.js"
 /**
  * Lo que comparten los informes que generan su propio archivo.
  *
@@ -41,7 +42,11 @@ export const leerHojas = (workbook) => {
 }
 
 
-/** Una URL para el visor de la pantalla. Quien la pide la revoca. */
+/**
+ * Una URL para el VISOR de la pantalla. No es una descarga: el PDF se
+ * muestra en un iframe y la URL vive mientras el informe este abierto,
+ * asi que la revoca quien la pidio.
+ */
 export const urlDeBytes = (bytes, tipo = "application/pdf") =>
   URL.createObjectURL(new Blob([bytes], { type: tipo }))
 
@@ -52,38 +57,11 @@ export const revocarUrl = (url) => {
   if (url) URL.revokeObjectURL(url)
 }
 
-export const descargarBytes = (bytes, tipo, nombre) => {
-  const url = urlDeBytes(bytes, tipo)
-  const enlace = document.createElement("a")
-
-  enlace.href = url
-  enlace.download = nombre
-  enlace.rel = "noopener"
-  enlace.style.display = "none"
-
-  /*
-   * DOS COSAS QUE PARECEN DE ADORNO Y NO LO SON. Sin ellas el boton no
-   * descarga nada: ni archivo ni dialogo, y sin error en consola.
-   *
-   * 1. El enlace tiene que estar EN EL DOCUMENTO. Un `click()` sobre un
-   *    elemento suelto funciona en Chrome y no hace nada en Firefox.
-   *
-   * 2. La URL del blob NO se puede revocar en el mismo tick. Revocarla
-   *    ahi cancela la descarga antes de que el navegador alcance a leer
-   *    el blob, y un informe de 7 MB tarda. Se revoca despues, con un
-   *    minuto de margen: mientras tanto son unos MB de memoria, y
-   *    perderlos es mejor que no descargar.
-   */
-  document.body.appendChild(enlace)
-  enlace.click()
-  document.body.removeChild(enlace)
-
-  // `unref` donde exista (Node): sin eso el temporizador mantiene vivo el
-  // proceso un minuto despues de terminar. En el navegador no existe y no
-  // hace falta.
-  const temporizador = setTimeout(() => revocarUrl(url), 60000)
-  if (typeof temporizador?.unref === "function") temporizador.unref()
-}
+/* La descarga vive en `utils/descargarArchivo.js`, una sola vez para toda
+ * la plataforma. Se reexporta con este nombre porque es el que ya usan los
+ * informes. */
+export const descargarBytes = (bytes, tipo, nombre) =>
+  descargarArchivo(new Blob([bytes], { type: tipo }), nombre)
 
 export const TIPO_PDF = "application/pdf"
 export const TIPO_EXCEL =

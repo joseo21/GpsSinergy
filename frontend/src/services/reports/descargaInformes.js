@@ -9,6 +9,7 @@
  */
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { descargarDesdeUrl } from "../../utils/descargarArchivo.js"
 
 export const descargarCorrida = async (runId, formato = "pdf") => {
   const { url } = await pedirAutenticado(
@@ -17,17 +18,9 @@ export const descargarCorrida = async (runId, formato = "pdf") => {
 
   if (!url) throw new Error("La API no devolvió un enlace de descarga")
 
-  // El enlace tiene que estar EN EL DOCUMENTO: un `click()` sobre un
-  // elemento suelto funciona en Chrome y no hace nada en Firefox. Aca la
-  // URL es de S3 --con `Content-Disposition: attachment`-- asi que no hay
-  // blob que revocar.
-  const a = document.createElement("a")
-  a.href = url
-  a.rel = "noopener"
-  a.style.display = "none"
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
+  // La URL es de S3, con `Content-Disposition: attachment`: no hay blob
+  // que revocar, pero el enlace igual tiene que pasar por el documento.
+  descargarDesdeUrl(url)
 }
 
 /** Como se lee un juego de parametros en la pantalla. */

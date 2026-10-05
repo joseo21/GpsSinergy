@@ -1058,6 +1058,7 @@
 </template>
 <script setup>
 import { computed, ref, watch } from "vue"
+import { descargarArchivo } from "../../../utils/descargarArchivo.js"
 
 import {
   buildGeofenceExportFileAsync,
@@ -1792,14 +1793,7 @@ const downloadGeofenceFile = ({ content, fileName, mimeType }) => {
   const blob = new Blob([content], {
     type: mimeType,
   })
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement("a")
-
-  link.href = url
-  link.download = fileName
-  link.click()
-
-  window.URL.revokeObjectURL(url)
+  descargarArchivo(blob, fileName)
 }
 
 const handleExportGeofences = async () => {

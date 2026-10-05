@@ -380,26 +380,23 @@ test("toda tabla que cruce de pagina reserva el alto de la cabecera", () => {
   )
 })
 
-test("la descarga pone el enlace en el documento y no revoca el blob al instante", () => {
+test("los informes no arman su propia descarga: delegan en la unica", () => {
   const codigo = readFileSync(resolve(RAIZ, "src/services/reports/artefactos.js"), "utf8")
 
   /*
-   * Las dos cosas sin las cuales el boton no descarga NADA, sin error:
-   * un `click()` sobre un elemento suelto no hace nada en Firefox, y
-   * revocar la URL en el mismo tick cancela la descarga antes de que el
-   * navegador lea el blob.
+   * La descarga vive en `utils/descargarArchivo.js`, una sola vez para
+   * toda la plataforma. Lo que se comprueba aca es que este modulo la
+   * USE y no vuelva a armarla: las dos trampas --el enlace fuera del
+   * documento y el blob revocado al instante-- se comprueban alla, en
+   * `descargarArchivo.test.js`, junto con el barrido de toda la fuente.
    */
   assert.ok(
-    codigo.includes("document.body.appendChild(enlace)"),
-    "el enlace tiene que estar en el documento antes del click",
+    codigo.includes("descargarArchivo"),
+    "artefactos.js tiene que usar la descarga compartida",
   )
   assert.ok(
-    /setTimeout\(\(\) => revocarUrl\(url\)/.test(codigo),
-    "la URL del blob no se puede revocar en el mismo tick que el click",
-  )
-  assert.ok(
-    !/enlace\.click\(\)\s*\n\s*revocarUrl/.test(codigo),
-    "revocar justo despues del click cancela la descarga",
+    !/\.download\s*=/.test(codigo),
+    "artefactos.js no puede armar su propio enlace de descarga",
   )
 })
 

@@ -1,3 +1,4 @@
+import { descargarArchivo } from "../../utils/descargarArchivo.js"
 import {
   COLUMNAS_EXPORTACION_OFFLINE,
   buildOfflineExportRows,
@@ -6,16 +7,7 @@ import { formatLastReportTitle } from "../../utils/activos/lastReportLabel.js"
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-const descargar = (blob, nombre) => {
-  const url = window.URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = nombre
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  window.URL.revokeObjectURL(url)
-}
+const descargar = (blob, nombre) => descargarArchivo(blob, nombre)
 
 /**
  * La lista a Excel.
