@@ -59,6 +59,19 @@
             Programados
           </button>
 
+          <!--
+            Los informes que las programaciones ya dejaron listos. Hasta
+            el 05-10-2026 se generaban y guardaban, pero ninguna pantalla
+            los mostraba: quedaban inalcanzables desde la plataforma.
+          -->
+          <button
+            type="button"
+            class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-6 text-[13px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600]"
+            @click="isRunsModalOpen = true"
+          >
+            Generados
+          </button>
+
           <button
             type="button"
             class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-7 text-[13px] font-black text-white shadow-sm transition hover:bg-[#e65c00]"
@@ -447,6 +460,12 @@
       :groups="eventRuleGroups"
     />
 
+    <ReportRunsModal
+      v-if="isRunsModalOpen"
+      v-model="isRunsModalOpen"
+      :company-id="currentCompanyId"
+    />
+
     <ReportSchedulesModal
       v-if="isSchedulesModalOpen"
       v-model="isSchedulesModalOpen"
@@ -485,11 +504,13 @@ import {
 const loadReportExecutionModal = () => import("../components/reports/ReportExecutionModal.vue")
 const loadReportEventRulesModal = () => import("../components/reports/ReportEventRulesModal.vue")
 const loadReportSchedulesModal = () => import("../components/reports/ReportSchedulesModal.vue")
+const loadReportRunsModal = () => import("../components/reports/ReportRunsModal.vue")
 const loadReportTemplateModal = () => import("../components/reports/ReportTemplateModal.vue")
 
 const ReportExecutionModal = defineAsyncComponent(loadReportExecutionModal)
 const ReportEventRulesModal = defineAsyncComponent(loadReportEventRulesModal)
 const ReportSchedulesModal = defineAsyncComponent(loadReportSchedulesModal)
+const ReportRunsModal = defineAsyncComponent(loadReportRunsModal)
 const ReportTemplateModal = defineAsyncComponent(loadReportTemplateModal)
 
 const PAGE_SIZE = REPORTS_VIEW_PAGE_SIZE
@@ -546,6 +567,7 @@ const isExecutionModalOpen = ref(false)
 const isReportModalOpen = ref(false)
 const isRulesModalOpen = ref(false)
 const isSchedulesModalOpen = ref(false)
+const isRunsModalOpen = ref(false)
 const editingTemplateId = ref(null)
 
 const categoryLabelById = computed(() => {
