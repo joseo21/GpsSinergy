@@ -11,7 +11,7 @@ import {
   buildSpeedingObservations,
 } from "../../utils/reports/speeding/speedingModel.js"
 import { empresaActiva } from "./empresaActiva.js"
-import { etiquetaDePeriodo } from "./dailyKmReportService.js"
+import { etiquetaDePeriodo, nombreDeArchivo } from "./dailyKmReportService.js"
 
 export const VERSION_BASICO = "basico"
 export const VERSION_PROFESIONAL = "profesional"
@@ -91,7 +91,9 @@ export const buildSpeedingReport = async ({
       `${t.total} ${t.total === 1 ? "exceso" : "excesos"} · ` +
       `${t.grave} grave${t.grave === 1 ? "" : "s"} · ${t.vehiculos} ` +
       `${t.vehiculos === 1 ? "vehículo" : "vehículos"}`,
-    filename: `excesos-velocidad-${version}-${soloFecha(d.desde || desde)}`,
+    filename: nombreDeArchivo(
+      "excesos_velocidad", soloFecha(d.desde || desde), soloFecha(d.hasta || hasta), version,
+    ),
     model,
     observations: buildSpeedingObservations(model),
     // Cuando el periodo sale de la ventana en linea no hay parametros que

@@ -20,6 +20,7 @@
  */
 
 import {
+  MARGEN_DE_TABLA,
   addMetricRow,
   addNote,
   addRouteReportFooter,
@@ -206,7 +207,7 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
     autoTable(doc, {
       ...estilosDeTabla(7.2),
       startY: cursor,
-      margin: { left: MARGEN, right: MARGEN },
+      margin: MARGEN_DE_TABLA,
       head: [["Fecha", "Dirección de inicio", "Dirección de fin", "Km"]],
       body: dias.map((d) => [
         fechaCorta(d.fecha) + (d.parcial ? " (parcial)" : ""),
@@ -718,7 +719,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
   autoTable(doc, {
     ...estilosDeTabla(6.8),
     startY: cursor,
-    margin: { left: MARGEN, right: MARGEN },
+    margin: MARGEN_DE_TABLA,
     head: [[
       "Vehículo", "Km", "Días con\nrecorrido", "Días sin\nreporte",
       "En movimiento", "Ralentí", "Vel. máx", "Vel. prom",
@@ -764,7 +765,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     autoTable(doc, {
       ...estilosDeTabla(6.8),
       startY: cursor,
-      margin: { left: MARGEN, right: MARGEN },
+      margin: MARGEN_DE_TABLA,
       head: [["Fecha", "Vehículo", "Km ese día", "Su promedio", "Veces"]],
       body: model.attention.anomalous
         .slice()
@@ -792,7 +793,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     autoTable(doc, {
       ...estilosDeTabla(6.8),
       startY: cursor,
-      margin: { left: MARGEN, right: MARGEN },
+      margin: MARGEN_DE_TABLA,
       head: [["Fecha", "Vehículo", "Ralentí", "En movimiento", "Km del día"]],
       body: model.attention.prolongedIdle
         .slice()
@@ -820,7 +821,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     autoTable(doc, {
       ...estilosDeTabla(6.8),
       startY: cursor,
-      margin: { left: MARGEN, right: MARGEN },
+      margin: MARGEN_DE_TABLA,
       head: [["Fecha", "Equipo", "Motor encendido", "Km del día", "Reportes"]],
       body: model.attention.stuckIgnition.map((d) => [
         fechaCorta(d.fecha),
@@ -845,7 +846,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
   autoTable(doc, {
     ...estilosDeTabla(6.4),
     startY: cursor,
-    margin: { left: MARGEN, right: MARGEN },
+    margin: MARGEN_DE_TABLA,
     head: [["Fecha", "Vehículo", "Desde", "Hasta", "Dirección de inicio",
             "Dirección de fin", "Km"]],
     body: model.detail.map((d) => [

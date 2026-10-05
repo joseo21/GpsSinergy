@@ -12,6 +12,7 @@
  */
 
 import {
+  MARGEN_DE_TABLA,
   addMetricRow,
   addNote,
   addRouteReportFooter,
@@ -151,7 +152,7 @@ export const renderSpeedingBasicPdf = async ({ jsPDF, autoTable, report }) => {
   autoTable(doc, {
     ...estilosDeTabla(6.8),
     startY: cursor,
-    margin: { left: MARGEN, right: MARGEN },
+    margin: MARGEN_DE_TABLA,
     // "Máxima alcanzada" y no "Máxima": la columna de al lado es la
     // duracion del TRAMO, y leidas juntas se confunden en "fue todo ese
     // rato a esa velocidad".
@@ -341,7 +342,7 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
   autoTable(doc, {
     ...estilosDeTabla(7),
     startY: cursor,
-    margin: { left: MARGEN, right: MARGEN },
+    margin: MARGEN_DE_TABLA,
     head: [["Vehículo", "Límite", "Graves", "Moderados", "Leves", "Total",
             "Tiempo total excedido", "Máxima alcanzada", "Peor exceso"]],
     body: model.vehicles.slice(0, TOPE_RANKING).map((v) => [
@@ -379,7 +380,7 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
   autoTable(doc, {
     ...estilosDeTabla(6.4),
     startY: cursor,
-    margin: { left: MARGEN, right: MARGEN },
+    margin: MARGEN_DE_TABLA,
     head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Dónde empezó",
             "Dónde alcanzó la máxima", "Duración del exceso", "Límite",
             "Máxima alcanzada", "Exceso", "Km"]],

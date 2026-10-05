@@ -58,8 +58,31 @@ export const descargarBytes = (bytes, tipo, nombre) => {
 
   enlace.href = url
   enlace.download = nombre
+  enlace.rel = "noopener"
+  enlace.style.display = "none"
+
+  /*
+   * DOS COSAS QUE PARECEN DE ADORNO Y NO LO SON. Sin ellas el boton no
+   * descarga nada: ni archivo ni dialogo, y sin error en consola.
+   *
+   * 1. El enlace tiene que estar EN EL DOCUMENTO. Un `click()` sobre un
+   *    elemento suelto funciona en Chrome y no hace nada en Firefox.
+   *
+   * 2. La URL del blob NO se puede revocar en el mismo tick. Revocarla
+   *    ahi cancela la descarga antes de que el navegador alcance a leer
+   *    el blob, y un informe de 7 MB tarda. Se revoca despues, con un
+   *    minuto de margen: mientras tanto son unos MB de memoria, y
+   *    perderlos es mejor que no descargar.
+   */
+  document.body.appendChild(enlace)
   enlace.click()
-  revocarUrl(url)
+  document.body.removeChild(enlace)
+
+  // `unref` donde exista (Node): sin eso el temporizador mantiene vivo el
+  // proceso un minuto despues de terminar. En el navegador no existe y no
+  // hace falta.
+  const temporizador = setTimeout(() => revocarUrl(url), 60000)
+  if (typeof temporizador?.unref === "function") temporizador.unref()
 }
 
 export const TIPO_PDF = "application/pdf"

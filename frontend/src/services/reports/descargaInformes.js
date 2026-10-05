@@ -17,13 +17,17 @@ export const descargarCorrida = async (runId, formato = "pdf") => {
 
   if (!url) throw new Error("La API no devolvió un enlace de descarga")
 
-  // `_blank` y no una navegacion: el enlace es a S3 y con
-  // `Content-Disposition: attachment` el navegador baja el archivo sin
-  // dejar la plataforma.
+  // El enlace tiene que estar EN EL DOCUMENTO: un `click()` sobre un
+  // elemento suelto funciona en Chrome y no hace nada en Firefox. Aca la
+  // URL es de S3 --con `Content-Disposition: attachment`-- asi que no hay
+  // blob que revocar.
   const a = document.createElement("a")
   a.href = url
   a.rel = "noopener"
+  a.style.display = "none"
+  document.body.appendChild(a)
   a.click()
+  document.body.removeChild(a)
 }
 
 /** Como se lee un juego de parametros en la pantalla. */

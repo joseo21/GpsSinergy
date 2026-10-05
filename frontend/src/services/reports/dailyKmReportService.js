@@ -43,8 +43,14 @@ export const etiquetaDePeriodo = (desde, hasta) => {
 /* La fecha de emision sale del formateador unico: hora de Chile siempre. */
 export const emitidoAhora = (ahora = new Date()) => formatearEmision(ahora)
 
-const nombreDeArchivo = (desde, hasta, version) =>
-  `kilometraje-diario-${version}-${desde}${hasta !== desde ? `_${hasta}` : ""}`
+/*
+ * El nombre con que se guarda. Lleva LAS DOS fechas: un archivo que dice
+ * solo la de inicio no se distingue de otro del mismo dia con otro rango,
+ * y asi es como terminan tres informes distintos con el mismo nombre en
+ * la carpeta de descargas.
+ */
+export const nombreDeArchivo = (base, desde, hasta, version) =>
+  `${base}_${version}_${desde}_${hasta}`
 
 /**
  * Trae los datos y arma el informe.
@@ -89,7 +95,7 @@ export const buildDailyKmReport = async ({
       `${model.totals.assets} ${model.totals.assets === 1 ? "vehículo" : "vehículos"} · ` +
       `${model.totals.moved} con recorrido · ${model.totals.days} ` +
       `${model.totals.days === 1 ? "día" : "días"}`,
-    filename: nombreDeArchivo(datos.desde, datos.hasta, version),
+    filename: nombreDeArchivo("kilometraje_diario", datos.desde, datos.hasta, version),
     model,
     observations: buildObservations(model),
     calculadoAlVuelo: datos.calculadoAlVuelo,

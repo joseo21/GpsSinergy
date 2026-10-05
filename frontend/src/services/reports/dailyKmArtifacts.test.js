@@ -77,7 +77,19 @@ test("la descarga entrega exactamente los bytes que la pantalla mostro", async (
     return "blob:prueba"
   }
   globalThis.URL.revokeObjectURL = () => {}
-  globalThis.document = { createElement: () => ({ click() {} }) }
+  /*
+   * El `document` simulado tiene que tener `body`: la descarga pone el
+   * enlace en el documento antes de hacerle click, porque un elemento
+   * suelto no descarga nada en Firefox.
+   */
+  const puesto = []
+  globalThis.document = {
+    createElement: () => ({ click() {}, style: {} }),
+    body: {
+      appendChild: (n) => puesto.push(n),
+      removeChild: () => {},
+    },
+  }
 
   descargarPdf(artefactos)
   descargarExcel(artefactos)
@@ -85,6 +97,7 @@ test("la descarga entrega exactamente los bytes que la pantalla mostro", async (
   if (anterior) globalThis.URL.createObjectURL = anterior
 
   assert.equal(bajados.length, 2, "se bajaron el PDF y el Excel")
+  assert.equal(puesto.length, 2, "los dos enlaces pasaron por el documento")
   // El Blob recibe el MISMO Uint8Array que la pantalla tiene en la mano.
   assert.equal(bajados[0].size, artefactos.pdfBytes.byteLength)
   assert.equal(bajados[1].size, artefactos.excelBytes.byteLength)
@@ -318,4 +331,96 @@ test("ningun informe lleva columna de patente", async () => {
       `${archivo} todavia lee .patente`,
     )
   }
+})
+
+/*
+ * LA TABLA NO PUEDE EMPEZAR ENCIMA DE LA CABECERA.
+ *
+ * `startY` solo vale para la PRIMERA pagina; en las siguientes autotable
+ * arranca en `margin.top`. Sin declararlo, usa su defecto y la tabla cae
+ * sobre el logo, el titulo y la linea naranja.
+ *
+ * Es el defecto mas facil de no ver: la pagina 1 sale bien. El 05-10-2026
+ * estaban mal 79 paginas de 83, y dos revisiones a ojo --pagina 2 y
+ * ultima-- cayeron justo en las cuatro que estaban bien.
+ */
+test("toda tabla que cruce de pagina reserva el alto de la cabecera", () => {
+  for (const archivo of [
+    "src/services/reports/dailyKmPdf.js",
+    "src/services/reports/speedingPdf.js",
+  ]) {
+    const codigo = readFileSync(resolve(RAIZ, archivo), "utf8")
+
+    assert.ok(
+      !/margin:\s*\{\s*left:[^}]*\}/.test(codigo),
+      `${archivo} declara un margen suelto. Tiene que usar MARGEN_DE_TABLA, ` +
+        "que reserva el alto de la cabecera para las paginas 2 en adelante.",
+    )
+
+    const tablas = (codigo.match(/autoTable\(doc, \{/g) || []).length
+    const conMargen = (codigo.match(/margin: MARGEN_DE_TABLA,/g) || []).length
+    assert.equal(
+      conMargen,
+      tablas,
+      `${archivo}: ${tablas} tablas pero ${conMargen} con MARGEN_DE_TABLA`,
+    )
+  }
+
+  const cabecera = readFileSync(
+    resolve(RAIZ, "src/services/itinerarios/routeReportPdf.js"),
+    "utf8",
+  )
+  // La linea naranja de la cabecera va en y=31: el margen tiene que
+  // dejarla atras.
+  const m = cabecera.match(/MARGEN_DE_TABLA = \{[^}]*top:\s*(\d+)/)
+  assert.ok(m, "MARGEN_DE_TABLA tiene que declarar un top")
+  assert.ok(
+    Number(m[1]) > 31,
+    `el top (${m[1]}) tiene que quedar debajo de la linea naranja, que va en 31`,
+  )
+})
+
+test("la descarga pone el enlace en el documento y no revoca el blob al instante", () => {
+  const codigo = readFileSync(resolve(RAIZ, "src/services/reports/artefactos.js"), "utf8")
+
+  /*
+   * Las dos cosas sin las cuales el boton no descarga NADA, sin error:
+   * un `click()` sobre un elemento suelto no hace nada en Firefox, y
+   * revocar la URL en el mismo tick cancela la descarga antes de que el
+   * navegador lea el blob.
+   */
+  assert.ok(
+    codigo.includes("document.body.appendChild(enlace)"),
+    "el enlace tiene que estar en el documento antes del click",
+  )
+  assert.ok(
+    /setTimeout\(\(\) => revocarUrl\(url\)/.test(codigo),
+    "la URL del blob no se puede revocar en el mismo tick que el click",
+  )
+  assert.ok(
+    !/enlace\.click\(\)\s*\n\s*revocarUrl/.test(codigo),
+    "revocar justo despues del click cancela la descarga",
+  )
+})
+
+test("el nombre del archivo lleva las dos fechas del período", async () => {
+  const { nombreDeArchivo } = await import("./dailyKmReportService.js")
+
+  assert.equal(
+    nombreDeArchivo("excesos_velocidad", "2026-09-28", "2026-10-05", "profesional"),
+    "excesos_velocidad_profesional_2026-09-28_2026-10-05",
+  )
+})
+
+test("la bajada de marca dice Transmisión, no Transformación", () => {
+  const cabecera = readFileSync(
+    resolve(RAIZ, "src/services/itinerarios/routeReportPdf.js"),
+    "utf8",
+  )
+
+  assert.ok(
+    cabecera.includes('"Ingeniería en Transmisión de Datos"'),
+    "la bajada tiene que ser exactamente 'Ingeniería en Transmisión de Datos'",
+  )
+  assert.ok(!/Transformaci/i.test(cabecera), "no dice Transformación")
 })

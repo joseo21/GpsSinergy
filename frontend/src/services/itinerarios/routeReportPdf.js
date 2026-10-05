@@ -309,3 +309,22 @@ export const cargarAltoLogo = async () => {
 
 export const marcaDeInforme = () => REPORT_BRAND.name
 export const MARGEN_INFORME = MARGEN
+
+/*
+ * EL MARGEN DE TODA TABLA QUE PUEDA CRUZAR DE PAGINA.
+ *
+ * `startY` solo vale para la PRIMERA pagina. En las siguientes, autotable
+ * arranca en `margin.top`, y si no se le dice nada usa su valor por
+ * defecto, que cae ENCIMA de la cabecera: el logo y la bajada quedan
+ * sobre las primeras columnas, el titulo tapado por la barra azul de la
+ * tabla y la linea naranja cruzando la primera fila de datos.
+ *
+ * 36 porque la linea naranja de la cabecera va en y=31. 16 abajo por el
+ * pie, que esta en alto-11.
+ *
+ * Paso el 05-10-2026 en los dos informes nuevos: copiaron el
+ * `margin: { left, right }` de otro lado sin el `top`. La primera pagina
+ * salia bien --por el `startY`-- y el defecto empezaba en la segunda, que
+ * es donde nadie mira. Fueron 79 paginas de 83.
+ */
+export const MARGEN_DE_TABLA = { left: MARGEN, right: MARGEN, top: 36, bottom: 16 }
