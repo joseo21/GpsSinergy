@@ -194,7 +194,15 @@ export const createApiReportsAdapter = () => {
 
   const guardarProgramacion = async (programacion, companyId) => {
     try {
-      const { id, templateId, name, assetIds, active, nextRunAt, ...calendar } = programacion
+      /*
+       * `parametros` sale del calendario a proposito: el resto de las
+       * claves se guardan como calendario, y los parametros del informe
+       * --el limite y la duracion minima de excesos-- van en su propia
+       * columna. Sin esto terminaban adentro del jsonb del calendario y
+       * el generador no los encontraba.
+       */
+      const { id, templateId, name, assetIds, active, nextRunAt, parametros, ...calendar } =
+        programacion
       const guardada = await pedirAutenticado("/api/report-schedules", {
         method: "POST",
         body: JSON.stringify({
@@ -205,6 +213,7 @@ export const createApiReportsAdapter = () => {
           active: active !== false,
           nextRunAt: nextRunAt || null,
           calendar,
+          parametros: parametros || {},
           companyId,
         }),
       })

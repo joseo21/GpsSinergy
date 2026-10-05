@@ -98,6 +98,51 @@
               </label>
             </div>
 
+            <!--
+              Los parametros del informe, solo si la plantilla los pide.
+              Se guardan CON la programacion: sin ellos el generador usaria
+              los limites de fabrica y mandaria un informe con otros
+              umbrales que los que se pidieron.
+            -->
+            <div v-if="pideParametros" class="grid gap-3 md:grid-cols-2">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Límite km/h
+                </span>
+                <input
+                  v-model="draft.parametros.limite"
+                  type="number"
+                  min="10"
+                  max="200"
+                  placeholder="por tipo de vehículo"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                />
+                <span class="mt-1 block text-[9px] font-semibold text-slate-400">
+                  Vacío usa los límites configurados por tipo de vehículo.
+                </span>
+              </label>
+
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Duración mínima
+                </span>
+                <select
+                  v-model.number="draft.parametros.duracion"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                >
+                  <option v-for="d in DURACIONES" :key="d.valor" :value="d.valor">
+                    {{ d.etiqueta }}
+                  </option>
+                </select>
+                <span
+                  v-if="draft.parametros.duracion === 0"
+                  class="mt-1 block text-[9px] font-semibold text-[#b32e2e]"
+                >
+                  Sin mínimo pueden entrar lecturas aisladas del GPS.
+                </span>
+              </label>
+            </div>
+
             <div class="grid gap-3 md:grid-cols-[1fr_120px_1fr]">
               <label class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Frecuencia</span>
@@ -266,6 +311,7 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
+import { DURACIONES } from "../../services/reports/speedingService.js"
 
 import {
   REPORT_SCHEDULE_FORMAT_OPTIONS,
@@ -367,6 +413,12 @@ function createDraft() {
     format: "pdf",
     recipients: [],
     active: true,
+    /*
+     * Los que elige el cliente para el informe de excesos. Se guardan con
+     * la programacion porque sin ellos el generador usaria los de fabrica
+     * y mandaria un informe con otros umbrales que los pedidos.
+     */
+    parametros: { limite: null, duracion: 30 },
   }
 }
 
@@ -383,10 +435,18 @@ function hydrateDraft() {
     templateName,
     companyId: String(source.companyId || props.companyId || ""),
     name: source.name || `Programacion ${templateName || "reporte"}`,
+    // Siempre presente: `v-model` sobre undefined no escribe nada y el
+    // formulario quedaria mudo al editar una programacion vieja.
+    parametros: { limite: null, duracion: 30, ...(source.parametros || {}) },
   }
 
   recipientsText.value = (source.recipients || []).join(", ")
 }
+
+/* Las plantillas que piden parametros los declaran en el catalogo. */
+const pideParametros = computed(() =>
+  Boolean(selectedTemplate.value?.parametros?.length),
+)
 
 function closeModal() {
   emit("update:modelValue", false)
@@ -480,6 +540,15 @@ function saveDraft() {
     ...draft.value,
     templateName: selectedTemplate.value?.name || draft.value.templateName,
     recipients: normalizeScheduleRecipients(recipientsText.value),
+    // Solo si la plantilla los pide: una programacion de kilometraje con
+    // un limite de velocidad guardado seria ruido que alguien leeria como
+    // si significara algo.
+    parametros: pideParametros.value
+      ? {
+          limite: Number(draft.value.parametros?.limite) || null,
+          duracion: Number(draft.value.parametros?.duracion ?? 30),
+        }
+      : {},
   })
 }
 </script>
