@@ -397,9 +397,10 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   const limiteVelocidad = ref("")
   const duracionMinima = ref(30)
 
+  /* Sin columna de patente: el nombre del dispositivo alcanza, y una
+   * columna que para media flota dice "—" ocupa lugar sin informar. */
   const COLUMNAS_DE_KILOMETRAJE = [
     { key: "vehiculo", label: "Vehículo" },
-    { key: "patente", label: "Patente" },
     { key: "totalKm", label: "Distancia" },
     { key: "activeDays", label: "Días con recorrido" },
     { key: "silentDays", label: "Días sin reporte" },
@@ -425,7 +426,6 @@ export function useAssetReportExecution({ template, assets, companies, geofences
         { key: "gravedad", label: "Gravedad" },
         { key: "fecha", label: "Fecha" },
         { key: "vehiculo", label: "Vehículo" },
-        { key: "patente", label: "Patente" },
         { key: "duracion", label: "Duración del exceso" },
         { key: "limite", label: "Límite" },
         { key: "velMax", label: "Máxima alcanzada" },
@@ -435,15 +435,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     if (ES_KILOMETRAJE_DIARIO.has(vistaDedicada.value?.renderer)) {
       const informe = vistaDedicada.value.informe
-      const hayPatente = informe.model.rows.some((fila) => fila.patente)
       const dias = informe.model.days.map((dia) => ({ key: `dia-${dia.key}`, label: dia.label }))
 
-      return [
-        ...COLUMNAS_DE_KILOMETRAJE.filter((columna) => {
-          return columna.key !== "patente" || hayPatente
-        }),
-        ...dias,
-      ]
+      return [...COLUMNAS_DE_KILOMETRAJE, ...dias]
     }
 
     return dropUnconfiguredAssetColumns(createReportColumns(template.value), selectedAssets.value)
@@ -604,12 +598,11 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     return informe.model.detail.map((e, i) => ({
       id: `exceso-${e.deviceId}-${i}`,
-      asset: { id: e.deviceId, vehiculo: e.vehiculo, patente: e.patente },
+      asset: { id: e.deviceId, vehiculo: e.vehiculo },
       values: {
         gravedad: ETIQUETA[e.gravedad] || e.gravedad,
         fecha: e.fecha,
         vehiculo: e.vehiculo,
-        patente: e.patente || "—",
         duracion: `${Math.round(e.duracionS)} s`,
         limite: `${e.limite} km/h`,
         velMax: `${Math.round(e.velMax)} km/h`,
@@ -629,10 +622,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     return informe.model.rows.map((fila) => ({
       id: `kilometraje-${fila.deviceId}`,
-      asset: { id: fila.deviceId, vehiculo: fila.label, patente: fila.patente },
+      asset: { id: fila.deviceId, vehiculo: fila.label },
       values: {
         vehiculo: fila.label,
-        patente: fila.patente || "—",
         totalKm: km(fila.totalKm),
         activeDays: `${fila.activeDays} de ${informe.model.days.length}`,
         /*

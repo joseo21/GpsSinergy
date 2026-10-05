@@ -155,14 +155,13 @@ export const renderSpeedingBasicPdf = async ({ jsPDF, autoTable, report }) => {
     // "Máxima alcanzada" y no "Máxima": la columna de al lado es la
     // duracion del TRAMO, y leidas juntas se confunden en "fue todo ese
     // rato a esa velocidad".
-    head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Patente", "Dónde empezó",
+    head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Dónde empezó",
             "Duración del exceso", "Límite", "Máxima alcanzada", "Exceso"]],
     body: model.detail.map((e) => [
       ETIQUETA_GRAVEDAD[e.gravedad],
       fechaCorta(e.fecha),
       hora(e.inicio),
       e.vehiculo,
-      texto(e.patente),
       texto(e.direccionInicio, "Sin dirección"),
       formatDuracion(e.duracionS / 60),
       `${e.limite}`,
@@ -171,9 +170,9 @@ export const renderSpeedingBasicPdf = async ({ jsPDF, autoTable, report }) => {
     ]),
     columnStyles: {
       0: { cellWidth: 20 }, 1: { cellWidth: 16 }, 2: { cellWidth: 13, halign: "center" },
-      4: { cellWidth: 18 }, 5: { cellWidth: "auto" },
-      6: { cellWidth: 20, halign: "right" }, 7: { cellWidth: 15, halign: "right" },
-      8: { cellWidth: 16, halign: "right" }, 9: { cellWidth: 16, halign: "right" },
+      4: { cellWidth: "auto" },
+      5: { cellWidth: 20, halign: "right" }, 6: { cellWidth: 15, halign: "right" },
+      7: { cellWidth: 16, halign: "right" }, 8: { cellWidth: 16, halign: "right" },
     },
     // El color va en la celda de gravedad, que lleva su etiqueta escrita:
     // el color acompaña a la palabra, no la reemplaza.
@@ -343,24 +342,24 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     ...estilosDeTabla(7),
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
-    head: [["Vehículo", "Patente", "Límite", "Graves", "Moderados", "Leves", "Total",
+    head: [["Vehículo", "Límite", "Graves", "Moderados", "Leves", "Total",
             "Tiempo total excedido", "Máxima alcanzada", "Peor exceso"]],
     body: model.vehicles.slice(0, TOPE_RANKING).map((v) => [
-      v.vehiculo, texto(v.patente), `${v.limite}`,
+      v.vehiculo, `${v.limite}`,
       n0(v.grave), n0(v.moderado), n0(v.leve), n0(v.total),
       formatDuracion(v.segundos / 60),
       `${Math.round(v.velMax)} km/h`,
       `+${Math.round(v.excesoMax)} km/h`,
     ]),
     columnStyles: {
-      2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" },
-      5: { halign: "right" }, 6: { halign: "right" }, 7: { halign: "right" },
-      8: { halign: "right" }, 9: { halign: "right" },
+      1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" },
+      4: { halign: "right" }, 5: { halign: "right" }, 6: { halign: "right" },
+      7: { halign: "right" }, 8: { halign: "right" },
     },
     didParseCell: (d) => {
       // La columna de graves en rojo cuando hay alguno: es la que decide
       // el orden de la tabla y tiene que saltar a la vista.
-      if (d.section === "body" && d.column.index === 3 && Number(d.cell.raw) > 0) {
+      if (d.section === "body" && d.column.index === 2 && Number(d.cell.raw) > 0) {
         d.cell.styles.textColor = COLOR_GRAVEDAD.grave
         d.cell.styles.fontStyle = "bold"
       }
@@ -381,12 +380,12 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     ...estilosDeTabla(6.4),
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
-    head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Patente", "Dónde empezó",
+    head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Dónde empezó",
             "Dónde alcanzó la máxima", "Duración del exceso", "Límite",
             "Máxima alcanzada", "Exceso", "Km"]],
     body: model.detail.map((e) => [
       ETIQUETA_GRAVEDAD[e.gravedad],
-      fechaCorta(e.fecha), hora(e.inicio), e.vehiculo, texto(e.patente),
+      fechaCorta(e.fecha), hora(e.inicio), e.vehiculo,
       texto(e.direccionInicio, "Sin dirección"),
       texto(e.direccionMaxima, "Sin dirección"),
       formatDuracion(e.duracionS / 60),
@@ -395,10 +394,10 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     ]),
     columnStyles: {
       0: { cellWidth: 17 }, 1: { cellWidth: 14 }, 2: { cellWidth: 11, halign: "center" },
-      4: { cellWidth: 16 }, 5: { cellWidth: "auto" }, 6: { cellWidth: "auto" },
-      7: { cellWidth: 18, halign: "right" }, 8: { cellWidth: 13, halign: "right" },
-      9: { cellWidth: 14, halign: "right" }, 10: { cellWidth: 14, halign: "right" },
-      11: { cellWidth: 12, halign: "right" },
+      4: { cellWidth: "auto" }, 5: { cellWidth: "auto" },
+      6: { cellWidth: 18, halign: "right" }, 7: { cellWidth: 13, halign: "right" },
+      8: { cellWidth: 14, halign: "right" }, 9: { cellWidth: 14, halign: "right" },
+      10: { cellWidth: 12, halign: "right" },
     },
     didParseCell: (d) => {
       if (d.section !== "body" || d.column.index !== 0) return
@@ -441,7 +440,7 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     addNote({
       doc, x: MARGEN, y: cursor, width: ancho,
       lines: model.sinTipo.map(
-        (v) => `${v.vehiculo || v.deviceId}${v.patente ? ` (${v.patente})` : ""}`,
+        (v) => `${v.vehiculo || v.deviceId}`,
       ),
     })
   }

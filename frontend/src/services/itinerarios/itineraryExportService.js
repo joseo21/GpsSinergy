@@ -63,9 +63,13 @@ const EXCEL_COLORS = {
 
 const EMUS_PER_PIXEL = 9525
 const EXCEL_DEFAULT_COLUMN_WIDTH = 8.43
+/* El alto sale de la proporcion del archivo (2800/900), no escrito a mano:
+ * con 220 x 62 el logo salia ESTIRADO un 14 % en el Excel, al reves que en
+ * el PDF, que lo aplastaba. */
+const EXCEL_BRAND_IMAGE_WIDTH = 220
 const EXCEL_BRAND_IMAGE_SIZE = {
-  width: 220,
-  height: 62,
+  width: EXCEL_BRAND_IMAGE_WIDTH,
+  height: Math.round(EXCEL_BRAND_IMAGE_WIDTH / (2800 / 900)),
 }
 const EXCEL_ROUTE_MAP_ASPECT_RATIO = 360 / 1100
 const EXCEL_REPORT_TARGET_VIEWPORT_WIDTH = 1870

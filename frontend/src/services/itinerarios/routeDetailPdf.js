@@ -18,6 +18,7 @@ import {
   addRouteReportHeader,
   addSectionTitle,
   addSummaryStrip,
+  cargarAltoLogo,
   cargarLogo,
   estilosDeTabla,
   formatDuracion,
@@ -146,12 +147,12 @@ export const renderRouteDetailPdf = async ({ jsPDF, autoTable, report }) => {
     logLimit = 0,
   } = report
 
-  const brandImage = await cargarLogo()
+  const [brandImage, altoLogo] = await Promise.all([cargarLogo(), cargarAltoLogo()])
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true })
   const ancho = doc.internal.pageSize.getWidth()
   const util = ancho - MARGEN * 2
 
-  const cabecera = () => addRouteReportHeader(doc, { title, period: periodLabel, brandImage })
+  const cabecera = () => addRouteReportHeader(doc, { title, period: periodLabel, brandImage, altoLogo })
 
   cabecera()
 

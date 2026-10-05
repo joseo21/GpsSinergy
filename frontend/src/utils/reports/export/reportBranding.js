@@ -71,3 +71,55 @@ export const getReportBrandImageDataUrl = () => {
 
   return cachedBrandImageDataUrlPromise
 }
+
+/*
+ * La PROPORCION del logo, leida del archivo.
+ *
+ * No es un numero escrito a mano. Dibujar el logo en una caja con otra
+ * relacion lo aplasta o lo estira, y eso pasaba en los dos lados a la vez:
+ * el PDF lo dibujaba en 42 x 15 mm (relacion 2,800) y el Excel en
+ * 220 x 62 px (3,548), contra 3,111 del archivo. Aplastado un 10 % en uno
+ * y estirado un 14 % en el otro.
+ *
+ * Saliendo del archivo, cambiar el logo por otro de distinta proporcion
+ * no vuelve a romper nada: las cajas se recalculan solas.
+ */
+const leerTamanoPng = (dataUrl) => {
+  // La cabecera IHDR de un PNG trae ancho y alto en los bytes 16..24.
+  const base64 = String(dataUrl).split(",")[1] || ""
+  const cabecera = base64.slice(0, 64)
+  const bin =
+    typeof atob === "function"
+      ? atob(cabecera)
+      : Buffer.from(cabecera, "base64").toString("binary")
+
+  const leer32 = (i) =>
+    ((bin.charCodeAt(i) << 24) |
+      (bin.charCodeAt(i + 1) << 16) |
+      (bin.charCodeAt(i + 2) << 8) |
+      bin.charCodeAt(i + 3)) >>>
+    0
+
+  return { ancho: leer32(16), alto: leer32(20) }
+}
+
+let proporcionCache = null
+
+/** Ancho dividido alto del logo, leido del PNG. */
+export const getReportBrandImageRatio = async () => {
+  if (proporcionCache) return proporcionCache
+
+  try {
+    const { ancho, alto } = leerTamanoPng(await getReportBrandImageDataUrl())
+    proporcionCache = ancho > 0 && alto > 0 ? ancho / alto : null
+  } catch {
+    proporcionCache = null
+  }
+
+  // Si la lectura falla, la proporcion del archivo actual: mejor una
+  // constante conocida que una division por cero o un logo deformado.
+  return (proporcionCache ||= 2800 / 900)
+}
+
+/** El alto que le corresponde a un ancho dado, sin deformar. */
+export const altoDelLogo = async (ancho) => ancho / (await getReportBrandImageRatio())

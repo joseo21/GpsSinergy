@@ -62,7 +62,7 @@ const hojaDetalle = (libro, report, nombre = "Excesos") => {
   })
 
   hoja.columns = [
-    { width: 12 }, { width: 12 }, { width: 9 }, { width: 26 }, { width: 12 },
+    { width: 12 }, { width: 12 }, { width: 9 }, { width: 26 },
     { width: 40 }, { width: 40 }, { width: 11 }, { width: 9 }, { width: 10 },
     { width: 10 }, { width: 9 },
   ]
@@ -72,11 +72,11 @@ const hojaDetalle = (libro, report, nombre = "Excesos") => {
     "Excesos de velocidad",
     `${report.periodLabel}${report.clientLabel ? ` · ${report.clientLabel}` : ""} · ` +
       `${lineaDeParametros(m.parametros)}`,
-    12,
+    11,
   )
 
   let fila = encabezado(hoja, 5, [
-    "Gravedad", "Fecha", "Hora", "Vehículo", "Patente",
+    "Gravedad", "Fecha", "Hora", "Vehículo",
     "Dónde empezó", "Dónde alcanzó la máxima",
     "Duración del exceso (s)", "Límite", "Máxima alcanzada", "Exceso", "Km",
   ])
@@ -86,7 +86,7 @@ const hojaDetalle = (libro, report, nombre = "Excesos") => {
     r.values = [
       ETIQUETA[e.gravedad], e.fecha,
       String(e.inicio || "").slice(11, 16),
-      e.vehiculo, texto(e.patente),
+      e.vehiculo,
       texto(e.direccionInicio, "Sin dirección"),
       texto(e.direccionMaxima, "Sin dirección"),
       e.duracionS, e.limite, e.velMax, e.excesoMax, e.km,
@@ -96,7 +96,7 @@ const hojaDetalle = (libro, report, nombre = "Excesos") => {
     fila += 1
   }
 
-  hoja.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: 12 } }
+  hoja.autoFilter = { from: { row: 5, column: 1 }, to: { row: 5, column: 11 } }
   return hoja
 }
 
@@ -106,18 +106,18 @@ const hojaVehiculos = (libro, report) => {
     views: [{ state: "frozen", ySplit: 5, showGridLines: false }],
   })
   hoja.columns = [
-    { width: 28 }, { width: 12 }, { width: 9 }, { width: 10 }, { width: 12 },
+    { width: 28 }, { width: 9 }, { width: 10 }, { width: 12 },
     { width: 9 }, { width: 9 }, { width: 14 }, { width: 10 }, { width: 12 },
   ]
-  titulo(hoja, "Excesos por vehículo", "ordenado por gravedad", 10)
+  titulo(hoja, "Excesos por vehículo", "ordenado por gravedad", 9)
 
   let fila = encabezado(hoja, 5, [
-    "Vehículo", "Patente", "Límite", "Graves", "Moderados", "Leves", "Total",
+    "Vehículo", "Límite", "Graves", "Moderados", "Leves", "Total",
     "Tiempo total excedido (s)", "Máxima alcanzada", "Peor exceso",
   ])
   for (const v of m.vehicles) {
     hoja.getRow(fila).values = [
-      v.vehiculo, texto(v.patente), v.limite,
+      v.vehiculo, v.limite,
       v.grave, v.moderado, v.leve, v.total, Math.round(v.segundos),
       v.velMax, v.excesoMax,
     ]
@@ -164,7 +164,7 @@ const hojaNotas = (libro, report) => {
     fila += 1
     for (const v of m.sinTipo) {
       hoja.getCell(`A${fila}`).value =
-        `${v.vehiculo || v.deviceId}${v.patente ? ` (${v.patente})` : ""}`
+        `${v.vehiculo || v.deviceId}`
       fila += 1
     }
   }

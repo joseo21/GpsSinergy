@@ -252,3 +252,70 @@ test("ningun informe de servidor puede llegar a precargar el historial", () => {
       "deja el informe girando para siempre, que es el sintoma que se reporto",
   )
 })
+
+/*
+ * EL LOGO NO SE DEFORMA.
+ *
+ * El 05-10-2026 salia aplastado un 10 % en el PDF (42 x 15 mm contra
+ * 3,111 del archivo) y estirado un 14 % en el Excel (220 x 62). Dos
+ * numeros escritos a mano, cada uno equivocado para su lado.
+ *
+ * Esta prueba falla si alguien vuelve a fijar un alto a mano en vez de
+ * derivarlo de la proporcion del archivo.
+ */
+test("el alto del logo sale de la proporcion del archivo, no de un numero", async () => {
+  const { getReportBrandImageRatio, altoDelLogo } = await import(
+    "../../utils/reports/export/reportBranding.js"
+  )
+
+  const proporcion = await getReportBrandImageRatio()
+  assert.ok(proporcion > 0, "se puede leer la proporcion del PNG")
+
+  // El ancho que usa la cabecera. Si cambia, esta cuenta sigue valiendo.
+  const alto = await altoDelLogo(42)
+  assert.ok(
+    Math.abs(42 / alto - proporcion) < 0.001,
+    `42 / ${alto} deberia dar ${proporcion}`,
+  )
+
+  const cabecera = readFileSync(
+    resolve(RAIZ, "src/services/itinerarios/routeReportPdf.js"),
+    "utf8",
+  )
+  assert.ok(
+    !/addImage\([^)]*\b42,\s*15\b/.test(cabecera),
+    "la cabecera no puede dibujar el logo en 42 x 15: lo aplasta un 10 %",
+  )
+  assert.ok(
+    cabecera.includes("altoLogo"),
+    "la cabecera tiene que recibir el alto calculado",
+  )
+
+  const excel = readFileSync(
+    resolve(RAIZ, "src/services/itinerarios/itineraryExportService.js"),
+    "utf8",
+  )
+  assert.ok(
+    /height:\s*Math\.round\(EXCEL_BRAND_IMAGE_WIDTH/.test(excel),
+    "el alto del logo en el Excel tambien se calcula, no se escribe",
+  )
+})
+
+test("ningun informe lleva columna de patente", async () => {
+  for (const archivo of [
+    "src/services/reports/dailyKmPdf.js",
+    "src/services/reports/dailyKmExcel.js",
+    "src/services/reports/speedingPdf.js",
+    "src/services/reports/speedingExcel.js",
+  ]) {
+    const codigo = readFileSync(resolve(RAIZ, archivo), "utf8")
+    assert.ok(
+      !codigo.includes('"Patente"'),
+      `${archivo} todavia declara una columna "Patente"`,
+    )
+    assert.ok(
+      !/\.patente/.test(codigo),
+      `${archivo} todavia lee .patente`,
+    )
+  }
+})

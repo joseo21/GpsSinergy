@@ -199,7 +199,7 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
       x: MARGEN,
       y: cursor,
       width: ancho,
-      title: fila.patente ? `${fila.label} · ${fila.patente}` : fila.label,
+      title: fila.label,
       subtitle: `${km1(fila.totalKm)} km · ${fila.activeDays} de ${model.totals.days} días con recorrido`,
     })
 
@@ -266,7 +266,7 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
         const como = f.reportedDays > 0
           ? `reportó ${f.reportedDays} ${f.reportedDays === 1 ? "día" : "días"} sin moverse`
           : "no envió ningún dato"
-        return `${f.label}${f.patente ? ` (${f.patente})` : ""}: ${como}.`
+        return `${f.label}: ${como}.`
       }),
     })
   }
@@ -377,7 +377,7 @@ const dibujarRanking = ({ doc, x, y, width, height, filas }) => {
     doc.setTextColor(...PDF_COLORS.text)
     doc.setFont("helvetica", "normal")
     doc.setFontSize(Math.min(7.2, alto * 0.95))
-    const etiqueta = fila.patente || fila.label
+    const etiqueta = fila.label
     doc.text(
       etiqueta.length > 24 ? `${etiqueta.slice(0, 23)}…` : etiqueta,
       x + 4,
@@ -512,7 +512,7 @@ const dibujarCalendario = ({ doc, cursor, cabecera, model, ancho, porSemana }) =
     doc.setFont("helvetica", "normal")
     doc.setFontSize(5.4)
     doc.setTextColor(...PDF_COLORS.text)
-    const etiqueta = fila.patente || fila.label
+    const etiqueta = fila.label
     doc.text(
       etiqueta.length > 21 ? `${etiqueta.slice(0, 20)}…` : etiqueta,
       x0,
@@ -720,12 +720,11 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
     head: [[
-      "Vehículo", "Patente", "Km", "Días con\nrecorrido", "Días sin\nreporte",
+      "Vehículo", "Km", "Días con\nrecorrido", "Días sin\nreporte",
       "En movimiento", "Ralentí", "Vel. máx", "Vel. prom",
     ]],
     body: model.rows.map((f) => [
       f.label,
-      texto(f.patente, "—"),
       km1(f.totalKm),
       `${f.activeDays} de ${t.days}`,
       f.silentDays ? String(f.silentDays) : "—",
@@ -735,7 +734,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
       f.averageSpeed ? `${Math.round(f.averageSpeed)} km/h` : "—",
     ]),
     foot: [[
-      "Total", "", km1(t.totalKm), "", "",
+      "Total", km1(t.totalKm), "", "",
       formatDuracion(t.movingMinutes), formatDuracion(t.idleMinutes),
       t.maxSpeed ? `${t.maxSpeed} km/h` : "—",
       t.averageSpeed ? `${Math.round(t.averageSpeed)} km/h` : "—",
@@ -746,9 +745,9 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     },
     columnStyles: {
       0: { cellWidth: "auto" },
-      2: { halign: "right" }, 3: { halign: "center" }, 4: { halign: "center" },
-      5: { halign: "right" }, 6: { halign: "right" },
-      7: { halign: "right" }, 8: { halign: "right" },
+      1: { halign: "right" }, 2: { halign: "center" }, 3: { halign: "center" },
+      4: { halign: "right" }, 5: { halign: "right" },
+      6: { halign: "right" }, 7: { halign: "right" },
     },
     didDrawPage: cabecera,
   })
@@ -766,19 +765,18 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
       ...estilosDeTabla(6.8),
       startY: cursor,
       margin: { left: MARGEN, right: MARGEN },
-      head: [["Fecha", "Vehículo", "Patente", "Km ese día", "Su promedio", "Veces"]],
+      head: [["Fecha", "Vehículo", "Km ese día", "Su promedio", "Veces"]],
       body: model.attention.anomalous
         .slice()
         .sort((a, b) => b.km - a.km)
         .map((d) => [
           fechaCorta(d.fecha),
           d.label,
-          texto(d.patente, "—"),
           km1(d.km),
           km1(d.promedioPropio),
           `${(d.km / (d.promedioPropio || 1)).toFixed(1)}×`,
         ]),
-      columnStyles: { 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" } },
+      columnStyles: { 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
       didDrawPage: cabecera,
     })
     cursor = doc.lastAutoTable.finalY + 5
@@ -795,19 +793,18 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
       ...estilosDeTabla(6.8),
       startY: cursor,
       margin: { left: MARGEN, right: MARGEN },
-      head: [["Fecha", "Vehículo", "Patente", "Ralentí", "En movimiento", "Km del día"]],
+      head: [["Fecha", "Vehículo", "Ralentí", "En movimiento", "Km del día"]],
       body: model.attention.prolongedIdle
         .slice()
         .sort((a, b) => b.minutosRalenti - a.minutosRalenti)
         .map((d) => [
           fechaCorta(d.fecha),
           d.label,
-          texto(d.patente, "—"),
           formatDuracion(d.minutosRalenti),
           formatDuracion(d.minutosMovimiento),
           km1(d.km),
         ]),
-      columnStyles: { 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" } },
+      columnStyles: { 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
       didDrawPage: cabecera,
     })
     cursor = doc.lastAutoTable.finalY + 5
@@ -824,16 +821,15 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
       ...estilosDeTabla(6.8),
       startY: cursor,
       margin: { left: MARGEN, right: MARGEN },
-      head: [["Fecha", "Equipo", "Patente", "Motor encendido", "Km del día", "Reportes"]],
+      head: [["Fecha", "Equipo", "Motor encendido", "Km del día", "Reportes"]],
       body: model.attention.stuckIgnition.map((d) => [
         fechaCorta(d.fecha),
         d.label,
-        texto(d.patente, "—"),
         formatDuracion(d.minutosMotor),
         km1(d.km),
         String(d.reportes),
       ]),
-      columnStyles: { 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" } },
+      columnStyles: { 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
       didDrawPage: cabecera,
     })
   }
@@ -850,12 +846,11 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     ...estilosDeTabla(6.4),
     startY: cursor,
     margin: { left: MARGEN, right: MARGEN },
-    head: [["Fecha", "Vehículo", "Patente", "Desde", "Hasta", "Dirección de inicio",
+    head: [["Fecha", "Vehículo", "Desde", "Hasta", "Dirección de inicio",
             "Dirección de fin", "Km"]],
     body: model.detail.map((d) => [
       fechaCorta(d.fecha) + (d.parcial ? " (parcial)" : ""),
       d.label,
-      texto(d.patente, "—"),
       horaDe(d.horaInicio),
       horaDe(d.horaFin),
       texto(d.direccionInicio, "Sin dirección"),
@@ -863,10 +858,10 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
       d.km > 0 ? km1(d.km) : "0,0",
     ]),
     columnStyles: {
-      0: { cellWidth: 18 }, 2: { cellWidth: 17 },
-      3: { cellWidth: 11, halign: "center" }, 4: { cellWidth: 11, halign: "center" },
-      5: { cellWidth: "auto" }, 6: { cellWidth: "auto" },
-      7: { cellWidth: 16, halign: "right" },
+      0: { cellWidth: 18 },
+      2: { cellWidth: 11, halign: "center" }, 3: { cellWidth: 11, halign: "center" },
+      4: { cellWidth: "auto" }, 5: { cellWidth: "auto" },
+      6: { cellWidth: 16, halign: "right" },
     },
     didDrawPage: cabecera,
   })

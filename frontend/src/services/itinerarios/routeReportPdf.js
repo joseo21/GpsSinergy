@@ -15,6 +15,7 @@ import { PDF_COLORS } from "./itineraryExportService.js"
 import { formatearFechaHoraCorta, formatearHoraCorta } from "../../utils/formatoHora.js"
 import {
   REPORT_BRAND,
+  altoDelLogo,
   getReportBrandImageDataUrl,
 } from "../../utils/reports/export/reportBranding.js"
 
@@ -64,12 +65,25 @@ export const formatHora = (fecha) => formatearHoraCorta(fecha)
  * Se dibuja en cada pagina desde `didDrawPage` de autotable, asi una
  * tabla que se parte en tres hojas no deja dos sin membrete.
  */
-export const addRouteReportHeader = (doc, { title, period, brandImage }) => {
+/* El ancho del logo en la cabecera. El ALTO sale de la proporcion del
+ * archivo, nunca escrito a mano: con 42 x 15 quedaba aplastado un 10 %. */
+const ANCHO_LOGO = 42
+
+export const addRouteReportHeader = (doc, { title, period, brandImage, altoLogo }) => {
   const ancho = doc.internal.pageSize.getWidth()
 
   if (brandImage) {
     try {
-      doc.addImage(brandImage, "PNG", MARGEN, 10, 42, 15, undefined, "FAST")
+      doc.addImage(
+        brandImage, "PNG", MARGEN, 10, ANCHO_LOGO,
+        // `altoLogo` lo calcula quien carga el logo, que es asincrono.
+        // Sin el, la proporcion del archivo actual.
+        altoLogo || ANCHO_LOGO / (2800 / 900),
+        undefined,
+        // "SLOW" comprime mas y es SIN PERDIDA igual que "FAST": el logo
+        // es la unica imagen fija del informe y se repite en cada pagina.
+        "SLOW",
+      )
     } catch {
       // Sin logo el informe sale igual.
     }
@@ -281,6 +295,15 @@ export const cargarLogo = async () => {
     return await getReportBrandImageDataUrl()
   } catch {
     return ""
+  }
+}
+
+/** El alto del logo en la cabecera, respetando la proporcion del archivo. */
+export const cargarAltoLogo = async () => {
+  try {
+    return await altoDelLogo(ANCHO_LOGO)
+  } catch {
+    return ANCHO_LOGO / (2800 / 900)
   }
 }
 

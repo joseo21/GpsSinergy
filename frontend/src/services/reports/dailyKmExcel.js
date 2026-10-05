@@ -78,7 +78,7 @@ const hojaBasico = (libro, report) => {
   })
 
   hoja.columns = [
-    { width: 13 }, { width: 28 }, { width: 12 },
+    { width: 13 }, { width: 28 },
     { width: 44 }, { width: 44 }, { width: 12 },
   ]
 
@@ -86,11 +86,11 @@ const hojaBasico = (libro, report) => {
     hoja,
     "Kilometraje diario",
     `${report.periodLabel}${report.clientLabel ? ` · ${report.clientLabel}` : ""} · Emitido ${report.issuedAtLabel}`,
-    6,
+    5,
   )
 
   let fila = encabezado(hoja, 5, [
-    "Fecha", "Vehículo", "Patente", "Dirección de inicio", "Dirección de fin", "Km",
+    "Fecha", "Vehículo", "Dirección de inicio", "Dirección de fin", "Km",
   ])
 
   for (const v of model.rows) {
@@ -102,26 +102,25 @@ const hojaBasico = (libro, report) => {
       r.values = [
         d.fecha,
         v.label,
-        texto(v.patente),
         texto(d.direccionInicio, "Sin dirección"),
         texto(d.direccionFin, "Sin dirección"),
         d.km,
       ]
-      r.getCell(6).numFmt = KM
+      r.getCell(5).numFmt = KM
       fila += 1
     }
 
     const sub = hoja.getRow(fila)
-    sub.values = [`Subtotal ${v.patente || v.label}`, "", "", "", "", v.totalKm]
-    sub.getCell(6).numFmt = KM
-    marcarTotal(sub, 6)
+    sub.values = [`Subtotal ${v.label}`, "", "", "", v.totalKm]
+    sub.getCell(5).numFmt = KM
+    marcarTotal(sub, 5)
     fila += 2
   }
 
   const total = hoja.getRow(fila)
-  total.values = ["TOTAL DEL PERÍODO", "", "", "", "", model.totals.totalKm]
-  total.getCell(6).numFmt = KM
-  for (let i = 1; i <= 6; i += 1) {
+  total.values = ["TOTAL DEL PERÍODO", "", "", "", model.totals.totalKm]
+  total.getCell(5).numFmt = KM
+  for (let i = 1; i <= 5; i += 1) {
     const c = total.getCell(i)
     c.font = { bold: true, size: 12, color: { argb: COLORES.white } }
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COLORES.navy } }
@@ -140,7 +139,7 @@ const hojaResumen = (libro, report) => {
   })
 
   hoja.columns = [
-    { width: 30 }, { width: 12 }, { width: 12 }, { width: 14 }, { width: 13 },
+    { width: 30 }, { width: 12 }, { width: 14 }, { width: 13 },
     { width: 15 }, { width: 12 }, { width: 11 }, { width: 11 },
   ]
 
@@ -148,33 +147,33 @@ const hojaResumen = (libro, report) => {
     hoja,
     "Kilometraje diario",
     `${report.periodLabel}${report.clientLabel ? ` · ${report.clientLabel}` : ""} · Emitido ${report.issuedAtLabel}`,
-    9,
+    8,
   )
 
   let fila = encabezado(hoja, 5, [
-    "Vehículo", "Patente", "Km", "Días con recorrido", "Días sin reporte",
+    "Vehículo", "Km", "Días con recorrido", "Días sin reporte",
     "Minutos en movimiento", "Minutos ralentí", "Vel. máx", "Vel. prom",
   ])
 
   for (const f of model.rows) {
     const r = hoja.getRow(fila)
     r.values = [
-      f.label, texto(f.patente), f.totalKm, f.activeDays, f.silentDays,
+      f.label, f.totalKm, f.activeDays, f.silentDays,
       Math.round(f.movingMinutes), Math.round(f.idleMinutes),
       f.maxSpeed || null, f.averageSpeed ? Math.round(f.averageSpeed) : null,
     ]
-    r.getCell(3).numFmt = KM
+    r.getCell(2).numFmt = KM
     fila += 1
   }
 
   const total = hoja.getRow(fila)
   total.values = [
-    "Total", "", t.totalKm, "", "",
+    "Total", t.totalKm, "", "",
     Math.round(t.movingMinutes), Math.round(t.idleMinutes),
     t.maxSpeed || null, t.averageSpeed ? Math.round(t.averageSpeed) : null,
   ]
-  total.getCell(3).numFmt = KM
-  marcarTotal(total, 9)
+  total.getCell(2).numFmt = KM
+  marcarTotal(total, 8)
 
   return hoja
 }
@@ -185,12 +184,12 @@ const hojaDetalle = (libro, report) => {
   })
 
   hoja.columns = [
-    { width: 13 }, { width: 28 }, { width: 12 }, { width: 10 }, { width: 10 },
+    { width: 13 }, { width: 28 }, { width: 10 }, { width: 10 },
     { width: 44 }, { width: 44 }, { width: 11 }, { width: 13 }, { width: 12 },
   ]
 
   encabezado(hoja, 1, [
-    "Fecha", "Vehículo", "Patente", "Desde", "Hasta",
+    "Fecha", "Vehículo", "Desde", "Hasta",
     "Dirección de inicio", "Dirección de fin", "Km",
     "Min. movimiento", "Min. ralentí",
   ])
@@ -199,20 +198,20 @@ const hojaDetalle = (libro, report) => {
   for (const d of report.model.detail) {
     const r = hoja.getRow(fila)
     r.values = [
-      d.fecha, d.label, texto(d.patente),
+      d.fecha, d.label,
       String(d.horaInicio || "").slice(11, 16),
       String(d.horaFin || "").slice(11, 16),
       texto(d.direccionInicio, "Sin dirección"),
       texto(d.direccionFin, "Sin dirección"),
       d.km, Math.round(d.minutosMovimiento), Math.round(d.minutosRalenti),
     ]
-    r.getCell(8).numFmt = KM
+    r.getCell(7).numFmt = KM
     fila += 1
   }
 
   /* Autofiltro sobre todo: el detalle es la hoja que alguien filtra por
-   * patente o por fecha para mirar un caso. */
-  hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 10 } }
+   * vehiculo o por fecha para mirar un caso. */
+  hoja.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 9 } }
 
   return hoja
 }
@@ -224,32 +223,31 @@ const hojaCalendario = (libro, report) => {
   })
 
   hoja.columns = [
-    { width: 28 }, { width: 12 },
+    { width: 28 },
     ...model.days.map(() => ({ width: 9 })),
   ]
 
-  encabezado(hoja, 1, ["Vehículo", "Patente", ...model.days.map((d) => d.key)])
+  encabezado(hoja, 1, ["Vehículo", ...model.days.map((d) => d.key)])
 
   let fila = 2
   for (const f of model.rows) {
     const r = hoja.getRow(fila)
     r.values = [
       f.label,
-      texto(f.patente),
       /*
        * Los dias sin reporte van VACIOS y no en cero. Un cero en una
        * planilla se promedia y se suma; "no hay dato" no.
        */
       ...f.estados.map((estado, i) => (estado === "sin-reporte" ? null : f.kmPerDay[i])),
     ]
-    for (let i = 0; i < model.days.length; i += 1) r.getCell(3 + i).numFmt = KM
+    for (let i = 0; i < model.days.length; i += 1) r.getCell(2 + i).numFmt = KM
     fila += 1
   }
 
   const total = hoja.getRow(fila)
-  total.values = ["Total flota", "", ...model.fleetKmPerDay.map((d) => d.km)]
-  for (let i = 0; i < model.days.length; i += 1) total.getCell(3 + i).numFmt = KM
-  marcarTotal(total, 2 + model.days.length)
+  total.values = ["Total flota", ...model.fleetKmPerDay.map((d) => d.km)]
+  for (let i = 0; i < model.days.length; i += 1) total.getCell(2 + i).numFmt = KM
+  marcarTotal(total, 1 + model.days.length)
 
   return hoja
 }
@@ -262,7 +260,7 @@ const hojaHallazgos = (libro, report) => {
   }
 
   const hoja = libro.addWorksheet("Hallazgos", { views: [{ showGridLines: false }] })
-  hoja.columns = [{ width: 13 }, { width: 28 }, { width: 12 }, { width: 16 },
+  hoja.columns = [{ width: 13 }, { width: 28 }, { width: 16 },
                   { width: 16 }, { width: 16 }]
 
   let fila = 1
@@ -281,9 +279,9 @@ const hojaHallazgos = (libro, report) => {
 
   bloque(
     "Días con recorrido muy por encima de lo habitual",
-    ["Fecha", "Vehículo", "Patente", "Km ese día", "Su promedio", "Veces"],
+    ["Fecha", "Vehículo", "Km ese día", "Su promedio", "Veces"],
     a.anomalous.map((d) => [
-      d.fecha, d.label, texto(d.patente),
+      d.fecha, d.label,
       Number(d.km.toFixed(1)), Number(d.promedioPropio.toFixed(1)),
       Number((d.km / (d.promedioPropio || 1)).toFixed(1)),
     ]),
@@ -291,9 +289,9 @@ const hojaHallazgos = (libro, report) => {
 
   bloque(
     "Ralentí prolongado",
-    ["Fecha", "Vehículo", "Patente", "Min. ralentí", "Min. movimiento", "Km del día"],
+    ["Fecha", "Vehículo", "Min. ralentí", "Min. movimiento", "Km del día"],
     a.prolongedIdle.map((d) => [
-      d.fecha, d.label, texto(d.patente),
+      d.fecha, d.label,
       Math.round(d.minutosRalenti), Math.round(d.minutosMovimiento),
       Number(d.km.toFixed(1)),
     ]),
@@ -301,9 +299,9 @@ const hojaHallazgos = (libro, report) => {
 
   bloque(
     "Ignición encendida sin recorrido",
-    ["Fecha", "Equipo", "Patente", "Min. motor", "Km del día", "Reportes"],
+    ["Fecha", "Equipo", "Min. motor", "Km del día", "Reportes"],
     a.stuckIgnition.map((d) => [
-      d.fecha, d.label, texto(d.patente),
+      d.fecha, d.label,
       Math.round(d.minutosMotor), Number(d.km.toFixed(1)), d.reportes,
     ]),
   )
@@ -313,7 +311,7 @@ const hojaHallazgos = (libro, report) => {
     hoja.getCell(`A${fila}`).font = { bold: true, size: 12, color: { argb: COLORES.navy } }
     fila += 1
     for (const o of report.observations) {
-      hoja.mergeCells(`A${fila}:F${fila}`)
+      hoja.mergeCells(`A${fila}:E${fila}`)
       const c = hoja.getCell(`A${fila}`)
       c.value = o
       c.alignment = { wrapText: true, vertical: "top" }
