@@ -5,7 +5,6 @@
  * muestra esos bytes y la descarga entrega los mismos.
  */
 
-import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { formatearEmision } from "../../utils/formatoHora.js"
 import {
   buildSpeedingModel,
@@ -46,6 +45,16 @@ export const traerExcesos = async ({ desde, hasta, limite, duracion = 30, empres
   const id = empresa || empresaActiva()
   if (id) query.set("empresa", id)
 
+  /*
+   * Import DINAMICO y no arriba del archivo. `apiAuthAdapter` arrastra Vue,
+   * y el generador de reportes programados importa este modulo en Node,
+   * donde Vue no esta instalado: un import estatico lo tiraba con
+   * "Cannot find package 'vue'". El generador trae los datos por
+   * `/internal/` y nunca llama a esta funcion, pero igual tenia que poder
+   * cargar el modulo.
+   */
+  const { pedirAutenticado } = await import("../auth/apiAuthAdapter.js")
+
   return pedirAutenticado(`/api/informes/excesos?${query}`)
 }
 
@@ -72,6 +81,12 @@ export const buildSpeedingReport = async ({
     periodLabel: etiquetaDePeriodo(soloFecha(d.desde || desde), soloFecha(d.hasta || hasta)),
     clientLabel,
     issuedAtLabel: formatearEmision(ahora),
+    // La fecha de emision tambien como instante, no solo como texto: el
+    // libro de Excel la escribe en sus metadatos, y con `new Date()` ahi
+    // adentro el mismo informe generado dos veces da archivos distintos.
+    // Un artefacto no determinista no se puede comparar, y compararlo es
+    // como se encontro que al programado le faltaba el logo.
+    issuedAt: ahora,
     subtitle:
       `${t.total} ${t.total === 1 ? "exceso" : "excesos"} · ` +
       `${t.grave} grave${t.grave === 1 ? "" : "s"} · ${t.vehiculos} ` +

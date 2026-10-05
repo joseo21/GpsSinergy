@@ -175,7 +175,7 @@ export const buildSpeedingWorkbook = async (report) => {
   const ExcelJS = (await import("exceljs")).default || (await import("exceljs"))
   const libro = new ExcelJS.Workbook()
   libro.creator = "Sinergy Group"
-  libro.created = new Date()
+  libro.created = report.issuedAt || new Date()
 
   if (report.version === "basico") {
     hojaDetalle(libro, report)

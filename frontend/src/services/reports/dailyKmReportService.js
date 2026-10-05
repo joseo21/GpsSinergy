@@ -79,6 +79,12 @@ export const buildDailyKmReport = async ({
     periodLabel: etiquetaDePeriodo(datos.desde, datos.hasta),
     clientLabel,
     issuedAtLabel: emitidoAhora(ahora),
+    // La fecha de emision tambien como instante, no solo como texto: el
+    // libro de Excel la escribe en sus metadatos, y con `new Date()` ahi
+    // adentro el mismo informe generado dos veces da archivos distintos.
+    // Un artefacto no determinista no se puede comparar, y compararlo es
+    // como se encontro que al programado le faltaba el logo.
+    issuedAt: ahora,
     subtitle:
       `${model.totals.assets} ${model.totals.assets === 1 ? "vehículo" : "vehículos"} · ` +
       `${model.totals.moved} con recorrido · ${model.totals.days} ` +

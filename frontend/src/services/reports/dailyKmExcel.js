@@ -331,7 +331,7 @@ export const buildDailyKmWorkbook = async (report) => {
   const libro = new ExcelJS.Workbook()
 
   libro.creator = "Sinergy Group"
-  libro.created = new Date()
+  libro.created = report.issuedAt || new Date()
 
   if (report.version === "basico") {
     hojaBasico(libro, report)

@@ -12,7 +12,6 @@
  * guardada parece definitiva.
  */
 
-import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { empresaActiva } from "./empresaActiva.js"
 
 const soloFecha = (valor) => {
@@ -45,6 +44,15 @@ export const traerResumenDiario = async ({ desde, hasta, empresa } = {}) => {
   const id = empresa || empresaActiva()
   if (id) query.set("empresa", id)
 
+  /*
+   * Import DINAMICO y no arriba del archivo. `apiAuthAdapter` arrastra Vue,
+   * y el generador de reportes programados importa este modulo en Node,
+   * donde Vue no esta instalado: un import estatico lo tiraba con
+   * "Cannot find package 'vue'". El generador trae los datos por
+   * `/internal/` y nunca llama a esta funcion, pero igual tenia que poder
+   * cargar el modulo.
+   */
+  const { pedirAutenticado } = await import("../auth/apiAuthAdapter.js")
   const respuesta = await pedirAutenticado(`/api/informes/resumen-diario?${query}`)
 
   return {
