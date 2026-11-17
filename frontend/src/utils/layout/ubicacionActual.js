@@ -23,7 +23,6 @@ const POR_RUTA = {
   AppActivos: "Flota",
   Offline: "Sin reporte",
   AppOffline: "Sin reporte",
-  AppUnreportedPreview: "Sin reporte",
   Reports: "Informes",
   AppReports: "Informes",
   AppAlertas: "Alertas",

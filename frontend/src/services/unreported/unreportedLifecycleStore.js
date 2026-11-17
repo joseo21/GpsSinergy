@@ -31,6 +31,7 @@ import {
   traerHistorialSinReporte,
 } from "../offline/apiOfflineService.js"
 import { useActivosService } from "../activos/useActivosService.js"
+import { useAccessControl } from "../../composables/auth/useAccessControl.js"
 import { equipmentKey } from "../../utils/unreported/unreportedEquipmentIdentity.js"
 export { equipmentKey } from "../../utils/unreported/unreportedEquipmentIdentity.js"
 
@@ -83,7 +84,13 @@ const lecturaDe = (equipo) => ({
 
 export const useUnreportedLifecycleStore = () => {
   const route = useRoute()
-  const empresa = computed(() => String(route?.params?.empresaId || ""))
+  const { accessibleCompanies } = useAccessControl()
+  // `/offline` (sin empresa en la ruta) es la entrada de plataforma: la API
+  // contesta con la PRIMERA empresa del usuario (`tenant_de`), y las filas
+  // tienen que llevar esa misma, o su `allowed` las esconde a todas.
+  const empresa = computed(() =>
+    String(route?.params?.empresaId || accessibleCompanies.value?.[0]?.id || ""),
+  )
   const { activos } = useActivosService()
 
   const sinReportar = shallowRef([])

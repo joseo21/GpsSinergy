@@ -51,7 +51,7 @@ for (const a of ANCHOS) {
     const body = /\/api\/offline/.test(url) ? SIN_REPORTE(url) : para(url, r.request().postData())
     return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
   })
-  const ir = () => p.goto(`${BASE}/app/company-001/sin-reportar-previa`, { waitUntil: "networkidle" })
+  const ir = () => p.goto(`${BASE}/app/company-001/offline`, { waitUntil: "networkidle" })
   await ir().catch(ir)
   await p.locator(".equipment-table-body article").first().waitFor({ timeout: 15000 })
   await p.waitForTimeout(500)

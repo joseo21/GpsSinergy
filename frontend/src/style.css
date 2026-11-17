@@ -17,8 +17,20 @@
  * mitad cubre de 1.024 a 1.279 px a cualquier alto, donde `acostado` no
  * llega.
  *
+ * Van como DOS bloques y no como una lista con coma: la forma con coma
+ * compilaba y Tailwind se quedaba solo con la primera mitad (visto en el
+ * CSS servido el 17-11-2026), asi que de 1.024 a 1.279 px con poca altura
+ * la cabecera seguia en dos filas.
+ *
  * Y por debajo de 1.024 (`plegado`) el buscador se pliega en un icono y
  * se abre encima de la fila.
  */
-@custom-variant compacta (@media (min-width: 640px) and (max-width: 1279.98px) and (min-height: 501px), (min-width: 1024px) and (max-width: 1279.98px));
+@custom-variant compacta {
+  @media (min-width: 640px) and (max-width: 1279.98px) and (min-height: 501px) {
+    @slot;
+  }
+  @media (min-width: 1024px) and (max-width: 1279.98px) {
+    @slot;
+  }
+}
 @custom-variant plegado (@media (min-width: 640px) and (max-width: 1023.98px) and (min-height: 501px));

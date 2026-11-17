@@ -25,7 +25,9 @@ const routeViewLoaders = {
   login: () => import("../views/LoginView.vue"),
   maintenance: () => import("../views/MaintenanceView.vue"),
   noAccess: () => import("../views/NoAccessView.vue"),
-  offline: () => import("../views/OfflineView.vue"),
+  // Desde el 17-11-2026 es la pantalla de Sebastian copiada tal cual, con
+  // nuestros datos (ver services/unreported/unreportedLifecycleStore.js).
+  offline: () => import("../views/UnreportedView.vue"),
   reports: () => import("../views/ReportsView.vue"),
   users: () => import("../views/UserManagementView.vue"),
 }
@@ -265,17 +267,12 @@ const routes = [
       requiresModule: "assets",
     },
   },
-  // LA VISTA PREVIA DEL DISEÑO DE SEBASTIAN (17-11-2026): su pantalla
-  // copiada tal cual, con nuestros datos, para compararla antes de que
-  // reemplace a la de arriba. Solo el administrador de plataforma, y fuera
-  // de `routeViewLoaders` para que no se precargue en cada sesion.
+  // LA VISTA PREVIA DEL DISEÑO DE SEBASTIAN (17-11-2026) se aprobo y
+  // reemplazo a la pantalla de arriba. La direccion queda para quien la
+  // guardo y lleva a Sin reporte.
   {
     path: "/app/:empresaId/sin-reportar-previa",
-    name: "AppUnreportedPreview",
-    component: () => import("../views/UnreportedView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => ({ name: "AppOffline", params: { empresaId: to.params.empresaId } }),
   },
 
   // ==================

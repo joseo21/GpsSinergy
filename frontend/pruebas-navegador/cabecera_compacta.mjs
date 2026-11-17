@@ -33,10 +33,13 @@ const ANCHOS = [
   { nombre: "1366-zoom125", w: 1093, h: 614, dpr: 1.25 },
   { nombre: "1366-zoom150", w: 911, h: 512, dpr: 1.5 },
   { nombre: "768", w: 768, h: 1024, dpr: 1 },
+  // 1.024-1.279 de ancho y poca altura: la mitad de `compacta` que Tailwind
+  // descartaba hasta que la variante paso a dos bloques.
+  { nombre: "1180x480", w: 1180, h: 480, dpr: 1 },
 ]
 const PANTALLAS = [
   { nombre: "flota", ruta: "/app/company-001/activos", modulo: "Flota" },
-  { nombre: "sin-reporte", ruta: "/app/company-001/sin-reportar-previa", modulo: "Sin reporte" },
+  { nombre: "sin-reporte", ruta: "/app/company-001/offline", modulo: "Sin reporte" },
 ]
 
 const nav = await firefox.launch()

@@ -193,34 +193,50 @@ const medirMapa = (p) =>
   await p.screenshot({ path: `${SALIDA}/escritorio-alertas.png` })
   anota(`escritorio · Alertas: ${b.cuenta || "sin cuenta"}`)
 
-  // Sin reporte (paquete 7): la tabla tiene que contar lo mismo que la API
-  // y pedirla con «company-001», no con el prefijo doble de antes.
+  // Sin reporte: la pantalla de Sebastian con nuestros datos (17-11-2026).
+  // Muestra los equipos callados MAS que su umbral (6 h por defecto, el de
+  // su diseño) y los que nunca reportaron; la cuenta tiene que ser la que
+  // sale de la API con esa misma regla. Y se pide con «company-001», no con
+  // el prefijo doble de la pantalla anterior.
   const pedidos = []
   const mirar = (req) => {
     if (/\/api\/offline/.test(req.url()) && !/resumen=1/.test(req.url())) pedidos.push(new URL(req.url()).searchParams.get("companyId"))
   }
   p.on("request", mirar)
   await ir(p, "offline")
-  await p.locator("[data-prueba='sin-reporte-total']").waitFor({ timeout: 20000 })
-  await p.waitForTimeout(800)
+  await p.locator(".table-pagination").first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(1500)
   const deLaApi = await p.evaluate(async (empresa) => {
-    const r = await fetch(`/api/offline?companyId=${empresa}&resumen=1`, { credentials: "include" })
-    return r.ok ? (await r.json()).total : `HTTP ${r.status}`
+    const r = await fetch(`/api/offline?companyId=${empresa}`, { credentials: "include" })
+    if (!r.ok) return `HTTP ${r.status}`
+    const ahora = Date.now()
+    return (await r.json()).equipos.filter((e) => !e.ultimoReporte || ahora - Date.parse(e.ultimoReporte) > 6 * 3600000).length
   }, EMPRESA)
-  const enPantalla = (await p.innerText("[data-prueba='sin-reporte-total']")).trim()
+  const pie = await p.innerText(".table-pagination")
+  const enPantalla = (pie.match(/de\s+(\d+)\s+equipos/) || [])[1] || "0"
+  const revisar = p.getByRole("button", { name: "Revisar equipo" })
+  const botones = await revisar.count()
   p.off("request", mirar)
   await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte.png` })
-  anota(`escritorio · Sin reporte: la API dice ${deLaApi}, la pantalla ${enPantalla}; pedida con ${[...new Set(pedidos)].join(", ")}`)
+  anota(`escritorio · Sin reporte: la API dice ${deLaApi} (más de 6 h), la pantalla ${enPantalla}; pedida con ${[...new Set(pedidos)].join(", ")}`)
   assert.equal(enPantalla, String(deLaApi), "escritorio: Sin reporte muestra los mismos equipos que la API")
   assert.ok(pedidos.length && pedidos.every((c) => c === EMPRESA), "escritorio: Sin reporte pide la empresa sin prefijo doble")
-  // El historial de desconexiones (12-11-2026): se pide al abrir la solapa.
+  if (botones) {
+    await revisar.first().click()
+    const dialogo = p.locator("dialog[open]")
+    await dialogo.waitFor({ timeout: 5000 })
+    const registrar = dialogo.getByRole("button", { name: "Registrar consulta" })
+    assert.ok(await registrar.isDisabled(), "escritorio: «Registrar consulta» va deshabilitado (no hay donde guardarla)")
+    await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-revisar.png` })
+    await dialogo.getByRole("button", { name: "Cerrar" }).last().click()
+  }
+  // El historial de desconexiones: se pide al abrir la solapa.
   const inicioHistorial = Date.now()
-  await p.click("[data-prueba='solapa-historial']")
-  await p.locator("[data-prueba='historial-total'], [data-prueba='historial-vacio']").first().waitFor({ timeout: 30000 })
-  const enHistorial = await p.locator("[data-prueba='historial-total']").count()
-    ? (await p.innerText("[data-prueba='historial-total']")).trim() : "0"
+  await p.getByRole("button", { name: /Historial de desconexiones/ }).click()
+  await p.waitForTimeout(2500)
+  const enHistorial = ((await p.innerText(".table-pagination")).match(/de\s+(\d+)\s+equipos/) || [])[1] || "0"
   await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-historial.png` })
-  anota(`escritorio · Sin reporte · Historial: ${enHistorial} equipos con silencios terminados en 30 días, ${((Date.now() - inicioHistorial) / 1000).toFixed(1)} s`)
+  anota(`escritorio · Sin reporte · Historial: ${enHistorial} equipos con desconexiones terminadas en 90 días, ${((Date.now() - inicioHistorial) / 1000).toFixed(1)} s`)
 
   // Conductores (paquete 8): el verificador es Visualizador, asi que ve la
   // lista y NINGUNA accion -- ni alta, ni renovar, ni exportar.
@@ -432,7 +448,7 @@ const medirMapa = (p) =>
   anota(`telefono · Informes: «Ejecutar» termina en ${Math.round(t.ejecutar)} px`)
   assert.ok(t.ejecutar && t.ejecutar <= 390, "telefono: «Ejecutar» se ve entero")
   await ir(p, "offline")
-  await p.locator("[data-prueba='sin-reporte-total']").waitFor({ timeout: 20000 })
+  await p.locator(".table-pagination").first().waitFor({ timeout: 20000 })
   const desbordeSR = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   await p.screenshot({ path: `${SALIDA}/telefono-sin-reporte.png`, fullPage: false })
   anota(`telefono · Sin reporte: desborde ${desbordeSR} px`)
