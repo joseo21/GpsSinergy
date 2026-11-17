@@ -5,7 +5,7 @@
         <h4 class="text-[12px] font-black text-[#102372]">Qué puede ver</h4>
 
         <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-          Poder ver geocercas o reportes no dice cuáles. Acá se elige.
+          Poder ver geocercas o informes no dice cuáles. Acá se elige.
         </p>
       </div>
     </header>

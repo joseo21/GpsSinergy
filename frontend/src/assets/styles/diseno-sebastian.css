@@ -1,0 +1,262 @@
+/*
+ * EL ESTILO VISUAL DEL DISEÑO DE SEBASTIÁN, COPIADO TAL CUAL (13-11-2026).
+ *
+ * Pedido del usuario: las pantallas se tienen que VER igual que su
+ * diseño, no «inspiradas en». Hasta el 13-11 se habia tomado su forma
+ * con nuestro lenguaje visual (letra de 10-13 px, rotulos en mayusculas
+ * chicas), y la diferencia saltaba a la vista.
+ *
+ * Las reglas salen de los `<style scoped>` de sus vistas
+ * (`UnreportedView.vue` primero) con los MISMOS nombres de clase, para
+ * que se puedan comparar linea por linea con el original. Aca son
+ * globales porque las usan varias pantallas nuestras; ninguno de estos
+ * nombres existia en el frontend.
+ *
+ * Sus colores: #102372 (azul de titulos y botones), #526b94 (texto
+ * secundario), #d5deea / #dbe3ee (bordes), #f5f8fc (fondo de pagina),
+ * #f7f9fc (cabecera de tabla), #ff6600 (la solapa activa).
+ */
+
+/*
+ * EN LA CAPA `components` DE TAILWIND, y no suelta: una regla sin capa le
+ * gana a TODA utilidad, asi que `.table-grid { display: grid }` pisaba al
+ * `hidden lg:grid` de la cabecera y en el telefono aparecia la cabecera
+ * de la tabla. Dentro de la capa, `hidden`, `lg:grid` y compania mandan.
+ */
+@layer components {
+/* ── botones ─────────────────────────────────────────────────────── */
+.module-button {
+  height: 2.5rem;
+  min-height: 44px;
+  cursor: pointer;
+  border: 1px solid #d5deea;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0 1.25rem;
+  color: #102372;
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgb(15 35 80 / 6%);
+}
+.module-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.module-button--primary {
+  border-color: #102372;
+  background: #102372;
+  color: #fff;
+}
+.module-button.row-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  white-space: nowrap;
+  line-height: 1.25;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ── solapas subrayadas ──────────────────────────────────────────── */
+.unreported-tab {
+  position: relative;
+  display: inline-flex;
+  height: 3rem;
+  min-height: 48px;
+  cursor: pointer;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  padding: 0 1.25rem;
+  color: #64748b;
+  font-size: 16px;
+  font-weight: 900;
+}
+.unreported-tab:hover,
+.unreported-tab.is-active {
+  color: #102372;
+}
+.unreported-tab.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: #ff6600;
+  content: "";
+}
+
+/* ── el panel de filtros ─────────────────────────────────────────── */
+.filter-field {
+  display: grid;
+  gap: 0.4rem;
+  color: #64748b;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: none;
+}
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  height: 2.5rem;
+  border: 1px solid #d5deea;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0 0.7rem;
+  color: #102372;
+  font-size: 16px;
+  font-weight: 700;
+  text-transform: none;
+  outline: none;
+}
+.filter-field input.filter-search {
+  padding-left: 2rem;
+}
+.unreported-filter-fields {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  padding: 1rem;
+}
+@media (min-width: 1024px) {
+  .filter-field {
+    gap: 0.375rem;
+  }
+  .filter-field input,
+  .filter-field select {
+    height: 44px;
+  }
+}
+@media (min-width: 1024px) and (max-height: 700px) {
+  .unreported-filter-fields {
+    gap: 10px;
+    padding-block: 12px;
+  }
+}
+.extra-filters summary {
+  cursor: pointer;
+  color: #102372;
+  font-size: 16px;
+  font-weight: 700;
+  padding-block: 10px;
+}
+
+/* ── la tabla ────────────────────────────────────────────────────── */
+.table-grid {
+  display: grid;
+  column-gap: 12px;
+  padding-right: 1rem;
+  padding-left: 1rem;
+}
+.table-grid > div {
+  min-width: 0;
+}
+.table-grid strong,
+.table-grid span {
+  overflow-wrap: anywhere;
+}
+/* Su tabla no corta los nombres con «…»: pasan a dos lineas. */
+.table-grid .truncate {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+.table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.table-sort-button:hover {
+  color: #102372;
+}
+
+/* ── la paginacion ───────────────────────────────────────────────── */
+.page-button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  cursor: pointer;
+  place-items: center;
+  border: 1px solid #dbe3ee;
+  border-radius: 0.5rem;
+  color: #94a3b8;
+  font-weight: 900;
+}
+.page-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* ── copiar el IMEI (`UnreportedCopyImei.vue`) ───────────────────── */
+.imei-copy {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+.imei-copy > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.imei-copy > button {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #526b94;
+  cursor: pointer;
+}
+.imei-copy > button:hover,
+.imei-copy > button:focus-visible {
+  border-color: #b7c9ed;
+  background: #edf3ff;
+  color: #102372;
+}
+.imei-copy > button svg {
+  width: 16px;
+  height: 16px;
+}
+.copy-feedback {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  border-radius: 4px;
+  background: #fff;
+  padding: 4px 8px;
+  color: #102372;
+  font-size: 12px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px #0002;
+}
+.copy-feedback:empty {
+  display: none;
+}
+
+/* ── foco visible, igual en todo ─────────────────────────────────── */
+.module-button:focus-visible,
+.page-button:focus-visible,
+.unreported-tab:focus-visible,
+.table-sort-button:focus-visible,
+.filter-field input:focus-visible,
+.filter-field select:focus-visible,
+.extra-filters summary:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+}

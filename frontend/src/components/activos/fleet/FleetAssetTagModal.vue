@@ -310,7 +310,14 @@
         <footer
           class="flex min-h-[64px] shrink-0 items-center justify-between gap-3 border-t border-[#d8dee8] bg-[#f8fafc] px-5"
         >
-          <p class="hidden text-[9px] font-semibold text-slate-400 sm:block">
+          <p
+            v-if="error"
+            data-prueba="etiqueta-error"
+            class="min-w-0 text-[11px] font-bold text-[#b91c1c]"
+          >
+            {{ error }}
+          </p>
+          <p v-else class="hidden text-[9px] font-semibold text-slate-400 sm:block">
             La seleccion se mantiene aunque cambies de pagina.
           </p>
 
@@ -326,10 +333,10 @@
             <button
               type="button"
               class="h-9 rounded-lg bg-[#FF6600] px-4 text-[10px] font-black text-white hover:bg-[#e95d00] disabled:bg-slate-300"
-              :disabled="!name.trim()"
+              :disabled="!name.trim() || guardando"
               @click="save"
             >
-              {{ saveLabel }}
+              {{ guardando ? "Guardando…" : saveLabel }}
             </button>
           </div>
         </footer>
@@ -359,6 +366,15 @@ const props = defineProps({
   assets: {
     type: Array,
     default: () => [],
+  },
+  /* Mientras la API responde, y lo que contesto si fallo (11-11-2026). */
+  guardando: {
+    type: Boolean,
+    default: false,
+  },
+  error: {
+    type: String,
+    default: "",
   },
   selectedAssetIds: {
     type: Array,

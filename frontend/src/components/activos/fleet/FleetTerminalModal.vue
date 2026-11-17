@@ -129,6 +129,7 @@
                 </button>
 
                 <button
+                  v-if="acciones.enviarComandos"
                   type="button"
                   class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] transition"
                   :class="
@@ -153,6 +154,30 @@
                 </button>
               </div>
             </div>
+
+            <!--
+              LA ULTIMA LECTURA ES VIEJA Y SE DICE. El dato esta bien
+              --esa ES su ultima lectura-- y aun asi se lee como el
+              estado de ahora si nada lo aclara.
+            -->
+            <p
+              v-if="activeTerminalModule === 'telemetry' && antiguedadDeLaUltima"
+              class="border-b px-4 py-2 text-[11px] font-bold"
+              :class="
+                antiguedadDeLaUltima.grave
+                  ? 'border-red-200 bg-red-50 text-red-700'
+                  : 'border-amber-200 bg-amber-50 text-amber-700'
+              "
+              :title="antiguedadDeLaUltima.completo"
+            >
+              La última lectura es de {{ antiguedadDeLaUltima.texto }} ({{
+                antiguedadDeLaUltima.completo
+              }}){{
+                antiguedadDeLaUltima.grave
+                  ? ": esto no es lo que está pasando ahora, el equipo no reporta."
+                  : "."
+              }}
+            </p>
 
             <!-- TELEMETRÍA -->
             <section
@@ -188,7 +213,7 @@
                       colspan="6"
                       class="px-4 py-12 text-center text-xs font-semibold text-slate-400"
                     >
-                      Sin telemetría recibida para este dispositivo.
+                      {{ textoDelVacio }}
                     </td>
                   </tr>
 
@@ -411,12 +436,30 @@
 
 <script setup>
 import { computed, unref } from "vue"
+import { useRoute } from "vue-router"
+
+import { useAccionesPermitidas } from "../../../composables/auth/useAccionesPermitidas.js"
 
 import TerminalInput from "./terminal/TerminalInput.vue"
 
 import { useFleetTerminalModal } from "../../../composables/activos/fleet/useFleetTerminalModal.js"
+import { antiguedadEnPalabras } from "../../../utils/formatoHora.js"
+import { formatLastReportTitle } from "../../../utils/activos/lastReportLabel.js"
 
-const MAX_VISIBLE_TELEMETRY_ROWS = 5
+/*
+ * Cuantas filas dibuja la tabla. Eran CINCO, de cuando la unica fuente
+ * eran los pulsos en vivo; con las ultimas cincuenta lecturas
+ * precargadas, cinco serian tirar cuarenta y cinco. La tabla se
+ * desplaza, asi que el tope es de dibujo y no de lectura.
+ */
+const MAX_VISIBLE_TELEMETRY_ROWS = 50
+
+/*
+ * «COMANDOS» SOLO CON `assets-command:execute` (11-11-2026), que es lo
+ * que pide `POST /api/command`. Ver `utils/auth/accionesPermitidas.js`.
+ */
+const rutaActual = useRoute()
+const acciones = useAccionesPermitidas(computed(() => String(rutaActual.params.empresaId || "")))
 
 const props = defineProps({
   modelValue: {
@@ -431,9 +474,19 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
-  simulateHistory: {
+  /*
+   * Lo que la precarga averiguo: si el equipo alguna vez reporto y
+   * cuando fue su ultima lectura. Reemplaza a `simulateHistory`, que
+   * venia en `true` por defecto y hacia que el terminal se llenara de
+   * lineas FABRICADAS mientras esperaba el proximo paquete.
+   */
+  cargando: {
     type: Boolean,
-    default: true,
+    default: false,
+  },
+  precarga: {
+    type: Object,
+    default: null,
   },
 })
 
@@ -490,4 +543,57 @@ const hasTelemetryValue = (value) => {
 const getDisplayValue = (value) => {
   return hasTelemetryValue(value) ? value : "—"
 }
+
+/*
+ * CADA VACIO DICE LO SUYO. El unico texto que habia --«Sin telemetría
+ * recibida para este dispositivo»-- era FALSO en el caso mas comun: un
+ * vehiculo que reporto hace veinte minutos y cuyas lecturas estaban
+ * guardadas, solo que el terminal no las pedia. Y era el unico texto,
+ * asi que tambien se mostraba mientras cargaba y cuando el pedido
+ * fallaba.
+ */
+const textoDelVacio = computed(() => {
+  if (props.cargando) return "Buscando las últimas lecturas guardadas…"
+
+  const precarga = props.precarga
+
+  if (!precarga) return "Esperando lecturas del dispositivo…"
+
+  if (precarga.fallo) {
+    return (
+      "No se pudieron cargar las lecturas guardadas. " +
+      "Si el equipo reporta, las líneas van a aparecer en vivo."
+    )
+  }
+
+  if (precarga.hayLectura === false) return "Este dispositivo nunca reportó."
+
+  return "Sin lecturas en los últimos 30 días."
+})
+
+/*
+ * Y SI LA ULTIMA LECTURA ES VIEJA, SE DICE. Es la misma trampa que la
+ * tarjeta de variables del mapa: el dato esta bien --esa ES su ultima
+ * lectura-- y aun asi se lee como el estado de ahora. Los cortes son los
+ * mismos: una hora ambar, un dia rojo.
+ */
+const antiguedadDeLaUltima = computed(() => {
+  const marca = props.precarga?.ultimoReporte
+
+  if (!marca) return null
+
+  const fecha = new Date(marca)
+
+  if (Number.isNaN(fecha.getTime())) return null
+
+  const segundos = (Date.now() - fecha.getTime()) / 1000
+
+  if (segundos < 3600) return null
+
+  return {
+    texto: antiguedadEnPalabras(segundos),
+    completo: formatLastReportTitle(fecha),
+    grave: segundos >= 86400,
+  }
+})
 </script>

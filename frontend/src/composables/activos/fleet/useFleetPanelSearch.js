@@ -4,10 +4,9 @@ const DEFAULT_SEARCH_EMIT_DELAY_MS = 220
 
 const searchPlaceholders = {
   activos: "Buscar activo, IMEI, modelo GPS...",
-  reportes: "Buscar reporte o activo...",
+  reportes: "Buscar informe o activo...",
   itinerarios: "Buscar activo o itinerario...",
   geocercas: "Buscar geocerca o zona...",
-  etiquetas: "Buscar etiqueta...",
 }
 
 export function useFleetPanelSearch({

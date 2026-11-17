@@ -10,7 +10,7 @@
  * ve y las edita, como las geocercas.
  */
 
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { readJsonStorage, writeJsonStorage } from "../storage/browserStorage.js"
@@ -18,7 +18,7 @@ import { readJsonStorage, writeJsonStorage } from "../storage/browserStorage.js"
 export const ROUTE_PLAN_STORAGE_KEY = "activos.planned-routes.v1"
 const MIGRATED_STORAGE_KEY = "activos.planned-routes.migradas"
 
-const plannedRoutes = ref([])
+const plannedRoutes = shallowRef([])
 const cargando = ref(false)
 const error = ref(null)
 

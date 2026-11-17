@@ -3,6 +3,7 @@ import { computed, ref } from "vue"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { createApiAccessAdapter } from "../access/apiAccessAdapter.js"
 import { alcanceDesdeScopeType, normalizarAccesos } from "../access/accessScopeMapping.js"
+import { idDesnudo } from "../../utils/ids.js"
 
 /**
  * Adaptador de usuarios contra la API.
@@ -140,38 +141,50 @@ export const recargarUsuarios = async () => {
 }
 
 export const createApiUsersAdapter = () => {
-  /**
-   * El editor llama a esta funcion de forma sincrona y no espera el
-   * resultado, asi que la promesa se resuelve sola y recarga la lista
-   * cuando la API confirma. El id que trae el borrador se descarta: lo
-   * asigna el servidor.
+  /*
+   * CREAR Y EDITAR DEVUELVEN LA PROMESA Y TIRAN SI FALLA (11-11-2026).
+   * Antes se tragaban el error en la consola y el editor ya se habia
+   * cerrado, asi que un 409 por correo repetido o un 400 por una clave
+   * corta no se enteraba nadie. Ahora el editor espera, y si falla se
+   * queda abierto con el motivo.
+   *
+   * Y el alta MANDA LA EMPRESA Y EL ROL elegidos: sin `tenantId` la API
+   * usa la empresa de QUIEN crea, y sin `roleId`, Visualizador.
    */
-  const createUser = (usuario = {}) => {
+  const createUser = async (usuario = {}) => {
     const { nombre, apellido } = partirNombre(usuario.name)
 
-    return pedirAutenticado("/api/users", {
-      method: "POST",
-      body: JSON.stringify({
-        email: String(usuario.email || usuario.username || "").trim(),
-        nombre,
-        apellido,
-        telefono: usuario.telefono || null,
-        password: usuario.password,
-        tenantId: tenantDesdeCompanyId(usuario.companyId),
-        roleId: usuario.roleId ?? null,
-        alcance: alcanceDesdeScopeType(usuario.scope?.type),
-        assetTagIds: usuario.scope?.assetTagIds || [],
-        assetIds: usuario.scope?.assetIds || [],
-      }),
-    })
-      .then(recargarUsuarios)
-      .catch((e) => {
-        error.value = e.message
-        console.error("[usuarios] no se pudo crear:", e)
+    try {
+      await pedirAutenticado("/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          email: String(usuario.email || "").trim(),
+          nombre,
+          apellido,
+          telefono: String(usuario.telefono || "").trim() || null,
+          password: usuario.password,
+          tenantId: tenantDesdeCompanyId(usuario.companyId),
+          roleId: usuario.roleId ? Number(usuario.roleId) : null,
+          alcance: "todos",
+          assetTagIds: [],
+          assetIds: [],
+        }),
       })
+    } catch (e) {
+      error.value = e.message
+      throw e
+    }
+
+    return recargarUsuarios()
   }
 
-  const updateUser = (id, cambios = {}) => {
+  /*
+   * `roleId` y `alcance` VIAJAN SIEMPRE JUNTOS: la API, al recibir uno,
+   * reescribe las etiquetas y los equipos del alcance con lo que llegue
+   * --vacio si no llega nada--, asi que cambiar solo el rol de alguien
+   * acotado por etiquetas le borraba las etiquetas.
+   */
+  const updateUser = async (id, cambios = {}) => {
     const cuerpo = {}
 
     if (cambios.name !== undefined) Object.assign(cuerpo, partirNombre(cambios.name))
@@ -179,22 +192,24 @@ export const createApiUsersAdapter = () => {
     if (cambios.telefono !== undefined) cuerpo.telefono = cambios.telefono
     if (cambios.status !== undefined) cuerpo.status = cambios.status
     if (cambios.password) cuerpo.password = cambios.password
-    if (cambios.roleId !== undefined) cuerpo.roleId = cambios.roleId
-    if (cambios.scope?.type !== undefined) {
-      cuerpo.alcance = alcanceDesdeScopeType(cambios.scope.type)
-      cuerpo.assetTagIds = cambios.scope.assetTagIds || []
-      cuerpo.assetIds = cambios.scope.assetIds || []
+    if (cambios.roleId !== undefined || cambios.scope !== undefined) {
+      cuerpo.roleId = cambios.roleId !== undefined ? Number(cambios.roleId) : null
+      cuerpo.alcance = alcanceDesdeScopeType(cambios.scope?.type)
+      cuerpo.assetTagIds = (cambios.scope?.assetTagIds || []).map(String)
+      cuerpo.assetIds = (cambios.scope?.assetIds || []).map(idDesnudo)
     }
 
-    return pedirAutenticado(`/api/users/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(cuerpo),
-    })
-      .then(recargarUsuarios)
-      .catch((e) => {
-        error.value = e.message
-        console.error("[usuarios] no se pudo actualizar:", e)
+    try {
+      await pedirAutenticado(`/api/users/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(cuerpo),
       })
+    } catch (e) {
+      error.value = e.message
+      throw e
+    }
+
+    return recargarUsuarios()
   }
 
   // Sin endpoint en la API. Avisar es preferible a un no-op silencioso:

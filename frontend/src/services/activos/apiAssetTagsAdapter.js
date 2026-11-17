@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 import { recargarAcceso } from "../access/apiAccessAdapter.js"
@@ -30,7 +30,7 @@ import { recargarAcceso } from "../access/apiAccessAdapter.js"
 
 const { usuario, pedirAutenticado } = createApiAuthAdapter()
 
-const assetTags = ref([])
+const assetTags = shallowRef([])
 const cargando = ref(false)
 const error = ref(null)
 

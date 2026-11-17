@@ -94,12 +94,6 @@ export const REPORT_SCHEDULE_QUICK_PRESETS = [
   },
 ]
 
-export const normalizeScheduleRecipients = (value = []) => {
-  const values = Array.isArray(value) ? value : String(value || "").split(/[,\n;]/g)
-
-  return Array.from(new Set(values.map((item) => String(item || "").trim()).filter(Boolean)))
-}
-
 export const getReportScheduleOptionLabel = (options, optionId, fallback = "-") => {
   return options.find((option) => String(option.id) === String(optionId))?.label || fallback
 }

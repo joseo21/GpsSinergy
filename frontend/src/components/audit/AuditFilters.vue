@@ -3,7 +3,7 @@
     <div class="flex flex-wrap items-center justify-end gap-2">
       <!-- BUSCADOR -->
       <label
-        class="flex h-12 min-w-[230px] flex-1 items-center gap-2.5 rounded-lg border border-[#d8dee8] bg-white px-3 shadow-sm transition focus-within:border-[#102372] sm:max-w-[290px]"
+        class="flex h-12 min-w-[230px] flex-1 items-center gap-2.5 rounded-lg border border-[#d8dee8] bg-white px-3 shadow-sm transition focus-within:border-[#102372]"
       >
         <svg
           class="h-4 w-4 shrink-0 text-slate-400"
@@ -46,6 +46,7 @@
           />
         </svg>
 
+        <span class="shrink-0 text-[10px] font-bold text-slate-400">Desde</span>
         <input
           :value="startDate"
           class="audit-date-input"
@@ -54,8 +55,7 @@
           @input="emit('update:start-date', $event.target.value)"
         />
 
-        <span class="shrink-0 text-[12px] font-bold text-slate-300"> - </span>
-
+        <span class="shrink-0 text-[10px] font-bold text-slate-400">Hasta</span>
         <input
           :value="endDate"
           class="audit-date-input"
@@ -169,11 +169,13 @@
         </div>
       </div>
 
-      <!-- EXPORTAR -->
+      <!-- EXPORTAR: solo con `audit-view:export`; exporta TODO lo filtrado, no la pagina -->
       <button
+        v-if="canExport"
         type="button"
+        data-prueba="auditoria-exportar"
         class="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-5 text-[12px] font-black text-white shadow-[0_8px_18px_rgba(255,102,0,0.2)] transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:opacity-40"
-        :disabled="!canExport || !hasRecords"
+        :disabled="!hasRecords"
         @click="emit('export')"
       >
         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -1,9 +1,4 @@
-import {
-  createLog,
-  createSimulatedHistory,
-  decorateLog,
-  normalizeHistoryLog,
-} from "../terminalUtils.js"
+import { createLog, decorateLog, normalizeHistoryLog } from "../terminalUtils.js"
 import { FLEET_TELEMETRY_COLUMNS, getCellValue } from "./fleetTelemetryColumns.js"
 
 const TERMINAL_TELEMETRY_DETAIL_KEYS = [
@@ -71,14 +66,24 @@ export const normalizeTerminalLog = (log = {}) => {
   }
 }
 
-export const createInitialTerminalLogs = ({ history = [], simulateHistory = true, activo }) => {
-  const logs = history.map(normalizeTerminalLog)
-
-  if (logs.length || !simulateHistory) {
-    return logs
-  }
-
-  return createSimulatedHistory(activo).map(normalizeTerminalLog)
+/*
+ * Las lineas del terminal son las lecturas que llegaron, y nada mas.
+ *
+ * Hasta el 26-10-2026, cuando el historial venia vacio esto llamaba a
+ * `createSimulatedHistory`, que FABRICABA siete lineas: un «TCP
+ * connected», un reporte armado con el estado actual del activo y
+ * `(GpsValid=True)` escrito a mano, un comando «status» que nadie mando
+ * y un «(CommandResult=OK) (Message=Tracker accepted command)». Dos de
+ * esas lineas pasaban el filtro de telemetria y eran lo que se veia, con
+ * la hora de AHORA y repetidas. El terminal no parecia lento: parecia
+ * estar mostrando datos.
+ *
+ * Un registro que inventa lineas es peor que uno vacio, y ahora no hace
+ * falta ninguno de los dos: `openTerminalModal` pide las ultimas
+ * lecturas guardadas antes de esperar al proximo paquete.
+ */
+export const createInitialTerminalLogs = ({ history = [] } = {}) => {
+  return history.map(normalizeTerminalLog)
 }
 
 export const createTerminalLog = (payload) => {
@@ -214,6 +219,23 @@ const orderTelemetryDetails = (details = []) => {
     .map(({ originalIndex: _originalIndex, ...detail }) => detail)
 }
 
+/*
+ * EL ODOMETRO DICE DE DONDE SALE. En un equipo con CAN es el del tablero
+ * y en el resto el del propio equipo, y son numeros muy distintos: en
+ * HWFY29, 906.280 km contra 381.036. Sin el rotulo, el mismo campo
+ * significa dos cosas segun el vehiculo que se este mirando.
+ */
+const ROTULO_DE_ODOMETRO = {
+  can: "Odometro (tablero)",
+  equipo: "Odometro (equipo)",
+}
+
+const etiquetaDeDetalle = (column, payload) => {
+  if (column.key !== "odometro") return column.label
+
+  return ROTULO_DE_ODOMETRO[payload?.odometroFuente] || column.label
+}
+
 const getTerminalLogContext = (log = {}) => {
   const payload = log.payload || {}
   const telemetryPayload = {
@@ -266,7 +288,7 @@ export const buildTerminalRow = (log = {}) => {
     ? orderTelemetryDetails(
         terminalTelemetryDetailColumns.map((column) => ({
           key: column.key,
-          label: column.label,
+          label: etiquetaDeDetalle(column, telemetryPayload),
           value: getCellValue(telemetryPayload, column),
         })),
       )

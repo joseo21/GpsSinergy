@@ -4,6 +4,7 @@ import {
   crearProveedorDeHistorial,
   precargarHistorial,
 } from "../../../services/activos/apiHistoryService.js"
+import { obtenerViajes, precargarViajes } from "../../../services/activos/apiViajesService.js"
 
 const padTimePart = (value, size = 2) => {
   return String(value).padStart(size, "0")
@@ -448,11 +449,17 @@ export function useItineraryRoute({
    * dia salian vacios para cualquier fecha pasada.
    */
   const precargarRango = async (assets) => {
-    await precargarHistorial({
-      assets,
-      desde: fromDate.value,
-      hasta: toDate.value,
-    })
+    // LOS VIAJES Y DETENCIONES, AL MISMO TIEMPO que el historial y no
+    // despues: es un solo pedido para todos los vehiculos y cuesta
+    // milisegundos, asi que la busqueda no espera mas que antes.
+    await Promise.all([
+      precargarHistorial({
+        assets,
+        desde: fromDate.value,
+        hasta: toDate.value,
+      }),
+      precargarViajes({ assets, desde: fromDate.value, hasta: toDate.value }),
+    ])
   }
 
   const assetsSeleccionados = () => {
@@ -523,6 +530,7 @@ export function useItineraryRoute({
       return buildItineraryResult({
         asset,
         points,
+        viajes: obtenerViajes(asset, fromDate.value, toDate.value),
       })
     })
 

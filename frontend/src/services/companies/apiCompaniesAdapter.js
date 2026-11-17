@@ -120,23 +120,33 @@ const getCompany = (companyId) => {
 export const createApiCompaniesAdapter = () => {
   const { recargar: recargarAcceso } = createApiAccessAdapter()
 
-  const createCompany = (empresa = {}) => {
-    return pedirAutenticado("/api/companies", {
-      method: "POST",
-      body: JSON.stringify({
-        name: empresa.name,
-        rut: empresa.rut || null,
-        giro: empresa.giro || null,
-        direccion: empresa.direccion || null,
-        telefono: empresa.contactPhone || empresa.telefono || null,
-        email: empresa.contactEmail || empresa.email || null,
-      }),
-    })
-      .then(recargarAcceso)
-      .catch((e) => {
-        error.value = e.message
-        console.error("[empresas] no se pudo crear:", e)
+  /*
+   * Espera y TIRA si falla (11-11-2026): el editor se queda abierto con el
+   * motivo. Devuelve la empresa creada, despues de recargar el catalogo.
+   */
+  const createCompany = async (empresa = {}) => {
+    let creada
+
+    try {
+      creada = await pedirAutenticado("/api/companies", {
+        method: "POST",
+        body: JSON.stringify({
+          name: empresa.name,
+          rut: empresa.rut || null,
+          giro: empresa.giro || null,
+          direccion: empresa.direccion || null,
+          telefono: empresa.telefono || null,
+          email: empresa.email || null,
+        }),
       })
+    } catch (e) {
+      error.value = e.message
+      throw e
+    }
+
+    await recargarAcceso()
+
+    return creada
   }
 
   const sinEndpoint = (operacion) => {

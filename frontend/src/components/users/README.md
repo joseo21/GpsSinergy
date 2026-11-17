@@ -4,7 +4,6 @@ Componentes del modulo de usuarios y permisos. La vista esta organizada como un 
 
 ## Archivos
 
-- `UserManagementHeader.vue`: topbar del modulo con logo, titulo, buscador global del modulo, KPIs filtrables sin iconos y accion de crear usuario.
 - `UserFiltersBar.vue`: filtros por empresa, rol, estado y modulo. Recibe `companyFilterLocked` cuando la vista viene desde una empresa especifica.
 - `UserListPanel.vue`: directorio plano de usuarios. Muestra estado, correo, rol principal y cantidad de accesos. El filtro de empresa limita los accesos considerados sin duplicar usuarios ni agrupar la lista por empresa.
 - `UserAccessDetail.vue`: detalle del usuario seleccionado con tabs. `Resumen` muestra informacion general, KPIs de accesos/permisos y acciones rapidas; `Accesos` contiene la edicion completa y agrupa los accesos por empresa cuando el usuario tiene permisos en mas de una; `Auditoria` referencia el historial general. Si el usuario es `isPlatformAdmin`, muestra una nota de acceso total y deja los permisos en modo lectura.

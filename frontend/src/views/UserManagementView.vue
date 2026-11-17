@@ -2,54 +2,64 @@
   <section
     class="users-management-readable h-full min-h-0 overflow-hidden bg-[#f3f6fa] text-slate-900"
   >
-    <div class="grid h-full min-h-0 grid-rows-[auto_1fr]">
-      <UserManagementHeader
-        :summary-items="summaryItems"
-        :can-create-users="canCreateUsersForRoute"
-        :can-manage-permissions="canManageUserPermissionsForRoute"
+    <!--
+      PAQUETE 6 (11-11-2026): la forma del diseño de Sebastián -- una sola
+      barra con los filtros y las acciones, y debajo la tabla con paginas.
+      El titulo lo dice la cabecera de la aplicacion.
+    -->
+    <div class="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden p-3 sm:p-4">
+      <UserFiltersBar
+        :search-term="searchTerm"
+        :selected-role="selectedRole"
+        :selected-company="selectedCompany"
         :selected-status="selectedStatus"
-        @create-user="handleOpenCreateUserModal"
-        @select-status="selectedStatus = $event"
-        @manage-roles="showRoleManager = true"
+        :selected-module="selectedModule"
+        :company-filter-locked="companyFilterLocked"
+        :roles="roles"
+        :companies="companies"
+        :modules="modules"
+        @update:search-term="searchTerm = $event"
+        @update:selected-role="selectedRole = $event"
+        @update:selected-company="selectedCompany = $event"
+        @update:selected-status="selectedStatus = $event"
+        @update:selected-module="selectedModule = $event"
+        @clear-filters="clearFilters"
+      >
+        <template #acciones>
+          <button
+            v-if="canManageUserPermissionsForRoute"
+            type="button"
+            class="inline-flex h-10 items-center justify-center rounded-lg border border-[#cfd8e6] bg-white px-4 text-[11px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+            data-prueba="usuarios-roles"
+            @click="showRoleManager = true"
+          >
+            Roles
+          </button>
+
+          <button
+            v-if="canCreateUsersForRoute"
+            type="button"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-4 text-[11px] font-black text-white shadow-[0_8px_20px_rgba(255,102,0,0.18)] transition hover:bg-[#e65c00]"
+            data-prueba="usuarios-nuevo"
+            @click="handleOpenCreateUserModal"
+          >
+            <span class="text-[18px] font-medium leading-none">+</span>
+            Nuevo usuario
+          </button>
+        </template>
+      </UserFiltersBar>
+
+      <UserListPanel
+        :users="filteredUsers"
+        :accesses="accesses"
+        :companies="companies"
+        :roles="roles"
+        :selected-company="selectedCompany"
+        :selected-user-id="selectedUserId"
+        :hay-filtro="hayFiltro"
+        @select-user="handleSelectUser"
+        @clear-filters="clearFilters"
       />
-
-      <!-- VISTA PRINCIPAL -->
-      <div class="min-h-0 overflow-hidden px-4 pb-4">
-        <div class="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden">
-          <UserFiltersBar
-            :search-term="searchTerm"
-            :selected-role="selectedRole"
-            :selected-company="selectedCompany"
-            :selected-status="selectedStatus"
-            :selected-module="selectedModule"
-            :company-filter-locked="companyFilterLocked"
-            :roles="roles"
-            :companies="companies"
-            :modules="modules"
-            @update:search-term="searchTerm = $event"
-            @update:selected-role="selectedRole = $event"
-            @update:selected-company="selectedCompany = $event"
-            @update:selected-status="selectedStatus = $event"
-            @update:selected-module="selectedModule = $event"
-            @clear-filters="clearFilters"
-          />
-
-          <UserListPanel
-            :users="visibleUsers"
-            :accesses="accesses"
-            :applications="applications"
-            :companies="companies"
-            :roles="roles"
-            :selected-company="selectedCompany"
-            :selected-user-id="selectedUserId"
-            :visible-users-remaining="visibleUsersRemaining"
-            :can-show-more="canShowMoreUsers"
-            @select-user="handleSelectUser"
-            @clear-filters="clearFilters"
-            @show-more="showMoreUsers"
-          />
-        </div>
-      </div>
     </div>
 
     <!-- DRAWER DETALLE USUARIO -->
@@ -118,6 +128,9 @@
               :dirty-access-ids="dirtyAccessIds"
               :saving-access-id="savingAccessId || ''"
               :permissions-save-error="saveError"
+              :status-error="errorDeEstado"
+              :motivo-sin-estado="motivoSinEstado"
+              :accesos-sin-endpoint="true"
               @impersonate-user="handleImpersonateSelectedUser"
               @edit-user="handleOpenEditUserModal"
               @toggle-user-status="handleToggleSelectedUserStatus"
@@ -148,7 +161,13 @@
       :mode="editorMode"
       :draft-user="draftUser"
       :roles="roles"
-      :applications="applications"
+      :companies="companies"
+      :users="users"
+      :empresa-fija="Boolean(routeCompanyId)"
+      :puede-cambiar-estado="!motivoSinEstado || editorMode === 'create'"
+      :motivo-sin-estado="motivoSinEstado"
+      :guardando="guardandoUsuario"
+      :error="errorDeUsuario"
       @update:draft-user="updateDraftUser"
       @close="closeEditorModal"
       @save="handleSaveUserFromModal"
@@ -172,20 +191,19 @@
 </template>
 
 <script setup>
+import { idDeGeocerca, idDeGrupoDeGeocercas } from "../utils/ids.js"
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import UserAccessDetail from "../components/users/UserAccessDetail.vue"
 import UserFiltersBar from "../components/users/UserFiltersBar.vue"
 import UserListPanel from "../components/users/UserListPanel.vue"
-import UserManagementHeader from "../components/users/UserManagementHeader.vue"
 const RoleManagerModal = defineAsyncComponent(
   () => import("../components/users/RoleManagerModal.vue"),
 )
 
-import { useAccessControl } from "../composables/auth/useAccessControl.js"
+import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
-import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
 import { createApiAssetTagsAdapter } from "../services/activos/apiAssetTagsAdapter.js"
 import { asegurarRoles, createApiRolesAdapter } from "../services/users/apiRolesAdapter.js"
 import {
@@ -195,7 +213,7 @@ import {
 import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
 import { useAssetVehicleGroupManagement } from "../composables/activos/fleet/useAssetVehicleGroupManagement.js"
 import { useReportTemplates } from "../composables/reports/useReportTemplates.js"
-import { useReportEventRules } from "../composables/reports/useReportEventRules.js"
+import { useReglasEvento } from "../composables/reports/useReglasEvento.js"
 import { createApiReportsAdapter } from "../services/reports/apiReportsAdapter.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useUserAccessManagement } from "../composables/users/useUserAccessManagement.js"
@@ -207,10 +225,13 @@ const UserEditorModal = defineAsyncComponent(loadUserEditorModal)
 const route = useRoute()
 const router = useRouter()
 
-const { canImpersonateUser, isPlatformAdmin, startImpersonation, defaultAuthenticatedRoute } =
-  useAuthSession()
-
-const { canAccessFunction } = useAccessControl()
+const {
+  canImpersonateUser,
+  currentUser,
+  isPlatformAdmin,
+  startImpersonation,
+  defaultAuthenticatedRoute,
+} = useAuthSession()
 const { assetTags } = createApiAssetTagsAdapter()
 /*
  * Los roles del gestor salen de /api/roles y no del catalogo del acceso:
@@ -224,72 +245,6 @@ const { scopableObjects } = createApiScopableObjectsAdapter()
 // Los roles y el catalogo de lo acotable se piden una vez por sesion.
 asegurarRoles()
 asegurarObjetosAcotables()
-
-/*
- * Las listas para elegir "cuales". Salen de los mismos adaptadores que
- * usan Activos y Reportes: si se pidieran aparte, el selector mostraria
- * una foto vieja de lo que hay.
- *
- * Las plantillas de fabrica no tienen id numerico ni fila en la base;
- * su id es el del catalogo ("daily-itinerary"), que es exactamente lo
- * que se guarda como item del alcance.
- */
-const { geofences } = useGeofences({ companyId: routeCompanyId })
-const { managedVehicleGroups } = useAssetVehicleGroupManagement({
-  contextId: routeCompanyId,
-  availableActivos: assets,
-})
-const { reportTemplates } = useReportTemplates()
-const { reportEventRules } = useReportEventRules()
-const { programaciones: reportSchedules } = createApiReportsAdapter()
-
-const scopeItemsByObject = computed(() => {
-  const porNombre = (primero, segundo) => {
-    return String(primero.name).localeCompare(String(segundo.name), "es")
-  }
-
-  const geocercas = (geofences.value || []).map((geocerca) => ({
-    id: String(geocerca.id),
-    name: geocerca.name || geocerca.nombre || `Geocerca ${geocerca.id}`,
-  }))
-
-  /*
-   * Los grupos se identifican por NOMBRE, no por id, igual que en el
-   * servidor: un grupo puede ser fila de `geofence_groups` o existir
-   * solo porque alguna geocerca lo nombra. El nombre es lo unico que los
-   * dos tienen, y es lo que la geocerca guarda.
-   */
-  const grupos = [
-    ...new Set(
-      (geofences.value || [])
-        .map((geocerca) => String(geocerca.groupName || geocerca.group || "").trim())
-        .filter(Boolean),
-    ),
-  ].map((nombre) => ({ id: nombre, name: nombre }))
-
-  return {
-    "vehicle-groups": (managedVehicleGroups.value || [])
-      .map((grupo) => ({ id: String(grupo.id), name: grupo.name }))
-      .sort(porNombre),
-    "asset-tags": (assetTags.value || [])
-      .map((etiqueta) => ({ id: String(etiqueta.id), name: etiqueta.name }))
-      .sort(porNombre),
-    geofences: geocercas.sort(porNombre),
-    "geofence-groups": grupos.sort(porNombre),
-    "report-templates": (reportTemplates.value || [])
-      .map((plantilla) => ({ id: String(plantilla.id), name: plantilla.name }))
-      .sort(porNombre),
-    "report-event-rules": (reportEventRules.value || [])
-      .map((regla) => ({ id: String(regla.id), name: regla.label || regla.name || regla.id }))
-      .sort(porNombre),
-    "report-schedules": (reportSchedules.value || [])
-      .map((programacion) => ({
-        id: String(programacion.id),
-        name: programacion.name || `Programación ${programacion.id}`,
-      }))
-      .sort(porNombre),
-  }
-})
 
 const showUserDrawer = ref(false)
 
@@ -319,19 +274,18 @@ const {
   selectedUserId,
   selectedUser,
   selectedUserAccesses,
-  visibleUsers,
-  visibleUsersRemaining,
-  canShowMoreUsers,
-  summaryItems,
+  filteredUsers,
 
   showEditorModal,
   editorMode,
   draftUser,
   selectedUserIsPlatformAdmin,
+  guardandoUsuario,
+  errorDeUsuario,
+  errorDeEstado,
 
   selectUser,
   clearFilters,
-  showMoreUsers,
 
   openCreateUserModal,
   openEditUserModal,
@@ -339,10 +293,7 @@ const {
   saveUserFromModal,
 
   toggleSelectedUserStatus,
-  addApplicationAccess,
-  removeApplicationAccess,
   updateAccessRole,
-  toggleAccessStatus,
   toggleModuleAccess,
   toggleFunctionAccess,
   togglePermission,
@@ -362,9 +313,103 @@ const {
   assetTags,
 })
 
-const { recordAudit } = useAuditTrail({
-  companyId: routeCompanyId,
+/*
+ * VAN DESPUES DE `useUserAccessManagement` Y NO ANTES (11-11-2026): leen
+ * `routeCompanyId` y `assets`, que se declaran arriba de aca. Hasta esta
+ * fecha estaban antes, y un `const` leido antes de su declaracion revienta
+ * el setup entero (TDZ): la pantalla de Usuarios quedaba EN BLANCO para
+ * todos, en produccion, desde el 10-09-2026. Ni el lint ni el build lo
+ * ven; lo vio `administracion.mjs` al montar la pantalla con datos.
+ */
+/*
+ * Las listas para elegir "cuales". Salen de los mismos adaptadores que
+ * usan Activos y Reportes: si se pidieran aparte, el selector mostraria
+ * una foto vieja de lo que hay.
+ *
+ * Las plantillas de fabrica no tienen id numerico ni fila en la base;
+ * su id es el del catalogo ("daily-itinerary"), que es exactamente lo
+ * que se guarda como item del alcance.
+ */
+const { geofences, geofenceGroups } = useGeofences({ companyId: routeCompanyId })
+const { managedVehicleGroups } = useAssetVehicleGroupManagement({
+  contextId: routeCompanyId,
+  availableActivos: assets,
 })
+const { reportTemplates } = useReportTemplates()
+const { reglasDeEvento } = useReglasEvento()
+const { programaciones: reportSchedules } = createApiReportsAdapter()
+
+const scopeItemsByObject = computed(() => {
+  const porNombre = (primero, segundo) => {
+    return String(primero.name).localeCompare(String(segundo.name), "es")
+  }
+
+  /*
+   * EL ID QUE SE CONCEDE ES EL NUMERICO, no el del adaptador.
+   *
+   * Encontrado el 28-10-2026 al mudar el alcance de grupos al id: esto
+   * mandaba `geocerca.id`, que es `"geofence-3"`, y el servidor compara
+   * contra `g.id::text`, que es `"3"` --`geocerca_visible` lo hace así
+   * desde la 0008--. O sea que **una concesión de geocercas
+   * seleccionadas no alcanzaba ninguna**: el usuario no veía NINGUNA
+   * geocerca y nada lo explicaba.
+   *
+   * Es el mismo error que el del itinerario y el del panel de señales
+   * --el id del activo es `asset-N`, el del dispositivo es el número-- y
+   * acá estaba en el único lugar donde el frontend vuelve a armar el id.
+   * Era LATENTE: al 28-10-2026 no hay ninguna concesión por objeto en
+   * toda la base, así que nadie lo sufrió. Falla cerrado.
+   */
+  const geocercas = (geofences.value || []).map((geocerca) => ({
+    id: idDeGeocerca(geocerca),
+    name: geocerca.name || geocerca.nombre || `Geocerca ${geocerca.id}`,
+  }))
+
+  /*
+   * LOS GRUPOS SE CONCEDEN POR ID desde la 0057. Iban por NOMBRE, y la
+   * 0008 lo decidió así con razón: un grupo podía ser una fila de
+   * `geofence_groups` o existir sólo porque alguna geocerca lo nombraba,
+   * y el nombre era lo único que las dos formas tenían.
+   *
+   * LA 0056 SACÓ ESA AMBIGÜEDAD --todos son filas-- y dejó la asimetría
+   * que el nombre no puede expresar: **una geocerca puede estar en
+   * VARIOS grupos**, y el espejo `group_name` nombra uno solo. Ahora la
+   * geocerca es visible si el usuario tiene permiso en CUALQUIERA de
+   * sus grupos, y eso se decide por id.
+   *
+   * SALEN DE LA LISTA DE GRUPOS y no de los nombres que las geocercas
+   * mencionan: un grupo recién creado y todavía vacío también se puede
+   * conceder, y antes no aparecía hasta que alguien le pusiera una
+   * geocerca adentro.
+   */
+  const grupos = (geofenceGroups.value || [])
+    .filter((grupo) => Number.isFinite(Number(grupo.groupId)))
+    .map((grupo) => ({ id: idDeGrupoDeGeocercas(grupo), name: grupo.name }))
+
+  return {
+    "vehicle-groups": (managedVehicleGroups.value || [])
+      .map((grupo) => ({ id: String(grupo.id), name: grupo.name }))
+      .sort(porNombre),
+    "asset-tags": (assetTags.value || [])
+      .map((etiqueta) => ({ id: String(etiqueta.id), name: etiqueta.name }))
+      .sort(porNombre),
+    geofences: geocercas.sort(porNombre),
+    "geofence-groups": grupos.sort(porNombre),
+    "report-templates": (reportTemplates.value || [])
+      .map((plantilla) => ({ id: String(plantilla.id), name: plantilla.name }))
+      .sort(porNombre),
+    "report-event-rules": (reglasDeEvento.value || [])
+      .map((regla) => ({ id: String(regla.id), name: regla.nombre || regla.id }))
+      .sort(porNombre),
+    "report-schedules": (reportSchedules.value || [])
+      .map((programacion) => ({
+        id: String(programacion.id),
+        name: programacion.name || `Programación ${programacion.id}`,
+      }))
+      .sort(porNombre),
+  }
+})
+
 
 const selectedUserDrawerName = computed(() => {
   return (
@@ -411,73 +456,26 @@ const handleDrawerKeydown = (event) => {
   }
 }
 
-const getUserAuditName = (user = {}) => {
-  return user.name || user.username || user.email || user.id || "Usuario"
-}
+/*
+ * QUE SE MUESTRA SEGUN PERMISO (paquete 6, 11-11-2026), con la misma
+ * tabla que el resto de las pantallas: lo que la API rechazaria no se
+ * ofrece. Y la tercera condicion es de la PERSONA y no del permiso:
+ * a un administrador de plataforma solo lo edita otro administrador de
+ * plataforma. La API todavia no lo exige (ver `docs/pendientes-software.md`,
+ * «editar a un administrador de plataforma»): esconderlo aca no es el
+ * candado, pero que la pantalla no lo ofrezca es lo minimo.
+ */
+const acciones = useAccionesPermitidas(routeCompanyId)
 
-const getAccessApplication = (access = {}) => {
-  return applications.value.find((application) => {
-    return String(application.id) === String(access.applicationId)
-  })
-}
+const canCreateUsersForRoute = computed(() => acciones.value.usuarioCrear)
 
-const getAccessCompanyId = (access = {}) => {
-  return getAccessApplication(access)?.companyId || routeCompanyId.value || ""
-}
-
-const recordUserAudit = ({ action, user, description, severity = "info", metadata = {} }) => {
-  if (!user) return
-
-  recordAudit({
-    companyId: routeCompanyId.value || "",
-    module: "usuarios",
-    action,
-    entityType: "usuario",
-    entityName: getUserAuditName(user),
-    severity,
-    description,
-    metadata: {
-      userId: user.id,
-      ...metadata,
-    },
-  })
-}
-
-const recordAccessAudit = ({ access, description, metadata = {} }) => {
-  if (!access) return
-
-  const user = users.value.find((item) => {
-    return String(item.id) === String(access.userId)
-  })
-
-  recordAudit({
-    companyId: getAccessCompanyId(access),
-    module: "usuarios",
-    action: "permissions:update",
-    entityType: "acceso de usuario",
-    entityName: getUserAuditName(user) || "Usuario",
-    severity: "warning",
-    description,
-    metadata: {
-      accessId: access.id,
-      userId: access.userId,
-      applicationId: access.applicationId,
-      ...metadata,
-    },
-  })
-}
-
-const canCreateUsersForRoute = computed(() => {
-  return canAccessFunction("users-create", routeCompanyId.value, "create")
+const elegidoEsIntocable = computed(() => {
+  return selectedUserIsPlatformAdmin.value && !isPlatformAdmin.value
 })
 
-const canEditUsersForRoute = computed(() => {
-  return canAccessFunction("users-edit", routeCompanyId.value, "edit")
-})
+const canEditUsersForRoute = computed(() => acciones.value.usuarioEditar && !elegidoEsIntocable.value)
 
-const canManageUserPermissionsForRoute = computed(() => {
-  return canAccessFunction("users-permissions", routeCompanyId.value, "edit")
-})
+const canManageUserPermissionsForRoute = computed(() => acciones.value.usuarioPermisos)
 
 const canManageSelectedUserPermissionsForRoute = computed(() => {
   return canManageUserPermissionsForRoute.value && !selectedUserIsPlatformAdmin.value
@@ -487,10 +485,37 @@ const canImpersonateSelectedUser = computed(() => {
   return canImpersonateUser(selectedUser.value?.id)
 })
 
+const esUnoMismo = computed(() => String(selectedUser.value?.id) === String(currentUser.value?.id))
+
+const motivoSinEstado = computed(() => {
+  if (selectedUserIsPlatformAdmin.value) return "Un administrador de plataforma no se suspende."
+  if (esUnoMismo.value) return "No podés suspender tu propia cuenta."
+  return ""
+})
+
+const hayFiltro = computed(() => {
+  return Boolean(
+    searchTerm.value ||
+    selectedRole.value !== "all" ||
+    (!companyFilterLocked.value && selectedCompany.value !== "all") ||
+    selectedStatus.value !== "all" ||
+    selectedModule.value !== "all",
+  )
+})
+
+/*
+ * EL ALTA NACE CON LA EMPRESA DE LA PANTALLA, o la unica que haya. El
+ * rol no se presupone: elegirlo es justamente la decision del alta.
+ */
 const handleOpenCreateUserModal = () => {
   if (!canCreateUsersForRoute.value) return
 
-  openCreateUserModal()
+  const empresa =
+    routeCompanyId.value ||
+    (selectedCompany.value !== "all" ? selectedCompany.value : "") ||
+    (companies.value.length === 1 ? companies.value[0].id : "")
+
+  openCreateUserModal({ companyId: empresa || "" })
 }
 
 const handleOpenEditUserModal = () => {
@@ -499,136 +524,28 @@ const handleOpenEditUserModal = () => {
   openEditUserModal()
 }
 
-const handleSaveUserFromModal = () => {
-  if (editorMode.value === "create" && !canCreateUsersForRoute.value) {
-    return
-  }
+const handleSaveUserFromModal = async () => {
+  if (editorMode.value === "create" && !canCreateUsersForRoute.value) return
+  if (editorMode.value === "edit" && !canEditUsersForRoute.value) return
 
-  if (editorMode.value === "edit" && !canEditUsersForRoute.value) {
-    return
-  }
-
-  const mode = editorMode.value
-  const draftSnapshot = {
-    ...draftUser.value,
-  }
-
-  const previousUsersCount = users.value.length
-
-  const previousUserSignature =
-    mode === "edit"
-      ? JSON.stringify(
-          users.value.find((user) => {
-            return String(user.id) === String(draftSnapshot.id)
-          }) || null,
-        )
-      : ""
-
-  saveUserFromModal()
-
-  const savedUser =
-    mode === "create"
-      ? users.value.find((user) => {
-          return (
-            String(user.username || "") === String(draftSnapshot.username || "") ||
-            String(user.email || "") === String(draftSnapshot.email || "")
-          )
-        })
-      : users.value.find((user) => {
-          return String(user.id) === String(draftSnapshot.id)
-        })
-
-  if (!savedUser) return
-
-  if (mode === "create" && users.value.length > previousUsersCount) {
-    recordUserAudit({
-      action: "user:create",
-      user: savedUser,
-      description: "Se creo un usuario.",
-    })
-
-    return
-  }
-
-  if (mode === "edit" && previousUserSignature !== JSON.stringify(savedUser)) {
-    recordUserAudit({
-      action: "user:update",
-      user: savedUser,
-      description: "Se actualizo la ficha de un usuario.",
-      metadata: {
-        changedFields: Object.keys(draftSnapshot).filter((key) => {
-          return key !== "password"
-        }),
-      },
-    })
-  }
+  await saveUserFromModal()
 }
 
 const handleToggleSelectedUserStatus = () => {
-  if (!canEditUsersForRoute.value) return
-  if (selectedUserIsPlatformAdmin.value) return
+  if (!canEditUsersForRoute.value || motivoSinEstado.value) return
 
-  const user = selectedUser.value
-  const previousStatus = user?.status
-
-  toggleSelectedUserStatus()
-
-  if (!user || previousStatus === user.status) return
-
-  recordUserAudit({
-    action: "user:status",
-    user,
-    severity: "warning",
-    description: "Se cambio el estado de un usuario.",
-    metadata: {
-      previousStatus,
-      nextStatus: user.status,
-    },
-  })
+  return toggleSelectedUserStatus()
 }
 
-const handleAddApplicationAccess = (applicationId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const previousAccessesCount = accesses.value.length
-
-  addApplicationAccess(applicationId)
-
-  if (accesses.value.length <= previousAccessesCount) return
-
-  const access = accesses.value.find((item) => {
-    return (
-      String(item.userId) === String(selectedUser.value?.id) &&
-      String(item.applicationId) === String(applicationId)
-    )
-  })
-
-  recordAccessAudit({
-    access,
-    description: "Se agrego acceso de aplicacion a un usuario.",
-  })
-}
-
-const handleRemoveApplicationAccess = (accessId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  removeApplicationAccess(accessId)
-
-  const stillExists = accesses.value.some((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  if (stillExists) return
-
-  recordAccessAudit({
-    access,
-    description: "Se elimino acceso de aplicacion a un usuario.",
-  })
-}
+/*
+ * SUMAR O QUITAR UNA EMPRESA, Y APAGAR UN ACCESO, NO TIENEN ENDPOINT: la
+ * pantalla los ofrecia y el pedido moria en la consola. Se muestran
+ * deshabilitados con el motivo (`sinEndpointDeAccesos`), porque conviene
+ * saber que existen y por que no se pueden usar todavia.
+ */
+const handleAddApplicationAccess = () => {}
+const handleRemoveApplicationAccess = () => {}
+const handleToggleAccessStatus = () => {}
 
 const showRoleManager = ref(false)
 
@@ -664,23 +581,11 @@ const handleDeleteRole = (roleId, control) => {
   return conResultado(() => deleteRole(roleId), control).catch(() => {})
 }
 
-/*
- * Guardar la matriz. El auditado real lo hace el servidor: aca solo se
- * deja el rastro local, como el resto de las acciones de esta vista.
- */
+/* El auditado lo hace el servidor: aca no se deja rastro local. */
 const handleSaveAccessPermissions = async (accessId) => {
   if (!canManageSelectedUserPermissionsForRoute.value) return
 
-  const access = accesses.value.find((item) => String(item.id) === String(accessId))
-
   await saveAccessPermissions(accessId)
-
-  if (saveError.value) return
-
-  recordAccessAudit({
-    access,
-    description: "Se guardaron los permisos de un usuario.",
-  })
 }
 
 const handleUpdateObjectScopeType = (accessId, objectId, scopeType) => {
@@ -702,8 +607,7 @@ const handleDiscardAccessChanges = async () => {
 /*
  * "Guardar como rol nuevo": toma la matriz tal como quedo y la deja como
  * un rol de la empresa, para no repetir el mismo ajuste usuario por
- * usuario. Es lo que en GPSGate o Wialon se hace con las plantillas de
- * permisos.
+ * usuario.
  */
 const handleSaveAsRole = async (accessId) => {
   if (!canManageSelectedUserPermissionsForRoute.value) return
@@ -728,206 +632,36 @@ const handleSaveAsRole = async (accessId) => {
           permissions: funcion.permissions || {},
         })),
     })
-
-    recordAccessAudit({
-      access,
-      description: `Se creo el rol "${nombre.trim()}" desde los permisos de un usuario.`,
-    })
   } catch (e) {
     window.alert(e.message || "No se pudo crear el rol")
   }
 }
 
+/*
+ * EL ROL VIAJA POR EL PATCH DEL USUARIO, que la API aplica a SU PRIMER
+ * acceso. Con una sola empresa (todos los usuarios de produccion al
+ * 11-11-2026) es el acceso correcto; con varias podria ser otro, asi que
+ * ahi se muestra sin poder cambiarse.
+ */
 const handleUpdateAccessRole = (accessId, roleId) => {
   if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousRole = access?.role
+  if (selectedUserAccesses.value.length !== 1) return
 
   updateAccessRole(accessId, roleId)
-
-  if (!access || previousRole === access.role) return
-
-  recordAccessAudit({
-    access,
-    description: "Se cambio el rol de un acceso de usuario.",
-    metadata: {
-      previousRole,
-      nextRole: access.role,
-    },
-  })
 }
 
-const handleToggleAccessStatus = (accessId) => {
+const pasarSiPuede = (fn) => (...args) => {
   if (!canManageSelectedUserPermissionsForRoute.value) return
 
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousStatus = access?.status
-
-  toggleAccessStatus(accessId)
-
-  if (!access || previousStatus === access.status) return
-
-  recordAccessAudit({
-    access,
-    description: "Se cambio el estado de un acceso de usuario.",
-    metadata: {
-      previousStatus,
-      nextStatus: access.status,
-    },
-  })
+  fn(...args)
 }
 
-const handleToggleModuleAccess = (accessId, moduleId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousSignature = JSON.stringify(access || {})
-
-  toggleModuleAccess(accessId, moduleId)
-
-  if (!access || previousSignature === JSON.stringify(access)) {
-    return
-  }
-
-  recordAccessAudit({
-    access,
-    description: "Se modifico acceso a modulo de un usuario.",
-    metadata: {
-      moduleId,
-    },
-  })
-}
-
-const handleToggleFunctionAccess = (accessId, functionId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousSignature = JSON.stringify(access || {})
-
-  toggleFunctionAccess(accessId, functionId)
-
-  if (!access || previousSignature === JSON.stringify(access)) {
-    return
-  }
-
-  recordAccessAudit({
-    access,
-    description: "Se modifico acceso a funcion de un usuario.",
-    metadata: {
-      functionId,
-    },
-  })
-}
-
-const handleTogglePermission = (accessId, functionId, permissionId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousSignature = JSON.stringify(access || {})
-
-  togglePermission(accessId, functionId, permissionId)
-
-  if (!access || previousSignature === JSON.stringify(access)) {
-    return
-  }
-
-  recordAccessAudit({
-    access,
-    description: "Se modifico un permiso de usuario.",
-    metadata: {
-      functionId,
-      permissionId,
-    },
-  })
-}
-
-const handleUpdateOperationalScope = (accessId, scopeType) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousSignature = JSON.stringify(access || {})
-
-  updateOperationalScope(accessId, scopeType)
-
-  if (!access || previousSignature === JSON.stringify(access)) {
-    return
-  }
-
-  recordAccessAudit({
-    access,
-    description: "Se modifico el alcance operacional de un usuario.",
-    metadata: {
-      scopeType,
-    },
-  })
-}
-
-const handleToggleScopeAsset = (accessId, assetId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousSignature = JSON.stringify(access || {})
-
-  toggleScopeAsset(accessId, assetId)
-
-  if (!access || previousSignature === JSON.stringify(access)) {
-    return
-  }
-
-  recordAccessAudit({
-    access,
-    description: "Se modificaron los activos del alcance de un usuario.",
-    metadata: {
-      assetId,
-    },
-  })
-}
-
-const handleToggleScopeAssetTag = (accessId, tagId) => {
-  if (!canManageSelectedUserPermissionsForRoute.value) return
-
-  const access = accesses.value.find((item) => {
-    return String(item.id) === String(accessId)
-  })
-
-  const previousSignature = JSON.stringify(access || {})
-
-  toggleScopeAssetTag(accessId, tagId)
-
-  if (!access || previousSignature === JSON.stringify(access)) {
-    return
-  }
-
-  recordAccessAudit({
-    access,
-    description: "Se modificaron las etiquetas del alcance de un usuario.",
-    metadata: {
-      tagId,
-    },
-  })
-}
+const handleToggleModuleAccess = pasarSiPuede(toggleModuleAccess)
+const handleToggleFunctionAccess = pasarSiPuede(toggleFunctionAccess)
+const handleTogglePermission = pasarSiPuede(togglePermission)
+const handleUpdateOperationalScope = pasarSiPuede(updateOperationalScope)
+const handleToggleScopeAsset = pasarSiPuede(toggleScopeAsset)
+const handleToggleScopeAssetTag = pasarSiPuede(toggleScopeAssetTag)
 
 const handleImpersonateSelectedUser = async () => {
   if (!selectedUser.value) return

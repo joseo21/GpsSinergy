@@ -6,8 +6,8 @@ export const globalSearchTypeOptions = [
   {
     value: "all",
     label: "Todo",
-    placeholder: "Buscar activo, empresa, usuario o reporte...",
-    emptyMessage: "Prueba por patente, empresa, usuario, reporte o actividad.",
+    placeholder: "Buscar activo, empresa, usuario o informe...",
+    emptyMessage: "Prueba por patente, empresa, usuario, informe o actividad.",
   },
   {
     value: "company",
@@ -23,9 +23,9 @@ export const globalSearchTypeOptions = [
   },
   {
     value: "report",
-    label: "Reportes",
-    placeholder: "Buscar reporte por nombre o categoria...",
-    emptyMessage: "No encontramos reportes para ese criterio.",
+    label: "Informes",
+    placeholder: "Buscar informe por nombre o categoria...",
+    emptyMessage: "No encontramos informes para ese criterio.",
   },
   {
     value: "user",

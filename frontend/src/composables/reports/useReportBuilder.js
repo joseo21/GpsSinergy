@@ -13,8 +13,6 @@ import {
 } from "../../data/reportCatalog.js"
 import { normalizeReportBehaviorOptions } from "../../utils/reports/config/reportBehaviorOptions.js"
 import { normalizeReportOutputOptions } from "../../utils/reports/config/reportOutputOptions.js"
-import { useReportEventRules } from "./useReportEventRules.js"
-import { normalizeReportTemplateEventRuleIds } from "./useReportTemplates.js"
 import {
   REPORT_WIDGET_IDS,
   normalizeReportWidgets,
@@ -55,8 +53,6 @@ export const createEmptyReportDraft = () => {
     category: "fleet",
     module: "assets",
     reportTypeId: null,
-    eventRuleIds: [],
-    eventRuleId: null,
     type: REPORT_TEMPLATE_TYPES.CUSTOM,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: false,
@@ -75,7 +71,6 @@ export const createReportDraftFromTemplate = (template = null) => {
     return createEmptyReportDraft()
   }
 
-  const eventRuleIds = normalizeReportTemplateEventRuleIds(template)
 
   return {
     id: template.id || null,
@@ -83,8 +78,6 @@ export const createReportDraftFromTemplate = (template = null) => {
     category: template.category || "fleet",
     module: template.module || "assets",
     reportTypeId: template.reportTypeId || null,
-    eventRuleIds,
-    eventRuleId: eventRuleIds[0] || null,
     type: template.type || REPORT_TEMPLATE_TYPES.CUSTOM,
     status: template.status || REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: Boolean(template.isDefault),
@@ -99,18 +92,8 @@ export const createReportDraftFromTemplate = (template = null) => {
 }
 
 export function useReportBuilder() {
-  const { activeEventRules } = useReportEventRules()
   const reportDraft = ref(createEmptyReportDraft())
 
-  const availableEventRules = computed(() => {
-    return activeEventRules.value.filter((rule) => String(rule.id) !== "all")
-  })
-  const availableEventRuleIds = computed(() => {
-    return new Set(availableEventRules.value.map((rule) => String(rule.id)))
-  })
-  const availableEventRuleIdsSignature = computed(() => {
-    return Array.from(availableEventRuleIds.value).sort().join("|")
-  })
   const availableReportTypes = computed(() => REPORT_TYPE_OPTIONS)
   const availableFilters = computed(() => REPORT_AVAILABLE_FILTERS)
   const availableColumns = computed(() => REPORT_AVAILABLE_COLUMNS)
@@ -124,27 +107,9 @@ export function useReportBuilder() {
     return reportDraft.value.columns.length
   })
 
-  const normalizeDraftEventRuleIds = (source = reportDraft.value) => {
-    return normalizeReportTemplateEventRuleIds(source, availableEventRuleIds.value)
-  }
-
-  const normalizeDraft = (draft) => {
-    const eventRuleIds = normalizeDraftEventRuleIds(draft)
-
-    return {
-      ...draft,
-      eventRuleIds,
-      eventRuleId: eventRuleIds[0] || null,
-    }
-  }
-
   const setReportDraft = (template = null) => {
-    reportDraft.value = normalizeDraft(createReportDraftFromTemplate(template))
+    reportDraft.value = createReportDraftFromTemplate(template)
   }
-
-  watch(availableEventRuleIdsSignature, () => {
-    reportDraft.value = normalizeDraft(reportDraft.value)
-  })
 
   const updateDraftField = (field, value) => {
     reportDraft.value = {
@@ -175,9 +140,6 @@ export function useReportBuilder() {
 
   const updateDraftReportType = (reportTypeId) => {
     const defaultTemplate = getDefaultTemplateForReportType(reportTypeId)
-    const eventRuleIds = defaultTemplate
-      ? normalizeDraftEventRuleIds(defaultTemplate)
-      : normalizeDraftEventRuleIds(reportDraft.value)
     const nextWidgets = defaultTemplate
       ? normalizeReportWidgets(defaultTemplate.widgets, { fallback: reportDraft.value.widgets })
       : reportDraft.value.widgets
@@ -187,8 +149,6 @@ export function useReportBuilder() {
       reportTypeId: reportTypeId || null,
       category: defaultTemplate?.category || reportDraft.value.category,
       presetVersion: defaultTemplate?.presetVersion || null,
-      eventRuleIds,
-      eventRuleId: eventRuleIds[0] || null,
       columns: defaultTemplate
         ? withRequiredColumns(defaultTemplate.columns)
         : reportDraft.value.columns,
@@ -231,15 +191,11 @@ export function useReportBuilder() {
   }
 
   const getReportPayload = () => {
-    const eventRuleIds = normalizeDraftEventRuleIds(reportDraft.value)
-
     return {
       name: reportDraft.value.name,
       category: reportDraft.value.category,
       module: reportDraft.value.module,
       reportTypeId: reportDraft.value.reportTypeId,
-      eventRuleIds,
-      eventRuleId: eventRuleIds[0] || null,
       type: reportDraft.value.type,
       status: reportDraft.value.status,
       isDefault: reportDraft.value.isDefault,
@@ -256,7 +212,6 @@ export function useReportBuilder() {
   const canSaveDraft = computed(() => {
     return Boolean(
       String(reportDraft.value.name || "").trim() &&
-      normalizeDraftEventRuleIds(reportDraft.value).length &&
       reportDraft.value.columns.length &&
       reportDraft.value.widgets.length,
     )
@@ -265,7 +220,6 @@ export function useReportBuilder() {
   return {
     reportDraft,
     availableReportTypes,
-    availableEventRules,
     availableFilters,
     availableColumns,
     availableWidgets,

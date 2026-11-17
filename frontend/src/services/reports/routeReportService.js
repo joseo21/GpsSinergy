@@ -12,7 +12,6 @@
 import {
   buildRouteReportMetrics,
   buildSpeedRanges,
-  buildStops,
   normalizeRoutePoints,
 } from "../../utils/reports/route/routeReportModel.js"
 import { buildRouteSpeedMapImage } from "../../utils/reports/route/routeSpeedMapImage.js"
@@ -186,7 +185,13 @@ export const buildRouteDetailReport = async ({ asset, points = [], dateFrom, dat
   const puntos = normalizeRoutePoints(points)
   const metrics = buildRouteReportMetrics(puntos)
   const speedRanges = buildSpeedRanges(puntos)
-  const stops = await resolverDirecciones(buildStops(puntos))
+  // LAS DETENCIONES LAS DICE EL SERVIDOR, las mismas que el itinerario y
+  // el informe de viajes y detenciones (`api/viajes.py`). Antes salian de
+  // `buildStops`, una segunda definicion aca en el navegador.
+  const { traerViajesDeActivo } = await import("../activos/apiViajesService.js")
+  const { detencionesDeViajes } = await import("../../utils/activos/viajesDelServidor.js")
+  const viajes = await traerViajesDeActivo({ asset, desde: dateFrom, hasta: dateTo })
+  const stops = await resolverDirecciones(detencionesDeViajes(viajes?.tramos || []))
 
   const etiqueta = nombreDeActivo(asset)
   const periodo = etiquetaDePeriodo(dateFrom, dateTo)

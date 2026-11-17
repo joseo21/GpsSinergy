@@ -70,66 +70,172 @@ const marcaDeTiempo = (punto) => {
 }
 
 /*
+ * EL POZO: EL CONTADOR CAE Y VUELVE AL MISMO VALOR
+ *
+ * Medido en produccion el 07-10-2026: SCLK84 informaba 220.432 L en
+ * treinta dias. El contador se habia ido a 0 durante 4,8 h y habia
+ * vuelto, y el valor de antes y el de despues del pozo son IDENTICOS
+ * (218.451,0 -> 0 -> 218.451,0). La bajada no se sumaba, pero la subida
+ * de vuelta se sumaba entera.
+ *
+ * Un cero en un contador que ya venia en 216.000 L no es un contador
+ * nuevo: es el bus CAN que no contesto. Y el mismo pozo aparece en el
+ * odometro -- un equipo dio 80.662 km contra 4.542 reales por una sola
+ * lectura baja aislada -- y en el kilometraje CAN.
+ *
+ * LA REGLA: se cuenta contra el MAXIMO YA ALCANZADO, no contra la
+ * lectura anterior. Recuperar terreno ya recorrido no es consumo nuevo,
+ * asi que el pozo aporta cero sin necesidad de reconocerlo: aporta cero
+ * al bajar porque esta por debajo del maximo, y aporta cero al volver
+ * porque vuelve a un valor que el maximo ya tenia.
+ *
+ * Que las dos fuentes independientes pasaran a coincidir dentro del
+ * 0,5 % donde antes daban 220.432 y 119.904 L es la verificacion de que
+ * la regla es la correcta: dos contadores distintos no convergen por
+ * casualidad.
+ */
+
+/*
  * Cuanto tiene que bajar un contador para que sea un reinicio y no ruido.
  *
  * No toda bajada es un reinicio. En esta flota hay saltos de -6 y -627
  * metros en el odometro: ruido del equipo, no un contador que volvio a
- * cero. Tratar esos como reinicio sumaria el contador ENTERO -- ochocientos
- * mil metros por un retroceso de seis -- que es el mismo error de sumar
- * valores absolutos, disfrazado.
- *
- * Un reinicio de verdad deja el contador cerca de cero. La mitad del
- * valor anterior separa las dos cosas con margen de sobra: ningun ruido
- * de medicion borra la mitad de un acumulado historico.
+ * cero. Un reinicio de verdad deja el contador cerca de cero, y la mitad
+ * del maximo separa las dos cosas con margen de sobra: ningun ruido de
+ * medicion borra la mitad de un acumulado historico.
  */
-const FRACCION_DE_REINICIO = 0.5
+export const FRACCION_DE_REINICIO = 0.5
+
+/*
+ * Cuanto tiene que recuperar para que la bajada haya sido un pozo.
+ *
+ * Es lo que distingue un pozo de un reinicio, y es la unica decision que
+ * el umbral afecta: si el contador VUELVE a lo que ya tenia, nunca bajo
+ * de verdad y el tramo sigue siendo el mismo. Si se queda abajo, el
+ * contador arranco de nuevo y hay que seguir contando desde ahi, porque
+ * si no se perderia todo el consumo posterior al reinicio.
+ *
+ * La vuelta se busca en TODO lo que queda de la serie y no en una
+ * ventana de horas. Que un contador vuelva a su valor significa que
+ * nunca bajo, y cuanto tardo no cambia eso. El caso que esto trata peor
+ * -- un reinicio de verdad cuyo contador vuelve a superar el maximo
+ * viejo dentro del mismo periodo -- queda SUBdeclarado, que es el lado
+ * seguro: es el mismo que ya quedaba subdeclarado antes.
+ */
+export const FRACCION_DE_RETORNO = 0.9
+
+/*
+ * Por debajo de esto una bajada es el ruido de medicion de siempre y no
+ * un pozo del bus. Solo cambia el nombre, no la cuenta: las dos aportan
+ * cero. Pero el informe cuenta los pozos para decir cuanto estuvo el
+ * equipo sin contestar, y mezclarlos con una decima de retroceso haria
+ * ese numero inservible. Medido: el ruido de esta flota es de 0,00004 %
+ * del valor; un pozo es del 36 % al 100 %.
+ */
+export const FRACCION_DE_RUIDO = 0.01
 
 /**
- * Cuanto subio un contador, tolerando reinicios y ruido.
+ * Cuanto subio un contador, tolerando pozos, reinicios y ruido.
  *
- * Si el valor BAJA mucho -- queda por debajo de la mitad del anterior --
- * se reinicio el adaptador o se cambio el equipo: se cierra el tramo y se
- * sigue contando desde el valor nuevo. Si baja poco es ruido del equipo y
- * no aporta nada, porque el vehiculo no desconsumio combustible ni
- * desanduvo kilometros.
+ * Devuelve tambien cuantas lecturas fueron pozo y cuantos reinicios
+ * hubo, porque son dos cosas distintas que el informe necesita contar
+ * por separado: un pozo es un hueco del bus y un reinicio es un
+ * contador que arranco de nuevo.
  */
+const recorrer = (valores) => {
+  /*
+   * El maximo de lo que queda POR DELANTE de cada lectura, para saber si
+   * el contador vuelve. Se calcula de atras para adelante una sola vez:
+   * preguntarlo lectura por lectura seria cuadratico y estas series
+   * tienen trece mil puntos.
+   */
+  const maxPosterior = new Array(valores.length).fill(null)
+  let porDelante = null
+
+  for (let indice = valores.length - 1; indice >= 0; indice -= 1) {
+    maxPosterior[indice] = porDelante
+    porDelante = porDelante === null ? valores[indice] : Math.max(porDelante, valores[indice])
+  }
+
+  const corrido = [0]
+  let total = 0
+  let resets = 0
+  let pozos = 0
+  let maximo = valores[0]
+  let ultima = valores[0]
+
+  for (let indice = 1; indice < valores.length; indice += 1) {
+    const actual = valores[indice]
+
+    const anterior = valores[indice - 1]
+    /*
+     * Las tres preguntas se hacen contra la LECTURA ANTERIOR y no contra
+     * el maximo del tramo, porque es la unica forma de escribir la misma
+     * regla en SQL: alla el maximo del tramo depende de donde empiezan
+     * los tramos, y los tramos dependen de esta decision. Con la lectura
+     * anterior no hay circulo.
+     *
+     * El maximo del tramo se usa solo para SUMAR, que es donde importa.
+     */
+    const vuelve =
+      maxPosterior[indice] !== null && maxPosterior[indice] >= anterior * FRACCION_DE_RETORNO
+    const bajoDeVerdad = actual < anterior * (1 - FRACCION_DE_RUIDO)
+
+    if (actual >= maximo) {
+      // Terreno nuevo: esto si es consumo.
+      total += actual - maximo
+      maximo = actual
+      ultima = actual
+    } else if (bajoDeVerdad && vuelve) {
+      /*
+       * El contador vuelve a lo que ya tenia, asi que nunca bajo y no
+       * hay nada que recuperar: el maximo del tramo ya se encarga de que
+       * la subida de vuelta no se cobre.
+       *
+       * Se cuenta una vez por POZO y no por lectura: de la segunda en
+       * adelante la lectura anterior ya esta en el fondo, asi que no
+       * bajo respecto de ella. Lo que el informe necesita saber es
+       * cuantas veces se cayo el bus, no cuantos paquetes duro.
+       */
+      pozos += 1
+    } else if (actual < anterior * FRACCION_DE_REINICIO) {
+      /*
+       * Bajada grande que NO vuelve: el contador arranco de nuevo. Lo
+       * que paso ENTRE la ultima lectura vieja y la primera nueva no se
+       * sabe, asi que no se suma nada, pero el tramo arranca de cero y
+       * lo que venga despues se cuenta. Contra el maximo viejo se
+       * perderia todo el consumo posterior al reinicio.
+       */
+      resets += 1
+      maximo = actual
+      ultima = actual
+    } else {
+      // Ruido de medicion, o una lectura mas del mismo pozo. Aporta cero.
+      ultima = actual
+    }
+
+    corrido.push(total)
+  }
+
+  return { total, resets, pozos, first: valores[0], last: ultima, corrido }
+}
+
 export const acumularContador = (lecturas = []) => {
   const valores = lecturas.filter((valor) => Number.isFinite(valor))
 
   if (valores.length < 2) {
-    return { total: 0, resets: 0, first: valores[0] ?? null, last: valores.at(-1) ?? null }
-  }
-
-  let total = 0
-  let resets = 0
-
-  for (let indice = 1; indice < valores.length; indice += 1) {
-    const anterior = valores[indice - 1]
-    const actual = valores[indice]
-    const salto = actual - anterior
-
-    if (salto >= 0) {
-      total += salto
-      continue
+    return {
+      total: 0,
+      resets: 0,
+      pozos: 0,
+      first: valores[0] ?? null,
+      last: valores.at(-1) ?? null,
     }
-
-    // Bajada chica: ruido. No se suma nada y no es un reinicio.
-    if (actual >= anterior * FRACCION_DE_REINICIO) continue
-
-    /*
-     * Reinicio de verdad. Lo que paso ENTRE la ultima lectura vieja y la
-     * primera nueva no se sabe, asi que no se suma nada: se cierra el
-     * tramo y se sigue contando desde el valor nuevo.
-     *
-     * Sumar el valor nuevo entero -- que es lo que hacia antes -- solo
-     * seria correcto si el contador arrancara siempre en cero. Un equipo
-     * de reemplazo puede traer kilometros propios, y entonces ese numero
-     * es recorrido inventado.
-     */
-    resets += 1
   }
 
-  return { total, resets, first: valores[0], last: valores.at(-1) }
+  const { total, resets, pozos, first, last } = recorrer(valores)
+
+  return { total, resets, pozos, first, last }
 }
 
 /* Las lecturas de una fuente, ya ordenadas, o null si no la manda. */
@@ -140,7 +246,7 @@ const serieDe = (ordenados, fuente) => {
 
   if (!presentes.length) return null
 
-  const { total, resets, first, last } = acumularContador(presentes)
+  const { total, resets, pozos, first, last } = acumularContador(presentes)
 
   return {
     fuente,
@@ -149,9 +255,34 @@ const serieDe = (ordenados, fuente) => {
     firstReading: first,
     lastReading: last,
     resets,
+    pozos,
     measurable: presentes.length >= 2,
+    constante: esConstante(presentes.length, total),
   }
 }
+
+/*
+ * UNA VARIABLE QUE NUNCA CAMBIA NO ES UNA FUENTE
+ *
+ * Medido el 07-10-2026: dos equipos mandan `can_fuel_consumed` en 0,0 en
+ * TODAS sus lecturas -- 7.079 y 3.715 -- mientras la otra variable sube
+ * normalmente. Como la constante tiene mejor resolucion (0,1 L contra
+ * 0,5), la regla de seleccion la elegia y el consumo salia 0 L tapando
+ * 1.256,5 y 1.214,6 L reales.
+ *
+ * El campo existe porque el diccionario lo traduce; que llegue siempre
+ * igual significa que el adaptador no tiene ese dato, no que el vehiculo
+ * no haya gastado nada. Con DOS lecturas iguales no se puede decir
+ * nada, pero con miles sobre un periodo en que la otra fuente sube,
+ * esto es el campo vacio.
+ *
+ * Si las DOS vienen constantes no se descarta ninguna: ahi si el
+ * vehiculo estuvo parado y el consumo del periodo fue cero.
+ */
+const LECTURAS_PARA_DECLARAR_CONSTANTE = 10
+
+const esConstante = (lecturas, total) =>
+  lecturas >= LECTURAS_PARA_DECLARAR_CONSTANTE && total === 0
 
 /**
  * Si el rendimiento que implica una fuente es creible para ese vehiculo.
@@ -204,6 +335,7 @@ const SIN_DATO = {
   firstReading: null,
   lastReading: null,
   resets: 0,
+  pozos: 0,
   measurable: false,
   agreement: null,
   selection: "sin-dato",
@@ -222,6 +354,7 @@ const conSerie = (serie, extra) => ({
   firstReading: serie.firstReading,
   lastReading: serie.lastReading,
   resets: serie.resets,
+  pozos: serie.pozos || 0,
   measurable: serie.measurable,
   agreement: null,
   warning: "",
@@ -291,15 +424,25 @@ export const buildFuelConsumptionFromTotals = (totales = {}, contexto = {}) => {
       firstReading: dato.firstReading ?? null,
       lastReading: dato.lastReading ?? null,
       resets: Number(dato.resets) || 0,
+      pozos: Number(dato.pozos) || 0,
       measurable: (Number(dato.readings) || 0) >= 2,
+      constante: esConstante(Number(dato.readings) || 0, Number(dato.liters)),
     }
   }).filter(Boolean)
 
   return seleccionarFuente(series, contexto)
 }
 
-const seleccionarFuente = (series, contexto = {}) => {
-  if (!series.length) return { ...SIN_DATO }
+const seleccionarFuente = (todas = [], contexto = {}) => {
+  if (!todas.length) return { ...SIN_DATO }
+
+  /*
+   * La variable constante se descarta ANTES de comparar: si entra, gana
+   * por resolucion y el consumo sale 0 L. Si todas son constantes se
+   * quedan todas, porque ahi el periodo si fue de cero consumo.
+   */
+  const vivas = todas.filter((serie) => !serie.constante)
+  const series = vivas.length ? vivas : todas
 
   const porResolucion = [...series].sort(
     (uno, otro) => uno.fuente.resolucion - otro.fuente.resolucion,
@@ -389,29 +532,35 @@ const seleccionarFuente = (series, contexto = {}) => {
  * columna cruda de al lado. Lo util es cuanto lleva gastado en ESTE
  * periodo: 0,0 en la primera fila y el total en la ultima.
  *
- * Usa la misma regla de reinicios que el total, asi que la ultima entrada
- * coincide exactamente con el consumo del periodo.
+ * Pasa por el MISMO `recorrer` que el total, asi que la ultima entrada
+ * coincide con el consumo del periodo por construccion y no porque dos
+ * implementaciones parecidas den lo mismo. Tenia la suya, con la regla
+ * vieja de sumar el valor nuevo entero al bajar, y sobre el pozo de
+ * SCLK84 la columna mostraba un salto de +218.451 L.
+ *
+ * Devuelve `null` donde el equipo no mando lectura, para que quien arma
+ * la tabla la pegue fila por fila.
  */
 export const acumuladoPorLectura = (lecturas = []) => {
-  const corrido = []
-  let total = 0
-  let anterior = null
+  const conLugar = []
 
-  lecturas.forEach((valor) => {
-    if (!Number.isFinite(valor)) {
-      corrido.push(null)
+  lecturas.forEach((valor, indice) => {
+    if (Number.isFinite(valor)) conLugar.push({ indice, valor })
+  })
 
-      return
-    }
+  const corrido = new Array(lecturas.length).fill(null)
 
-    if (anterior !== null) {
-      const salto = valor - anterior
+  if (!conLugar.length) return corrido
+  if (conLugar.length === 1) {
+    corrido[conLugar[0].indice] = 0
 
-      total += salto >= 0 ? salto : valor
-    }
+    return corrido
+  }
 
-    anterior = valor
-    corrido.push(total)
+  const { corrido: parcial } = recorrer(conLugar.map((item) => item.valor))
+
+  conLugar.forEach((item, orden) => {
+    corrido[item.indice] = parcial[orden]
   })
 
   return corrido

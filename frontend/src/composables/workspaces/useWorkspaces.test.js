@@ -172,16 +172,40 @@ const esperar = async (veces = 20) => {
   }
 }
 
-test("crea el espacio por defecto en el servidor, no en el navegador", async () => {
+test("entrar sin espacios NO escribe nada", async () => {
+  /*
+   * Hasta el 11-11-2026 el primer ingreso creaba la «Vista principal»: un
+   * POST de un usuario de solo lectura por el solo hecho de entrar, que
+   * la verificacion en produccion vio reintentarse en cada carga.
+   */
   await conEntorno(async ({ servidor }) => {
     const { workspaces, activeWorkspace } = montar()
 
     await esperar()
 
+    assert.equal(workspaces.value.length, 0)
+    assert.equal(activeWorkspace.value, null)
+    assert.deepEqual(
+      servidor.llamadas.filter((llamada) => !llamada.startsWith("GET ")),
+      [],
+      "entrar solo lee",
+    )
+  })
+})
+
+test("sin espacios, guardar la vista crea la «Vista principal» con lo que se ve", async () => {
+  await conEntorno(async ({ servidor }) => {
+    const { saveCurrentWorkspaceView, workspaces, activeWorkspace } = montar()
+
+    await esperar()
+    await saveCurrentWorkspaceView()
+    await esperar()
+
     assert.equal(workspaces.value.length, 1)
     assert.equal(workspaces.value[0].name, "Vista principal")
     assert.equal(activeWorkspace.value.routePath, "/app/company-001/activos")
-    assert.ok(servidor.llamadas.includes("POST /api/workspaces"))
+    assert.equal(servidor.espacios[0].state.viewSettings.statusFilter, "moving")
+    assert.equal(servidor.llamadas.filter((llamada) => llamada === "POST /api/workspaces").length, 1)
   })
 })
 
@@ -189,6 +213,8 @@ test("guardar la vista manda el estado completo al servidor", async () => {
   await conEntorno(async ({ servidor }) => {
     const { saveCurrentWorkspaceView, activeWorkspaceId } = montar()
 
+    await esperar()
+    await saveCurrentWorkspaceView()
     await esperar()
     await saveCurrentWorkspaceView(activeWorkspaceId.value)
 
@@ -216,8 +242,10 @@ test("el espacio activo se recuerda como preferencia del usuario", async () => {
 
 test("no se puede borrar el ultimo espacio propio", async () => {
   await conEntorno(async ({ servidor }) => {
-    const { workspaces, deleteWorkspace, activeWorkspaceId } = montar()
+    const { workspaces, deleteWorkspace, activeWorkspaceId, saveCurrentWorkspaceView } = montar()
 
+    await esperar()
+    await saveCurrentWorkspaceView()
     await esperar()
     await deleteWorkspace(activeWorkspaceId.value)
     await esperar()
@@ -319,6 +347,9 @@ test("mirar un espacio no lo abre", async () => {
 
     await esperar()
 
+    // Entrar ya no crea uno (11-11-2026): el «otro» se crea a mano.
+    await createWorkspace({ name: "Patio" })
+    await esperar()
     await createWorkspace({ name: "Taller" })
     await esperar()
 

@@ -496,6 +496,27 @@ const resolveLastReportTitle = (activo, value) => {
   return instante === null ? value : formatLastReportTitle(new Date(instante))
 }
 
+/*
+ * El odometro de un equipo con CAN es el del TABLERO, y el de los demas
+ * el contador propio del GPS. La columna no lo puede decir en su titulo
+ * --es la misma para toda la flota y la fuente es por vehiculo-- asi que
+ * lo dice la celda.
+ */
+const ROTULO_DE_ODOMETRO = {
+  can: "Kilometraje del tablero (CAN)",
+  equipo: "Odometro del equipo",
+}
+
+const resolveCellTitle = (activo, column, value) => {
+  if (column.key === "datosUlt") return resolveLastReportTitle(activo, value)
+
+  if (column.key === "odometro" && activo?.odometroFuente) {
+    return `${value} · ${ROTULO_DE_ODOMETRO[activo.odometroFuente] || ""}`.trim()
+  }
+
+  return value
+}
+
 const parseColumnWidth = (value, fallback = 110) => {
   const match = String(value || "").match(/-?\d+(\.\d+)?/)
   const parsedValue = match ? Number(match[0]) : fallback
@@ -585,7 +606,7 @@ const paginatedTableRows = computed(() => {
           // Para el ultimo reporte el texto de la celda es corto a proposito
           // ("Ayer 11:03"): el tooltip trae la fecha y hora completas, que
           // no dependen de cuando se mire.
-          title: column.key === "datosUlt" ? resolveLastReportTitle(activo, value) : value,
+          title: resolveCellTitle(activo, column, value),
         }
       }),
     }

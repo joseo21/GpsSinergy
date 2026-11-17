@@ -50,7 +50,9 @@
             <tr
               v-for="c in corridas"
               :key="c.id"
+              :data-prueba="`corrida-${c.id}`"
               class="border-t border-[#eef2f7] align-top"
+              :class="String(c.id) === resaltar ? 'bg-[#fff7ed]' : ''"
             >
               <td class="py-2.5 pr-3 font-bold text-[#102372]">{{ c.name }}</td>
               <td class="py-2.5 pr-3 text-slate-600">
@@ -137,6 +139,8 @@ import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapte
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   companyId: { type: String, default: "" },
+  /** El id de una corrida a resaltar: la que trajo el enlace de un correo. */
+  resaltar: { type: String, default: "" },
 })
 
 const emit = defineEmits(["update:modelValue"])

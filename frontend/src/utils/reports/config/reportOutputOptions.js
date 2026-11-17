@@ -18,30 +18,30 @@ export const REPORT_OUTPUT_OPTION_GROUPS = [
   {
     id: "exports",
     label: "Exportacion",
-    description: "Formatos disponibles al ejecutar el reporte.",
+    description: "Formatos disponibles al ejecutar el informe.",
     options: [
       {
         id: REPORT_OUTPUT_OPTION_IDS.excelExport,
         label: "Excel",
-        description: "Permite descargar el reporte como planilla.",
+        description: "Permite descargar el informe como planilla.",
       },
       {
         id: REPORT_OUTPUT_OPTION_IDS.pdfExport,
         label: "PDF",
-        description: "Permite descargar el reporte como documento.",
+        description: "Permite descargar el informe como documento.",
       },
     ],
   },
   {
     id: "tripMap",
     label: "Mapa operativo",
-    description: "Imagen del recorrido para reportes de viajes o detenciones.",
+    description: "Imagen del recorrido para informes de viajes o detenciones.",
     reportTypeIds: ["route-history", "stops"],
     options: [
       {
         id: REPORT_OUTPUT_OPTION_IDS.previewTripMap,
         label: "Vista previa",
-        description: "Muestra el mapa al generar el reporte en pantalla.",
+        description: "Muestra el mapa al generar el informe en pantalla.",
       },
       {
         id: REPORT_OUTPUT_OPTION_IDS.pdfTripMap,

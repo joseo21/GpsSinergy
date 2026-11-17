@@ -325,8 +325,13 @@ export const renderRouteDetailPdf = async ({ jsPDF, autoTable, report }) => {
       ? stops.map((detencion) => [
           formatFechaHora(detencion.desde),
           formatHora(detencion.hasta),
-          formatDuracion(detencion.minutes),
-          detencion.address || `${detencion.lat.toFixed(5)}, ${detencion.lng.toFixed(5)}`,
+          // La deducida de un hueco del equipo no se presenta igual que una
+          // con puntos: lo dice al lado de la duracion.
+          detencion.deducida
+            ? `${formatDuracion(detencion.minutes)} · equipo sin reportar`
+            : formatDuracion(detencion.minutes),
+          detencion.address
+            || (Number.isFinite(detencion.lat) ? `${detencion.lat.toFixed(5)}, ${detencion.lng.toFixed(5)}` : "—"),
         ])
       : [["-", "-", "-", "No hubo detenciones de diez minutos o más en el período."]],
     columnStyles: {

@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { construirHistorialDeGeocerca } from "../../../utils/activos/geofenceEventUtils.js"
 import {
@@ -43,7 +43,7 @@ const rangoPorDefecto = () => {
 }
 
 export function useGeofenceHistory() {
-  const eventos = ref([])
+  const eventos = shallowRef([])
   const cargando = ref(false)
   const error = ref(null)
 

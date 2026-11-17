@@ -2,15 +2,7 @@
   <section class="flex h-full min-h-0 flex-col bg-[#f7f9fc] text-slate-900 antialiased">
     <main class="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
       <!-- CABECERA + CONTROLES -->
-      <div class="grid shrink-0 gap-4 xl:grid-cols-[minmax(300px,1fr)_auto] xl:items-end">
-        <AuditSummaryHeader
-          :active-metric-key="activeSummaryMetricKey"
-          :current-company="currentCompany"
-          :get-metric-dot-class="getMetricDotClass"
-          :summary-metrics="summaryMetrics"
-          @select-metric="selectSummaryMetric"
-        />
-
+      <div class="shrink-0">
         <AuditFilters
           :can-export="canExportAudit"
           :action-options="actionOptions"
@@ -178,6 +170,21 @@
           </div>
         </div>
 
+        <!--
+          EL TOPE SE DICE. La API devuelve hasta LIMITE_DE_AUDITORIA
+          registros de los ultimos 90 dias y los filtros corren sobre esos:
+          si llego al tope, lo mas viejo no esta, y una busqueda vacia se
+          leeria como «no paso».
+        -->
+        <p
+          v-if="llegoAlTope"
+          class="shrink-0 border-b border-[#e6ebf2] bg-[#fff7ed] px-4 py-2 text-[11px] font-bold text-[#9a3412]"
+          data-prueba="auditoria-tope"
+        >
+          Se muestran los {{ LIMITE_DE_AUDITORIA }} registros más recientes: los filtros no
+          alcanzan a los anteriores.
+        </p>
+
         <!-- LISTADO + DETALLE -->
         <div
           class="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_430px]"
@@ -187,7 +194,6 @@
             <AuditActivityTable
               :filtered-count="filteredRecords.length"
               :format-time="formatTime"
-              :get-action-label="getActionLabel"
               :get-module-label="getModuleLabel"
               :get-record-company-name="getRecordCompanyName"
               :get-status-class="getStatusClass"
@@ -209,14 +215,18 @@
           </div>
 
           <!-- PANEL DERECHO -->
+          <!--
+            Debajo de `xl` el panel va DEBAJO de la lista, y vacio se comia
+            media pantalla del telefono: aparece solo con un evento elegido.
+          -->
           <aside
-            class="flex min-h-0 min-w-0 flex-col border-t border-[#e6ebf2] bg-white xl:border-t-0"
+            class="min-h-0 min-w-0 flex-col border-t border-[#e6ebf2] bg-white xl:flex xl:border-t-0"
+            :class="showDetailModal && selectedRecord ? 'flex' : 'hidden'"
           >
             <AuditDetailModal
               v-if="showDetailModal && selectedRecord"
               :detail-sections="selectedRecordDetailSections"
               :format-date-time="formatDateTime"
-              :get-action-label="getActionLabel"
               :get-module-label="getModuleLabel"
               :get-record-company-name="getRecordCompanyName"
               :get-severity-label="getSeverityLabel"
@@ -259,21 +269,21 @@ import { useRoute } from "vue-router"
 
 import AuditActivityTable from "../components/audit/AuditActivityTable.vue"
 import AuditFilters from "../components/audit/AuditFilters.vue"
-import AuditSummaryHeader from "../components/audit/AuditSummaryHeader.vue"
-import { useAccessControl } from "../composables/auth/useAccessControl.js"
+import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useAccessService } from "../services/access/useAccessService.js"
 import { useAuditService } from "../services/audit/useAuditService.js"
+import { LIMITE_DE_AUDITORIA } from "../services/audit/apiAuditAdapter.js"
+import { nombreDeModulo } from "../utils/auditoria/textosDeAuditoria.js"
 
 const loadAuditDetailModal = () => import("../components/audit/AuditDetailModal.vue")
 
 const AuditDetailModal = defineAsyncComponent(loadAuditDetailModal)
 
 const route = useRoute()
-const { canAccessFunction } = useAccessControl()
 const { companies } = useAccessService()
-const { auditRecords, cargarAuditoria } = useAuditService()
+const { auditRecords, llegoAlTope, cargarAuditoria } = useAuditService()
 
 const searchTerm = ref("")
 const selectedAction = ref("")
@@ -290,68 +300,6 @@ const currentPage = ref(1)
 const debouncedSearchTerm = useDebouncedValue(searchTerm, 180)
 
 const AUDIT_PAGE_SIZE = 150
-
-const moduleLabels = {
-  activos: "Activos",
-  auth: "Sesion",
-  empresas: "Empresas",
-  geocercas: "Geocercas",
-  reportes: "Reportes",
-  sistema: "Sistema",
-  usuarios: "Usuarios",
-}
-
-const actionLabels = {
-  "asset:create": "Activo creado",
-  "asset:delete": "Activo eliminado",
-  "asset:update": "Activo actualizado",
-  "auth:login": "Inicio de sesion",
-  "auth:logout": "Cierre de sesion",
-  "auth:impersonation:start": "Inicio de suplantacion",
-  "auth:impersonation:stop": "Fin de suplantacion",
-  "branch:create": "Sucursal creada",
-  "branch:delete": "Sucursal eliminada",
-  "branch:rename": "Sucursal renombrada",
-  "branch:status": "Estado de sucursal actualizado",
-  "branch:toggle": "Sucursales actualizadas",
-  "company:create": "Empresa creada",
-  "company:status": "Estado de empresa actualizado",
-  "company:update": "Empresa actualizada",
-  "event-rule:create": "Regla de evento creada",
-  "event-rule:delete": "Regla de evento eliminada",
-  "event-rule:update": "Regla de evento actualizada",
-  "geofence:create": "Geocerca creada",
-  "geofence:delete": "Geocerca eliminada",
-  "geofence:delete-bulk": "Geocercas eliminadas",
-  "geofence:export": "Geocercas exportadas",
-  "geofence-group:create": "Grupo de geocercas creado",
-  "geofence-group:delete": "Grupo de geocercas eliminado",
-  "geofence-group:rename": "Grupo de geocercas renombrado",
-  "geofence:import": "Geocercas importadas",
-  "geofence:update": "Geocerca actualizada",
-  "permissions:update": "Permisos actualizados",
-  "report:export:excel": "Reporte exportado a Excel",
-  "report:export:pdf": "Reporte exportado a PDF",
-  "report:generate": "Reporte generado",
-  "report:schedule:create": "Programacion creada",
-  "report:schedule:delete": "Programacion eliminada",
-  "report:schedule:toggle": "Programacion actualizada",
-  "report:schedule:update": "Programacion modificada",
-  "report:template:create": "Plantilla creada",
-  "report:template:delete": "Plantilla eliminada",
-  "report:template:update": "Plantilla actualizada",
-  "user:access:create": "Acceso creado",
-  "user:access:delete": "Acceso eliminado",
-  "user:access:update": "Acceso actualizado",
-  "user:create": "Usuario creado",
-  "user:status": "Estado de usuario actualizado",
-  "user:update": "Usuario actualizado",
-  "workspace:create": "Espacio creado",
-  "workspace:delete": "Espacio eliminado",
-  "workspace:rename": "Espacio renombrado",
-  "workspace:share": "Espacio compartido",
-  "workspace:update": "Espacio actualizado",
-}
 
 const statusLabels = {
   failed: "Fallido",
@@ -381,10 +329,6 @@ watch(
 
 const companiesById = computed(() => {
   return new Map(companies.value.map((company) => [String(company.id), company]))
-})
-
-const currentCompany = computed(() => {
-  return companiesById.value.get(currentCompanyId.value) || null
 })
 
 const visibleRecords = computed(() => {
@@ -421,9 +365,9 @@ const actionOptions = computed(() => {
   return [
     ...new Set(
       visibleRecords.value
-        .map((record) => record.action)
+        .map((record) => record.title)
         .filter(Boolean)
-        .sort(),
+        .sort((a, b) => a.localeCompare(b, "es")),
     ),
   ]
 })
@@ -440,12 +384,12 @@ const categoryOptions = computed(() => {
     {
       key: "alerts",
       label: "Acciones sensibles",
-      value: records.filter((record) => record.severity === "warning").length,
+      value: records.filter((record) => recordMatchesCategory(record, "alerts")).length,
     },
     {
       key: "failed",
       label: "Fallidos",
-      value: records.filter((record) => record.status === "failed").length,
+      value: records.filter((record) => recordMatchesCategory(record, "failed")).length,
     },
     {
       key: "access",
@@ -478,16 +422,6 @@ const hasActiveFilters = computed(() => {
   )
 })
 
-const activeSummaryMetricKey = computed(() => {
-  if (selectedCategory.value !== "all") return ""
-  if (selectedSeverity.value === "warning") return "warning"
-  if (selectedStatus.value === "success") return "success"
-  if (selectedStatus.value === "failed") return "failed"
-  if (!selectedStatus.value && !selectedSeverity.value) return "all"
-
-  return ""
-})
-
 const filteredRecords = computed(() => {
   const query = debouncedSearchTerm.value.trim().toLowerCase()
   const startTime = parseDateInputTime(selectedStartDate.value)
@@ -497,7 +431,7 @@ const filteredRecords = computed(() => {
 
   return visibleRecords.value.filter((record) => {
     if (!recordMatchesCategory(record, selectedCategory.value)) return false
-    if (selectedAction.value && record.action !== selectedAction.value) return false
+    if (selectedAction.value && record.title !== selectedAction.value) return false
     if (selectedModule.value && record.module !== selectedModule.value) return false
     if (selectedStatus.value && record.status !== selectedStatus.value) return false
     if (selectedSeverity.value && record.severity !== selectedSeverity.value) return false
@@ -514,7 +448,8 @@ const filteredRecords = computed(() => {
 
     return [
       record.actorName,
-      record.action,
+      record.title,
+      record.moduleLabel,
       getRecordCompanyName(record),
       record.description,
       record.entityName,
@@ -595,39 +530,8 @@ const selectedRecordDetailSections = computed(() => {
   ]
 })
 
-const summaryMetrics = computed(() => {
-  const records = visibleRecords.value
-  const successCount = records.filter((record) => record.status === "success").length
-  const warningCount = records.filter((record) => record.severity === "warning").length
-  const failedCount = records.filter((record) => record.status === "failed").length
-
-  return [
-    {
-      key: "all",
-      label: "Total",
-      value: records.length,
-    },
-    {
-      key: "success",
-      label: "Correctos",
-      value: successCount,
-    },
-    {
-      key: "warning",
-      label: "Acciones sensibles",
-      value: warningCount,
-    },
-    {
-      key: "failed",
-      label: "Fallidos",
-      value: failedCount,
-    },
-  ]
-})
-
-const canExportAudit = computed(() => {
-  return canAccessFunction("audit-view", currentCompanyId.value || null, "export")
-})
+const permitidas = useAccionesPermitidas(currentCompanyId)
+const canExportAudit = computed(() => permitidas.value.auditoriaExportar)
 
 const clearFilters = () => {
   searchTerm.value = ""
@@ -654,32 +558,6 @@ const selectCategory = (categoryKey) => {
   currentPage.value = 1
 }
 
-const selectSummaryMetric = (metricKey) => {
-  currentPage.value = 1
-  selectedCategory.value = "all"
-
-  if (metricKey === "success") {
-    selectedStatus.value = selectedStatus.value === "success" ? "" : "success"
-    selectedSeverity.value = ""
-    return
-  }
-
-  if (metricKey === "failed") {
-    selectedStatus.value = selectedStatus.value === "failed" ? "" : "failed"
-    selectedSeverity.value = ""
-    return
-  }
-
-  if (metricKey === "warning") {
-    selectedSeverity.value = selectedSeverity.value === "warning" ? "" : "warning"
-    selectedStatus.value = ""
-    return
-  }
-
-  selectedStatus.value = ""
-  selectedSeverity.value = ""
-}
-
 const goToPreviousAuditPage = () => {
   currentPage.value = Math.max(1, currentPage.value - 1)
 }
@@ -688,13 +566,11 @@ const goToNextAuditPage = () => {
   currentPage.value = Math.min(auditPageCount.value, currentPage.value + 1)
 }
 
-const getModuleLabel = (module) => {
-  return moduleLabels[module] || module || "Sin modulo"
-}
+const getModuleLabel = (module) => nombreDeModulo(module)
 
-const getActionLabel = (action) => {
-  return actionLabels[action] || action || "Accion sin nombre"
-}
+// Las opciones del filtro de accion SON los titulos: «crear» solo no
+// dice nada (es de geocercas, de usuarios y de empresas).
+const getActionLabel = (titulo) => titulo
 
 const getStatusLabel = (status) => {
   return statusLabels[status] || status || "Sin estado"
@@ -710,14 +586,6 @@ const getRecordCompanyName = (record) => {
   }
 
   return record.companyName
-}
-
-const getMetricDotClass = (label) => {
-  if (label === "Correctos") return "bg-emerald-500"
-  if (label === "Acciones sensibles") return "bg-amber-500"
-  if (label === "Fallidos") return "bg-rose-500"
-
-  return "bg-slate-400"
 }
 
 const getStatusClass = (status) => {
@@ -754,46 +622,19 @@ const closeAuditDetailModal = () => {
   selectedRecordId.value = ""
 }
 
+/*
+ * LAS CATEGORIAS LAS DECIDE LA TABLA DE TEXTOS (`sensible`, `acceso`,
+ * `etiqueta`), no un `includes` sobre la clave: buscaban «user:access» y
+ * «permission», formas del registro local de antes que el servidor no
+ * escribe, y las cinco solapas contaban casi siempre cero.
+ */
 function recordMatchesCategory(record, categoryKey) {
   if (!categoryKey || categoryKey === "all") return true
-
-  const action = String(record?.action || "").toLowerCase()
-  const module = String(record?.module || "").toLowerCase()
-  const entityType = String(record?.entityType || "").toLowerCase()
-  const entityName = String(record?.entityName || "").toLowerCase()
-  const description = String(record?.description || "").toLowerCase()
-
-  if (categoryKey === "alerts") {
-    return record?.severity === "warning"
-  }
-
-  if (categoryKey === "failed") {
-    return record?.status === "failed"
-  }
-
-  if (categoryKey === "access") {
-    return (
-      action.startsWith("user:access") ||
-      action === "permissions:update" ||
-      action.includes("access") ||
-      action.includes("permission") ||
-      action.includes("impersonation")
-    )
-  }
-
-  if (categoryKey === "tags") {
-    return (
-      action.includes("tag") ||
-      entityType.includes("tag") ||
-      entityType.includes("etiqueta") ||
-      entityName.includes("etiqueta") ||
-      description.includes("etiqueta")
-    )
-  }
-
-  if (categoryKey === "users") {
-    return module === "usuarios" || action.startsWith("user:")
-  }
+  if (categoryKey === "alerts") return Boolean(record?.sensible)
+  if (categoryKey === "failed") return record?.status === "failed"
+  if (categoryKey === "access") return Boolean(record?.acceso)
+  if (categoryKey === "tags") return Boolean(record?.etiqueta)
+  if (categoryKey === "users") return record?.module === "users"
 
   return true
 }
@@ -910,7 +751,7 @@ const exportAuditCsv = () => {
     record.actorName,
     getRecordCompanyName(record),
     getModuleLabel(record.module),
-    getActionLabel(record.action),
+    record.title,
     record.entityName,
     getStatusLabel(record.status),
     record.description,

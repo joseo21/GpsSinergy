@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { buildTerminalRow } from "./fleetTerminalRows.js"
+import { buildTerminalRow, createInitialTerminalLogs } from "./fleetTerminalRows.js"
 
 test("terminal telemetry rows expose the same realtime GPS and CAN variables", () => {
   const row = buildTerminalRow({
@@ -60,4 +60,32 @@ test("terminal telemetry rows expose the same realtime GPS and CAN variables", (
   assert.equal(details.canAdBlueLevel, "76%")
   assert.equal(details.digitalInput1, "Activa")
   assert.equal(details.digitalInput2, "Inactiva")
+})
+
+/*
+ * EL TERMINAL NO FABRICA NINGUNA LINEA.
+ *
+ * Hasta el 26-10-2026, con el historial vacio esto llamaba a
+ * `createSimulatedHistory`, que inventaba siete lineas --un «TCP
+ * connected», un reporte con `(GpsValid=True)` escrito a mano y un
+ * «(CommandResult=OK) (Message=Tracker accepted command)» de un comando
+ * que nadie mando-- estampadas con la hora de AHORA. La prop que lo
+ * encendia venia en `true` por defecto y `ActivosView` no la pasaba, asi
+ * que estaba encendida en produccion.
+ *
+ * La prueba es que el vacio SEA vacio: un registro que inventa lineas es
+ * peor que uno vacio.
+ */
+test("sin historial no se fabrica ninguna linea", () => {
+  assert.deepEqual(createInitialTerminalLogs({ history: [] }), [])
+  assert.deepEqual(createInitialTerminalLogs({}), [])
+})
+
+test("con historial se devuelven sus lineas y nada mas", () => {
+  const logs = createInitialTerminalLogs({
+    history: [{ type: "report", source: "RX Pulse", message: "PULSE detenido · 0 km/h · -, -" }],
+  })
+
+  assert.equal(logs.length, 1, "una lectura, una linea")
+  assert.match(logs[0].message, /^PULSE/, "y es la que se le paso")
 })

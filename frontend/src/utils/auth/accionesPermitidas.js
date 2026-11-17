@@ -1,0 +1,74 @@
+/**
+ * QUE ACCIONES PUEDE HACER EL USUARIO EN ESTA EMPRESA, con el MISMO
+ * permiso que exige la API para cada una (11-11-2026).
+ *
+ * La regla de la plataforma: una accion que la API va a rechazar no se
+ * muestra. Hasta esa fecha un Visualizador --solo «view»-- veia «Nuevo»,
+ * «Editar», «Eliminar» y «Programar» en los informes, «Importar» en las
+ * geocercas y «Las reglas» en la bandeja, y al apretarlos recibia un 403.
+ * Lo encontro la verificacion en produccion con el usuario verificador.
+ *
+ * La tabla esta escrita contra los `exigir_permiso` de `api/main.py`:
+ *
+ *     POST   /api/report-templates          reports-templates:create
+ *     PATCH  /api/report-templates/{id}     reports-templates:edit
+ *     DELETE /api/report-templates/{id}     reports-templates:delete
+ *     POST   /api/report-schedules          reports-execute:execute
+ *     DELETE /api/report-schedules/{id}     reports-execute:execute
+ *     POST   /api/geofences, /import        geofences-manage:create
+ *     PATCH  /api/geofences/{id}            geofences-manage:edit
+ *     DELETE /api/geofences/{id}            geofences-manage:delete
+ *     /api/reglas-evento (configurar)       assets-manage:edit
+ *     POST   /api/command                   assets-command:execute
+ *     PUT    /api/limites-velocidad/{tipo}  assets-manage:edit
+ *     POST   /api/conductores               drivers-manage:create
+ *     PATCH  /api/conductores/{id}          drivers-manage:edit (datos)
+ *            /renovaciones                  drivers-manage:edit
+ *     PATCH  ... {activo}                   drivers-manage:delete (baja)
+ *     PUT    /api/combustible/{tipo}        assets-manage:edit
+ *     POST   /api/asset-tags                assets-manage:create
+ *     PATCH  /api/asset-tags/{id}           assets-manage:edit
+ *     DELETE /api/asset-tags/{id}           assets-manage:delete
+ *
+ * Si un endpoint cambia de permiso, esta tabla cambia con el: la pantalla
+ * no puede tener su propia idea de quien puede que.
+ */
+export const ACCIONES = {
+  plantillaCrear: ["reports-templates", "create"],
+  plantillaEditar: ["reports-templates", "edit"],
+  plantillaBorrar: ["reports-templates", "delete"],
+  programar: ["reports-execute", "execute"],
+  geocercaCrear: ["geofences-manage", "create"],
+  geocercaEditar: ["geofences-manage", "edit"],
+  geocercaBorrar: ["geofences-manage", "delete"],
+  configurarReglas: ["assets-manage", "edit"],
+  enviarComandos: ["assets-command", "execute"],
+  limitesEditar: ["assets-manage", "edit"],
+  etiquetaCrear: ["assets-manage", "create"],
+  etiquetaEditar: ["assets-manage", "edit"],
+  etiquetaBorrar: ["assets-manage", "delete"],
+  // Administracion (paquete 6): `exigir_permiso` de POST, PATCH y
+  // PUT .../permissions de /api/users, y la exportacion de la auditoria.
+  usuarioCrear: ["users-create", "create"],
+  usuarioEditar: ["users-edit", "edit"],
+  usuarioPermisos: ["users-permissions", "edit"],
+  auditoriaExportar: ["audit-view", "export"],
+  // Conductores (paquete 8): dar de baja y reactivar piden `delete`; el
+  // Excel y el PDF salen de lo que ya se ve, con su permiso de exportar.
+  conductorCrear: ["drivers-manage", "create"],
+  conductorEditar: ["drivers-manage", "edit"],
+  conductorBaja: ["drivers-manage", "delete"],
+  conductoresExportar: ["drivers-view", "export"],
+}
+
+/**
+ * `canAccessFunction(funcion, empresa, accion)` es la de `useAccessControl`,
+ * que ya deja pasar todo a la cuenta de plataforma.
+ */
+export const accionesPermitidas = (canAccessFunction, companyId = null) =>
+  Object.fromEntries(
+    Object.entries(ACCIONES).map(([clave, [funcion, accion]]) => [
+      clave,
+      Boolean(canAccessFunction?.(funcion, companyId || null, accion)),
+    ]),
+  )

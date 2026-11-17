@@ -41,6 +41,7 @@ export function useActivosGeofenceActions({
   recordAudit,
   refreshMapLayout,
   renameGeofenceGroup,
+  assignGeofencesToGroup,
   selectedGeofenceId,
   selectSidebarGeofence,
   updateGeofence,
@@ -274,6 +275,52 @@ export function useActivosGeofenceActions({
     await refreshMapLayout(true)
   }
 
+  /*
+   * AGREGAR O QUITAR VARIAS GEOCERCAS DE UN GRUPO.
+   *
+   * LA AUDITORÍA LA ESCRIBE EL SERVIDOR --es él quien sabe qué reglas de
+   * alerta cambiaron de alcance-- así que acá sólo se registra el acto
+   * local, igual que el resto de este composable. Y el resultado vuelve
+   * por el `onResultado` del evento, porque es lo que el panel tiene que
+   * poder decir: qué reglas se ampliaron solas.
+   */
+  const handleGeofencesAssignedToGroup = async ({
+    groupId,
+    geofenceIds,
+    accion,
+    onResultado,
+  } = {}) => {
+    if (!unref(canEditGeofences) || typeof assignGeofencesToGroup !== "function") {
+      if (typeof onResultado === "function") onResultado(null)
+
+      return
+    }
+
+    const ids = normalizeGeofenceIdList(geofenceIds)
+    const r = ids.length ? await assignGeofencesToGroup(groupId, ids, accion) : null
+
+    if (typeof onResultado === "function") onResultado(r)
+    if (!r) return
+
+    recordAudit({
+      module: "geocercas",
+      action: accion === "quitar" ? "geofence-group:remove" : "geofence-group:add",
+      entityType: "grupo de geocercas",
+      entityName: r.grupo || String(groupId),
+      description:
+        accion === "quitar"
+          ? `Se quitaron ${ids.length} geocercas de un grupo.`
+          : `Se agregaron ${ids.length} geocercas a un grupo.`,
+      metadata: {
+        groupId,
+        geofences: ids.length,
+        reglas: (r.reglas || []).map((x) => x.nombre),
+      },
+    })
+
+    await refreshMapLayout(true)
+  }
+
   const handleGeofenceExported = ({ count = 0, format = "" } = {}) => {
     recordAudit({
       module: "geocercas",
@@ -349,6 +396,7 @@ export function useActivosGeofenceActions({
     handleGeofenceGroupCreated,
     handleGeofenceGroupDeleted,
     handleGeofenceGroupRenamed,
+    handleGeofencesAssignedToGroup,
     handleGeofencesImported,
     handleGeofenceUpdated,
     handleSidebarGeofenceEdit,

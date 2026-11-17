@@ -835,7 +835,7 @@ export const buildAssetReportRenderModel = ({
     formatearFechaHoraCorta(new Date())
   const resolvedRange = getReportDateRange({ dateFrom, dateTo, itineraryRows })
   const rangeLabel = getReportDateRangeLabel(resolvedRange)
-  const headerTitle = template?.name || "Reporte de activos"
+  const headerTitle = template?.name || "Informe de activos"
   const selectedAssetsSummary = isRouteHistoryReport
     ? `${assets.length} activos con viajes`
     : isStopsReport
@@ -877,7 +877,7 @@ export const buildAssetReportRenderModel = ({
         : "Detalle GPS",
     subtitle: isPdf
       ? `${headerTitle} - ${rangeLabel} | PDF compacto`
-      : `Hoja Reporte - ${selectedAssetsSummary} | ${rangeLabel}`,
+      : `Hoja Informe - ${selectedAssetsSummary} | ${rangeLabel}`,
     tableLabel: isPdf
       ? hiddenPdfColumns.length
         ? `${rowCountLabel} | PDF compacto`
@@ -892,7 +892,7 @@ export const buildAssetReportRenderModel = ({
     rangeLabel,
     details: [
       {
-        label: "Reporte",
+        label: "Informe",
         value: headerTitle,
       },
       {
@@ -913,7 +913,7 @@ export const buildAssetReportRenderModel = ({
     ],
     excelDetails: [
       {
-        label: "Reporte",
+        label: "Informe",
         value: headerTitle,
       },
       {

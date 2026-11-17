@@ -1,1 +1,9 @@
 @import "tailwindcss";
+
+/*
+ * TELEFONO ACOSTADO (10-11-2026): poco alto y todavia debajo de `lg`.
+ * Ahi la cabecera de tres filas se comia ~180 de 390 px; con esta
+ * variante va en UNA. Va por el ALTO y no por el ancho: un telefono
+ * acostado mide lo mismo de ancho que una tableta parada.
+ */
+@custom-variant acostado (@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px));

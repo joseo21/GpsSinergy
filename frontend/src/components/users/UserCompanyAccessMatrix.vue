@@ -25,9 +25,10 @@
             <!-- ROL -->
             <select
               :value="access.role"
-              :disabled="!canManageUserPermissions"
+              :disabled="!canManageUserPermissions || rolFijo"
+              :title="rolFijo ? MOTIVO_ROL_FIJO : undefined"
               class="h-8 min-w-[150px] rounded-lg border border-[#d8dee8] bg-white px-2 text-[9px] font-black text-[#102372] outline-none transition focus:border-[#102372] disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-              :class="canManageUserPermissions ? 'cursor-pointer' : 'cursor-not-allowed'"
+              :class="canManageUserPermissions && !rolFijo ? 'cursor-pointer' : 'cursor-not-allowed'"
               aria-label="Rol del acceso"
               @change="$emit('update-access-role', access.id, $event.target.value)"
             >
@@ -45,7 +46,8 @@
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                   : 'border-slate-200 bg-slate-100 text-slate-500'
               "
-              :disabled="!canManageUserPermissions"
+              :disabled="!canManageUserPermissions || accesosSinEndpoint"
+              :title="accesosSinEndpoint ? MOTIVO_SIN_ENDPOINT : undefined"
               @click="$emit('toggle-access-status', access.id)"
             >
               {{ access.status === "active" ? "Activo" : "Inactivo" }}
@@ -53,7 +55,7 @@
 
             <!-- QUITAR -->
             <button
-              v-if="canManageUserPermissions"
+              v-if="canManageUserPermissions && !accesosSinEndpoint"
               type="button"
               class="h-8 rounded-lg border border-[#d8dee8] bg-white px-3 text-[9px] font-black text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
               @click="$emit('remove-application-access', access.id)"
@@ -208,7 +210,22 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // El rol viaja por el PATCH del usuario, que la API aplica a su primer
+  // acceso: con varias empresas podria cambiar el de otra.
+  rolFijo: {
+    type: Boolean,
+    default: false,
+  },
+  // Apagar o quitar un acceso no tiene endpoint (11-11-2026).
+  accesosSinEndpoint: {
+    type: Boolean,
+    default: false,
+  },
 })
+
+const MOTIVO_ROL_FIJO =
+  "Con más de una empresa el rol todavía no se puede cambiar desde acá: la API lo aplicaría al primer acceso."
+const MOTIVO_SIN_ENDPOINT = "Apagar o quitar un acceso todavía no está disponible en la plataforma."
 
 const emit = defineEmits([
   "update-access-role",

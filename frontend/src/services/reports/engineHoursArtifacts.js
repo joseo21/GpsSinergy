@@ -1,0 +1,46 @@
+/**
+ * El PDF y el Excel de horas de motor, generados UNA vez.
+ *
+ * Mismo camino que el kilometraje y los excesos: la pantalla muestra
+ * estos bytes y la descarga entrega estos bytes. No hay un segundo
+ * render en ningun lado.
+ */
+
+import { leerHojas, descargarBytes, urlDeBytes, revocarUrl } from "./artefactos.js"
+import { fijarHuella } from "./huellaDePdf.js"
+import { VERSION_BASICO } from "./engineHoursService.js"
+
+export const buildEngineHoursArtifacts = async (report) => {
+  const [{ jsPDF }, { autoTable }, pdf, { buildEngineHoursWorkbook }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+    import("./engineHoursPdf.js"),
+    import("./engineHoursExcel.js"),
+  ])
+
+  const render =
+    report.version === VERSION_BASICO
+      ? pdf.renderEngineHoursBasicPdf
+      : pdf.renderEngineHoursProPdf
+
+  const doc = await render({ jsPDF, autoTable, report })
+  // Fecha e identificador derivados del informe: sin esto, el mismo
+  // informe generado dos veces sale con bytes distintos y no se puede
+  // comparar con el que manda el generador programado.
+  fijarHuella(doc, report)
+
+  const pdfBytes = new Uint8Array(doc.output("arraybuffer"))
+
+  const workbook = await buildEngineHoursWorkbook(report)
+  const excelBytes = new Uint8Array(await workbook.xlsx.writeBuffer())
+
+  return {
+    filename: report.filename,
+    pdfBytes,
+    paginas: doc.getNumberOfPages(),
+    excelBytes,
+    hojas: leerHojas(workbook),
+  }
+}
+
+export { descargarBytes, urlDeBytes, revocarUrl }

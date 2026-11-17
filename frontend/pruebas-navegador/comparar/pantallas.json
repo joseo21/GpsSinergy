@@ -1,0 +1,753 @@
+{
+  "medidas": {
+    "escritorio": {
+      "width": 1440,
+      "height": 900
+    },
+    "movil": {
+      "width": 390,
+      "height": 844
+    }
+  },
+  "pantallas": [
+    {
+      "clave": "activos",
+      "nombre": "Activos",
+      "nuestra": "/app/company-001/activos",
+      "suya": "/app/company-001/activos"
+    },
+    {
+      "clave": "activos-menu",
+      "nombre": "Activos, menú abierto",
+      "menu": true,
+      "nuestra": "/app/company-001/activos",
+      "suya": "/app/company-001/activos"
+    },
+    {
+      "clave": "informes",
+      "nombre": "Informes",
+      "nuestra": "/app/company-001/informes",
+      "suya": "/app/company-001/reportes"
+    },
+    {
+      "clave": "alertas",
+      "nombre": "Bandeja de alertas",
+      "nuestra": "/app/company-001/alertas",
+      "suya": "/alertas"
+    },
+    {
+      "clave": "reglas",
+      "nombre": "Reglas de alertas",
+      "nuestra": "/app/company-001/configuracion/alertas",
+      "suya": "/configuracion/alertas"
+    },
+    {
+      "clave": "limites",
+      "nombre": "Límites",
+      "nuestra": "/app/company-001/configuracion/limites",
+      "suya": "/configuracion/limites"
+    },
+    {
+      "clave": "etiquetas",
+      "nombre": "Etiquetas",
+      "nuestra": "/app/company-001/configuracion/etiquetas",
+      "suya": "/configuracion/etiquetas"
+    },
+    {
+      "clave": "variables",
+      "nombre": "Variables calculadas",
+      "nuestra": "/app/company-001/configuracion/variables",
+      "suya": "/configuracion/variables-calculadas"
+    },
+    {
+      "clave": "avanzado",
+      "nombre": "Ajustes avanzados",
+      "nuestra": "/app/company-001/configuracion/avanzado",
+      "suya": "/configuracion/avanzado"
+    },
+    {
+      "clave": "sin-reportar",
+      "nombre": "Sin reportar",
+      "nuestra": "/app/company-001/offline",
+      "suya": "/sin-reportar",
+      "estilos": [
+        {
+          "nombre": "encabezado de columna",
+          "nuestra": "[role=columnheader] .table-sort-button",
+          "suya": "[role=columnheader] .table-sort-button"
+        },
+        {
+          "nombre": "encabezado Acciones",
+          "nuestra": "[role=columnheader] span.text-center",
+          "suya": "[role=columnheader] span.text-center"
+        },
+        {
+          "nombre": "título Filtros",
+          "nuestra": "aside h2",
+          "suya": "aside h2"
+        },
+        {
+          "nombre": "rótulo de filtro",
+          "nuestra": ".filter-field > span",
+          "suya": ".filter-field > span"
+        },
+        {
+          "nombre": "buscador",
+          "nuestra": ".filter-field input",
+          "suya": ".filter-field input"
+        },
+        {
+          "nombre": "lista de filtro",
+          "nuestra": ".filter-field select",
+          "suya": ".filter-field select"
+        },
+        {
+          "nombre": "Más filtros",
+          "nuestra": ".extra-filters summary",
+          "suya": ".extra-filters summary"
+        },
+        {
+          "nombre": "solapa activa",
+          "nuestra": ".unreported-tab.is-active",
+          "suya": ".unreported-tab.is-active"
+        },
+        {
+          "nombre": "solapa inactiva",
+          "nuestra": ".unreported-tab:not(.is-active)",
+          "suya": ".unreported-tab:not(.is-active)"
+        },
+        {
+          "nombre": "cuenta de la solapa",
+          "nuestra": ".unreported-tab.is-active > span",
+          "suya": ".unreported-tab.is-active > span"
+        },
+        {
+          "nombre": "botón primario",
+          "nuestra": ".module-button--primary",
+          "suya": ".module-button--primary"
+        },
+        {
+          "nombre": "botón de fila",
+          "nuestra": ".row-action-button",
+          "suya": ".row-action-button"
+        },
+        {
+          "nombre": "filas por página",
+          "nuestra": "footer select",
+          "suya": "footer select"
+        },
+        {
+          "nombre": "botón de página",
+          "nuestra": ".page-button",
+          "suya": ".page-button"
+        },
+        {
+          "nombre": "«Mostrando…»",
+          "nuestra": "footer > span",
+          "suya": "footer > span"
+        },
+        {
+          "nombre": "fila",
+          "nuestra": "article[data-prueba^='sin-reporte-']",
+          "suya": ".equipment-table-body article"
+        },
+        {
+          "nombre": "nombre del equipo",
+          "nuestra": "article[data-prueba^='sin-reporte-'] strong",
+          "suya": ".equipment-table-body article strong"
+        },
+        {
+          "nombre": "patente / empresa",
+          "nuestra": "article[data-prueba^='sin-reporte-'] strong + span",
+          "suya": ".equipment-table-body article strong + span"
+        },
+        {
+          "nombre": "IMEI",
+          "nuestra": "article[data-prueba^='sin-reporte-'] .imei-copy",
+          "suya": ".equipment-table-body article .imei-copy"
+        },
+        {
+          "nombre": "chip de estado",
+          "nuestra": "article[data-prueba^='sin-reporte-'] span.inline-flex.rounded",
+          "suya": ".equipment-table-body article span.inline-flex.rounded"
+        },
+        {
+          "nombre": "tiempo sin reportar",
+          "nuestra": "article[data-prueba^='sin-reporte-'] strong.text-\\[17px\\]",
+          "suya": ".equipment-table-body article strong.text-\\[17px\\]"
+        }
+      ]
+    },
+    {
+      "clave": "sin-reportar-detalle",
+      "nombre": "Sin reportar · Revisar equipo",
+      "nuestra": "/app/company-001/offline",
+      "suya": "/sin-reportar",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "article[data-prueba^='sin-reporte-'] >> text=Revisar equipo"
+          }
+        ],
+        "suya": [
+          {
+            "selector": "button:has-text('Revisar equipo')"
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "título de la ventana",
+          "nuestra": "[role=dialog] h2",
+          "suya": "[role=dialog] h2"
+        },
+        {
+          "nombre": "botón Cerrar",
+          "nuestra": "[role=dialog] footer button",
+          "suya": "[role=dialog] footer button"
+        },
+        {
+          "nombre": "rótulo",
+          "nuestra": "[role=dialog] dt",
+          "suya": "[role=dialog] dt"
+        },
+        {
+          "nombre": "valor",
+          "nuestra": "[role=dialog] dd",
+          "suya": "[role=dialog] dd"
+        }
+      ]
+    },
+    {
+      "clave": "sin-reportar-historial",
+      "nombre": "Sin reportar · Historial",
+      "nuestra": "/app/company-001/offline",
+      "suya": "/sin-reportar",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "[data-prueba='solapa-historial']",
+            "espera": 9000
+          }
+        ],
+        "suya": [
+          {
+            "selector": "button:has-text('Historial de desconexiones')"
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "encabezado de columna",
+          "nuestra": "[role=columnheader] .table-sort-button",
+          "suya": "[role=columnheader] .table-sort-button"
+        },
+        {
+          "nombre": "encabezado Acciones",
+          "nuestra": "[role=columnheader] span.text-center",
+          "suya": "[role=columnheader] span.text-center"
+        },
+        {
+          "nombre": "título Filtros",
+          "nuestra": "aside h2",
+          "suya": "aside h2"
+        },
+        {
+          "nombre": "rótulo de filtro",
+          "nuestra": ".filter-field > span",
+          "suya": ".filter-field > span"
+        },
+        {
+          "nombre": "buscador",
+          "nuestra": ".filter-field input",
+          "suya": ".filter-field input"
+        },
+        {
+          "nombre": "lista de filtro",
+          "nuestra": ".filter-field select",
+          "suya": ".filter-field select"
+        },
+        {
+          "nombre": "Más filtros",
+          "nuestra": ".extra-filters summary",
+          "suya": ".extra-filters summary"
+        },
+        {
+          "nombre": "solapa activa",
+          "nuestra": ".unreported-tab.is-active",
+          "suya": ".unreported-tab.is-active"
+        },
+        {
+          "nombre": "solapa inactiva",
+          "nuestra": ".unreported-tab:not(.is-active)",
+          "suya": ".unreported-tab:not(.is-active)"
+        },
+        {
+          "nombre": "cuenta de la solapa",
+          "nuestra": ".unreported-tab.is-active > span",
+          "suya": ".unreported-tab.is-active > span"
+        },
+        {
+          "nombre": "botón primario",
+          "nuestra": ".module-button--primary",
+          "suya": ".module-button--primary"
+        },
+        {
+          "nombre": "botón de fila",
+          "nuestra": ".row-action-button",
+          "suya": ".row-action-button"
+        },
+        {
+          "nombre": "filas por página",
+          "nuestra": "footer select",
+          "suya": "footer select"
+        },
+        {
+          "nombre": "botón de página",
+          "nuestra": ".page-button",
+          "suya": ".page-button"
+        },
+        {
+          "nombre": "«Mostrando…»",
+          "nuestra": "footer > span",
+          "suya": "footer > span"
+        },
+        {
+          "nombre": "fila",
+          "nuestra": "article[data-prueba^='historial-'] > div",
+          "suya": ".equipment-table-body article"
+        },
+        {
+          "nombre": "nombre del equipo",
+          "nuestra": "article[data-prueba^='historial-'] strong",
+          "suya": ".equipment-table-body article strong"
+        },
+        {
+          "nombre": "patente / empresa",
+          "nuestra": "article[data-prueba^='historial-'] strong + span",
+          "suya": ".equipment-table-body article strong + span"
+        },
+        {
+          "nombre": "cuenta de desconexiones",
+          "nuestra": "[data-prueba='historial-cuenta']",
+          "suya": ".equipment-table-body article div.text-\\[17px\\]"
+        },
+        {
+          "nombre": "«de N en total»",
+          "nuestra": "[data-prueba='historial-cuenta'] p",
+          "suya": ".equipment-table-body article div.text-\\[17px\\] p"
+        },
+        {
+          "nombre": "volvió a reportar",
+          "nuestra": "[data-prueba='historial-volvio']",
+          "suya": ".equipment-table-body article div.text-\\[15px\\]"
+        }
+      ]
+    },
+    {
+      "clave": "sin-reportar-desconexiones",
+      "nombre": "Sin reportar · Historial · Ver desconexiones",
+      "nuestra": "/app/company-001/offline",
+      "suya": "/sin-reportar",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "[data-prueba='solapa-historial']",
+            "espera": 9000
+          },
+          {
+            "selector": "[data-prueba='historial-ver']",
+            "espera": 1200
+          }
+        ],
+        "suya": [
+          {
+            "selector": "button:has-text('Historial de desconexiones')"
+          },
+          {
+            "selector": "button:has-text('Ver desconexiones')"
+          }
+        ]
+      }
+    },
+    {
+      "clave": "conductores",
+      "nombre": "Conductores",
+      "nuestra": "/app/company-001/conductores",
+      "suya": "/app/company-001/mantenciones?tab=drivers",
+      "pasos": {
+        "suya": [
+          {
+            "selector": "button:has-text('Agregar conductor')"
+          },
+          {
+            "selector": "input[placeholder='Ej: Juan Pérez González']",
+            "llenar": "Carla Soto Pérez"
+          },
+          {
+            "selector": "input[placeholder='Ej: 12.345.678-9']",
+            "llenar": "7.654.321-6"
+          },
+          {
+            "selector": "input[placeholder='Ej: +56 9 1234 5678']",
+            "llenar": "+56 9 5555 0000"
+          },
+          {
+            "selector": "dialog input[type='date']",
+            "llenar": "2026-11-25"
+          },
+          {
+            "selector": "label.driver-class:has-text('A2')"
+          },
+          {
+            "selector": "button[type='submit']:has-text('Guardar conductor')",
+            "espera": 1500
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "título",
+          "nuestra": ".drivers-controls h2, .drivers-tab h2",
+          "suya": ".drivers-controls h2, .drivers-tab h2"
+        },
+        {
+          "nombre": "botón Agregar",
+          "nuestra": ".drivers-controls button",
+          "suya": ".drivers-controls button"
+        },
+        {
+          "nombre": "rótulo de filtro",
+          "nuestra": ".driver-filters label",
+          "suya": ".driver-filters label"
+        },
+        {
+          "nombre": "buscador",
+          "nuestra": ".driver-filters input",
+          "suya": ".driver-filters input"
+        },
+        {
+          "nombre": "lista de filtro",
+          "nuestra": ".driver-filters select",
+          "suya": ".driver-filters select"
+        },
+        {
+          "nombre": "encabezado de tabla",
+          "nuestra": ".driver-license-table th",
+          "suya": ".driver-license-table th"
+        },
+        {
+          "nombre": "celda",
+          "nuestra": ".driver-license-table td",
+          "suya": ".driver-license-table td"
+        },
+        {
+          "nombre": "nombre del conductor",
+          "nuestra": ".driver-license-table td strong",
+          "suya": ".driver-license-table td strong"
+        },
+        {
+          "nombre": "estado de vigencia",
+          "nuestra": ".driver-license-table .driver-state",
+          "suya": ".driver-license-table .driver-state"
+        },
+        {
+          "nombre": "botón de acción",
+          "nuestra": ".driver-license-table td button",
+          "suya": ".driver-license-table td button"
+        }
+      ]
+    },
+    {
+      "clave": "conductores-detalle",
+      "nombre": "Conductores · Licencia actual",
+      "nuestra": "/app/company-001/conductores",
+      "suya": "/app/company-001/mantenciones?tab=drivers",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "[data-prueba='conductor-ver-2']"
+          }
+        ],
+        "suya": [
+          {
+            "selector": "tbody button:has-text('Ver licencia')"
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "título de la ventana",
+          "nuestra": "dialog[open] header h2",
+          "suya": "dialog[open] header h2"
+        },
+        {
+          "nombre": "subtítulo de la ventana",
+          "nuestra": "dialog[open] header p",
+          "suya": "dialog[open] header p"
+        },
+        {
+          "nombre": "rótulo",
+          "nuestra": "dialog[open] dt, dialog[open] label",
+          "suya": "dialog[open] dt, dialog[open] label"
+        },
+        {
+          "nombre": "valor",
+          "nuestra": "dialog[open] dd",
+          "suya": "dialog[open] dd"
+        },
+        {
+          "nombre": "campo",
+          "nuestra": "dialog[open] input",
+          "suya": "dialog[open] input"
+        },
+        {
+          "nombre": "botón del pie",
+          "nuestra": "dialog[open] footer button",
+          "suya": "dialog[open] footer button"
+        },
+        {
+          "nombre": "botón primario",
+          "nuestra": "dialog[open] button.primary, dialog[open] button[type=submit]",
+          "suya": "dialog[open] button.primary, dialog[open] button[type=submit]"
+        },
+        {
+          "nombre": "celda del historial",
+          "nuestra": "dialog[open] td",
+          "suya": "dialog[open] td"
+        },
+        {
+          "nombre": "encabezado del historial",
+          "nuestra": "dialog[open] th",
+          "suya": "dialog[open] th"
+        }
+      ]
+    },
+    {
+      "clave": "conductores-historial",
+      "nombre": "Conductores · Historial de renovaciones",
+      "nuestra": "/app/company-001/conductores",
+      "suya": "/app/company-001/mantenciones?tab=drivers",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "[data-prueba='conductor-historial-2']"
+          }
+        ],
+        "suya": [
+          {
+            "selector": "tbody button:has-text('Historial')"
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "título de la ventana",
+          "nuestra": "dialog[open] header h2",
+          "suya": "dialog[open] header h2"
+        },
+        {
+          "nombre": "subtítulo de la ventana",
+          "nuestra": "dialog[open] header p",
+          "suya": "dialog[open] header p"
+        },
+        {
+          "nombre": "rótulo",
+          "nuestra": "dialog[open] dt, dialog[open] label",
+          "suya": "dialog[open] dt, dialog[open] label"
+        },
+        {
+          "nombre": "valor",
+          "nuestra": "dialog[open] dd",
+          "suya": "dialog[open] dd"
+        },
+        {
+          "nombre": "campo",
+          "nuestra": "dialog[open] input",
+          "suya": "dialog[open] input"
+        },
+        {
+          "nombre": "botón del pie",
+          "nuestra": "dialog[open] footer button",
+          "suya": "dialog[open] footer button"
+        },
+        {
+          "nombre": "botón primario",
+          "nuestra": "dialog[open] button.primary, dialog[open] button[type=submit]",
+          "suya": "dialog[open] button.primary, dialog[open] button[type=submit]"
+        },
+        {
+          "nombre": "celda del historial",
+          "nuestra": "dialog[open] td",
+          "suya": "dialog[open] td"
+        },
+        {
+          "nombre": "encabezado del historial",
+          "nuestra": "dialog[open] th",
+          "suya": "dialog[open] th"
+        }
+      ]
+    },
+    {
+      "clave": "conductores-renovar",
+      "nombre": "Conductores · Registrar renovación",
+      "nuestra": "/app/company-001/conductores",
+      "suya": "/app/company-001/mantenciones?tab=drivers",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "[data-prueba='conductor-renovar-2']"
+          }
+        ],
+        "suya": [
+          {
+            "selector": "tbody button:has-text('Registrar renovacion')"
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "título de la ventana",
+          "nuestra": "dialog[open] header h2",
+          "suya": "dialog[open] header h2"
+        },
+        {
+          "nombre": "subtítulo de la ventana",
+          "nuestra": "dialog[open] header p",
+          "suya": "dialog[open] header p"
+        },
+        {
+          "nombre": "rótulo",
+          "nuestra": "dialog[open] dt, dialog[open] label",
+          "suya": "dialog[open] dt, dialog[open] label"
+        },
+        {
+          "nombre": "valor",
+          "nuestra": "dialog[open] dd",
+          "suya": "dialog[open] dd"
+        },
+        {
+          "nombre": "campo",
+          "nuestra": "dialog[open] input",
+          "suya": "dialog[open] input"
+        },
+        {
+          "nombre": "botón del pie",
+          "nuestra": "dialog[open] footer button",
+          "suya": "dialog[open] footer button"
+        },
+        {
+          "nombre": "botón primario",
+          "nuestra": "dialog[open] button.primary, dialog[open] button[type=submit]",
+          "suya": "dialog[open] button.primary, dialog[open] button[type=submit]"
+        },
+        {
+          "nombre": "celda del historial",
+          "nuestra": "dialog[open] td",
+          "suya": "dialog[open] td"
+        },
+        {
+          "nombre": "encabezado del historial",
+          "nuestra": "dialog[open] th",
+          "suya": "dialog[open] th"
+        }
+      ]
+    },
+    {
+      "clave": "conductores-alta",
+      "nombre": "Conductores · Agregar conductor",
+      "nuestra": "/app/company-001/conductores",
+      "suya": "/app/company-001/mantenciones?tab=drivers",
+      "pasos": {
+        "nuestra": [
+          {
+            "selector": "[data-prueba='conductores-nuevo']"
+          }
+        ],
+        "suya": [
+          {
+            "selector": "button:has-text('Agregar conductor')"
+          }
+        ]
+      },
+      "estilos": [
+        {
+          "nombre": "título de la ventana",
+          "nuestra": "dialog[open] header h2",
+          "suya": "dialog[open] header h2"
+        },
+        {
+          "nombre": "subtítulo de la ventana",
+          "nuestra": "dialog[open] header p",
+          "suya": "dialog[open] header p"
+        },
+        {
+          "nombre": "rótulo",
+          "nuestra": "dialog[open] dt, dialog[open] label",
+          "suya": "dialog[open] dt, dialog[open] label"
+        },
+        {
+          "nombre": "valor",
+          "nuestra": "dialog[open] dd",
+          "suya": "dialog[open] dd"
+        },
+        {
+          "nombre": "campo",
+          "nuestra": "dialog[open] input",
+          "suya": "dialog[open] input"
+        },
+        {
+          "nombre": "botón del pie",
+          "nuestra": "dialog[open] footer button",
+          "suya": "dialog[open] footer button"
+        },
+        {
+          "nombre": "botón primario",
+          "nuestra": "dialog[open] button.primary, dialog[open] button[type=submit]",
+          "suya": "dialog[open] button.primary, dialog[open] button[type=submit]"
+        },
+        {
+          "nombre": "celda del historial",
+          "nuestra": "dialog[open] td",
+          "suya": "dialog[open] td"
+        },
+        {
+          "nombre": "encabezado del historial",
+          "nuestra": "dialog[open] th",
+          "suya": "dialog[open] th"
+        }
+      ]
+    },
+    {
+      "clave": "mantenciones",
+      "nombre": "Mantenciones",
+      "nuestra": "/app/company-001/mantenciones",
+      "suya": "/app/company-001/mantenciones"
+    },
+    {
+      "clave": "empresas",
+      "nombre": "Empresas",
+      "nuestra": "/empresas",
+      "suya": "/empresas"
+    },
+    {
+      "clave": "usuarios",
+      "nombre": "Usuarios",
+      "nuestra": "/usuarios",
+      "suya": "/usuarios"
+    },
+    {
+      "clave": "auditoria",
+      "nombre": "Auditoría",
+      "nuestra": "/auditoria",
+      "suya": "/auditoria"
+    },
+    {
+      "clave": "login",
+      "nombre": "Ingreso",
+      "sinSesion": true,
+      "nuestra": "/login",
+      "suya": "/login"
+    }
+  ]
+}

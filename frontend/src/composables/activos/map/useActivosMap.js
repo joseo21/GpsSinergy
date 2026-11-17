@@ -1,17 +1,20 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import L from "leaflet"
 
+import { posicionDeActivo } from "../../../utils/activos/posicionDeActivo.js"
 import { normalizeId } from "../../../utils/idUtils.js"
 
 import { createGeofenceMapController } from "./geofences/useMapGeofences.js"
 import { createItineraryMapController } from "./useMapItinerary.js"
 import { createMovementTrailController } from "./useMapMovementTrails.js"
+import { createAssetAlertBadges } from "./assetAlertBadges.js"
 import { createAssetMarkerController } from "./useMapAssetMarkers.js"
 import { createPlannedRouteMapEditorController } from "./useMapPlannedRouteEditor.js"
 import { usePlannedRouteMapEditor } from "../routes/usePlannedRouteMapEditor.js"
 
 import {
   buildGeofencesSignature,
+  buildItineraryAlertasSignature,
   buildItineraryRouteSignature,
   buildSelectedItineraryPointSignature,
 } from "./mapSignatures.js"
@@ -165,6 +168,9 @@ export function useActivosMap({ props, emit, mapRef }) {
     movementTrailLayer: null,
     geofenceLayer: null,
     itineraryLayer: null,
+    // Las marcas de alertas pendientes sobre los vehiculos. Capa propia:
+    // ver el comentario de `assetAlertBadges.js`.
+    alertBadgeLayer: null,
     draftLayer: null,
     editLayer: null,
     plannedRouteEditLayer: null,
@@ -203,16 +209,23 @@ export function useActivosMap({ props, emit, mapRef }) {
     return [geofenceAddressMode, assetSignature].join("|")
   })
 
-  const getActivoLatLng = (activo) => {
-    if (!activo) return null
+  /*
+   * LAS MARCAS DE ALERTAS. Se crean con `layers` --que se llena al armar
+   * el mapa-- y no necesitan el mapa todavia: `dibujar` se llama recien
+   * en la primera sincronizacion de marcadores.
+   */
+  const alertBadges = createAssetAlertBadges({
+    layers,
+    alIrAAlertas: (activo) => emit("ir-a-alertas", activo),
+  })
 
-    const lat = Number(activo.lat)
-    const lng = Number(activo.lng)
+  const redibujarMarcasDeAlertas = () => {
+    if (!layers.alertBadgeLayer) return
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
-
-    return [lat, lng]
+    alertBadges.dibujar(props.activos, props.alertasPorEquipo)
   }
+
+  const getActivoLatLng = posicionDeActivo
 
   const focusedRouteActivoIds = computed(() => {
     if (!isEditingPlannedRouteOnMap.value) return []
@@ -424,6 +437,10 @@ export function useActivosMap({ props, emit, mapRef }) {
       if (isBackgroundPaused()) return
 
       assetMarkers.syncActivoMarkers(props.activos, syncOptions)
+      // LAS MARCAS VAN CON LOS MARCADORES, en la misma tanda: si se
+      // dibujaran aparte, al moverse un vehiculo la marca se quedaria un
+      // cuadro atras y se veria despegada del icono.
+      redibujarMarcasDeAlertas()
     })
   }
 
@@ -501,6 +518,7 @@ export function useActivosMap({ props, emit, mapRef }) {
     layers.markerLayer = L.layerGroup().addTo(map)
     layers.geofenceLayer = L.featureGroup().addTo(map)
     layers.itineraryLayer = L.featureGroup().addTo(map)
+    layers.alertBadgeLayer = L.layerGroup().addTo(map)
     layers.draftLayer = L.featureGroup().addTo(map)
     layers.editLayer = L.featureGroup().addTo(map)
     layers.plannedRouteEditLayer = L.featureGroup().addTo(map)
@@ -523,6 +541,8 @@ export function useActivosMap({ props, emit, mapRef }) {
     itineraryMap.renderItineraryRoute({
       fit: Boolean(props.itineraryRoute),
     })
+
+    redibujarMarcasDeAlertas()
 
     assetMarkers.syncActivoMarkers(props.activos, {
       fit: true,
@@ -661,6 +681,39 @@ export function useActivosMap({ props, emit, mapRef }) {
       itineraryMap.renderItineraryRoute({
         fit: shouldFit,
       })
+    },
+  )
+
+  /*
+   * LAS ALERTAS SE DIBUJAN CON EL RECORRIDO, asi que al cambiar el filtro
+   * hay que volver a dibujarlo entero. No se hace `fit`: la persona
+   * esta mirando una parte del mapa y mover la vista por apretar un
+   * filtro es perderle el lugar.
+   */
+  /*
+   * LA MARCA SE VA CUANDO SE ATIENDE. Sin este watch habria que esperar
+   * a que el vehiculo se mueva para que la capa se repinte, y un
+   * vehiculo detenido con su alerta ya cerrada se quedaria marcado.
+   */
+  watch(
+    () => props.alertasPorEquipo,
+    () => {
+      if (isBackgroundPaused()) return
+
+      redibujarMarcasDeAlertas()
+    },
+  )
+
+  watch(
+    () =>
+      buildItineraryAlertasSignature(
+        props.itineraryAlertas,
+        props.itineraryAlertaElegidaId,
+      ),
+    () => {
+      if (isBackgroundPaused()) return
+
+      itineraryMap.renderItineraryRoute()
     },
   )
 

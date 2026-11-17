@@ -10,8 +10,45 @@
   >
     <div ref="mapRef" class="absolute inset-0"></div>
 
-    <div v-if="showKpis" class="pointer-events-none absolute bottom-3 left-3 z-[520]">
+    <!--
+      LAS VARIABLES CALCULADAS DEL VEHICULO ELEGIDO.
+
+      Abajo a la DERECHA: arriba viven las herramientas flotantes y abajo
+      a la izquierda los indicadores, y esto no puede taparlos. Con
+      `pointer-events-none` en el envoltorio el mapa se sigue arrastrando
+      por los huecos; la tarjeta misma vuelve a escuchar.
+
+      `right-14` y no `right-3`: a ras del borde tapaba los botones de
+      zoom de Leaflet, que viven en esa esquina. Se vio en la captura, no
+      leyendo el CSS.
+
+      Si el vehiculo no tiene ninguna variable activa, el componente no
+      dibuja nada: hoy hay CERO definiciones, asi que el mapa queda
+      exactamente como estaba.
+    -->
+    <div class="pointer-events-none absolute bottom-3 right-14 z-[530]">
+      <AssetVariablesCard
+        :seleccionado="selectedId"
+        :titulo="nombreDelSeleccionado"
+      />
+    </div>
+
+    <!--
+      LOS CONTADORES MIDEN EL ALTO DEL MAPA, no el de la pantalla.
+
+      La columna de seis mide 318 px, y arriba a la izquierda vive el
+      boton del menu del mapa. En el telefono el mapa queda de ~300 px
+      de alto y la columna le subia encima (visto en la captura del
+      10-11-2026). Este envoltorio cubre el mapa y declara su tamaño
+      como contenedor, asi `TopStatsBar` pasa a FILA cuando el mapa es
+      bajo, sea por el telefono, por una ventana chata o por el panel.
+    -->
+    <div
+      v-if="showKpis"
+      class="pointer-events-none absolute inset-0 z-[520] [container:contadores-mapa/size]"
+    >
       <TopStatsBar
+        :vehiculos-con-alertas="alertasPorEquipo.size"
         :activos="mapStatsActivos"
         :active-filter="activeFilter"
         class="pointer-events-auto"
@@ -146,6 +183,7 @@
 </template>
 
 <script setup>
+import { idDesnudo } from "../../../utils/ids.js"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import FleetContextMenu from "../fleet/FleetContextMenu.vue"
 import RouteToGeofencePanel from "./RouteToGeofencePanel.vue"
@@ -156,6 +194,7 @@ import "leaflet/dist/leaflet.css"
 import "../../../assets/styles/activos-map.css"
 import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
 
+import AssetVariablesCard from "./AssetVariablesCard.vue"
 import MapFloatingTools from "./MapFloatingTools.vue"
 import TopStatsBar from "./TopStatsBar.vue"
 import GeofenceEditorPanel from "../geocercas/GeofenceEditorPanel.vue"
@@ -212,6 +251,25 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  // Las alertas del período del itinerario, ya filtradas por el panel.
+  itineraryAlertas: {
+    type: Array,
+    default: () => [],
+  },
+  /*
+   * LOS VEHICULOS CON ALERTAS PENDIENTES, como Map de id -> {pendientes,
+   * nivel}. Un Map y no un array: la capa de marcas lo consulta una vez
+   * por vehiculo en cada tanda de telemetria, y a 2.049 equipos un
+   * `find` por vehiculo son cuatro millones de comparaciones por tanda.
+   */
+  alertasPorEquipo: {
+    type: Map,
+    default: () => new Map(),
+  },
+  itineraryAlertaElegidaId: {
+    type: String,
+    default: "",
+  },
   telemetryBatch: {
     type: Array,
     default: () => [],
@@ -241,6 +299,7 @@ const props = defineProps({
 const emit = defineEmits([
   "select",
   "select-filter",
+  "ir-a-alertas",
   "geofence-created",
   "geofence-updated",
   "geofence-deleted",
@@ -358,6 +417,20 @@ const openGeofenceSection = async () => {
   emit("open-geofence-section")
 }
 
+/*
+ * EL NOMBRE DEL VEHICULO ELEGIDO, para la cabecera de la tarjeta de
+ * variables. Sale de la lista que el mapa YA tiene en memoria: pedirselo
+ * al servidor seria una consulta por clic para un dato que esta a mano.
+ */
+const nombreDelSeleccionado = computed(() => {
+  const id = props.selectedId
+  if (id === null || id === undefined) return "Variables calculadas"
+  const pelado = idDesnudo(id)
+  const a = (props.allActivos || []).concat(props.activos || []).find(
+    (x) => idDesnudo(x?.id) === pelado)
+  return a?.name || a?.nombre || a?.patente || "Variables calculadas"
+})
+
 const mapStatsActivos = computed(() => {
   return props.allActivos.length ? props.allActivos : props.activos
 })
@@ -377,6 +450,15 @@ const mapProps = {
   },
   get selectedItineraryPoint() {
     return props.selectedItineraryPoint
+  },
+  get itineraryAlertas() {
+    return props.itineraryAlertas
+  },
+  get alertasPorEquipo() {
+    return props.alertasPorEquipo
+  },
+  get itineraryAlertaElegidaId() {
+    return props.itineraryAlertaElegidaId
   },
   get mapType() {
     return mapType.value

@@ -8,7 +8,10 @@
     <div class="relative flex min-h-0 flex-1 overflow-hidden">
       <AppSidebar :is-open="showSidebar" @update:is-open="showSidebar = $event" />
 
-      <main class="min-h-0 flex-1 overflow-hidden bg-[#f3f3f3]">
+      <main
+        class="min-h-0 flex-1 overflow-hidden bg-[#f3f3f3]"
+        :class="{ 'module-readable': !isAssetsRoute }"
+      >
         <router-view :app-sidebar-open="showSidebar" />
       </main>
     </div>
@@ -31,6 +34,10 @@ const showSidebar = ref(false)
 let cancelRouteViewPreload = null
 
 const isPublicRoute = computed(() => route.meta.public === true)
+// La regla global del diseño de Sebastián (su `App.vue`): fuera de
+// Activos, la letra de 9, 10 y 11 px sube dos puntos. En Activos no,
+// porque ahí el panel de 380 px y el mapa necesitan la letra chica.
+const isAssetsRoute = computed(() => route.name === "Activos" || route.name === "AppActivos")
 
 const toggleSidebar = () => {
   showSidebar.value = !showSidebar.value
@@ -64,3 +71,18 @@ onBeforeUnmount(() => {
   }
 })
 </script>
+
+<style>
+/* Copiado de `App.vue` del diseño de Sebastián, tal cual. */
+.module-readable .text-\[9px\] {
+  font-size: 11px !important;
+}
+
+.module-readable .text-\[10px\] {
+  font-size: 12px !important;
+}
+
+.module-readable .text-\[11px\] {
+  font-size: 13px !important;
+}
+</style>

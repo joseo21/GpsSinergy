@@ -7,16 +7,49 @@ import { descargarArchivo } from "../../utils/descargarArchivo.js"
  * modulo existe para cerrar.
  */
 
-export const leerHojas = (workbook) => {
+/*
+ * CUANTAS FILAS LEE LA VISTA PREVIA, por hoja.
+ *
+ * Una previa es una previa: nadie recorre doscientas mil filas en un
+ * modal de media pantalla. Pero hasta el 09-10-2026 esto leia TODAS las
+ * celdas del libro y armaba un objeto por cada una -- con el registro
+ * de temperatura de una semana son 738.000 objetos, y eso era el grueso
+ * de lo que congelaba Firefox.
+ *
+ * El ARCHIVO no cambia: se genera igual y se baja entero. Lo que se
+ * acota es lo que la pantalla materializa para mostrar.
+ */
+export const TOPE_FILAS_PREVIA = 500
+
+export const leerHojas = (workbook, { tope = TOPE_FILAS_PREVIA } = {}) => {
   return workbook.worksheets.map((hoja) => {
     const filas = []
+    const total = hoja.rowCount
+    /*
+     * `columnCount` UNA VEZ POR HOJA, no por celda.
+     *
+     * En ExcelJS no es un campo: es un getter que RECORRE TODAS LAS
+     * FILAS para quedarse con la más ancha. Llamarlo adentro del bucle
+     * de celdas convertía leer 500 filas en 20 millones de operaciones:
+     * 17 s para una hoja de 10.928 filas, con el tope ya puesto. Es la
+     * mitad larga de lo que congelaba Firefox.
+     */
+    const anchoDeLaHoja = hoja.columnCount
 
-    hoja.eachRow({ includeEmpty: false }, (fila) => {
+    /*
+     * `getRow(i)` hasta el tope, y NO `eachRow`: `eachRow` recorre la
+     * hoja entera aunque adentro se salteen las filas, y recorrerla es
+     * justamente lo caro. Medido el 09-10-2026 con una hoja de 10.928
+     * filas: 20,6 s recorriendola para leer 500.
+     */
+    for (let n = 1; n <= Math.min(total, tope); n += 1) {
+      const fila = hoja.getRow(n)
+      if (!fila || !fila.cellCount) continue
       const celdas = []
       // `fila.cellCount` cuenta hasta la ultima celda con contenido; las
       // combinadas devuelven el valor en la primera y null en el resto,
       // que es exactamente lo que hay que mostrar.
-      for (let i = 1; i <= Math.max(fila.cellCount, hoja.columnCount); i += 1) {
+      for (let i = 1; i <= Math.max(fila.cellCount, anchoDeLaHoja); i += 1) {
         const c = fila.getCell(i)
         const v = c.value
         celdas.push({
@@ -35,9 +68,9 @@ export const leerHojas = (workbook) => {
         })
       }
       filas.push(celdas)
-    })
+    }
 
-    return { nombre: hoja.name, filas }
+    return { nombre: hoja.name, filas, total }
   })
 }
 

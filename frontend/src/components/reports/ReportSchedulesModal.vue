@@ -12,7 +12,7 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">
-                Reportes
+                Informes
               </p>
 
               <h2 class="mt-0.5 truncate text-[15px] font-black text-white">Programaciones</h2>
@@ -42,6 +42,7 @@
           </div>
 
           <button
+            v-if="puedeProgramar"
             type="button"
             class="h-9 rounded-lg bg-[#ff6600] px-4 text-[10px] font-black uppercase tracking-[0.08em] text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
             :disabled="!templates.length"
@@ -52,6 +53,14 @@
         </div>
 
         <main class="min-h-0 flex-1 overflow-auto bg-[#f6f8fb] p-3">
+          <div
+            v-if="avisoCorreo"
+            data-prueba="aviso-correo"
+            class="mb-2 flex items-start gap-2 rounded-lg border border-[#fed7aa] bg-[#fff7ed] p-3 text-[11px] font-bold text-[#9a3412]"
+          >
+            <span class="min-w-0 flex-1">{{ avisoCorreo }}</span>
+            <button type="button" @click="avisoCorreo = ''">×</button>
+          </div>
           <div v-if="scopedSchedules.length" class="grid gap-2">
             <article
               v-for="schedule in scopedSchedules"
@@ -96,9 +105,14 @@
                     </span>
 
                     <span
-                      class="rounded-md bg-[#eef2f7] px-2 py-1 text-[9px] font-black text-slate-500"
+                      class="rounded-md px-2 py-1 text-[9px] font-black"
+                      :class="
+                        correos[schedule.id]
+                          ? 'bg-[#eef2ff] text-[#102372]'
+                          : 'bg-[#eef2f7] text-slate-500'
+                      "
                     >
-                      {{ schedule.recipients.length || 0 }} destinatarios
+                      {{ rotuloDeCorreo(correos[schedule.id]) || "Sin correo" }}
                     </span>
                   </div>
                 </div>
@@ -120,6 +134,7 @@
                   </button>
 
                   <button
+                    v-if="puedeProgramar"
                     type="button"
                     class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[9px] font-black uppercase tracking-[0.06em] text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
                     @click="openEditForm(schedule)"
@@ -128,6 +143,7 @@
                   </button>
 
                   <button
+                    v-if="puedeProgramar"
                     type="button"
                     class="h-8 rounded-lg border border-red-200 bg-white px-2.5 text-[9px] font-black uppercase tracking-[0.06em] text-red-600 transition hover:bg-red-50"
                     @click="deleteSchedule(schedule)"
@@ -146,7 +162,7 @@
             <div>
               <p class="text-[13px] font-black text-[#102372]">Sin reportes programados</p>
               <p class="mt-1 max-w-[300px] text-[11px] font-semibold text-slate-500">
-                Crea una programacion para dejar preparado el envio recurrente del reporte.
+                Crea una programacion para dejar preparado el envio recurrente del informe.
               </p>
             </div>
           </div>
@@ -188,15 +204,24 @@ import {
   getReportScheduleFrequencyLabel,
   getReportScheduleRangeLabel,
   getReportScheduleWeekdayLabel,
-  normalizeScheduleRecipients,
 } from "../../utils/reports/schedules/reportScheduleUtils.js"
 import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
+import { traerResumenDeCorreo } from "../../services/correo/correoService.js"
+import { fraseDeExcluidos, rotuloDeCorreo } from "../../utils/correo/correoTextos.js"
 
 const loadReportScheduleFormModal = () => import("./ReportScheduleFormModal.vue")
 
 const ReportScheduleFormModal = defineAsyncComponent(loadReportScheduleFormModal)
 
 const props = defineProps({
+  /*
+   * Crear, editar y borrar una programacion pide `reports-execute:execute`
+   * en la API. Sin el se muestra la lista y nada mas (11-11-2026).
+   */
+  puedeProgramar: {
+    type: Boolean,
+    default: true,
+  },
   modelValue: {
     type: Boolean,
     default: false,
@@ -225,6 +250,20 @@ const { recordAudit } = useAuditTrail({
 })
 
 const isFormOpen = ref(false)
+const avisoCorreo = ref("")
+
+/*
+ * Que programaciones mandan correo, para el chip de cada fila: UNA
+ * consulta para toda la empresa (`/api/correo/resumen`).
+ */
+const correos = ref({})
+const cargarCorreos = async () => {
+  try {
+    correos.value = (await traerResumenDeCorreo(props.companyId))?.programaciones || {}
+  } catch {
+    correos.value = {}
+  }
+}
 const editingScheduleId = ref("")
 const selectedTemplateForForm = ref(null)
 const hasOpenedSelectedTemplate = ref(false)
@@ -339,6 +378,21 @@ async function saveSchedule(payload) {
     },
   })
 
+  /*
+   * EL CORREO VA DESPUES: la programacion nueva recien ahora tiene id.
+   * Quien quedo fuera --ve solo una parte de los vehiculos del informe--
+   * se dice aca, al guardar (decision del 29-10-2026). Si el correo
+   * falla, la programacion ya quedo guardada y se dice eso.
+   */
+  avisoCorreo.value = ""
+  try {
+    const r = await payload.guardarCorreo?.(savedSchedule.id, props.companyId)
+    avisoCorreo.value = fraseDeExcluidos(r?.excluidos)
+  } catch (e) {
+    avisoCorreo.value = `La programación se guardó, pero el correo no: ${e?.message || e}`
+  }
+  await cargarCorreos()
+
   isFormOpen.value = false
   editingScheduleId.value = ""
   selectedTemplateForForm.value = null
@@ -361,7 +415,7 @@ async function deleteSchedule(schedule) {
     entityType: "programacion de reporte",
     entityName: schedule.name || "Programacion",
     severity: "warning",
-    description: "Se elimino una programacion de reporte.",
+    description: "Se elimino una programacion de informe.",
     metadata: {
       scheduleId: schedule.id,
       templateId: schedule.templateId,
@@ -386,7 +440,7 @@ function handleFormDelete(scheduleId) {
       entityType: "programacion de reporte",
       entityName: schedule.name || "Programacion",
       severity: "warning",
-      description: "Se elimino una programacion de reporte.",
+      description: "Se elimino una programacion de informe.",
       metadata: {
         scheduleId: schedule.id,
         templateId: schedule.templateId,
@@ -477,15 +531,21 @@ function getNextRunLabel(schedule) {
 }
 
 function createVisualSchedule(payload) {
+  // `guardarCorreo` es una funcion, y `recipients` el campo viejo de texto
+  // libre que la API nunca guardo: ninguno de los dos viaja a la API.
+  const resto = { ...payload }
+  delete resto.guardarCorreo
+  delete resto.recipients
+
   return {
-    ...payload,
+    ...resto,
     id: payload.id || `visual-schedule-${Date.now()}`,
-    recipients: normalizeScheduleRecipients(payload.recipients),
     active: payload.active !== false,
   }
 }
 
 onMounted(() => {
   preloadWhenIdle([loadReportScheduleFormModal])
+  cargarCorreos()
 })
 </script>

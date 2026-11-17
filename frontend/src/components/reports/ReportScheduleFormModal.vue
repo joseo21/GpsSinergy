@@ -12,7 +12,7 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">
-                Reporte programado
+                Informe programado
               </p>
 
               <h2 class="mt-0.5 truncate text-[15px] font-black text-white">
@@ -84,13 +84,13 @@
               </label>
 
               <label class="block">
-                <span class="text-[10px] font-black uppercase text-slate-400">Reporte</span>
+                <span class="text-[10px] font-black uppercase text-slate-400">Informe</span>
                 <select
                   v-model="draft.templateId"
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                   @change="syncTemplateName"
                 >
-                  <option value="" disabled>Selecciona reporte</option>
+                  <option value="" disabled>Selecciona informe</option>
                   <option v-for="item in templates" :key="item.id" :value="String(item.id)">
                     {{ item.name }}
                   </option>
@@ -104,7 +104,7 @@
               los limites de fabrica y mandaria un informe con otros
               umbrales que los que se pidieron.
             -->
-            <div v-if="pideParametros" class="grid gap-3 md:grid-cols-2">
+            <div v-if="pideVelocidad" class="grid gap-3 md:grid-cols-2">
               <label class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">
                   Límite km/h
@@ -139,6 +139,362 @@
                   class="mt-1 block text-[9px] font-semibold text-[#b32e2e]"
                 >
                   Sin mínimo pueden entrar lecturas aisladas del GPS.
+                </span>
+              </label>
+            </div>
+
+            <!--
+              EL RANGO Y EL PISO DE LA EXCURSION viajan con la
+              programacion. Al reves que el precio del litro --que cambia
+              todas las semanas y se toma el ultimo-- estos son la
+              decision de quien programo el informe: si el programado
+              usara otros, diria otra cosa que el manual sobre el mismo
+              periodo.
+            -->
+            <div v-if="pideRangoTemperatura" class="grid gap-3 md:grid-cols-3">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Rango mínimo (°C)
+                </span>
+                <input
+                  v-model.number="draft.parametros.minimo"
+                  type="number"
+                  step="0.1"
+                  placeholder="sin rango"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                />
+                <span class="mt-1 block text-[9px] font-semibold text-slate-400">
+                  Sólo para las sondas sin rango propio en su ficha.
+                </span>
+              </label>
+
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Rango máximo (°C)
+                </span>
+                <input
+                  v-model.number="draft.parametros.maximo"
+                  type="number"
+                  step="0.1"
+                  placeholder="sin rango"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                />
+              </label>
+
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Excursión desde
+                </span>
+                <select
+                  v-model.number="draft.parametros.piso"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                >
+                  <option :value="0">Sin mínimo</option>
+                  <option :value="5">5 minutos</option>
+                  <option :value="10">10 minutos</option>
+                  <option :value="15">15 minutos</option>
+                  <option :value="30">30 minutos</option>
+                  <option :value="60">60 minutos</option>
+                </select>
+              </label>
+            </div>
+
+            <!--
+              EL PASO DEL REGISTRO, que tambien viaja con la
+              programacion: es la grilla de la tabla del informe basico.
+              Si el programado usara otro paso, el mismo periodo daria
+              una tabla distinta que la del manual.
+            -->
+            <div v-if="pideIntervaloRegistro" class="grid gap-3 md:grid-cols-3">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Intervalo del registro
+                </span>
+                <select
+                  v-model.number="draft.parametros.intervalo"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                >
+                  <option :value="5">5 minutos</option>
+                  <option :value="15">15 minutos</option>
+                  <option :value="30">30 minutos</option>
+                  <option :value="60">60 minutos</option>
+                </select>
+                <span class="mt-1 block text-[9px] font-semibold text-slate-400">
+                  Una fila por intervalo y vehículo, con su mínima y su máxima.
+                </span>
+              </label>
+            </div>
+
+            <!--
+              LOS VEHICULOS, que este informe pide uno por uno. Sin
+              ninguno marcado el generador toma todos los que miden
+              temperatura, y el aviso lo dice.
+            -->
+            <div v-if="pideVehiculos" class="space-y-2">
+              <span class="text-[10px] font-black uppercase text-slate-400">
+                Vehículos del registro
+              </span>
+              <div
+                class="max-h-40 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2"
+              >
+                <label
+                  v-for="e in equiposConTemperatura"
+                  :key="e.deviceId"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.vehiculos || []).includes(e.deviceId)"
+                    @change="alternarVehiculo(e.deviceId)"
+                  />
+                  <span>{{ e.vehiculo }}</span>
+                  <span class="text-slate-400">
+                    {{ e.sondas }} {{ e.sondas === 1 ? "sonda" : "sondas" }}
+                  </span>
+                </label>
+                <p
+                  v-if="!equiposConTemperatura.length"
+                  class="py-1 text-[11px] font-semibold text-slate-400"
+                >
+                  Ningún vehículo reportó temperatura en los últimos 60 días.
+                </p>
+              </div>
+              <span class="block text-[9px] font-semibold text-slate-400">
+                {{ (draft.parametros.vehiculos || []).length
+                  ? `${(draft.parametros.vehiculos || []).length} elegidos.`
+                  : "Sin elegir ninguno entran todos los que midan temperatura." }}
+              </span>
+            </div>
+
+            <!--
+              LAS REGLAS Y LOS VEHICULOS DEL INFORME DE EVENTOS. Viajan con
+              la programacion: si el generador los eligiera solo, el
+              programado diria otra cosa que el manual del mismo periodo.
+            -->
+            <div v-if="pideReglasDeEvento" class="space-y-2" data-prueba="programacion-reglas">
+              <span class="text-[10px] font-black uppercase text-slate-400">
+                Reglas del informe
+              </span>
+              <div class="max-h-40 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
+                <label
+                  v-for="r in opcionesDeEventos.reglas"
+                  :key="r.id"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.reglas || []).includes(r.id)"
+                    @change="alternarEn('reglas', r.id)"
+                  />
+                  <span>{{ r.nombre }}</span>
+                  <span class="text-slate-400">
+                    {{ r.tipoRotulo }}{{ r.activa ? "" : " · inactiva" }}
+                  </span>
+                </label>
+                <p
+                  v-if="!opcionesDeEventos.reglas.length"
+                  class="py-1 text-[11px] font-semibold text-slate-400"
+                >
+                  Esta empresa no tiene reglas.
+                </p>
+              </div>
+              <span
+                class="block text-[9px] font-semibold"
+                :class="(draft.parametros.reglas || []).length ? 'text-slate-400' : 'text-[#b32e2e]'"
+              >
+                {{ (draft.parametros.reglas || []).length
+                  ? `${(draft.parametros.reglas || []).length} elegidas. Las inactivas se calculan con la regla de hoy.`
+                  : "Elegí al menos una regla para poder guardar." }}
+              </span>
+            </div>
+
+            <div v-if="pideVehiculosDeEventos" class="space-y-2">
+              <span class="text-[10px] font-black uppercase text-slate-400">
+                Vehículos del informe
+              </span>
+              <div class="max-h-40 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
+                <label
+                  v-for="v in opcionesDeEventos.vehiculos"
+                  :key="v.deviceId"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.vehiculos || []).includes(v.deviceId)"
+                    @change="alternarEn('vehiculos', v.deviceId)"
+                  />
+                  <span>{{ v.vehiculo }}</span>
+                </label>
+              </div>
+              <span class="block text-[9px] font-semibold text-slate-400">
+                {{ (draft.parametros.vehiculos || []).length
+                  ? `${(draft.parametros.vehiculos || []).length} elegidos.`
+                  : "Sin elegir ninguno entran todos los vehículos de la empresa." }}
+              </span>
+            </div>
+
+            <!--
+              LAS GEOCERCAS Y LOS VEHICULOS DEL INFORME DE VISITAS. Un GRUPO
+              se guarda como grupo: una bodega que se agrega despues entra
+              sola en la proxima corrida. Sin elegir nada, todas.
+            -->
+            <div v-if="pideGeocercasDeVisitas" class="space-y-2" data-prueba="programacion-geocercas">
+              <span class="text-[10px] font-black uppercase text-slate-400">
+                Geocercas del informe
+              </span>
+              <div class="max-h-48 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
+                <label
+                  v-for="g in opcionesDeVisitas.grupos"
+                  :key="`grupo-${g.id}`"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.grupos || []).includes(g.id)"
+                    @change="alternarEn('grupos', g.id)"
+                  />
+                  <span>Grupo {{ g.nombre }}</span>
+                  <span class="text-slate-400">{{ g.cuantas }} geocercas</span>
+                </label>
+                <label
+                  v-for="g in opcionesDeVisitas.geocercas"
+                  :key="`geo-${g.id}`"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.geocercas || []).includes(g.id)"
+                    @change="alternarEn('geocercas', g.id)"
+                  />
+                  <span>{{ g.nombre }}</span>
+                  <span class="text-slate-400">
+                    {{ g.tipo === "route" ? "ruta" : "área" }}{{ g.activa ? "" : " · desactivada" }}
+                  </span>
+                </label>
+                <p
+                  v-if="!opcionesDeVisitas.geocercas.length"
+                  class="py-1 text-[11px] font-semibold text-slate-400"
+                >
+                  Esta empresa no tiene geocercas.
+                </p>
+              </div>
+              <span class="block text-[9px] font-semibold text-slate-400">
+                {{ (draft.parametros.geocercas || []).length || (draft.parametros.grupos || []).length
+                  ? `${(draft.parametros.geocercas || []).length} geocercas y ${(draft.parametros.grupos || []).length} grupos elegidos.`
+                  : "Sin elegir ninguna entran todas las geocercas de la empresa, también las que se dibujen después." }}
+              </span>
+            </div>
+
+            <!-- LA PRESENTACION DEL PDF de viajes, que viaja con la programacion. -->
+            <div v-if="pideVehiculosDeViajes" class="grid gap-3 md:grid-cols-3">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Presentación del PDF
+                </span>
+                <select
+                  :value="draft.parametros.presentacion"
+                  data-prueba="programacion-presentacion-viajes"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                  @change="elegirPresentacion($event.target.value)"
+                >
+                  <option value="resumen">
+                    Resumen: una fila por vehículo y día{{ presentacionSugeridaDeRango(draft.rangeType) === "resumen" ? " (sugerida)" : "" }}
+                  </option>
+                  <option value="vehiculo">
+                    Por vehículo: una fila por vehículo{{ presentacionSugeridaDeRango(draft.rangeType) === "vehiculo" ? " (sugerida)" : "" }}
+                  </option>
+                  <option value="detalle">Detalle: cada viaje y detención</option>
+                </select>
+                <span class="mt-1 block text-[9px] font-semibold text-slate-400">
+                  Con más de 7 días se sugiere «Por vehículo». El Excel lleva cada día y cada vehículo.
+                </span>
+              </label>
+            </div>
+
+            <!-- LOS VEHICULOS DE VIAJES Y DETENCIONES. Sin elegir, todos. -->
+            <div v-if="pideVehiculosDeViajes" class="space-y-2" data-prueba="programacion-viajes">
+              <span class="text-[10px] font-black uppercase text-slate-400">
+                Vehículos del informe
+              </span>
+              <div class="max-h-40 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
+                <label
+                  v-for="v in opcionesDeViajes.vehiculos"
+                  :key="v.deviceId"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.vehiculos || []).includes(v.deviceId)"
+                    @change="alternarEn('vehiculos', v.deviceId)"
+                  />
+                  <span>{{ v.vehiculo }}</span>
+                </label>
+              </div>
+              <span class="block text-[9px] font-semibold text-slate-400">
+                {{ (draft.parametros.vehiculos || []).length
+                  ? `${(draft.parametros.vehiculos || []).length} elegidos.`
+                  : "Sin elegir ninguno entran todos los vehículos de la empresa." }}
+              </span>
+            </div>
+
+            <div v-if="pideVehiculosDeVisitas" class="space-y-2">
+              <span class="text-[10px] font-black uppercase text-slate-400">
+                Vehículos del informe
+              </span>
+              <div class="max-h-40 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
+                <label
+                  v-for="v in opcionesDeVisitas.vehiculos"
+                  :key="v.deviceId"
+                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
+                >
+                  <input
+                    type="checkbox"
+                    :checked="(draft.parametros.vehiculos || []).includes(v.deviceId)"
+                    @change="alternarEn('vehiculos', v.deviceId)"
+                  />
+                  <span>{{ v.vehiculo }}</span>
+                </label>
+              </div>
+              <span class="block text-[9px] font-semibold text-slate-400">
+                {{ (draft.parametros.vehiculos || []).length
+                  ? `${(draft.parametros.vehiculos || []).length} elegidos.`
+                  : "Sin elegir ninguno entran todos los vehículos de la empresa." }}
+              </span>
+            </div>
+
+            <div v-if="pideUmbralRalenti" class="grid gap-3 md:grid-cols-2">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  Ralentí desde
+                </span>
+                <select
+                  v-model.number="draft.parametros.umbral"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                >
+                  <option v-for="u in UMBRALES" :key="u.valor" :value="u.valor">
+                    {{ u.etiqueta }}
+                  </option>
+                </select>
+                <span class="mt-1 block text-[9px] font-semibold text-slate-400">
+                  Desde cuántos minutos seguidos cuenta un rato quieto como ralentí.
+                </span>
+              </label>
+
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-400">
+                  O un valor propio (minutos)
+                </span>
+                <input
+                  v-model.number="umbralLibreMin"
+                  type="number"
+                  min="0"
+                  max="1440"
+                  step="1"
+                  placeholder="usar la lista"
+                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+                />
+                <span class="mt-1 block text-[9px] font-semibold text-slate-400">
+                  Si lo completás, manda este y no el de la lista.
                 </span>
               </label>
             </div>
@@ -252,15 +608,24 @@
               </label>
             </div>
 
-            <label class="block">
-              <span class="text-[10px] font-black uppercase text-slate-400">Destinatarios</span>
-              <textarea
-                v-model="recipientsText"
-                rows="3"
-                class="mt-1 w-full resize-none rounded-lg border border-[#d8dee8] bg-white px-3 py-2 text-[12px] font-bold text-[#102372] outline-none placeholder:text-slate-400 focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-                placeholder="operaciones@empresa.cl, supervisor@empresa.cl"
-              ></textarea>
-            </label>
+            <!--
+              EL CORREO. Hasta el 29-10-2026 aca habia un campo de texto
+              «Destinatarios» que la API no guardaba en ninguna parte: se
+              escribia una direccion y no le llegaba nada a nadie. Ahora son
+              USUARIOS de la plataforma, y quien no puede ver todos los
+              vehiculos del informe queda marcado antes de guardar.
+            -->
+            <div class="rounded-lg bg-[#f6f8fb] px-3 py-2.5 ring-1 ring-inset ring-slate-200/70">
+              <CorreoDeObjeto
+                ref="correoDeLaProgramacion"
+                objeto="programacion"
+                :objeto-id="schedule?.id || ''"
+                :empresa-id="companyId"
+                :equipos="pideVehiculos || pideVehiculosDeEventos || pideVehiculosDeVisitas
+                  || pideVehiculosDeViajes
+                  ? draft.parametros?.vehiculos || [] : []"
+              />
+            </div>
 
             <label
               class="flex items-center gap-2 rounded-lg bg-[#f6f8fb] px-3 py-2 ring-1 ring-inset ring-slate-200/70"
@@ -311,7 +676,13 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
+import CorreoDeObjeto from "../correo/CorreoDeObjeto.vue"
 import { DURACIONES } from "../../services/reports/speedingService.js"
+import { UMBRALES, UMBRAL_MAX_S } from "../../services/reports/engineHoursService.js"
+import {
+  presentacionSugeridaDeRango,
+  presentacionValida,
+} from "../../utils/reports/tripsStops/tripsStopsModel.js"
 
 import {
   REPORT_SCHEDULE_FORMAT_OPTIONS,
@@ -319,7 +690,6 @@ import {
   REPORT_SCHEDULE_QUICK_PRESETS,
   REPORT_SCHEDULE_RANGE_OPTIONS,
   REPORT_SCHEDULE_WEEKDAY_OPTIONS,
-  normalizeScheduleRecipients,
 } from "../../utils/reports/schedules/reportScheduleUtils.js"
 
 const props = defineProps({
@@ -352,7 +722,15 @@ const props = defineProps({
 const emit = defineEmits(["update:modelValue", "save", "delete"])
 
 const draft = ref(createDraft())
-const recipientsText = ref("")
+/*
+ * LA PRESENTACION DE VIAJES SIGUE AL RANGO hasta que la persona la elige:
+ * «Ultimos 30 dias» y «Mes actual» sugieren «Por vehiculo». Una
+ * programacion que ya la tenia guardada cuenta como elegida. Va aca arriba
+ * y no al lado del selector: `hydrateDraft` la escribe, y si corre en el
+ * setup antes de la declaracion revienta por TDZ.
+ */
+const presentacionElegida = ref(false)
+const correoDeLaProgramacion = ref(null)
 
 const selectedTemplate = computed(() => {
   return (
@@ -363,6 +741,9 @@ const selectedTemplate = computed(() => {
 })
 
 const canSave = computed(() => {
+  if (correoDeLaProgramacion.value?.motivo) return false
+  // Un informe de eventos sin reglas no es «todas»: no es nada.
+  if (pideReglasDeEvento.value && !(draft.value.parametros?.reglas || []).length) return false
   return Boolean(String(draft.value.name || "").trim() && draft.value.templateId)
 })
 
@@ -411,14 +792,16 @@ function createDraft() {
     monthDay: 1,
     rangeType: "previous-day",
     format: "pdf",
-    recipients: [],
     active: true,
     /*
      * Los que elige el cliente para el informe de excesos. Se guardan con
      * la programacion porque sin ellos el generador usaria los de fabrica
      * y mandaria un informe con otros umbrales que los pedidos.
      */
-    parametros: { limite: null, duracion: 30 },
+    parametros: { limite: null, duracion: 30, umbral: 0,
+                  minimo: null, maximo: null, piso: 15, intervalo: 60,
+                  presentacion: "resumen",
+                  vehiculos: [], reglas: [], geocercas: [], grupos: [] },
   }
 }
 
@@ -434,14 +817,162 @@ function hydrateDraft() {
     templateId: String(templateId),
     templateName,
     companyId: String(source.companyId || props.companyId || ""),
-    name: source.name || `Programacion ${templateName || "reporte"}`,
+    name: source.name || `Programacion ${templateName || "informe"}`,
     // Siempre presente: `v-model` sobre undefined no escribe nada y el
     // formulario quedaria mudo al editar una programacion vieja.
-    parametros: { limite: null, duracion: 30, ...(source.parametros || {}) },
+    parametros: {
+      limite: null, duracion: 30, umbral: 0, minimo: null, maximo: null, piso: 15,
+      intervalo: 60, presentacion: presentacionSugeridaDeRango(source.rangeType || "previous-day"),
+      vehiculos: [], reglas: [], geocercas: [], grupos: [],
+      ...(source.parametros || {}),
+    },
   }
+  presentacionElegida.value = Boolean(source.parametros?.presentacion)
 
-  recipientsText.value = (source.recipients || []).join(", ")
 }
+
+/*
+ * Las plantillas declaran QUE parametros piden, y el formulario muestra
+ * los que correspondan. Antes `pideParametros` encendia el bloque entero
+ * de velocidad: con un tercer informe que pide otra cosa, eso le habria
+ * mostrado "Límite km/h" a un informe de horas de motor.
+ */
+const pideParametro = (nombre) =>
+  computed(() => Boolean(selectedTemplate.value?.parametros?.includes(nombre)))
+
+const pideVelocidad = pideParametro("limiteVelocidad")
+const pideUmbralRalenti = pideParametro("umbralRalenti")
+const pideRangoTemperatura = pideParametro("rangoTemperatura")
+const pideIntervaloRegistro = pideParametro("intervaloRegistro")
+const pideVehiculos = pideParametro("vehiculos")
+const pideReglasDeEvento = pideParametro("reglasDeEvento")
+const pideVehiculosDeEventos = pideParametro("vehiculosDeEventos")
+const pideGeocercasDeVisitas = pideParametro("geocercasDeVisitas")
+const pideVehiculosDeVisitas = pideParametro("vehiculosDeVisitas")
+const pideVehiculosDeViajes = pideParametro("vehiculosDeViajes")
+
+const elegirPresentacion = (valor) => {
+  presentacionElegida.value = true
+  draft.value.parametros.presentacion = presentacionValida(valor)
+}
+watch(() => draft.value?.rangeType, (rango) => {
+  if (!presentacionElegida.value && draft.value?.parametros) {
+    draft.value.parametros.presentacion = presentacionSugeridaDeRango(rango)
+  }
+})
+
+/*
+ * LAS OPCIONES DEL INFORME DE EVENTOS: las reglas de la empresa, activas
+ * o no, y sus vehiculos. Las da el servidor, que es quien sabe cuales ve
+ * esta persona.
+ */
+const opcionesDeEventos = ref({ reglas: [], vehiculos: [] })
+
+const cargarOpcionesDeEventos = async () => {
+  if (opcionesDeEventos.value.reglas.length) return
+  try {
+    const { traerOpcionesDeEventos } = await import(
+      "../../services/reports/ruleEventsService.js"
+    )
+    opcionesDeEventos.value = await traerOpcionesDeEventos({ empresa: props.companyId })
+  } catch {
+    opcionesDeEventos.value = { reglas: [], vehiculos: [] }
+  }
+}
+
+watch(pideReglasDeEvento, (pide) => {
+  if (pide) cargarOpcionesDeEventos()
+}, { immediate: true })
+
+/* LAS OPCIONES DEL INFORME DE VISITAS: geocercas, grupos y vehiculos. */
+const opcionesDeVisitas = ref({ geocercas: [], grupos: [], vehiculos: [] })
+
+const cargarOpcionesDeVisitas = async () => {
+  if (opcionesDeVisitas.value.geocercas.length) return
+  try {
+    const { traerOpcionesDeVisitas } = await import(
+      "../../services/reports/geofenceVisitsService.js"
+    )
+    opcionesDeVisitas.value = await traerOpcionesDeVisitas({ empresa: props.companyId })
+  } catch {
+    opcionesDeVisitas.value = { geocercas: [], grupos: [], vehiculos: [] }
+  }
+}
+
+watch(pideGeocercasDeVisitas, (pide) => {
+  if (pide) cargarOpcionesDeVisitas()
+}, { immediate: true })
+
+/* LOS VEHICULOS DE VIAJES Y DETENCIONES, los que la persona ve. */
+const opcionesDeViajes = ref({ vehiculos: [] })
+
+watch(pideVehiculosDeViajes, async (pide) => {
+  if (!pide || opcionesDeViajes.value.vehiculos.length) return
+  try {
+    const { traerOpcionesDeViajes } = await import("../../services/reports/tripsStopsService.js")
+    opcionesDeViajes.value = await traerOpcionesDeViajes({ empresa: props.companyId })
+  } catch {
+    opcionesDeViajes.value = { vehiculos: [] }
+  }
+}, { immediate: true })
+
+const alternarEn = (clave, id) => {
+  const actuales = new Set(draft.value.parametros[clave] || [])
+  if (actuales.has(id)) actuales.delete(id)
+  else actuales.add(id)
+  draft.value.parametros[clave] = [...actuales]
+}
+
+/*
+ * LOS VEHICULOS DEL REGISTRO DE TEMPERATURA.
+ *
+ * Es el unico informe que se pide por vehiculo, asi que la programacion
+ * tiene que guardar cuales. Sin ninguno elegido el generador toma todos
+ * los que miden temperatura, y para un periodo largo eso choca contra
+ * el tope de 250.000 lecturas -- que es lo que tiene que pasar, pero el
+ * formulario lo dice antes.
+ */
+const equiposConTemperatura = ref([])
+
+const cargarEquiposConTemperatura = async () => {
+  if (equiposConTemperatura.value.length) return
+  try {
+    const { traerEquiposConTemperatura } = await import(
+      "../../services/reports/temperatureLogService.js"
+    )
+    equiposConTemperatura.value = await traerEquiposConTemperatura()
+  } catch {
+    // Sin la lista el formulario sigue: la programacion queda sin
+    // vehiculos y el generador los toma todos.
+    equiposConTemperatura.value = []
+  }
+}
+
+watch(pideVehiculos, (pide) => {
+  if (pide) cargarEquiposConTemperatura()
+}, { immediate: true })
+
+const alternarVehiculo = (deviceId) => {
+  const actuales = new Set(draft.value.parametros.vehiculos || [])
+  if (actuales.has(deviceId)) actuales.delete(deviceId)
+  else actuales.add(deviceId)
+  draft.value.parametros.vehiculos = [...actuales]
+}
+
+/*
+ * El valor libre en minutos. Vacio = usar el de la lista; con algo
+ * escrito, gana. Un solo numero sale hacia la programacion, asi que la
+ * regla de cual gana vive en un lugar y no en dos.
+ */
+const umbralLibreMin = ref(null)
+
+const umbralEnSegundos = computed(() => {
+  const libre = Number(umbralLibreMin.value)
+  if (umbralLibreMin.value !== null && umbralLibreMin.value !== "" && Number.isFinite(libre)) {
+    return Math.round(Math.max(0, Math.min(UMBRAL_MAX_S / 60, libre)) * 60)
+  }
+  return Number(draft.value.parametros?.umbral) || 0
+})
 
 /* Las plantillas que piden parametros los declaran en el catalogo. */
 const pideParametros = computed(() =>
@@ -533,22 +1064,66 @@ function normalizePresetText(value = "") {
     .trim()
 }
 
+/* Vacio = sin rango. Un cero NO es vacio: cero grados es un limite. */
+const numeroOVacio = (v) =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v)
+
 function saveDraft() {
   if (!canSave.value) return
 
   emit("save", {
     ...draft.value,
     templateName: selectedTemplate.value?.name || draft.value.templateName,
-    recipients: normalizeScheduleRecipients(recipientsText.value),
+    // El correo se guarda DESPUES de la programacion, que es la que le
+    // da el id. Quien guarda llama a esta funcion con el id que volvio.
+    guardarCorreo: (id, empresa) => correoDeLaProgramacion.value?.guardar(id, empresa),
     // Solo si la plantilla los pide: una programacion de kilometraje con
     // un limite de velocidad guardado seria ruido que alguien leeria como
     // si significara algo.
-    parametros: pideParametros.value
-      ? {
-          limite: Number(draft.value.parametros?.limite) || null,
-          duracion: Number(draft.value.parametros?.duracion ?? 30),
-        }
-      : {},
+    parametros: {
+      ...(pideVelocidad.value
+        ? {
+            limite: Number(draft.value.parametros?.limite) || null,
+            duracion: Number(draft.value.parametros?.duracion ?? 30),
+          }
+        : {}),
+      ...(pideUmbralRalenti.value ? { umbral: umbralEnSegundos.value } : {}),
+      /*
+       * EL RANGO, EL PISO, EL INTERVALO Y LOS VEHICULOS TAMBIEN. Hasta el
+       * 29-10-2026 esta funcion guardaba solo la velocidad y el ralenti:
+       * una programacion del registro o de la temperatura perdia el rango
+       * y los vehiculos al guardarse, y el generador usaba los de fabrica
+       * sobre toda la flota. No mordio porque no habia ninguna
+       * programacion; lo encontro el informe de eventos, que necesita
+       * guardar sus reglas por el mismo camino.
+       */
+      ...(pideRangoTemperatura.value
+        ? {
+            minimo: numeroOVacio(draft.value.parametros?.minimo),
+            maximo: numeroOVacio(draft.value.parametros?.maximo),
+            piso: Number(draft.value.parametros?.piso ?? 15),
+          }
+        : {}),
+      ...(pideIntervaloRegistro.value
+        ? { intervalo: Number(draft.value.parametros?.intervalo) || 60 }
+        : {}),
+      ...(pideVehiculos.value || pideVehiculosDeEventos.value || pideVehiculosDeVisitas.value
+          || pideVehiculosDeViajes.value
+        ? { vehiculos: [...(draft.value.parametros?.vehiculos || [])] }
+        : {}),
+      ...(pideReglasDeEvento.value
+        ? { reglas: [...(draft.value.parametros?.reglas || [])] }
+        : {}),
+      // La presentacion del PDF de viajes: si el programado usara otra,
+      // el mismo periodo saldria con otra tabla que el pedido a mano.
+      ...(pideVehiculosDeViajes.value
+        ? { presentacion: presentacionValida(draft.value.parametros?.presentacion) }
+        : {}),
+      ...(pideGeocercasDeVisitas.value
+        ? { geocercas: [...(draft.value.parametros?.geocercas || [])],
+            grupos: [...(draft.value.parametros?.grupos || [])] }
+        : {}),
+    },
   })
 }
 </script>

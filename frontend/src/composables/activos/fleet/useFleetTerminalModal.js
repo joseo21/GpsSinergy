@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
 import { useFloatingModal } from "../../ui/useFloatingModal.js"
 import {
@@ -12,7 +12,14 @@ import {
   updateTerminalLogPayload,
 } from "../../../utils/activos/fleetTerminalRows.js"
 
-const MAX_TELEMETRY_LOGS = 5
+/*
+ * Cuantas lecturas muestra el modulo de Telemetria. Eran CINCO, que es
+ * lo que tenia sentido cuando la unica fuente eran los pulsos que
+ * llegaban con el modal abierto. Ahora `openTerminalModal` precarga las
+ * ultimas cincuenta guardadas, asi que un tope de cinco tiraria
+ * cuarenta y cinco de ellas justo al abrir.
+ */
+const MAX_TELEMETRY_LOGS = 50
 const MAX_COMMAND_LOGS = 50
 const HISTORY_SYNC_DELAY_MS = 250
 
@@ -21,7 +28,7 @@ export function useFleetTerminalModal({ props, emit }) {
   const terminalTableRef = ref(null)
   const commandPanelRef = ref(null)
   const terminalCommand = ref("")
-  const terminalLogs = ref([])
+  const terminalLogs = shallowRef([])
   const isSending = ref(false)
 
   let historySyncTimer = null
@@ -107,7 +114,7 @@ export function useFleetTerminalModal({ props, emit }) {
   }
 
   /*
-   * Solo entrega los últimos 5 elementos al constructor.
+   * Solo entrega las últimas MAX_TELEMETRY_LOGS lecturas al constructor.
    * Así createInitialTerminalLogs no procesa miles de registros.
    *
    * Este código asume que el historial se agrega al final del arreglo.
@@ -144,7 +151,7 @@ export function useFleetTerminalModal({ props, emit }) {
   }
 
   /*
-   * Reconstruye únicamente las últimas 5 telemetrías.
+   * Reconstruye únicamente las últimas MAX_TELEMETRY_LOGS telemetrías.
    *
    * preserveCommands evita borrar el historial de comandos cuando
    * llega una nueva actualización de telemetría.
@@ -154,8 +161,6 @@ export function useFleetTerminalModal({ props, emit }) {
 
     const initialLogs = createInitialTerminalLogs({
       history: getRecentHistory(),
-      simulateHistory: props.simulateHistory,
-      activo: props.activo,
     })
 
     const telemetryLogs = initialLogs.filter((log) => {

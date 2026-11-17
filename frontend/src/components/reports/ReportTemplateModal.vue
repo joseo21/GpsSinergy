@@ -12,11 +12,11 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-[10px] font-black uppercase tracking-[0.16em] text-white/55">
-                {{ reportDraft.id ? "Editar reporte" : "Nuevo reporte" }}
+                {{ reportDraft.id ? "Editar informe" : "Nuevo informe" }}
               </p>
 
               <h2 class="mt-0.5 truncate text-[15px] font-black text-white">
-                {{ reportDraft.name || "Reporte personalizado" }}
+                {{ reportDraft.name || "Informe personalizado" }}
               </h2>
             </div>
 
@@ -57,7 +57,7 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-[10px] font-black uppercase tracking-[0.12em] text-[#ff6600]">
-                  Tipo de reporte
+                  Tipo de informe
                 </p>
 
                 <h3 class="mt-1 text-[16px] font-black text-[#102372]">
@@ -180,7 +180,7 @@
                   :value="reportDraft.description"
                   rows="5"
                   class="mt-1 w-full resize-none rounded-lg border border-[#d8dee8] bg-white px-3 py-2 text-[12px] font-semibold leading-relaxed text-[#102372] outline-none placeholder:text-slate-400 focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-                  placeholder="Objetivo y alcance del reporte."
+                  placeholder="Objetivo y alcance del informe."
                   @input="updateDraftField('description', $event.target.value)"
                 />
               </label>
@@ -246,7 +246,7 @@
                   </p>
 
                   <p class="mt-1 text-[10px] font-semibold leading-relaxed text-slate-500">
-                    Arma el reporte con las reglas que definen movimiento, detenciones, ralenti y
+                    Arma el informe con las reglas que definen movimiento, detenciones, ralenti y
                     cierre de viaje.
                   </p>
                 </div>
@@ -562,7 +562,7 @@
                   </p>
 
                   <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-                    Estos bloques se veran cuando guardes y ejecutes el reporte.
+                    Estos bloques se veran cuando guardes y ejecutes el informe.
                   </p>
                 </div>
 
@@ -636,7 +636,7 @@
                 v-else
                 class="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-3 text-[10px] font-bold text-slate-500"
               >
-                La tabla quedara oculta en la vista previa y en la ejecucion del reporte.
+                La tabla quedara oculta en la vista previa y en la ejecucion del informe.
               </p>
             </section>
           </section>
@@ -654,10 +654,10 @@
                     Exportacion
                   </p>
 
-                  <h3 class="mt-1 text-[16px] font-black text-[#102372]">Salidas del reporte</h3>
+                  <h3 class="mt-1 text-[16px] font-black text-[#102372]">Salidas del informe</h3>
 
                   <p class="mt-1 text-[11px] font-semibold leading-5 text-slate-500">
-                    Activa lo que se podra ver o descargar cuando el reporte se ejecute.
+                    Activa lo que se podra ver o descargar cuando el informe se ejecute.
                   </p>
                 </div>
 
@@ -798,11 +798,11 @@
 
                 <section class="px-6 py-4 text-center">
                   <h3 class="text-[18px] font-black uppercase text-[#102372]">
-                    {{ reportDraft.name || "Reporte personalizado" }}
+                    {{ reportDraft.name || "Informe personalizado" }}
                   </h3>
 
                   <p class="mt-1 text-[11px] font-semibold text-slate-600">
-                    {{ reportDraft.description || "Vista previa de configuracion del reporte." }}
+                    {{ reportDraft.description || "Vista previa de configuracion del informe." }}
                   </p>
                 </section>
 
@@ -894,7 +894,7 @@
                         <p
                           class="mx-auto mt-2 max-w-[300px] text-[10px] font-bold leading-relaxed text-slate-500"
                         >
-                          La imagen real se arma al generar el reporte con recorrido, inicio, fin y
+                          La imagen real se arma al generar el informe con recorrido, inicio, fin y
                           marcadores disponibles.
                         </p>
                       </div>
@@ -945,7 +945,7 @@
                 >
                   <div class="border-b-2 border-[#ff6600] pb-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                      <h4 class="text-[12px] font-black text-[#102372]">Detalle del reporte</h4>
+                      <h4 class="text-[12px] font-black text-[#102372]">Detalle del informe</h4>
 
                       <span class="text-[9px] font-bold text-slate-500"> PDF compacto </span>
                     </div>
@@ -1046,7 +1046,7 @@
 
                 <section class="px-6 py-4 text-center">
                   <h3 class="text-[18px] font-black uppercase text-[#102372]">
-                    {{ reportDraft.name || "Reporte personalizado" }}
+                    {{ reportDraft.name || "Informe personalizado" }}
                   </h3>
 
                   <p class="mt-1 text-[11px] font-semibold text-slate-600">
@@ -1106,7 +1106,7 @@
                       </p>
 
                       <p class="mt-1 text-[10px] font-semibold text-slate-500">
-                        Se inserta en la hoja Reporte antes del detalle exportable.
+                        Se inserta en la hoja Informe antes del detalle exportable.
                       </p>
                     </div>
                   </div>
@@ -1177,7 +1177,7 @@
                 </p>
 
                 <h3 class="mt-1 break-words text-[24px] font-black leading-tight text-[#102372]">
-                  {{ reportDraft.name || "Reporte personalizado" }}
+                  {{ reportDraft.name || "Informe personalizado" }}
                 </h3>
 
                 <p class="mt-2 max-w-[760px] text-[12px] font-semibold leading-5 text-[#334155]">
@@ -1204,7 +1204,7 @@
 
             <div class="mt-5">
               <h4 class="text-[13px] font-black uppercase tracking-[0.12em] text-[#102372]">
-                Configuracion del reporte
+                Configuracion del informe
               </h4>
 
               <div class="mt-3 grid gap-3 lg:grid-cols-2">
@@ -1275,7 +1275,7 @@
                 <p class="text-[13px] font-black text-[#102372]">Todo listo para guardar</p>
 
                 <p class="mt-1 text-[11px] font-semibold leading-5 text-[#334155]">
-                  La plantilla quedara disponible en Reportes y Fleet con esta misma configuracion.
+                  La plantilla quedara disponible en Informes y Fleet con esta misma configuracion.
                 </p>
               </div>
             </div>
@@ -1670,7 +1670,7 @@ const previewReportRows = computed(() => {
 const reportPreviewTemplate = computed(() => {
   return {
     ...reportDraft.value,
-    name: reportDraft.value.name || reportTypeLabel.value || "Reporte personalizado",
+    name: reportDraft.value.name || reportTypeLabel.value || "Informe personalizado",
     description:
       reportDraft.value.description ||
       "Vista previa de configuracion del reporte antes de ejecutarlo.",
@@ -1785,7 +1785,7 @@ const finalSummarySections = computed(() => {
   const sections = [
     buildFinalSummarySection({
       title: "Datos generales",
-      description: "Que informacion incluira el reporte",
+      description: "Que informacion incluira el informe",
       icon: "reportes",
       items: [
         reportTypeLabel.value,
@@ -1826,7 +1826,7 @@ const finalSummarySections = computed(() => {
     }),
     buildFinalSummarySection({
       title: "Columnas visibles",
-      description: "Campos que se mostraran en el reporte",
+      description: "Campos que se mostraran en el informe",
       icon: "tables",
       items: selectedColumns.value.map((column) => column.label),
       fallback: "Sin columnas",
@@ -1835,7 +1835,7 @@ const finalSummarySections = computed(() => {
     }),
     buildFinalSummarySection({
       title: "Exportacion",
-      description: "Formatos disponibles para el reporte",
+      description: "Formatos disponibles para el informe",
       icon: "upload",
       items: selectedOutputOptionLabels.value,
       fallback: "Sin exportacion especial",

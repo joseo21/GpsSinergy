@@ -101,7 +101,7 @@ export const getEmptyReportContext = (template = {}) => {
 
   return {
     title: "No se han encontrado datos",
-    detail: `No hay resultados para ${template?.name || "este reporte"} con la seleccion actual.`,
+    detail: `No hay resultados para ${template?.name || "este informe"} con la seleccion actual.`,
   }
 }
 
@@ -121,7 +121,7 @@ export const getReportBusyTitle = ({ isExportingExcel = false, isExportingPdf = 
   if (isExportingExcel) return "Exportando Excel"
   if (isExportingPdf) return "Exportando PDF"
 
-  return "Generando reporte"
+  return "Generando informe"
 }
 
 export const getReportBusyDetail = ({ isExportingExcel = false, isExportingPdf = false } = {}) => {
@@ -130,7 +130,7 @@ export const getReportBusyDetail = ({ isExportingExcel = false, isExportingPdf =
   }
 
   if (isExportingPdf) {
-    return "Creando el PDF con la misma estructura del reporte de itinerario."
+    return "Creando el PDF con la misma estructura del informe de itinerario."
   }
 
   return "Aplicando reglas de evento y preparando la vista previa."

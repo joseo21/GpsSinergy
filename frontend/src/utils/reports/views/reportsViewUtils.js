@@ -1,10 +1,15 @@
 import { REPORT_TEMPLATE_STATUS } from "../../../data/reportCatalog.js"
 import {
-  normalizeReportTemplateEventRuleIds,
-  normalizeReportTemplateStoredEventRuleIds,
 } from "../../../composables/reports/useReportTemplates.js"
 
-export const REPORTS_VIEW_PAGE_SIZE = 12
+/*
+ * VEINTICUATRO Y NO DOCE. Con el informe de eventos de reglas (29-10-2026)
+ * el catalogo de fabrica paso a trece, y con doce por pagina el
+ * decimotercero quedaba SOLO en una segunda pagina que nadie abre -- lo
+ * encontro `previa.mjs`, que cuenta los botones «Ejecutar» contra la
+ * lista de informes. El catalogo entero tiene que entrar en la primera.
+ */
+export const REPORTS_VIEW_PAGE_SIZE = 24
 
 export const REPORTS_VIEW_TYPE_FILTERS = [
   {
@@ -80,10 +85,6 @@ export const normalizeReportsViewSearch = (value) => {
     .replace(/[\u0300-\u036f]/g, "")
 }
 
-export const buildReportsViewEventRuleGroups = () => {
-  return []
-}
-
 export const getReportsViewStats = (reportTemplates = []) => {
   return {
     defaults: reportTemplates.filter((template) => template.isDefault).length,
@@ -126,21 +127,9 @@ const getEventInitial = (eventRuleLabel) => {
     .toUpperCase()
 }
 
-const buildReportsViewRow = ({
-  template,
-  activeEventRuleIds,
-  categoryLabelById,
-  eventRuleLabelById,
-}) => {
-  const eventRuleIds = normalizeReportTemplateEventRuleIds(template, activeEventRuleIds)
-  const storedEventRuleIds = normalizeReportTemplateStoredEventRuleIds(template)
-  const eventRuleLabels = getEventRuleLabels(eventRuleLabelById, eventRuleIds)
-  const storedEventRuleLabels = getEventRuleLabels(eventRuleLabelById, storedEventRuleIds)
-  const eventRuleLabel = eventRuleIds.length
-    ? getEventRuleSummary(eventRuleLabels)
-    : getInactiveRuleSummary(storedEventRuleLabels)
+const buildReportsViewRow = ({ template, categoryLabelById }) => {
   const categoryLabel = getCategoryLabel(categoryLabelById, template.category)
-  const eventStyle = getEventRuleStyle(eventRuleIds[0] || storedEventRuleIds[0])
+  const eventStyle = getEventRuleStyle(template.reportTypeId)
   const isActive = template.status === REPORT_TEMPLATE_STATUS.ACTIVE
   const description = template.description || "Sin descripcion"
   const canEdit = Boolean(template.id)
@@ -148,12 +137,9 @@ const buildReportsViewRow = ({
   return {
     id: template.id,
     template,
-    name: template.name || "Reporte sin nombre",
+    name: template.name || "Informe sin nombre",
     description,
-    eventRuleIds,
-    eventRuleLabels,
-    eventRuleLabel,
-    eventInitial: getEventInitial(eventRuleLabels[0] || storedEventRuleLabels[0] || eventRuleLabel),
+    eventInitial: getEventInitial(template.name),
     categoryLabel,
     categoryId: template.category,
     canEdit,
@@ -167,8 +153,7 @@ const buildReportsViewRow = ({
       [
         template.name,
         description,
-        eventRuleLabels.join(" "),
-        storedEventRuleLabels.join(" "),
+        template.reportTypeId,
         categoryLabel,
         template.isDefault ? "base" : "creado",
         template.status,

@@ -37,7 +37,7 @@
           <dt class="detail-label">Acción</dt>
 
           <dd class="detail-value font-black text-[#102372]">
-            {{ getActionLabel(record.action) }}
+            {{ record.title }}
           </dd>
         </div>
 
@@ -68,7 +68,7 @@
                 </span>
 
                 <span class="mt-0.5 block truncate text-[11px] font-semibold text-slate-400">
-                  {{ getRecordCompanyName(record) || "Sin empresa" }}
+                  {{ getRecordCompanyName(record) || "Toda la plataforma" }}
                 </span>
               </span>
             </div>
@@ -87,7 +87,7 @@
             <p class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[10px] font-semibold text-slate-400">
               <span v-if="record.entityId"> ID: {{ record.entityId }} </span>
 
-              <span v-if="record.entityType"> Tipo: {{ record.entityType }} </span>
+              
             </p>
           </dd>
         </div>
@@ -221,10 +221,6 @@ const props = defineProps({
     default: () => [],
   },
   formatDateTime: {
-    type: Function,
-    required: true,
-  },
-  getActionLabel: {
     type: Function,
     required: true,
   },

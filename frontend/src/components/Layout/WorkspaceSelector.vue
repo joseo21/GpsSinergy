@@ -2,8 +2,10 @@
   <div v-if="enabled" class="relative shrink-0">
     <button
       type="button"
-      class="group flex h-10 w-[150px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left text-white transition hover:border-[#ff6600]/50 hover:bg-white/[0.08] min-[1700px]:w-[166px]"
+      class="group flex h-10 w-[150px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left text-white transition hover:border-[#ff6600]/50 hover:bg-white/[0.08] acostado:w-10 acostado:justify-center acostado:px-0 min-[1700px]:w-[166px]"
       :class="isOpen ? 'border-[#ff6600]/70 bg-white/[0.1]' : ''"
+      :title="activeWorkspaceLabel"
+      :aria-label="activeWorkspaceLabel"
       @click.stop="toggleOpen"
     >
       <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10">
@@ -17,7 +19,7 @@
         </svg>
       </span>
 
-      <span class="min-w-0 flex-1">
+      <span class="min-w-0 flex-1 acostado:hidden">
         <span class="block truncate text-[11px] font-black text-white">
           {{ activeWorkspaceLabel }}
         </span>
@@ -428,11 +430,19 @@ const canSaveActiveWorkspace = computed(() => {
   return canManageWorkspace(activeWorkspace.value)
 })
 
+/*
+ * SIN NINGUN ESPACIO se puede guardar igual: es lo que crea la «Vista
+ * principal» (11-11-2026), que ya no se crea al entrar.
+ */
+const sinEspacios = computed(() => !activeWorkspace.value && !props.workspaces?.length)
+
 const canSaveCurrentView = computed(() => {
+  if (sinEspacios.value) return true
   return canSaveActiveWorkspace.value && props.hasUnsavedChanges
 })
 
 const saveButtonTitle = computed(() => {
+  if (sinEspacios.value) return "Guarda lo que estás viendo como «Vista principal»"
   if (!canSaveActiveWorkspace.value) {
     const dueno = getOwnerName(activeWorkspace.value)
 

@@ -1,34 +1,19 @@
 <template>
-  <section class="h-full min-h-0 overflow-hidden bg-[#f5f8fc]">
-    <main class="flex h-full min-h-0 flex-col overflow-hidden px-4 py-3 sm:px-5 lg:px-6">
-      <header
-        class="grid shrink-0 gap-3 border-b border-[#d8dee8] pb-3 xl:grid-cols-[minmax(0,1fr)_minmax(480px,780px)] xl:items-end"
-      >
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-[11px] font-black uppercase tracking-[0.18em] text-[#ff6600]">
-              Reportes
-            </p>
+  <!--
+    REDISEÑO (10-11-2026, diseño de Sebastián): la barra de busqueda y
+    acciones es lo primero, sin volanta ni titulo grande -- el modulo ya
+    lo dice la cabecera de la plataforma. Debajo de `lg` se desplaza la
+    PAGINA y no la caja de tarjetas: en un telefono la caja quedaba de
+    una tarjeta cortada debajo de todos los controles.
+  -->
+  <section class="h-full min-h-0 overflow-y-auto bg-[#f5f8fc] lg:overflow-hidden">
+    <main class="flex min-h-full flex-col px-4 py-3 sm:px-5 lg:h-full lg:min-h-0 lg:overflow-hidden lg:px-6">
+      <header class="shrink-0">
+        <h1 class="sr-only">Biblioteca de informes</h1>
 
-            <span class="h-1.5 w-1.5 rounded-full bg-[#102372]"></span>
-
-            <p class="text-[11px] font-black uppercase tracking-[0.14em] text-slate-500">
-              Plantillas
-            </p>
-          </div>
-
-          <h1 class="mt-1.5 text-[22px] font-black leading-tight text-[#102372]">
-            Biblioteca de reportes
-          </h1>
-
-          <p class="mt-0.5 max-w-[620px] text-[12px] font-semibold leading-5 text-slate-600">
-            Explora y administra los reportes disponibles para tu empresa.
-          </p>
-        </div>
-
-        <div class="grid gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-center">
-          <label class="relative min-w-0">
-            <span class="sr-only">Buscar reporte</span>
+        <div class="grid grid-cols-3 gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto_auto] md:items-center">
+          <label class="relative col-span-3 min-w-0 md:col-span-1">
+            <span class="sr-only">Buscar informe</span>
 
             <SvgIcon
               name="search"
@@ -39,21 +24,13 @@
               v-model="reportSearch"
               type="search"
               class="h-10 w-full rounded-lg border border-[#cfd8e6] bg-white pl-11 pr-4 text-[13px] font-bold text-[#102372] shadow-sm outline-none placeholder:text-slate-400 focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-              placeholder="Buscar reporte..."
+              placeholder="Buscar informe..."
             />
           </label>
 
           <button
             type="button"
-            class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-6 text-[13px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600]"
-            @click="openRulesModal"
-          >
-            Reglas
-          </button>
-
-          <button
-            type="button"
-            class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-6 text-[13px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600]"
+            class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-2 text-[13px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600] md:px-6"
             @click="openSchedulesModal"
           >
             Programados
@@ -66,15 +43,16 @@
           -->
           <button
             type="button"
-            class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-6 text-[13px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600]"
+            class="h-10 rounded-lg border border-[#cfd8e6] bg-white px-2 text-[13px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600] md:px-6"
             @click="isRunsModalOpen = true"
           >
             Generados
           </button>
 
           <button
+            v-if="acciones.plantillaCrear"
             type="button"
-            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-7 text-[13px] font-black text-white shadow-sm transition hover:bg-[#e65c00]"
+            class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-2 text-[13px] md:px-7 font-black text-white shadow-sm transition hover:bg-[#e65c00]"
             @click="openCreateModal"
           >
             <SvgIcon name="plus" class="h-4 w-4" />
@@ -84,11 +62,11 @@
       </header>
 
       <section
-        class="mt-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#d8dee8] bg-white shadow-sm"
+        class="mt-3 flex flex-1 flex-col rounded-lg border border-[#d8dee8] bg-white shadow-sm lg:min-h-0 lg:overflow-hidden"
       >
         <header class="shrink-0 border-b border-[#edf1f5] px-3 py-2.5">
           <div class="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-            <nav class="flex min-w-0 flex-wrap items-center gap-2" aria-label="Tipo de reporte">
+            <nav class="flex min-w-0 flex-wrap items-center gap-2" aria-label="Tipo de informe">
               <button
                 v-for="filter in reportTypeFilters"
                 :key="filter.id"
@@ -105,7 +83,7 @@
               </button>
             </nav>
 
-            <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:w-[640px]">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:w-[640px]">
               <label class="relative min-w-0">
                 <span class="sr-only">Filtrar categoria</span>
 
@@ -139,7 +117,7 @@
               </label>
 
               <label class="relative min-w-0">
-                <span class="sr-only">Ordenar reportes</span>
+                <span class="sr-only">Ordenar informes</span>
 
                 <select
                   v-model="selectedSort"
@@ -167,8 +145,8 @@
               </label>
 
               <div
-                class="grid h-9 grid-cols-2 rounded-lg border border-[#cfd8e6] bg-[#f8fafc] p-1"
-                aria-label="Vista de reportes"
+                class="hidden h-9 grid-cols-2 rounded-lg border border-[#cfd8e6] bg-[#f8fafc] p-1 sm:grid"
+                aria-label="Vista de informes"
               >
                 <button
                   type="button"
@@ -204,13 +182,13 @@
           </div>
         </header>
 
-        <div class="min-h-0 flex-1 overflow-auto p-2.5 sm:p-3">
+        <div class="flex-1 p-2.5 sm:p-3 lg:min-h-0 lg:overflow-auto">
           <div v-if="visibleReportRows.length && viewMode === 'grid'">
             <div class="grid content-start gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               <article
                 v-for="report in visibleReportRows"
                 :key="report.id"
-                class="flex min-h-[118px] flex-col rounded-lg border border-[#d8dee8] bg-white p-3 shadow-sm transition hover:border-[#b8c5d8]"
+                class="flex min-h-[118px] min-w-0 flex-col rounded-lg border border-[#d8dee8] bg-white p-3 shadow-sm transition hover:border-[#b8c5d8]"
               >
                 <div class="flex min-w-0 items-start justify-between gap-3">
                   <span
@@ -239,29 +217,16 @@
 
                 <div class="mt-3 border-t border-[#d8dee8] pt-2.5">
                   <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                    <div class="min-w-0">
-                      <p class="text-[9px] font-black uppercase tracking-[0.06em] text-[#102372]">
-                        Eventos
-                      </p>
-
-                      <span
-                        class="mt-1 block max-w-[210px] truncate rounded-md px-2.5 py-1 text-[10px] font-black"
-                        :class="report.eventClass"
-                      >
-                        {{ report.eventRuleLabel }}
-                      </span>
-                    </div>
+                    <span
+                      class="rounded-md px-2.5 py-1 text-[9px] font-black uppercase"
+                      :class="report.statusClass"
+                    >
+                      {{ report.statusLabel }}
+                    </span>
 
                     <div class="flex shrink-0 items-center gap-2">
-                      <span
-                        class="rounded-md px-2.5 py-1 text-[9px] font-black uppercase"
-                        :class="report.statusClass"
-                      >
-                        {{ report.statusLabel }}
-                      </span>
-
                       <button
-                        v-if="report.canEdit"
+                        v-if="report.canEdit && acciones.plantillaEditar"
                         type="button"
                         class="rounded-lg px-2 py-1 text-[11px] font-black text-[#102372] transition hover:bg-[#eef3ff] hover:text-[#ff6600]"
                         @click.stop="openEditModal(report.template)"
@@ -290,16 +255,13 @@
             class="overflow-hidden rounded-lg border border-[#d8dee8]"
           >
             <div
-              class="grid min-w-[900px] grid-cols-[minmax(220px,1.35fr)_minmax(150px,0.8fr)_minmax(180px,1fr)_120px_150px] gap-3 border-b border-[#edf1f5] bg-[#f8fafc] px-4 py-3"
+              class="grid min-w-[720px] grid-cols-[minmax(220px,1.35fr)_minmax(150px,0.8fr)_120px_150px] gap-3 border-b border-[#edf1f5] bg-[#f8fafc] px-4 py-3"
             >
               <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                Reporte
+                Informe
               </p>
               <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                 Categoria
-              </p>
-              <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                Eventos
               </p>
               <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                 Estado
@@ -311,11 +273,11 @@
               </p>
             </div>
 
-            <div class="min-w-[900px] divide-y divide-[#edf1f5] bg-white">
+            <div class="min-w-[720px] divide-y divide-[#edf1f5] bg-white">
               <article
                 v-for="report in visibleReportRows"
                 :key="report.id"
-                class="grid grid-cols-[minmax(220px,1.35fr)_minmax(150px,0.8fr)_minmax(180px,1fr)_120px_150px] items-center gap-3 px-4 py-3"
+                class="grid grid-cols-[minmax(220px,1.35fr)_minmax(150px,0.8fr)_120px_150px] items-center gap-3 px-4 py-3"
               >
                 <div class="min-w-0">
                   <div class="flex min-w-0 items-center gap-2">
@@ -338,15 +300,6 @@
                   {{ report.categoryLabel }}
                 </p>
 
-                <div class="min-w-0">
-                  <span
-                    class="rounded-md px-2 py-1 text-[10px] font-black"
-                    :class="report.eventClass"
-                  >
-                    {{ report.eventRuleLabel }}
-                  </span>
-                </div>
-
                 <span
                   class="w-fit rounded-md px-2 py-1 text-[10px] font-black uppercase"
                   :class="report.statusClass"
@@ -356,7 +309,7 @@
 
                 <div class="flex justify-end gap-1.5">
                   <button
-                    v-if="report.canEdit"
+                    v-if="report.canEdit && acciones.plantillaEditar"
                     type="button"
                     class="rounded-lg px-2 py-1 text-[12px] font-black text-[#102372] transition hover:bg-[#eef3ff] hover:text-[#ff6600]"
                     @click="openEditModal(report.template)"
@@ -380,10 +333,10 @@
 
           <div v-else class="flex min-h-[320px] items-center justify-center p-6 text-center">
             <div>
-              <p class="text-[16px] font-black text-[#102372]">Sin reportes encontrados</p>
+              <p class="text-[16px] font-black text-[#102372]">Sin informes encontrados</p>
 
               <p class="mt-2 text-[13px] font-semibold text-slate-500">
-                Limpia la busqueda o crea un nuevo reporte.
+                Limpia la busqueda o crea un nuevo informe.
               </p>
             </div>
           </div>
@@ -441,7 +394,6 @@
       :assets="reportAssets"
       :companies="companyRecords"
       :geofences="geofences"
-      :groups="eventRuleGroups"
     />
 
     <ReportTemplateModal
@@ -454,36 +406,31 @@
       @save="saveReport"
     />
 
-    <ReportEventRulesModal
-      v-if="isRulesModalOpen"
-      v-model="isRulesModalOpen"
-      :groups="eventRuleGroups"
-    />
-
     <ReportRunsModal
       v-if="isRunsModalOpen"
       v-model="isRunsModalOpen"
       :company-id="currentCompanyId"
+      :resaltar="corridaResaltada"
     />
 
     <ReportSchedulesModal
       v-if="isSchedulesModalOpen"
       v-model="isSchedulesModalOpen"
+      :puede-programar="acciones.programar"
       :templates="reportTemplates"
-      :groups="eventRuleGroups"
       :company-id="currentCompanyId"
     />
   </section>
 </template>
 
 <script setup>
+import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
-import { useReportEventRules } from "../composables/reports/useReportEventRules.js"
 import { useScheduledReportRuns } from "../composables/reports/useScheduledReportRuns.js"
 import { useReportTemplates } from "../composables/reports/useReportTemplates.js"
 import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
@@ -496,19 +443,16 @@ import { filterByObjectScope } from "../utils/users/objectScopeUtils.js"
 import {
   REPORTS_VIEW_PAGE_SIZE,
   REPORTS_VIEW_TYPE_FILTERS,
-  buildReportsViewEventRuleGroups,
   buildReportsViewRows,
   filterReportsViewRows,
 } from "../utils/reports/views/reportsViewUtils.js"
 
 const loadReportExecutionModal = () => import("../components/reports/ReportExecutionModal.vue")
-const loadReportEventRulesModal = () => import("../components/reports/ReportEventRulesModal.vue")
 const loadReportSchedulesModal = () => import("../components/reports/ReportSchedulesModal.vue")
 const loadReportRunsModal = () => import("../components/reports/ReportRunsModal.vue")
 const loadReportTemplateModal = () => import("../components/reports/ReportTemplateModal.vue")
 
 const ReportExecutionModal = defineAsyncComponent(loadReportExecutionModal)
-const ReportEventRulesModal = defineAsyncComponent(loadReportEventRulesModal)
 const ReportSchedulesModal = defineAsyncComponent(loadReportSchedulesModal)
 const ReportRunsModal = defineAsyncComponent(loadReportRunsModal)
 const ReportTemplateModal = defineAsyncComponent(loadReportTemplateModal)
@@ -519,6 +463,9 @@ const reportTypeFilters = REPORTS_VIEW_TYPE_FILTERS
 const route = useRoute()
 const currentCompanyId = computed(() => String(route.params.empresaId || ""))
 
+// Lo que la API rechazaria no se muestra (11-11-2026).
+const acciones = useAccionesPermitidas(currentCompanyId)
+
 const { visibleAssets, getOwnObjectScope } = useAccessControl()
 const {
   reportTemplates: allReportTemplates,
@@ -526,7 +473,6 @@ const {
   updateReportTemplate,
   deleteReportTemplate,
 } = useReportTemplates()
-const { reportEventRules: allReportEventRules } = useReportEventRules()
 
 /*
  * Las plantillas y reglas de fabrica viven en el catalogo del frontend,
@@ -541,13 +487,6 @@ const reportTemplates = computed(() => {
   return filterByObjectScope(
     allReportTemplates.value || [],
     getOwnObjectScope("report-templates", currentCompanyId.value),
-  )
-})
-
-const reportEventRules = computed(() => {
-  return filterByObjectScope(
-    allReportEventRules.value || [],
-    getOwnObjectScope("report-event-rules", currentCompanyId.value),
   )
 })
 const { companyRecords } = useReportsService()
@@ -565,26 +504,29 @@ const debouncedReportSearch = useDebouncedValue(reportSearch, 180)
 const executionTemplate = ref(null)
 const isExecutionModalOpen = ref(false)
 const isReportModalOpen = ref(false)
-const isRulesModalOpen = ref(false)
 const isSchedulesModalOpen = ref(false)
 const isRunsModalOpen = ref(false)
+
+/*
+ * EL ENLACE DEL CORREO DE UN INFORME trae `?corrida=<id>`: abre «Informes
+ * generados» con esa corrida resaltada. La descarga no va en el correo
+ * --la URL firmada de S3 vence en horas, cuando rotan las credenciales de
+ * la instancia--, así que el correo trae hasta acá y acá se firma.
+ */
+const corridaResaltada = ref("")
+watch(
+  () => route.query.corrida,
+  (id) => {
+    if (!id) return
+    corridaResaltada.value = String(id)
+    isRunsModalOpen.value = true
+  },
+  { immediate: true },
+)
 const editingTemplateId = ref(null)
 
 const categoryLabelById = computed(() => {
   return new Map(REPORT_CATEGORIES.map((category) => [category.id, category.label]))
-})
-
-const eventRuleLabelById = computed(() => {
-  return new Map(reportEventRules.value.map((rule) => [String(rule.id), rule.label]))
-})
-
-const activeEventRuleIds = computed(() => {
-  return new Set(
-    reportEventRules.value
-      .filter((rule) => rule.active !== false)
-      .filter((rule) => String(rule.id) !== "all")
-      .map((rule) => String(rule.id)),
-  )
 })
 
 /**
@@ -639,7 +581,6 @@ watch(
 
     await generarPendientes({
       templates: reportTemplates.value,
-      eventRulesById: new Map(reportEventRules.value.map((regla) => [regla.id, regla])),
       assets: reportAssets.value,
       companyNameById: new Map(
         companyRecords.value.map((empresa) => [String(empresa.id), empresa.name]),
@@ -652,13 +593,6 @@ watch(
 
 const { recordAudit } = useAuditTrail({
   companyId: currentCompanyId,
-})
-
-const eventRuleGroups = computed(() => {
-  return buildReportsViewEventRuleGroups({
-    companyRecords: companyRecords.value,
-    currentCompanyId: currentCompanyId.value,
-  })
 })
 
 const editingTemplate = computed(() => {
@@ -706,9 +640,7 @@ const sortOptions = [
 const reportRows = computed(() => {
   return buildReportsViewRows({
     reportTemplates: reportTemplates.value,
-    activeEventRuleIds: activeEventRuleIds.value,
     categoryLabelById: categoryLabelById.value,
-    eventRuleLabelById: eventRuleLabelById.value,
   })
 })
 
@@ -784,40 +716,24 @@ const openCreateModal = () => {
   isReportModalOpen.value = true
 }
 
-const openRulesModal = () => {
-  isRulesModalOpen.value = true
-}
-
 const openSchedulesModal = () => {
   isSchedulesModalOpen.value = true
 }
 
 const canExecuteReport = (report) => {
-  return Boolean(
-    report?.template?.status === "active" &&
-    report?.eventRuleIds?.length &&
-    reportAssets.value.length,
-  )
+  return Boolean(report?.template?.status === "active" && reportAssets.value.length)
 }
 
 const getExecuteReportTitle = (report) => {
-  if (!reportAssets.value.length) return "No hay activos disponibles para ejecutar este reporte"
-  if (report?.template?.status !== "active") return "El reporte esta inactivo"
-  if (!report?.eventRuleIds?.length) return "El reporte no tiene reglas activas"
-
-  return "Ejecutar reporte"
+  if (!reportAssets.value.length) return "No hay activos disponibles para ejecutar este informe"
+  if (report?.template?.status !== "active") return "El informe está inactivo"
+  return "Ejecutar informe"
 }
 
 const openReportExecution = (report) => {
   if (!canExecuteReport(report)) return
 
-  const eventRuleIds = [...report.eventRuleIds]
-
-  executionTemplate.value = {
-    ...report.template,
-    eventRuleIds,
-    eventRuleId: eventRuleIds[0] || null,
-  }
+  executionTemplate.value = { ...report.template }
   isExecutionModalOpen.value = true
 }
 
@@ -869,7 +785,7 @@ const deleteReport = (templateId) => {
       entityType: "plantilla de reporte",
       entityName: template?.name || "Reporte",
       severity: "warning",
-      description: "Se elimino una plantilla de reporte.",
+      description: "Se elimino una plantilla de informe.",
       metadata: {
         templateId,
       },
@@ -888,7 +804,6 @@ onMounted(() => {
   preloadWhenIdle([
     loadReportTemplateModal,
     loadReportExecutionModal,
-    loadReportEventRulesModal,
     loadReportSchedulesModal,
   ])
 })

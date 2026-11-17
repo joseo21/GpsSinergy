@@ -8,11 +8,8 @@ import {
   clonePlainObject,
   createCleanScope,
   createDefaultAccess,
-  createDraftUserFromSelected,
-  createEmptyDraftUser,
   createEmptyPermissions,
   normalizeUserAccessKey,
-  userIdentityAlreadyExists,
 } from "../../utils/users/userAccessStateUtils.js"
 import { normalizeAssetTagId } from "../../utils/users/userAssetTagUtils.js"
 import {
@@ -20,18 +17,18 @@ import {
   setObjectScopeType,
   toggleObjectScopeItem,
 } from "../../utils/users/objectScopeUtils.js"
+import { alcanceDesdeScopeType } from "../../services/access/accessScopeMapping.js"
+import { borradorDe, borradorVacio, cambiosDeBorrador } from "../../utils/users/borradorDeUsuario.js"
 
 export function useUserAccessDrafts({
   users,
   accesses,
-  applications,
   modules,
   moduleFunctions,
   assets,
   assetTags,
   selectedUserId,
   selectedUser,
-  selectedUserAccesses,
   applicationsById,
   currentUserId,
   isPlatformAdmin,
@@ -44,7 +41,9 @@ export function useUserAccessDrafts({
 }) {
   const showEditorModal = ref(false)
   const editorMode = ref("create")
-  const draftUser = ref(createEmptyDraftUser(applications.value[0]?.id || null))
+  const draftUser = ref(borradorVacio())
+  const guardandoUsuario = ref(false)
+  const errorDeUsuario = ref("")
 
   const selectedUserIsPlatformAdmin = computed(() => {
     return Boolean(selectedUser.value?.isPlatformAdmin)
@@ -129,6 +128,31 @@ export function useUserAccessDrafts({
     saveError.value = ""
 
     try {
+      /*
+       * EL ROL Y EL ALCANCE DE ACTIVOS VAN POR OTRA PUERTA (el PATCH del
+       * usuario) y ANTES que la matriz: la matriz se guarda como
+       * diferencia contra el rol, asi que con el rol viejo puesto daria
+       * otra diferencia. Hasta el 11-11-2026 ninguno de los dos viajaba:
+       * se veian cambiados y volvian solos al recargar.
+       */
+      const delServidor = (users.value.find((u) => u.id === access.userId)?.accesses || []).find(
+        (a) => String(a.id) === String(access.id),
+      )
+      const alcance = (scope) =>
+        JSON.stringify([
+          alcanceDesdeScopeType(scope?.type),
+          [...(scope?.assetIds || [])].map(String).sort(),
+          [...(scope?.assetTagIds || [])].map(String).sort(),
+        ])
+
+      if (
+        delServidor &&
+        (String(delServidor.role) !== String(access.role) ||
+          alcance(delServidor.scope) !== alcance(access.scope))
+      ) {
+        await updateDatabaseUser(access.userId, { roleId: access.role, scope: access.scope })
+      }
+
       await saveDatabaseUserPermissions(access.userId, {
         companyId: access.companyId,
         modules: access.modules || [],
@@ -373,13 +397,16 @@ export function useUserAccessDrafts({
     }
   }
 
-  const resetDraftUser = () => {
-    draftUser.value = createEmptyDraftUser(applications.value[0]?.id || null)
-  }
-
-  const openCreateUserModal = () => {
+  /*
+   * EL EDITOR ESPERA LA RESPUESTA (11-11-2026). Antes cerraba al apretar
+   * Guardar y lo que la API rechazaba --un correo repetido, una clave
+   * corta-- quedaba en la consola. Devuelve `true` si guardo; si no, el
+   * editor sigue abierto con `errorDeUsuario`.
+   */
+  const openCreateUserModal = ({ companyId = "", roleId = "" } = {}) => {
     editorMode.value = "create"
-    resetDraftUser()
+    errorDeUsuario.value = ""
+    draftUser.value = borradorVacio({ companyId, roleId })
     showEditorModal.value = true
   }
 
@@ -387,11 +414,8 @@ export function useUserAccessDrafts({
     if (!selectedUser.value) return
 
     editorMode.value = "edit"
-    draftUser.value = createDraftUserFromSelected({
-      selectedUser: selectedUser.value,
-      selectedUserAccesses: selectedUserAccesses.value,
-      fallbackApplicationId: applications.value[0]?.id,
-    })
+    errorDeUsuario.value = ""
+    draftUser.value = borradorDe(selectedUser.value)
     showEditorModal.value = true
   }
 
@@ -399,109 +423,74 @@ export function useUserAccessDrafts({
     showEditorModal.value = false
   }
 
-  const createUser = () => {
-    const name = draftUser.value.name.trim()
-    const username = draftUser.value.username.trim()
-    const password = draftUser.value.password.trim()
-    const email = draftUser.value.email.trim()
+  const guardarCon = async (accion) => {
+    guardandoUsuario.value = true
+    errorDeUsuario.value = ""
 
-    const identityAlreadyExists = userIdentityAlreadyExists({
-      users: users.value,
-      username,
-      email,
-    })
-
-    if (!name || !username || !password || !email || identityAlreadyExists) return
-
-    const userId = buildUniqueSequentialId("user", users.value)
-    const accessId = buildUniqueSequentialId("access", accesses.value)
-
-    createDatabaseUser({
-      id: userId,
-      name,
-      username,
-      password,
-      email,
-      status: draftUser.value.status,
-      lastAccess: "-",
-    })
-
-    if (draftUser.value.initialApplicationId) {
-      const access = createDefaultAccess({
-        id: accessId,
-        userId,
-        applicationId: draftUser.value.initialApplicationId,
-        modules: modules.value,
-        moduleFunctions: moduleFunctions.value,
-      })
-
-      access.role = draftUser.value.initialRole
-
-      createDatabaseAccess(access)
+    try {
+      await accion()
+      showEditorModal.value = false
+      return true
+    } catch (e) {
+      errorDeUsuario.value = e.message || "No se pudo guardar."
+      return false
+    } finally {
+      guardandoUsuario.value = false
     }
-
-    selectedUserId.value = userId
-    closeEditorModal()
-  }
-
-  const updateUser = () => {
-    if (!draftUser.value.id) return
-
-    const user = users.value.find((item) => item.id === draftUser.value.id)
-
-    if (!user) return
-
-    const nextUsername = draftUser.value.username.trim()
-    const nextEmail = draftUser.value.email.trim()
-    const nextStatus = isPlatformAdminUserRecord(user) ? "active" : draftUser.value.status
-
-    if (!isPlatformAdmin.value && isCurrentUserRecord(user) && nextStatus !== "active") return
-
-    const identityAlreadyExists = userIdentityAlreadyExists({
-      users: users.value,
-      username: nextUsername,
-      email: nextEmail,
-      excludeUserId: user.id,
-    })
-
-    if (identityAlreadyExists) return
-
-    updateDatabaseUser(user.id, {
-      name: draftUser.value.name.trim(),
-      username: nextUsername,
-      email: nextEmail,
-      status: nextStatus,
-      ...(draftUser.value.password.trim()
-        ? {
-            password: draftUser.value.password.trim(),
-          }
-        : {}),
-    })
-
-    const primaryAccess = selectedUserAccesses.value[0]
-
-    if (primaryAccess && !isPlatformAdminUserRecord(user)) {
-      primaryAccess.role = draftUser.value.initialRole
-    }
-
-    closeEditorModal()
   }
 
   const saveUserFromModal = () => {
-    if (editorMode.value === "edit") {
-      updateUser()
-      return
+    const borrador = draftUser.value
+
+    if (editorMode.value === "create") {
+      return guardarCon(async () => {
+        await createDatabaseUser(borrador)
+        const creado = users.value.find((u) => {
+          return String(u.email).toLowerCase() === borrador.email.trim().toLowerCase()
+        })
+        if (creado) selectedUserId.value = creado.id
+      })
     }
 
-    createUser()
+    const original = users.value.find((u) => u.id === borrador.id)
+
+    if (!original) return Promise.resolve(false)
+
+    const cambios = cambiosDeBorrador(borrador, original)
+
+    // Un administrador de plataforma no se suspende, y nadie se
+    // suspende a si mismo: se quedaria afuera sin poder deshacerlo.
+    if (cambios.status && (isPlatformAdminUserRecord(original) || isCurrentUserRecord(original))) {
+      delete cambios.status
+    }
+
+    if (!Object.keys(cambios).length) {
+      showEditorModal.value = false
+      return Promise.resolve(true)
+    }
+
+    return guardarCon(() => updateDatabaseUser(original.id, cambios))
   }
 
-  const toggleSelectedUserStatus = () => {
-    if (!selectedUser.value) return
-    if (isPlatformAdminUserRecord(selectedUser.value)) return
-    if (!isPlatformAdmin.value && isCurrentUserRecord(selectedUser.value)) return
+  /** Suspender o activar: ahora LLEGA a la API (antes cambiaba la pantalla). */
+  const errorDeEstado = ref("")
 
-    selectedUser.value.status = selectedUser.value.status === "active" ? "inactive" : "active"
+  const toggleSelectedUserStatus = async () => {
+    const usuario = selectedUser.value
+
+    if (!usuario) return
+    if (isPlatformAdminUserRecord(usuario)) return
+    if (isCurrentUserRecord(usuario)) return
+
+    errorDeEstado.value = ""
+
+    try {
+      await updateDatabaseUser(usuario.id, {
+        status: usuario.status === "active" ? "inactive" : "active",
+      })
+    } catch (e) {
+      errorDeEstado.value = e.message || "No se pudo cambiar el estado."
+    }
   }
 
   const addApplicationAccess = (applicationId) => {
@@ -540,7 +529,8 @@ export function useUserAccessDrafts({
     if (!access) return
     if (isPlatformAdminAccess(access)) return
 
-    access.role = roleId
+    access.role = String(roleId)
+    markAccessDirty(accessId)
   }
 
   const toggleAccessStatus = (accessId) => {
@@ -662,6 +652,8 @@ export function useUserAccessDrafts({
         .map(normalizeAssetTagId)
         .filter((tagId) => validTagIds.has(tagId))
     }
+
+    markAccessDirty(accessId)
   }
 
   const toggleScopeAsset = (accessId, assetId) => {
@@ -686,6 +678,7 @@ export function useUserAccessDrafts({
     access.scope.sucursalIds = []
     access.scope.assetTagIds = []
     access.scope.type = "selected-assets"
+    markAccessDirty(accessId)
   }
 
   const toggleScopeAssetTag = (accessId, tagId) => {
@@ -714,6 +707,7 @@ export function useUserAccessDrafts({
     access.scope.sucursalIds = []
     access.scope.assetIds = []
     access.scope.type = "asset-tags"
+    markAccessDirty(accessId)
   }
 
   return {
@@ -721,6 +715,9 @@ export function useUserAccessDrafts({
     editorMode,
     draftUser,
     selectedUserIsPlatformAdmin,
+    guardandoUsuario,
+    errorDeUsuario,
+    errorDeEstado,
 
     openCreateUserModal,
     openEditUserModal,

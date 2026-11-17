@@ -170,13 +170,65 @@
         </thead>
 
         <tbody>
-          <tr
+          <template
             v-for="(row, rowIndex) in paginatedRowsWithAddresses"
             :key="getRowKey(row, paginationStart + rowIndex)"
-            class="cursor-pointer border-b border-[#edf0f5] transition hover:bg-[#fff7ed]"
-            :class="selectedPointId === row.id ? 'bg-[#fff7ed]' : 'bg-white'"
-            @click="$emit('select-point', row)"
           >
+            <!--
+              LA ALERTA, EN SU LUGAR CRONOLOGICO.
+              Una fila propia antes del primer reporte de su tramo, no una
+              columna ni un icono: la alerta no es un atributo de un punto,
+              es un hecho que abarca varios. Y los reportes de adentro
+              quedan MARCADOS con una veta, no colapsados: el itinerario es
+              un registro, y esconder sus filas detras de un desplegable es
+              lo que hace que nadie las mire.
+            -->
+            <tr
+              v-if="alertaQueEmpieza(rowIndex)"
+              :data-prueba="`banda-alerta-${alertaQueEmpieza(rowIndex).id}`"
+              class="cursor-pointer transition"
+              :style="{
+                background: pisoDeNivel(alertaQueEmpieza(rowIndex).nivel),
+                boxShadow: `inset 4px 0 0 ${colorDeNivel(alertaQueEmpieza(rowIndex).nivel)}${
+                  String(alertaElegidaId) === String(alertaQueEmpieza(rowIndex).id)
+                    ? ', inset 0 0 0 2px #102372'
+                    : ''
+                }`,
+              }"
+              @click="$emit('select-alerta', alertaQueEmpieza(rowIndex).id)"
+            >
+              <td :colspan="visibleColumns.length" class="px-3 py-2">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span
+                    class="rounded px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-[0.06em] text-white"
+                    :style="{ background: colorDeNivel(alertaQueEmpieza(rowIndex).nivel) }"
+                  >
+                    {{ alertaQueEmpieza(rowIndex).nivel }}
+                  </span>
+
+                  <span class="text-[11px] font-black text-[#172033]">
+                    {{ tituloDeAlerta(alertaQueEmpieza(rowIndex)) }}
+                  </span>
+
+                  <span class="text-[10px] font-bold text-slate-600">
+                    {{ detalleDeAlerta(alertaQueEmpieza(rowIndex)) }}
+                  </span>
+
+                  <span
+                    class="ml-auto text-[9px] font-black uppercase tracking-[0.05em] text-[#102372]"
+                  >
+                    Ver en el mapa
+                  </span>
+                </div>
+              </td>
+            </tr>
+
+            <tr
+              class="cursor-pointer border-b border-[#edf0f5] transition hover:bg-[#fff7ed]"
+              :class="selectedPointId === row.id ? 'bg-[#fff7ed]' : 'bg-white'"
+              :style="vetaDeLaFila(rowIndex)"
+              @click="$emit('select-point', row)"
+            >
             <td
               v-for="column in visibleColumns"
               :key="column.key"
@@ -245,7 +297,8 @@
                 </span>
               </template>
             </td>
-          </tr>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
@@ -262,6 +315,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
+import { detalleEnPalabras } from "../../../utils/alertas/alertaTextos.js"
 import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
 import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
 import { useFleetColumns } from "../../../composables/activos/fleet/useFleetColumns"
@@ -295,9 +349,19 @@ const props = defineProps({
     type: Object,
     default: null,
   },
+  // Las alertas del período, YA FILTRADAS por el panel: el filtro vive
+  // en un solo lado o se separa del que usa el mapa.
+  alertas: {
+    type: Array,
+    default: () => [],
+  },
+  alertaElegidaId: {
+    type: [String, Number],
+    default: "",
+  },
 })
 
-defineEmits(["select-point"])
+defineEmits(["select-point", "select-alerta"])
 
 const showColumns = ref(false)
 const draggedColumnKey = ref("")
@@ -553,6 +617,171 @@ const startColumnResize = (event, column) => {
 onBeforeUnmount(() => {
   stopColumnResize()
 })
+
+/*
+ * ── LAS ALERTAS SOBRE LA SECUENCIA ─────────────────────────────────
+ *
+ * Se resuelven SOBRE LA PAGINA VISIBLE y no sobre las 5.000 filas: la
+ * tabla pagina, y recorrer el recorrido entero en cada repintado para
+ * marcar dos tramos seria trabajo que nadie pidio.
+ *
+ * `instanteDe` lee `timestamp`, que es lo que trae cada fila del
+ * itinerario. Una fila sin instante no puede estar dentro de un tramo.
+ */
+const instanteDe = (fila) => {
+  const t = new Date(fila?.timestamp || 0).getTime()
+
+  return Number.isFinite(t) && t > 0 ? t : null
+}
+
+const rangosDeAlertas = computed(() => {
+  return (props.alertas || [])
+    .map((a) => ({
+      alerta: a,
+      desde: new Date(a.inicio || 0).getTime(),
+      hasta: new Date(a.fin || 0).getTime(),
+    }))
+    .filter((r) => Number.isFinite(r.desde) && Number.isFinite(r.hasta))
+    .sort((x, y) => x.desde - y.desde)
+})
+
+/*
+ * LA PAGINA SE RESUELVE DE UNA VEZ, POR INDICE.
+ *
+ * La primera version comparaba `primera.id === fila.id` para saber cual
+ * es la primera fila del tramo, y las filas de esta tabla NO TRAEN `id`
+ * --`getRowKey` cae en el indice justamente por eso-- asi que
+ * `undefined === undefined` daba true en todas y la banda se dibujaba
+ * una vez POR FILA: diez bandas para dos alertas. Lo encontro
+ * `itinerario_alertas.mjs`; leyendo el codigo se ve razonable.
+ *
+ * El indice siempre existe, y de paso esto recorre la pagina UNA vez en
+ * vez de buscar por cada fila.
+ */
+const alertasDeLaPagina = computed(() => {
+  const porIndice = new Map()
+  const empiezaEn = new Map()
+
+  paginatedRowsWithAddresses.value.forEach((fila, i) => {
+    const t = instanteDe(fila)
+
+    if (t === null) return
+
+    const rango = rangosDeAlertas.value.find((r) => t >= r.desde && t <= r.hasta)
+
+    if (!rango) return
+
+    porIndice.set(i, rango.alerta)
+
+    /*
+     * LA BANDA SE DIBUJA EN LA PRIMERA FILA DE LA PAGINA que cae en el
+     * tramo, no en la primera del tramo. Si el tramo arranca en la
+     * pagina anterior, la banda se vuelve a dibujar arriba: sin eso,
+     * pasar de pagina hace desaparecer la alerta de un tramo largo y las
+     * filas quedan marcadas sin que nada diga por que.
+     */
+    if (!empiezaEn.has(rango.alerta.id)) empiezaEn.set(rango.alerta.id, i)
+  })
+
+  return { porIndice, empiezaEn }
+})
+
+/** La alerta que CONTIENE esta fila de la página, si hay alguna. */
+const alertaDeLaFila = (i) => alertasDeLaPagina.value.porIndice.get(i) || null
+
+/** La alerta cuya banda va ANTES de esta fila. */
+const alertaQueEmpieza = (i) => {
+  const alerta = alertaDeLaFila(i)
+
+  if (!alerta) return null
+
+  return alertasDeLaPagina.value.empiezaEn.get(alerta.id) === i ? alerta : null
+}
+
+const COLORES_DE_NIVEL = {
+  critica: "#b91c1c",
+  advertencia: "#b45309",
+  informativa: "#1d4ed8",
+}
+const PISOS_DE_NIVEL = {
+  critica: "#fef2f2",
+  advertencia: "#fffbeb",
+  informativa: "#eff6ff",
+}
+
+const colorDeNivel = (nivel) => COLORES_DE_NIVEL[nivel] || "#475569"
+const pisoDeNivel = (nivel) => PISOS_DE_NIVEL[nivel] || "#f8fafc"
+
+/*
+ * LA VETA VA COMO `box-shadow` Y NO COMO BORDE. La tabla es
+ * `table-fixed` con celdas `truncate`: un `border-left` en la primera
+ * celda le robaría 4 px a una columna cuyo ancho el usuario eligió, y
+ * cuál es la primera columna cambia porque se pueden reordenar.
+ */
+const vetaDeLaFila = (i) => {
+  const alerta = alertaDeLaFila(i)
+
+  if (!alerta) return null
+
+  return { boxShadow: `inset 4px 0 0 ${colorDeNivel(alerta.nivel)}` }
+}
+
+const tituloDeAlerta = (alerta) => {
+  const d = alerta.detalle || {}
+
+  if (alerta.tipo === "exceso_velocidad" && d.vel_max != null) {
+    return `Exceso de velocidad · ${Math.round(d.vel_max)} km/h`
+  }
+
+  /*
+   * UNA COMBINADA Y UN CRUCE DICEN LO SUYO, y la frase sale de
+   * `alertaTextos` en vez de escribirse otra vez: la bandeja, el popup
+   * del mapa y esta tabla tienen que decir lo mismo del mismo hecho, y
+   * tres copias se separan solas.
+   */
+  if (alerta.tipo === "combinada" && Array.isArray(d.expresiones)) {
+    const frase = detalleEnPalabras(alerta)
+
+    return frase ? frase.charAt(0).toUpperCase() + frase.slice(1) : "Condición combinada"
+  }
+
+  if (alerta.tipo === "geocerca" && d.cruce) {
+    const frase = detalleEnPalabras(alerta)
+
+    return frase ? frase.charAt(0).toUpperCase() + frase.slice(1) : "Cruce de geocerca"
+  }
+
+  return alerta.reglaNombre || "Alerta"
+}
+
+const detalleDeAlerta = (alerta) => {
+  const d = alerta.detalle || {}
+  const partes = [alerta.reglaNombre]
+
+  /*
+   * «0 S» NO SE ESCRIBE: hay episodios instantáneos --un cruce de
+   * geocerca, «cambia de valor»-- donde el inicio y el fin son el mismo
+   * instante, y una duración en cero se lee como un dato que falta.
+   */
+  if (Number(alerta.duracionS) > 0) {
+    const s = Math.round(Number(alerta.duracionS) || 0)
+
+    partes.push(s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`)
+  }
+  if (d.limite_kmh != null) {
+    partes.push(
+      d.limite_origen === "propio"
+        ? `límite ${d.limite_kmh} de la regla`
+        : `límite ${d.limite_kmh}`,
+    )
+  }
+
+  partes.push(
+    Array.isArray(alerta.atenciones) && alerta.atenciones.length ? "atendida" : "sin atender",
+  )
+
+  return partes.filter(Boolean).join(" · ")
+}
 
 /*
  * La exportacion necesita las MISMAS columnas que se ven, y el mismo

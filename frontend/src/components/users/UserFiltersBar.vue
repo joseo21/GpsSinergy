@@ -48,7 +48,6 @@
       >
         <option value="all">Todos los estados</option>
         <option value="active">Activos</option>
-        <option value="pending">Pendientes</option>
         <option value="inactive">Inactivos</option>
       </select>
 
@@ -111,6 +110,11 @@
       >
         Limpiar
       </button>
+
+      <!-- ACCIONES: las pone la pantalla, segun permiso -->
+      <div class="ml-auto flex shrink-0 items-center gap-2">
+        <slot name="acciones" />
+      </div>
     </div>
 
     <!-- FILTROS SECUNDARIOS -->

@@ -1,3 +1,4 @@
+import { revisarIdDeSalida } from "../../utils/ids.js"
 import { ref } from "vue"
 
 import { normalizarUsuario } from "../access/accessScopeMapping.js"
@@ -59,8 +60,19 @@ const refrescar = async () => {
   return refrescando
 }
 
-/** Peticion autenticada con reintento unico tras refrescar. */
+/**
+ * Peticion autenticada con reintento unico tras refrescar.
+ *
+ * ES LA PUERTA UNICA A `/api/`: la usan los 41 modulos que hablan con el
+ * servidor --los `fetch` directos que quedan son a OSRM, a Nominatim y a
+ * los assets de marca-- y por eso el control de los IDS CON PREFIJO vive
+ * aca y no en cada llamador. Ver `utils/ids.js`: cuatro veces el mismo
+ * error, y las cuatro fueron un llamador NUEVO, asi que el control no
+ * puede depender de que alguien se acuerde de normalizar.
+ */
 export const pedirAutenticado = async (ruta, opciones = {}) => {
+  ;({ ruta, opciones } = revisarIdDeSalida(ruta, opciones))
+
   let r = await bruto(ruta, opciones)
 
   if (r.status === 401 && !ruta.startsWith("/api/auth/")) {

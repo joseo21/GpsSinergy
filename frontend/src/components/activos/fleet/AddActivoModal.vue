@@ -225,7 +225,7 @@
                   <div class="mt-3 grid gap-2 md:grid-cols-2">
                     <div class="rounded-lg border border-[#d8dee8] bg-white p-2.5">
                       <p class="text-[9px] font-black uppercase tracking-[0.1em] text-slate-400">
-                        Reportes predeterminados
+                        Informes predeterminados
                       </p>
 
                       <div class="mt-2 flex flex-wrap gap-1.5">
@@ -411,7 +411,7 @@
                   >
                     No se ofrecen {{ modelosOcultos.join(", ") }}: la plataforma no tiene
                     diccionario de variables para esos modelos, y sin diccionario sus
-                    datos no se traducen y sus reportes salen vacíos.
+                    datos no se traducen y sus informes salen vacíos.
                   </span>
 
                 </label>

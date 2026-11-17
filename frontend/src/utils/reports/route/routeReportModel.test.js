@@ -5,7 +5,6 @@ import {
   buildDistanceMeters,
   buildRouteReportMetrics,
   buildSpeedRanges,
-  buildStops,
   findTopSpeedPoint,
   normalizeRoutePoints,
 } from "./routeReportModel.js"
@@ -76,24 +75,6 @@ test("los porcentajes suman uno", () => {
   const suma = ranges.reduce((total, rango) => total + rango.share, 0)
 
   assert.equal(Math.round(suma * 1000) / 1000, 1)
-})
-
-test("una detencion cuenta recien a los diez minutos", () => {
-  const corta = normalizeRoutePoints([punto(0, 40), punto(1, 0), punto(6, 0), punto(7, 40)])
-  const larga = normalizeRoutePoints([punto(0, 40), punto(1, 0), punto(21, 0), punto(22, 40)])
-
-  assert.deepEqual(buildStops(corta), [])
-  assert.equal(buildStops(larga).length, 1)
-  assert.equal(buildStops(larga)[0].minutes, 20)
-})
-
-test("la detencion abierta al final del recorrido igual se cierra", () => {
-  // El camion quedo estacionado: el informe tiene que mostrarlo.
-  const puntos = normalizeRoutePoints([punto(0, 40), punto(1, 0), punto(31, 0)])
-  const detenciones = buildStops(puntos)
-
-  assert.equal(detenciones.length, 1)
-  assert.equal(detenciones[0].minutes, 30)
 })
 
 test("la distancia es la suma de los tramos", () => {

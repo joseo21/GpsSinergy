@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 
@@ -26,7 +26,7 @@ import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 
 const companies = ref([])
 const applications = ref([])
-const assets = ref([])
+const assets = shallowRef([])
 const moduleFunctions = ref([])
 const modules = ref([])
 const roles = ref([])

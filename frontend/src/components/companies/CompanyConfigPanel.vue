@@ -29,20 +29,12 @@
                 </span>
               </div>
               <p class="mt-0.5 truncate text-[10px] font-semibold text-white/65">
-                {{ company.rut }} - {{ company.city || "Sin ciudad" }},
-                {{ company.region || "Sin region" }}
+                {{ company.rut || "Sin RUT" }} · {{ company.direccion || "Sin dirección" }}
               </p>
             </div>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              class="hidden h-9 rounded-lg border border-white/35 bg-white/10 px-3 text-[10px] font-black text-white transition hover:bg-white/20 sm:inline-flex sm:items-center"
-              @click="$emit('edit-company')"
-            >
-              Editar datos
-            </button>
 
             <button
               type="button"
@@ -107,13 +99,24 @@
               {{ company.lastTelemetryAt || "Sin telemetria" }}
             </p>
 
+            <!--
+              EDITAR Y SUSPENDER NO TIENEN ENDPOINT (no hay PATCH
+              /api/companies). Hasta el 11-11-2026 los dos botones estaban
+              y el pedido moria en la consola mientras la pantalla anotaba
+              en la auditoria local «se actualizo». Se muestran
+              deshabilitados con el motivo: conviene saber que existen.
+            -->
             <button
               type="button"
-              class="mt-3 h-9 w-full rounded-lg border border-[#FF6600] bg-white text-[10px] font-black text-[#FF6600] transition hover:bg-[#fff3eb]"
-              @click="$emit('toggle-company-status')"
+              disabled
+              class="mt-3 h-9 w-full cursor-not-allowed rounded-lg border border-[#e3e9f2] bg-white text-[10px] font-black text-slate-400"
+              :title="SIN_EDICION"
             >
               {{ company.status === "active" ? "Suspender empresa" : "Activar empresa" }}
             </button>
+            <p class="mt-2 text-[10px] font-semibold leading-4 text-slate-500" data-prueba="empresa-sin-edicion">
+              {{ SIN_EDICION }}
+            </p>
           </div>
         </aside>
 
@@ -175,22 +178,14 @@
               </dl>
             </section>
 
-            <div class="grid grid-cols-2 gap-2 sm:hidden">
-              <button
-                type="button"
-                class="h-10 rounded-lg border border-[#102372] bg-white text-[10px] font-black text-[#102372]"
-                @click="$emit('edit-company')"
-              >
-                Editar datos
-              </button>
-              <button
-                type="button"
-                class="inline-flex h-10 items-center justify-center rounded-lg bg-[#FF6600] text-[10px] font-black text-white"
-                @click="$emit('enter-company', company)"
-              >
-                Abrir empresa
-              </button>
-            </div>
+            <p class="text-[11px] font-semibold text-slate-500 md:hidden">{{ SIN_EDICION }}</p>
+            <button
+              type="button"
+              class="inline-flex h-10 items-center justify-center rounded-lg bg-[#FF6600] text-[11px] font-black text-white sm:hidden"
+              @click="$emit('enter-company', company)"
+            >
+              Abrir empresa
+            </button>
           </div>
 
           <CompanyReportPanel
@@ -212,7 +207,6 @@ import CompanyReportPanel from "./CompanyReportPanel.vue"
 import {
   getCompanyInitials,
   getCompanyStatusLabel,
-  getEnabledCompanyReports,
 } from "../../utils/companies/companyUtils.js"
 
 const props = defineProps({
@@ -234,7 +228,10 @@ const props = defineProps({
   },
 })
 
-defineEmits(["close", "edit-company", "toggle-company-status", "enter-company"])
+defineEmits(["close", "enter-company"])
+
+const SIN_EDICION =
+  "Editar los datos o suspender una empresa todavía no está disponible en la plataforma."
 
 const activeTab = ref("summary")
 
@@ -246,7 +243,7 @@ const tabs = [
   },
   {
     id: "reports",
-    label: "Reportes",
+    label: "Informes",
     icon: "M6 20V10m6 10V4m6 16v-7",
   },
 ]
@@ -280,30 +277,18 @@ const getCompanyStatusAccentClass = (status) => {
     : "bg-white text-[#102372] ring-1 ring-white/40"
 }
 
+// Los campos que la API guarda (`tenants`): antes la ficha leia
+// contacto, region y ciudad, que no existen, y decia «Sin contacto» de
+// empresas con su telefono y su correo cargados.
 const companyDetails = computed(() => [
-  {
-    label: "Contacto",
-    value: props.company?.contactName || "Sin contacto",
-  },
-  {
-    label: "Correo",
-    value: props.company?.contactEmail || "Sin correo",
-  },
-  {
-    label: "Telefono",
-    value: props.company?.contactPhone || "Sin telefono",
-  },
-  {
-    label: "Ubicacion",
-    value: `${props.company?.city || "-"} - ${props.company?.region || "-"}`,
-  },
+  { label: "RUT", value: props.company?.rut || "Sin RUT" },
+  { label: "Giro", value: props.company?.giro || "Sin giro" },
+  { label: "Dirección", value: props.company?.direccion || "Sin dirección" },
+  { label: "Teléfono", value: props.company?.telefono || "Sin teléfono" },
+  { label: "Correo", value: props.company?.email || "Sin correo" },
   {
     label: "Cuenta",
-    value: `${props.company?.usersCount || 0} usuarios - ${props.company?.assetsCount || 0} activos`,
-  },
-  {
-    label: "Reportes",
-    value: `${getEnabledCompanyReports(props.company).length} habilitados`,
+    value: `${props.company?.usersCount || 0} usuarios · ${props.company?.assetsCount || 0} activos`,
   },
 ])
 

@@ -1,120 +1,95 @@
-import { computed, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import { useCompaniesService } from "../../services/companies/useCompaniesService.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
 
 import {
-  cloneCompanyData,
   companyMatchesSearch,
   getCompanyOperationHealth,
-  getCompanyWorkspacePath,
 } from "../../utils/companies/companyUtils.js"
+import { formatearRut } from "../../utils/companies/rut.js"
+import { erroresDeEmpresa } from "../../utils/companies/borradorDeEmpresa.js"
 
-const DEFAULT_VISIBLE_COMPANY_LIMIT = 50
-const COMPANY_LIMIT_INCREMENT = 50
-
+/*
+ * EL BORRADOR DE UNA EMPRESA TIENE LOS CAMPOS DE `EmpresaIn` (paquete 6,
+ * 11-11-2026), y ninguno mas. El editor ofrecia contacto, region, ciudad
+ * y estado, que la API no guarda: se escribian, el alta los descartaba y
+ * nadie se enteraba. Y el estado no se elige al crear: la API crea
+ * activa.
+ */
 const createEmptyDraftCompany = () => ({
-  id: null,
   name: "",
   rut: "",
-  status: "active",
-  contactName: "",
-  contactEmail: "",
-  contactPhone: "",
-  region: "",
-  city: "",
+  giro: "",
+  direccion: "",
+  telefono: "",
+  email: "",
 })
-
-const createCompanyReports = (reportTypes = []) => {
-  return reportTypes.map((reportType) => ({
-    reportId: reportType.id,
-    enabled: true,
-  }))
-}
-
-const buildCompanyId = (companiesCount) => {
-  return `company-${String(companiesCount + 1).padStart(3, "0")}`
-}
-
-const buildApplicationId = (companiesCount) => {
-  return `app-${String(companiesCount + 1).padStart(3, "0")}`
-}
 
 export function useCompanyManagement() {
   const {
     companyRecords: companies,
     reportTypes,
     createCompany: createDatabaseCompany,
-    updateCompany: updateDatabaseCompany,
   } = useCompaniesService()
 
   const searchTerm = ref("")
   const selectedStatus = ref("all")
-  const visibleCompanyLimit = ref(DEFAULT_VISIBLE_COMPANY_LIMIT)
-  const selectedCompanyId = ref(companies.value[0]?.id || null)
+  const sortKey = ref("name")
+  const sortDirection = ref("asc")
+  const selectedCompanyId = ref(null)
 
   const showEditorModal = ref(false)
-  const editorMode = ref("create")
   const draftCompany = ref(createEmptyDraftCompany())
+  const guardandoEmpresa = ref(false)
+  const errorDeEmpresa = ref("")
 
   const debouncedSearchTerm = useDebouncedValue(searchTerm, 180)
 
   const filteredCompanies = computed(() => {
-    return companies.value.filter((company) => {
-      const matchesSearch = companyMatchesSearch({
-        company,
-        term: debouncedSearchTerm.value,
+    const direccion = sortDirection.value === "asc" ? 1 : -1
+    const valor = (empresa) => {
+      if (sortKey.value === "assets") return Number(empresa.assetsCount) || 0
+      if (sortKey.value === "users") return Number(empresa.usersCount) || 0
+
+      return String(empresa.name || "")
+    }
+
+    return companies.value
+      .filter((company) => {
+        const matchesSearch = companyMatchesSearch({ company, term: debouncedSearchTerm.value })
+        const matchesStatus = selectedStatus.value === "all" || company.status === selectedStatus.value
+
+        return matchesSearch && matchesStatus
       })
+      .sort((a, b) => {
+        const x = valor(a)
+        const y = valor(b)
 
-      const matchesStatus =
-        selectedStatus.value === "all" || company.status === selectedStatus.value
+        if (typeof x === "number") return (x - y) * direccion
 
-      return matchesSearch && matchesStatus
-    })
-  })
-
-  const visibleCompanies = computed(() => {
-    return filteredCompanies.value.slice(0, visibleCompanyLimit.value)
-  })
-
-  const visibleCompaniesRemaining = computed(() => {
-    return Math.max(filteredCompanies.value.length - visibleCompanies.value.length, 0)
-  })
-
-  const canShowMoreCompanies = computed(() => {
-    return visibleCompaniesRemaining.value > 0
+        return x.localeCompare(y, "es") * direccion
+      })
   })
 
   const selectedCompany = computed(() => {
-    return (
-      companies.value.find((company) => company.id === selectedCompanyId.value) ||
-      companies.value[0] ||
-      null
-    )
+    return companies.value.find((company) => company.id === selectedCompanyId.value) || null
   })
 
-  const summaryItems = computed(() => {
-    const activeCompanies = companies.value.filter((company) => company.status === "active")
-    const pendingCompanies = companies.value.filter((company) => company.status === "pending")
-    const inactiveCompanies = companies.value.filter((company) => company.status === "inactive")
-    const internalCompanies = companies.value.filter((company) => company.status === "internal")
-    const totalAssets = companies.value.reduce((total, company) => {
-      return total + (Number(company.assetsCount) || 0)
-    }, 0)
+  /*
+   * LAS CUENTAS DEL FILTRO DE ESTADO Y DE LA TIRA son sobre TODAS, no
+   * sobre lo buscado: dicen cuantas hay de cada una, que es lo que se usa
+   * para decidir que apretar.
+   */
+  const statusCounts = computed(() => ({
+    all: companies.value.length,
+    active: companies.value.filter((c) => c.status === "active").length,
+    inactive: companies.value.filter((c) => c.status === "inactive").length,
+  }))
 
-    return [
-      { key: "all", label: "Empresas", value: companies.value.length },
-      { key: "active", label: "Activas", value: activeCompanies.length },
-      { key: "pending", label: "Pendientes", value: pendingCompanies.length },
-      { key: "inactive", label: "Suspendidas", value: inactiveCompanies.length },
-      { key: "internal", label: "Internas", value: internalCompanies.length },
-      { key: "assets", label: "Activos", value: totalAssets },
-    ]
-  })
-
-  watch([debouncedSearchTerm, selectedStatus], () => {
-    visibleCompanyLimit.value = DEFAULT_VISIBLE_COMPANY_LIMIT
-  })
+  const totalAssets = computed(() =>
+    companies.value.reduce((total, company) => total + (Number(company.assetsCount) || 0), 0),
+  )
 
   const selectCompany = (companyId) => {
     selectedCompanyId.value = companyId
@@ -123,24 +98,11 @@ export function useCompanyManagement() {
   const clearFilters = () => {
     searchTerm.value = ""
     selectedStatus.value = "all"
-    visibleCompanyLimit.value = DEFAULT_VISIBLE_COMPANY_LIMIT
-  }
-
-  const showMoreCompanies = () => {
-    visibleCompanyLimit.value += COMPANY_LIMIT_INCREMENT
   }
 
   const openCreateCompanyModal = () => {
-    editorMode.value = "create"
     draftCompany.value = createEmptyDraftCompany()
-    showEditorModal.value = true
-  }
-
-  const openEditCompanyModal = () => {
-    if (!selectedCompany.value) return
-
-    editorMode.value = "edit"
-    draftCompany.value = cloneCompanyData(selectedCompany.value)
+    errorDeEmpresa.value = ""
     showEditorModal.value = true
   }
 
@@ -148,83 +110,42 @@ export function useCompanyManagement() {
     showEditorModal.value = false
   }
 
-  const createCompany = () => {
-    const name = draftCompany.value.name.trim()
-    const rut = draftCompany.value.rut.trim()
+  /*
+   * EL ALTA ESPERA LA RESPUESTA: antes el editor se cerraba al apretar y
+   * un rechazo quedaba en la consola. El RUT se guarda en una sola forma.
+   */
+  const saveCompanyFromModal = async () => {
+    const borrador = draftCompany.value
 
-    if (!name || !rut) return
+    if (Object.keys(erroresDeEmpresa(borrador, companies.value)).length) return false
 
-    const companyId = buildCompanyId(companies.value.length)
-    const applicationId = buildApplicationId(companies.value.length)
+    guardandoEmpresa.value = true
+    errorDeEmpresa.value = ""
 
-    createDatabaseCompany({
-      ...draftCompany.value,
-      id: companyId,
-      applicationId,
-      name,
-      rut,
-      shortName: name
-        .split(" ")
-        .filter(Boolean)
-        .slice(0, 3)
-        .map((part) => part[0])
-        .join("")
-        .toUpperCase(),
-      createdAt: new Date().toISOString().slice(0, 10),
-      lastTelemetryAt: "Sin telemetria",
-      workspacePath: `/app/${companyId}/activos`,
-      reports: createCompanyReports(reportTypes.value),
-    })
+    try {
+      const creada = await createDatabaseCompany({
+        name: borrador.name.trim(),
+        rut: formatearRut(borrador.rut) || null,
+        giro: borrador.giro.trim() || null,
+        direccion: borrador.direccion.trim() || null,
+        telefono: borrador.telefono.trim() || null,
+        email: borrador.email.trim() || null,
+      })
 
-    selectedCompanyId.value = companyId
-    closeEditorModal()
-  }
+      if (creada?.id) selectedCompanyId.value = creada.id
+      showEditorModal.value = false
 
-  const updateCompany = () => {
-    if (!draftCompany.value.id) return
+      return true
+    } catch (e) {
+      errorDeEmpresa.value = e.message || "No se pudo crear la empresa."
 
-    const {
-      assets: _assets,
-      assetsCount: _assetsCount,
-      activeAssetsCount: _activeAssetsCount,
-      movingAssetsCount: _movingAssetsCount,
-      alertsCount: _alertsCount,
-      usersCount: _usersCount,
-      billingEmail: _billingEmail,
-      timezone: _timezone,
-      ...companyChanges
-    } = draftCompany.value
-
-    updateDatabaseCompany(draftCompany.value.id, {
-      ...companyChanges,
-      name: draftCompany.value.name.trim(),
-      rut: draftCompany.value.rut.trim(),
-      workspacePath: getCompanyWorkspacePath(draftCompany.value),
-    })
-
-    closeEditorModal()
-  }
-
-  const saveCompanyFromModal = () => {
-    if (editorMode.value === "edit") {
-      updateCompany()
-      return
+      return false
+    } finally {
+      guardandoEmpresa.value = false
     }
-
-    createCompany()
   }
 
-  const toggleSelectedCompanyStatus = () => {
-    if (!selectedCompany.value) return
-
-    updateDatabaseCompany(selectedCompany.value.id, {
-      status: selectedCompany.value.status === "active" ? "inactive" : "active",
-    })
-  }
-
-  const getCompanyHealth = (company) => {
-    return getCompanyOperationHealth(company)
-  }
+  const getCompanyHealth = (company) => getCompanyOperationHealth(company)
 
   return {
     companies,
@@ -232,27 +153,24 @@ export function useCompanyManagement() {
 
     searchTerm,
     selectedStatus,
-    visibleCompanyLimit,
+    sortKey,
+    sortDirection,
     selectedCompanyId,
     selectedCompany,
     filteredCompanies,
-    visibleCompanies,
-    visibleCompaniesRemaining,
-    canShowMoreCompanies,
-    summaryItems,
+    statusCounts,
+    totalAssets,
 
     showEditorModal,
-    editorMode,
     draftCompany,
+    guardandoEmpresa,
+    errorDeEmpresa,
 
     selectCompany,
     clearFilters,
-    showMoreCompanies,
     openCreateCompanyModal,
-    openEditCompanyModal,
     closeEditorModal,
     saveCompanyFromModal,
-    toggleSelectedCompanyStatus,
     getCompanyHealth,
   }
 }

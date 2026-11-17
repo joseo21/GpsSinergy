@@ -72,27 +72,18 @@
             <!-- ACCIÓN / ENTIDAD -->
             <span class="min-w-0">
               <span class="block truncate text-[13px] font-black text-[#102372]">
-                {{ getActionLabel(record.action) }}
+                {{ record.title }}
               </span>
 
               <span
+                v-if="record.entityName || record.description"
                 class="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-semibold text-slate-400"
               >
-                <span class="truncate">
-                  Entidad:
-                  <strong class="font-bold text-slate-500">
-                    {{ record.entityName || "-" }}
-                  </strong>
-                </span>
-
-                <span class="text-slate-300">•</span>
-
-                <span class="truncate">
-                  Tipo:
-                  <strong class="font-bold text-slate-500">
-                    {{ record.entityType || "-" }}
-                  </strong>
-                </span>
+                <strong v-if="record.entityName" class="truncate font-bold text-slate-500">
+                  {{ record.entityName }}
+                </strong>
+                <span v-if="record.entityName && record.description" class="text-slate-300">•</span>
+                <span v-if="record.description" class="truncate">{{ record.description }}</span>
               </span>
 
               <!-- MOBILE -->
@@ -134,8 +125,11 @@
                   {{ record.actorName || "Sin usuario" }}
                 </span>
 
-                <span class="mt-0.5 block truncate text-[10px] font-semibold text-slate-400">
-                  {{ getRecordCompanyName(record) || "Sin empresa" }}
+                <span
+                  v-if="getRecordCompanyName(record)"
+                  class="mt-0.5 block truncate text-[10px] font-semibold text-slate-400"
+                >
+                  {{ getRecordCompanyName(record) }}
                 </span>
               </span>
             </span>
@@ -243,10 +237,6 @@ const props = defineProps({
     default: 0,
   },
   formatTime: {
-    type: Function,
-    required: true,
-  },
-  getActionLabel: {
     type: Function,
     required: true,
   },

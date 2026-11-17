@@ -61,6 +61,17 @@ const normalizeGeofenceGroup = (group, companyId = "general") => {
     companyId: resolvedCompanyId,
     name,
     createdAt: group?.createdAt || new Date().toISOString(),
+    /*
+     * LAS CUENTAS LAS MANDA EL SERVIDOR desde la 0056, y se conservan:
+     * salen de la tabla de union, así que son las de verdad cuando una
+     * geocerca está en VARIOS grupos. Derivarlas de `groupName` --el
+     * espejo del primero-- contaría de menos exactamente en el caso que
+     * los grupos vinieron a resolver.
+     */
+    groupId: Number.isFinite(Number(group?.groupId)) ? Number(group.groupId) : null,
+    serverCount: Number.isFinite(Number(group?.count)) ? Number(group.count) : null,
+    areas: Number.isFinite(Number(group?.areas)) ? Number(group.areas) : null,
+    rutas: Number.isFinite(Number(group?.rutas)) ? Number(group.rutas) : null,
   }
 }
 
@@ -267,6 +278,7 @@ const {
   crearGrupo,
   renombrarGrupo,
   eliminarGrupo,
+  asignarAGrupo,
 } = createApiGeofencesAdapter()
 
 export function useGeofences({ companyId = "general" } = {}) {
@@ -300,7 +312,10 @@ export function useGeofences({ companyId = "general" } = {}) {
       .forEach((group) => {
         groupsByName.set(normalizeGroupNameKey(group.name), {
           ...group,
-          count: 0,
+          // LA DEL SERVIDOR SI LA HAY, y el cero sólo como arranque de
+          // la cuenta derivada: un grupo que el servidor dice que tiene
+          // doce no puede mostrar las que esta pantalla alcanzó a ver.
+          count: group.serverCount ?? 0,
           color: "#102372",
         })
       })
@@ -323,7 +338,11 @@ export function useGeofences({ companyId = "general" } = {}) {
 
       groupsByName.set(groupKey, {
         ...existingGroup,
-        count: Number(existingGroup.count || 0) + 1,
+        // El color sí sale de las geocercas; la cuenta, sólo cuando el
+        // servidor no la mandó (un grupo «derivado» de una respuesta
+        // vieja todavía en el caché).
+        count:
+          existingGroup.serverCount ?? Number(existingGroup.count || 0) + 1,
         color: existingGroup.color === "#102372" ? getGeofenceColor(geofence) : existingGroup.color,
       })
     })
@@ -453,6 +472,20 @@ export function useGeofences({ companyId = "general" } = {}) {
     return renombrado ? buscarGrupo(nextName) : null
   }
 
+  /**
+   * AGREGAR O QUITAR VARIAS GEOCERCAS DE UN GRUPO, de una vez.
+   *
+   * El grupo se busca por id O por nombre, igual que renombrar y borrar:
+   * el panel tiene el id y la lista de exportacion tiene el nombre.
+   */
+  const assignGeofencesToGroup = async (groupIdOrName, geofenceIds, accion = "agregar") => {
+    const targetGroup = buscarGrupo(groupIdOrName)
+
+    if (!targetGroup || !Array.isArray(geofenceIds) || !geofenceIds.length) return null
+
+    return asignarAGrupo(targetGroup.id, geofenceIds, accion, resolvedCompanyId.value)
+  }
+
   const deleteGeofenceGroup = async (groupIdOrName) => {
     const targetGroup = buscarGrupo(groupIdOrName)
 
@@ -481,6 +514,7 @@ export function useGeofences({ companyId = "general" } = {}) {
     deleteGeofences,
     deleteGeofenceGroup,
     renameGeofenceGroup,
+    assignGeofencesToGroup,
     clearGeofences,
     importGeofences,
   }

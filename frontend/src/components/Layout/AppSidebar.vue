@@ -1,397 +1,350 @@
+<!--
+  EL MENU PRINCIPAL, EN TRES GRUPOS (20-10-2026).
+
+  Era una sola lista, «Navegacion», con siete entradas y el bloque de
+  markup de cada una COPIADO siete veces. Al mudar la configuracion
+  desde las solapas de Flota habria quedado copiado doce, asi que las
+  entradas pasan a ser datos y el dibujo queda una sola vez.
+
+  Los tres grupos no son decoracion: separan lo que se mira todos los
+  dias de lo que se configura una vez, que es exactamente el problema
+  que tenia Flota con ocho solapas en 380 px.
+
+  Y LAS CUATRO DE CONFIGURACION SALEN DE UNA LISTA COMPARTIDA
+  (`useConfiguracionSections`), la misma que lee la pantalla. Si el menu
+  tuviera su propia copia, un dia ofreceria una entrada que la pantalla
+  no abre -- que es lo que ya habia pasado con «Limites», listada en dos
+  de los cinco lugares donde estaba escrita la lista de solapas y por
+  eso INALCANZABLE.
+
+  Esconder una entrada NO ES SEGURIDAD: el candado de cada pantalla esta
+  en la API. Esto decide lo que se OFRECE.
+
+  LA FORMA ES LA DEL DISEÑO DE SEBASTIAN (10-11-2026): una barra compacta
+  de iconos siempre a la vista desde `md` y el desplegable en acordeon,
+  una categoria abierta --la de la pantalla actual--. Cambio el dibujo,
+  no lo que se ofrece ni a quien: las entradas y sus permisos son las de
+  siempre. Los nombres son los nuestros («Flota», «Sin reporte»,
+  «Informes»).
+
+  El logo del pie es la imagen de la marca y no el iframe animado: el
+  del encabezado ya lo es, y este panel se monta siempre.
+-->
 <template>
-  <div>
-    <!-- Overlay en todos los tamaños -->
+  <aside
+    class="relative z-[2000] h-full shrink-0"
+    :class="compacta ? 'w-0 md:w-[76px]' : 'w-0'"
+  >
     <div
-      v-if="isOpen"
-      class="fixed inset-0 z-40 bg-slate-950/30 [contain:paint]"
-      @click="$emit('update:isOpen', false)"
+      class="menu-velo fixed inset-0 z-[1990] bg-slate-950"
+      :class="isOpen ? 'pointer-events-auto opacity-40' : 'pointer-events-none opacity-0'"
+      aria-hidden="true"
+      @click="cerrar"
     />
 
-    <aside
-      :class="[
-        'fixed left-0 top-0 z-50 h-full w-72',
-        'flex flex-col overflow-hidden text-white',
-        'bg-[#1c2634]',
-        'border-r border-white/10 shadow-lg',
-        'transform-gpu transition-transform duration-150 ease-out',
-        '[contain:layout_paint] [backface-visibility:hidden]',
-        isOpen ? 'translate-x-0 will-change-transform' : '-translate-x-full',
-      ]"
+    <!--
+      LA BARRA COMPACTA (rediseño, 10-11-2026): tres categorias arriba y
+      las entradas de la elegida como iconos, con el nombre en un globo
+      flotante. Desde `md`; en un telefono no hay lugar y queda el menu
+      desplegable. Mostrarla u ocultarla es una preferencia de ESTE
+      navegador y nada mas.
+    -->
+    <nav
+      v-if="compacta"
+      class="absolute inset-y-0 left-0 z-[2000] hidden w-[76px] flex-col border-r border-white/10 bg-[#1c2937] px-2 py-3 text-white md:flex"
+      aria-label="Navegación compacta"
+      data-prueba="menu-compacto"
+      @mouseover="mostrarGlobo"
+      @mouseleave="ocultarGlobo"
+      @focusin="mostrarGlobo"
+      @focusout="ocultarGlobo"
+      @click="ocultarGlobo"
+      @keydown.esc="ocultarGlobo"
     >
-      <!-- Header -->
-      <header class="relative z-10 border-b border-white/10 px-4 py-4">
-        <div class="flex items-center justify-between gap-3">
-          <button
-            class="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white transition-colors duration-100 hover:bg-white/10 active:scale-95"
-            type="button"
-            aria-label="Cerrar menú"
-            @click="$emit('update:isOpen', false)"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              stroke-width="2"
-            >
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-
-          <div class="min-w-0 flex-1">
-            <p class="text-[10px] font-black uppercase tracking-[0.22em] text-white/45">
-              Plataforma
-            </p>
-            <h2 class="mt-1 truncate text-sm font-bold text-white">Sistema</h2>
-          </div>
-
-          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ff6600]">
-            <span class="text-xs font-black">SG</span>
-          </div>
-        </div>
-      </header>
-
-      <!-- Menú -->
-      <nav class="custom-scrollbar relative z-10 flex-1 overflow-y-auto px-3 py-4">
-        <div class="mb-2 px-2 text-[10px] font-black uppercase tracking-[0.18em] text-white/35">
-          Navegación
-        </div>
-
-        <ul class="space-y-1.5">
-          <li v-for="item in assetNavigationItems" :key="item.to">
+      <div class="menu-categorias">
+        <button
+          v-for="grupo in grupos"
+          :key="grupo.id"
+          type="button"
+          :class="{ elegida: categoriaAbierta === grupo.id }"
+          :aria-label="grupo.titulo"
+          :aria-pressed="categoriaAbierta === grupo.id"
+          @click="categoriaAbierta = grupo.id"
+        >
+          <SvgIcon :name="grupo.icono" />
+        </button>
+      </div>
+      <div class="menu-scroll min-h-0 flex-1 overflow-y-auto">
+        <ul class="space-y-1 pt-3">
+          <li v-for="item in itemsDeLaAbierta" :key="item.to">
             <RouterLink
               :to="item.to"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              :class="isNavigationItemActive(item) ? 'sidebar-link-active' : ''"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
+              :data-prueba="item.prueba && item.prueba.replace(/^menu-/, 'riel-')"
+              class="riel-enlace relative mx-auto flex h-12 w-12 items-center justify-center rounded-md text-slate-300 hover:bg-white/[0.08] hover:text-white"
+              :class="{ activo: esActivo(item) }"
+              :aria-label="item.contador ? `${item.label} (${item.contador})` : item.label"
             >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M3 7h18M5 7v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"
-                  />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate">
-                {{ item.label }}
-              </span>
-
+              <SvgIcon :name="item.icono" class="menu-icono" />
               <span
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
-            </RouterLink>
-          </li>
-
-          <li v-for="item in offlineNavigationItems" :key="item.to">
-            <RouterLink
-              :to="item.to"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
-            >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M18.364 5.636a9 9 0 0 1 0 12.728M15.536 8.464a5 5 0 0 1 0 7.072M3 3l18 18"
-                  />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-
-              <span
-                v-if="cuentaOffline(item)"
-                class="ml-auto shrink-0 rounded-full bg-[#ff6600] px-2 py-0.5 text-[11px] font-black text-white"
-                :title="`${cuentaOffline(item)} equipos requieren revisión`"
-              >
-                {{ cuentaOffline(item) }}
-              </span>
-              <span
-                v-else
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
-            </RouterLink>
-          </li>
-
-          <li v-if="reportsNavigationItem">
-            <RouterLink
-              :to="reportsNavigationItem.to"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              :class="isReportsRouteActive ? 'sidebar-link-active' : ''"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
-            >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M4 19V5m0 14h16M8 15v-4m4 4V7m4 8V9"
-                  />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate">
-                {{ reportsNavigationItem.label }}
-              </span>
-
-              <span
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
-            </RouterLink>
-          </li>
-
-          <li v-if="auditNavigationItem">
-            <RouterLink
-              :to="auditNavigationItem.to"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              :class="isAuditRouteActive ? 'sidebar-link-active' : ''"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
-            >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M9 12l2 2 4-4M12 3l7 4v5c0 5-3 8-7 9-4-1-7-4-7-9V7l7-4Z"
-                  />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate">
-                {{ auditNavigationItem.label }}
-              </span>
-
-              <span
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
-            </RouterLink>
-          </li>
-
-          <li v-if="maintenanceNavigationItem">
-            <RouterLink
-              :to="maintenanceNavigationItem.to"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              :class="isMaintenanceRouteActive ? 'sidebar-link-active' : ''"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
-            >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-3-3 2.4-2.4Z"
-                  />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19h5M17.5 16.5v5" />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate">
-                {{ maintenanceNavigationItem.label }}
-              </span>
-
-              <span
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
-            </RouterLink>
-          </li>
-
-          <li v-if="isPlatformAdmin">
-            <RouterLink
-              to="/empresas"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
-            >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M4 20h16M6 20V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v13M9 9h1M14 9h1M9 13h1M14 13h1M11 20v-3h2v3"
-                  />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate"> Empresas </span>
-
-              <span
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
-            </RouterLink>
-          </li>
-
-          <li v-if="isPlatformAdmin">
-            <RouterLink
-              to="/usuarios"
-              class="group flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-white/75 transition-colors duration-100 hover:bg-white/[0.08] hover:text-white"
-              active-class="sidebar-link-active"
-              @click="$emit('update:isOpen', false)"
-            >
-              <div
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-white/70 transition-colors duration-100 group-hover:bg-[#ff6600] group-hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0ZM4.5 20a7.5 7.5 0 0 1 15 0M18.5 8.5a3 3 0 0 1 0 5M21 20a5.5 5.5 0 0 0-3-4.9"
-                  />
-                </svg>
-              </div>
-
-              <span class="min-w-0 flex-1 truncate"> Gestión de usuarios </span>
-
-              <span
-                class="h-2 w-2 rounded-full bg-transparent transition-colors duration-100 group-hover:bg-[#ff6600]"
-              ></span>
+                v-if="item.contador"
+                class="absolute right-0.5 top-0.5 min-w-[18px] rounded-full bg-[#ff6600] px-1 text-center text-[10px] font-bold leading-[18px] text-white"
+              >{{ item.contador > 99 ? "99+" : item.contador }}</span>
             </RouterLink>
           </li>
         </ul>
+      </div>
+      <button
+        type="button"
+        class="mx-auto mt-3 grid h-10 w-10 place-items-center rounded-md text-slate-400 hover:bg-white/[0.08] hover:text-white"
+        aria-label="Ocultar barra compacta"
+        @click="fijarCompacta(false)"
+      >
+        <SvgIcon name="panel-close" />
+      </button>
+    </nav>
+
+    <!-- EL MENU DESPLEGABLE: las tres categorias en acordeon, una abierta. -->
+    <section
+      class="menu-panel fixed inset-y-0 left-0 z-[2000] flex w-[292px] max-w-[calc(100vw-20px)] flex-col border-r border-white/10 bg-[#1c2937] text-white"
+      :class="isOpen ? 'menu-panel--abierto' : 'menu-panel--cerrado'"
+      :aria-hidden="!isOpen"
+      :inert="!isOpen"
+      aria-label="Navegación principal"
+    >
+      <header class="flex h-[78px] shrink-0 items-center justify-between border-b border-white/10 px-5">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Navegación</p>
+          <h2 class="mt-1 text-lg font-extrabold">Módulos</h2>
+        </div>
+        <button
+          type="button"
+          class="grid h-10 w-10 place-items-center rounded-md text-slate-300 hover:bg-white/10 hover:text-white"
+          aria-label="Cerrar menú"
+          @click="cerrar"
+        >
+          <SvgIcon name="close" />
+        </button>
+      </header>
+
+      <nav class="menu-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
+        <section v-for="grupo in grupos" :key="grupo.id" class="menu-grupo">
+          <button
+            type="button"
+            class="flex w-full items-center"
+            :aria-expanded="categoriaAbierta === grupo.id"
+            :aria-controls="`menu-${grupo.id}`"
+            @click="categoriaAbierta = grupo.id"
+          >
+            <span class="menu-grupo-icono"><SvgIcon :name="grupo.icono" /></span>
+            <span class="flex-1">{{ grupo.titulo }}</span>
+            <span class="menu-grupo-cuenta">{{ grupo.items.length }}</span>
+            <SvgIcon
+              :name="categoriaAbierta === grupo.id ? 'chevron-down' : 'chevron-right'"
+              class="h-4 w-4"
+            />
+          </button>
+          <ul v-show="categoriaAbierta === grupo.id" :id="`menu-${grupo.id}`" class="space-y-1">
+            <li v-for="item in grupo.items" :key="item.to">
+              <RouterLink
+                :to="item.to"
+                :data-prueba="item.prueba"
+                class="menu-enlace flex items-center gap-3 rounded-md text-slate-300 hover:bg-white/[0.07] hover:text-white"
+                :class="{ activo: esActivo(item) }"
+                @click="cerrar"
+              >
+                <span class="grid h-7 w-7 shrink-0 place-items-center">
+                  <SvgIcon :name="item.icono" class="menu-icono" />
+                </span>
+                <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                <!--
+                  El contador de equipos sin reporte y el de alertas: el
+                  sentido de esas pantallas es que se note SIN entrar.
+                -->
+                <span
+                  v-if="item.contador"
+                  class="shrink-0 rounded-md bg-[#ff6600] px-2 py-0.5 text-[11px] font-bold text-white"
+                >{{ item.contador }}</span>
+                <!-- Lo que el cliente no ve, marcado para nosotros. -->
+                <span
+                  v-else-if="item.soloPlataforma"
+                  class="shrink-0 rounded bg-white/[0.14] px-1.5 py-0.5 text-[9px] font-black tracking-[0.04em] text-white"
+                >PLAT</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
       </nav>
 
-      <!-- Footer -->
-      <footer class="relative z-10 border-t border-white/10 px-4 py-3">
-        <div class="flex items-center justify-between rounded-2xl bg-black/10 px-3 py-2">
-          <div>
-            <p class="text-[10px] font-black uppercase tracking-[0.16em] text-white/35">Sinergy</p>
-            <p class="text-xs text-white/60">Sistema corporativo</p>
-          </div>
-
-          <div class="h-2.5 w-2.5 rounded-full bg-[#ff6600]"></div>
+      <footer class="shrink-0 border-t border-white/10 p-3">
+        <button
+          type="button"
+          class="mb-2 hidden min-h-11 w-full grid-cols-[36px_minmax(0,1fr)] items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white md:grid"
+          @click="alternarCompacta"
+        >
+          <span class="grid h-9 w-9 place-items-center rounded-md bg-white/[0.06]">
+            <SvgIcon :name="compacta ? 'panel-close' : 'panel-open'" />
+          </span>
+          <span class="min-w-0 whitespace-nowrap">
+            {{ compacta ? "Ocultar barra compacta" : "Mostrar barra compacta" }}
+          </span>
+        </button>
+        <div class="flex min-h-14 items-center gap-3 rounded-md bg-black/15 px-3 py-3">
+          <!--
+            SOLO CON EL MENU ABIERTO, por lo mismo que el iframe del logo
+            que este panel tenia antes: un subrecurso que se pide en CADA
+            pagina con el panel cerrado hizo morir `previa.mjs` con
+            `NS_BINDING_ABORTED` (10-11-2026, dos de tres corridas).
+          -->
+          <img
+            v-if="isOpen"
+            src="../../assets/branding/sinergy-group.png"
+            alt="Sinergy Group"
+            class="h-8 w-auto max-w-[150px] shrink-0 object-contain brightness-0 invert"
+          />
+          <span class="ml-auto h-2 w-2 rounded-full bg-[#ff6600]" />
         </div>
       </footer>
-    </aside>
-  </div>
+    </section>
+
+    <Teleport to="body">
+      <div
+        v-if="globo"
+        id="menu-globo"
+        class="menu-globo"
+        role="tooltip"
+        :style="{ left: globo.left + 'px', top: globo.top + 'px', maxWidth: globo.ancho + 'px' }"
+      >
+        {{ globo.texto }}
+      </div>
+    </Teleport>
+  </aside>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
+import { useAlertas } from "../../composables/alertas/useAlertas.js"
 import { useAccessControl } from "../../composables/auth/useAccessControl.js"
+import { seccionesPermitidas } from "../../composables/configuracion/useConfiguracionSections.js"
 import {
   contadorSinReporte,
   detenerContadores,
 } from "../../services/offline/apiOfflineService.js"
+import { readStorageValue, writeStorageValue } from "../../services/storage/browserStorage.js"
+import SvgIcon from "../icons/SvgIcon.vue"
 
 const route = useRoute()
-const { isPlatformAdmin, accessibleCompanies, canAccessModule, canAccessFunction } =
+const { isPlatformAdmin, accessibleCompanies, canAccessModule, canAccessFunction, canViewUsers } =
   useAccessControl()
 
-const assetNavigationItems = computed(() => {
-  if (isPlatformAdmin.value) {
-    return [
-      {
-        to: "/activos",
-        label: "Activos",
-      },
-    ]
-  }
+/**
+ * El icono de cada entrada, del juego de `SvgIcon` (el del diseño de
+ * Sebastian). Las entradas dicen QUE son y esto dice COMO se dibujan; las
+ * de configuracion llevan prefijo porque «alertas» es tambien la bandeja.
+ */
+const ICONOS = {
+  flota: "activos",
+  sinReporte: "unreported",
+  alertas: "alertas",
+  informes: "reportes",
+  mantenciones: "mantenciones",
+  conductores: "conductores",
+  "conf-limites": "configuration-limits",
+  "conf-etiquetas": "configuration-tags",
+  "conf-alertas": "configuration-alerts",
+  "conf-variables": "variable-code",
+  "conf-avanzado": "configuration-sliders",
+  empresas: "empresas",
+  usuarios: "usuarios",
+  auditoria: "auditoria",
+}
 
-  return accessibleCompanies.value
-    .filter((company) => canAccessModule("assets", company.id))
-    .map((company) => ({
-      to: `/app/${company.id}/activos`,
-      label: company.name,
-    }))
+const empresaDeLaRuta = computed(() => String(route.params.empresaId || ""))
+
+/** Las empresas con el modulo de flota, que es de donde cuelga todo lo demas. */
+const empresasConFlota = computed(() => {
+  return accessibleCompanies.value.filter((company) => {
+    return canAccessModule("assets", company.id)
+  })
 })
 
 /**
- * Equipos sin reporte, uno por empresa como Activos.
- *
- * El contador va en el menu porque el sentido de esta pantalla es que se
- * note SIN entrar. Sale del resumen de la API -- un entero, no la lista
- * -- y se refresca cada minuto.
+ * La empresa para una entrada que no es por empresa: la de la ruta si
+ * sirve, si no la primera que tenga la funcion. Asi el menu no cambia de
+ * empresa al navegar.
  */
-const offlineNavigationItems = computed(() => {
+const empresaPara = (funcion) => {
+  const deLaRuta = accessibleCompanies.value.find((company) => {
+    return (
+      String(company.id) === empresaDeLaRuta.value &&
+      canAccessFunction(funcion, company.id, "view")
+    )
+  })
+
+  if (deLaRuta) return deLaRuta
+
+  return (
+    accessibleCompanies.value.find((company) => {
+      return canAccessFunction(funcion, company.id, "view")
+    }) || null
+  )
+}
+
+const flotaItems = computed(() => {
   if (isPlatformAdmin.value) {
-    return [{ to: "/offline", label: "Sin reporte", companyId: "" }]
+    return [{ to: "/activos", label: "Flota", icono: "flota", prueba: "menu-flota" }]
   }
 
-  return accessibleCompanies.value
-    .filter((company) => canAccessModule("assets", company.id))
-    .map((company) => ({
-      to: `/app/${company.id}/offline`,
-      label: `Sin reporte · ${company.name}`,
-      companyId: `company-${String(company.id).padStart(3, "0")}`,
-    }))
+  // Con UNA empresa la entrada se llama «Flota», como la de plataforma:
+  // el nombre de la empresa ya esta en la cabecera, y una entrada de
+  // menu que dice «Sinergy Interno» no dice a que pantalla lleva (visto
+  // con el usuario verificador el 11-11-2026). Con varias, el nombre es
+  // lo que las distingue.
+  const varias = empresasConFlota.value.length > 1
+  return empresasConFlota.value.map((company) => ({
+    to: `/app/${company.id}/activos`,
+    label: varias ? company.name : "Flota",
+    icono: "flota",
+    prueba: "menu-flota",
+  }))
 })
+
+/**
+ * Equipos sin reporte, uno por empresa como la flota.
+ *
+ * El contador sale del resumen de la API -- un entero, no la lista -- y
+ * se refresca cada minuto.
+ */
+const offlineItems = computed(() => {
+  if (isPlatformAdmin.value) {
+    return [{ to: "/offline", label: "Sin reporte", icono: "sinReporte", companyId: "", prueba: "menu-sin-reporte" }]
+  }
+
+  const varias = empresasConFlota.value.length > 1
+  return empresasConFlota.value.map((company) => ({
+    to: `/app/${company.id}/offline`,
+    label: varias ? `Sin reporte · ${company.name}` : "Sin reporte",
+    icono: "sinReporte",
+    prueba: "menu-sin-reporte",
+    // `company.id` YA ES «company-001»: rellenarlo daba
+    // «company-company-001», la API contestaba 403 y el `catch` del
+    // contador lo callaba, asi que ningun usuario de empresa vio nunca el
+    // numero de Sin reporte (encontrado el 11-11-2026 con el usuario
+    // verificador; el administrador de plataforma no pasa por aca).
+    companyId: idDeEmpresaParaContador(company.id),
+  }))
+})
+
+const idDeEmpresaParaContador = (id) => {
+  const texto = String(id ?? "")
+  return /^company-/.test(texto) ? texto : `company-${texto.padStart(3, "0")}`
+}
 
 const contadoresOffline = contadorSinReporte("")
 
 watch(
-  offlineNavigationItems,
+  offlineItems,
   (items) => {
     items.forEach((item) => contadorSinReporte(item.companyId))
   },
@@ -402,154 +355,522 @@ const cuentaOffline = (item) => Number(contadoresOffline.value[String(item.compa
 
 onBeforeUnmount(() => detenerContadores())
 
-const currentRouteCompanyId = computed(() => {
-  return String(route.params.empresaId || "")
-})
-
-const reportsNavigationItem = computed(() => {
+const itemDeFuncion = ({ funcion, rutaDePlataforma, label, icono, prueba }) => {
   if (isPlatformAdmin.value) {
-    return {
-      to: "/reportes",
-      label: "Reportes",
-    }
+    return [{ to: rutaDePlataforma, label, icono, prueba }]
   }
 
-  const currentCompany = accessibleCompanies.value.find((company) => {
-    return String(company.id) === currentRouteCompanyId.value
-  })
+  const empresa = empresaPara(funcion)
 
-  const fallbackCompany = currentCompany || accessibleCompanies.value[0]
+  if (!empresa) return []
 
-  if (!fallbackCompany) return null
-
-  if (!canAccessFunction("reports-view", fallbackCompany.id, "view")) {
-    return null
-  }
-
-  return {
-    to: `/app/${fallbackCompany.id}/reportes`,
-    label: "Reportes",
-  }
-})
-
-const auditNavigationItem = computed(() => {
-  if (isPlatformAdmin.value) {
-    return {
-      to: "/auditoria",
-      label: "Auditoria",
-    }
-  }
-
-  const currentCompany = accessibleCompanies.value.find((company) => {
-    return String(company.id) === currentRouteCompanyId.value
-  })
-
-  const fallbackCompany = currentCompany || accessibleCompanies.value[0]
-
-  if (!fallbackCompany) return null
-
-  if (!canAccessFunction("audit-view", fallbackCompany.id, "view")) {
-    return null
-  }
-
-  return {
-    to: `/app/${fallbackCompany.id}/auditoria`,
-    label: "Auditoria",
-  }
-})
-
-const getAccessibleMaintenanceCompany = () => {
-  const currentCompany = accessibleCompanies.value.find((company) => {
-    return (
-      String(company.id) === currentRouteCompanyId.value &&
-      canAccessFunction("maintenance-view", company.id, "view")
-    )
-  })
-
-  if (currentCompany) return currentCompany
-
-  return (
-    accessibleCompanies.value.find((company) => {
-      return canAccessFunction("maintenance-view", company.id, "view")
-    }) || null
-  )
+  return [{ to: `/app/${empresa.id}/${rutaDePlataforma.replace(/^\//, "")}`, label, icono, prueba }]
 }
 
-const maintenanceNavigationItem = computed(() => {
-  const targetCompany = getAccessibleMaintenanceCompany()
+const informesItems = computed(() => {
+  return itemDeFuncion({
+    funcion: "reports-view",
+    rutaDePlataforma: "/informes",
+    label: "Informes",
+    icono: "informes",
+    prueba: "menu-informes",
+  })
+})
 
-  if (!targetCompany && isPlatformAdmin.value) {
-    return {
-      to: "/mantenciones",
+/*
+ * LA BANDEJA DE ALERTAS. Siempre cuelga de una empresa.
+ *
+ * No usa `itemDeFuncion` porque esa devuelve la ruta de plataforma
+ * --`/alertas`, sin empresa-- para el administrador de plataforma, y la
+ * bandeja no tiene version sin empresa: `empresaActiva()` saca la
+ * empresa DEL PATH. Una entrada a `/alertas` abriria una pantalla sin
+ * empresa, que no puede pedir nada.
+ */
+/*
+ * El contador LO LEE, no lo carga. `useAlertas()` no pide nada al
+ * montarse: quien carga el resumen es la campana del encabezado, y los
+ * dos miran el mismo estado de modulo. Dos cargas darian dos numeros
+ * distintos en la misma pantalla, y una carga por pagina seria una
+ * peticion de mas en todas.
+ */
+const { resumen: resumenDeAlertas } = useAlertas()
+const alertasSinAtender = computed(() => Number(resumenDeAlertas.value?.sinAtender) || 0)
+
+const alertasItems = computed(() => {
+  const empresa = empresaPara("assets-view")
+
+  if (!empresa) return []
+
+  return [
+    {
+      to: `/app/${empresa.id}/alertas`,
+      label: "Alertas",
+      icono: "alertas",
+      prueba: "menu-alertas",
+      companyId: empresa.id,
+    },
+  ]
+})
+
+const auditoriaItems = computed(() => {
+  return itemDeFuncion({
+    funcion: "audit-view",
+    rutaDePlataforma: "/auditoria",
+    label: "Auditoría",
+    icono: "auditoria",
+    prueba: "menu-auditoria",
+  })
+})
+
+/**
+ * CONDUCTORES (paquete 8, 12-11-2026): entrada propia, no una solapa de
+ * Mantenciones, y con su permiso (`drivers-view`), que se concede por rol.
+ * La ruta cuelga de la empresa, asi que la cuenta de plataforma entra por
+ * la empresa de la ruta o la primera que tenga.
+ */
+const conductoresItems = computed(() => {
+  const empresa = empresaPara("drivers-view")
+  if (!empresa) return []
+  return [{ to: `/app/${empresa.id}/conductores`, label: "Conductores", icono: "conductores", prueba: "menu-conductores" }]
+})
+
+const mantencionesItems = computed(() => {
+  const empresa =
+    accessibleCompanies.value.find((company) => {
+      return (
+        String(company.id) === empresaDeLaRuta.value &&
+        canAccessFunction("maintenance-view", company.id, "view")
+      )
+    }) ||
+    accessibleCompanies.value.find((company) => {
+      return canAccessFunction("maintenance-view", company.id, "view")
+    }) ||
+    null
+
+  if (!empresa) {
+    return isPlatformAdmin.value
+      ? [
+          {
+            to: "/mantenciones",
+            label: "Mantenciones",
+            icono: "mantenciones",
+            prueba: "menu-mantenciones",
+          },
+        ]
+      : []
+  }
+
+  return [
+    {
+      to: `/app/${empresa.id}/mantenciones`,
       label: "Mantenciones",
-    }
+      icono: "mantenciones",
+      prueba: "menu-mantenciones",
+    },
+  ]
+})
+
+/**
+ * LAS CUATRO DE CONFIGURACION, de la lista compartida con la pantalla.
+ *
+ * Cuelgan de la empresa porque `empresaActiva()` saca la empresa del
+ * path: sin `/app/<empresa>/`, Limites y Avanzado no piden nada.
+ */
+const configuracionItems = computed(() => {
+  const empresa =
+    empresasConFlota.value.find((company) => {
+      return String(company.id) === empresaDeLaRuta.value
+    }) || empresasConFlota.value[0]
+
+  if (!empresa) return []
+
+  return seccionesPermitidas({
+    empresaId: empresa.id,
+    permisos: {
+      canManageAssets: canAccessFunction("assets-manage", empresa.id, "edit"),
+      canViewAssetTags: canAccessFunction("assets-view", empresa.id, "view"),
+      isPlatformAdmin: isPlatformAdmin.value,
+    },
+  }).map((seccion) => ({
+    to: seccion.to,
+    label: seccion.rotulo === "Variables" ? "Variables calculadas" : seccion.rotulo,
+    icono: `conf-${seccion.clave}`,
+    soloPlataforma: Boolean(seccion.soloPlataforma),
+    prueba: `menu-${seccion.clave}`,
+  }))
+})
+
+/**
+ * USUARIOS, para quien tenga el permiso y no solo para la plataforma.
+ *
+ * Hasta hoy la entrada salia con `isPlatformAdmin`, pero la ruta
+ * `/app/<empresa>/usuarios` acepta `users-view`: un administrador de
+ * empresa con ese permiso solo llegaba escribiendo la URL.
+ */
+const administracionItems = computed(() => {
+  const items = []
+
+  if (isPlatformAdmin.value) {
+    items.push({
+      to: "/empresas",
+      label: "Empresas",
+      icono: "empresas",
+      soloPlataforma: true,
+      prueba: "menu-empresas",
+    })
   }
 
-  if (!targetCompany) return null
+  if (canViewUsers.value) {
+    const empresa = empresaPara("users-view")
 
-  return {
-    to: `/app/${targetCompany.id}/mantenciones`,
-    label: "Mantenciones",
+    items.push({
+      to: isPlatformAdmin.value || !empresa ? "/usuarios" : `/app/${empresa.id}/usuarios`,
+      label: "Usuarios",
+      icono: "usuarios",
+      prueba: "menu-usuarios",
+    })
   }
+
+  return [...items, ...auditoriaItems.value]
 })
 
-const isReportsRouteActive = computed(() => {
-  return route.name === "Reports" || route.name === "AppReports"
+const grupos = computed(() => {
+  return [
+    {
+      id: "operacion",
+      titulo: "Operación",
+      icono: "activos",
+      items: [
+        ...flotaItems.value,
+        ...offlineItems.value.map((item) => ({ ...item, contador: cuentaOffline(item) })),
+        ...alertasItems.value.map((item) => ({
+          ...item,
+          contador: alertasSinAtender.value,
+        })),
+        ...informesItems.value,
+        ...mantencionesItems.value,
+        ...conductoresItems.value,
+      ],
+    },
+    {
+      id: "configuracion",
+      titulo: "Configuración",
+      icono: "configuracion",
+      items: configuracionItems.value,
+    },
+    {
+      id: "administracion",
+      titulo: "Administración",
+      icono: "usuarios",
+      items: administracionItems.value,
+    },
+  ]
+    .map((grupo) => ({
+      ...grupo,
+      items: grupo.items.map((item) => ({ ...item, icono: ICONOS[item.icono] || "configuracion" })),
+    }))
+    .filter((grupo) => grupo.items.length)
 })
 
-const isAuditRouteActive = computed(() => {
-  return route.name === "Audit" || route.name === "AppAudit"
-})
-
-const isMaintenanceRouteActive = computed(() => {
-  return route.name === "Maintenance" || route.name === "AppMaintenance"
-})
-
-const isNavigationItemActive = (item) => {
+const esActivo = (item) => {
   if (item.to === "/activos") {
     return route.name === "Activos" || route.name === "AppActivos"
+  }
+
+  if (item.to.endsWith("/informes") || item.to === "/informes") {
+    return route.name === "Reports" || route.name === "AppReports"
+  }
+
+  if (item.to.endsWith("/auditoria") || item.to === "/auditoria") {
+    return route.name === "Audit" || route.name === "AppAudit"
+  }
+
+  if (item.to.endsWith("/mantenciones") || item.to === "/mantenciones") {
+    return route.name === "Maintenance" || route.name === "AppMaintenance"
   }
 
   return route.path === item.to
 }
 
-defineProps({
+const props = defineProps({
   isOpen: { type: Boolean, default: false },
 })
 
-defineEmits(["update:isOpen"])
+const emit = defineEmits(["update:isOpen"])
+
+const cerrar = () => emit("update:isOpen", false)
+
+/*
+ * LA CATEGORIA ABIERTA es la de la pantalla actual, y si ninguna entrada
+ * esta activa, la que ya estaba. Una sola abierta: es lo que hace que la
+ * barra compacta entre en la altura de una notebook.
+ */
+const categoriaAbierta = ref("operacion")
+
+watch(
+  () => [route.fullPath, grupos.value],
+  () => {
+    const actual = grupos.value.find((grupo) => grupo.items.some(esActivo))
+    const sigue = grupos.value.find((grupo) => grupo.id === categoriaAbierta.value)
+    categoriaAbierta.value = actual?.id || sigue?.id || grupos.value[0]?.id || ""
+  },
+  { immediate: true },
+)
+
+const itemsDeLaAbierta = computed(() => {
+  return grupos.value.find((grupo) => grupo.id === categoriaAbierta.value)?.items || []
+})
+
+/*
+ * La barra compacta se muestra u oculta POR NAVEGADOR: es una preferencia
+ * de pantalla, como el ancho del panel de flota, no un dato.
+ */
+const CLAVE_COMPACTA = "sinergy-sidebar-compact"
+const compacta = ref(readStorageValue(CLAVE_COMPACTA) !== "false")
+
+const fijarCompacta = (valor) => {
+  compacta.value = valor
+  writeStorageValue(CLAVE_COMPACTA, String(valor))
+}
+
+const alternarCompacta = () => {
+  fijarCompacta(!compacta.value)
+  cerrar()
+}
+
+/*
+ * EL GLOBO CON EL NOMBRE va al `body` y se posiciona a mano: la barra
+ * tiene `overflow-y-auto`, asi que un globo hijo de ella quedaria
+ * recortado al borde de la barra.
+ */
+const globo = ref(null)
+let conGlobo = null
+
+const ocultarGlobo = () => {
+  conGlobo?.removeAttribute("aria-describedby")
+  conGlobo = null
+  globo.value = null
+}
+
+const mostrarGlobo = (evento) => {
+  const destino = evento.target.closest?.("a, button")
+
+  if (!destino || props.isOpen || !evento.currentTarget.contains(destino)) return
+
+  const texto = destino.getAttribute("aria-label")
+
+  if (!texto) return
+
+  ocultarGlobo()
+  const caja = destino.getBoundingClientRect()
+  const left = caja.right + 14
+  conGlobo = destino
+  destino.setAttribute("aria-describedby", "menu-globo")
+  globo.value = {
+    texto,
+    left,
+    top: Math.max(40, Math.min(window.innerHeight - 40, caja.top + caja.height / 2)),
+    ancho: Math.min(260, window.innerWidth - left - 12),
+  }
+}
+
+watch([() => route.fullPath, compacta, () => props.isOpen], ocultarGlobo)
+
+onMounted(() => {
+  window.addEventListener("resize", ocultarGlobo)
+  window.addEventListener("scroll", ocultarGlobo, true)
+})
+
+onBeforeUnmount(() => {
+  ocultarGlobo()
+  window.removeEventListener("resize", ocultarGlobo)
+  window.removeEventListener("scroll", ocultarGlobo, true)
+})
 </script>
 
 <style scoped>
-.sidebar-link-active {
+.riel-enlace,
+.menu-enlace {
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.menu-icono {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+
+.riel-enlace.activo {
   background: #ff6600;
+  color: #fff;
+  box-shadow: 0 7px 16px rgb(255 102 0 / 24%);
+}
+
+.menu-categorias {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #ffffff24;
+}
+
+.menu-categorias button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  margin: 0 auto;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #94a3b8;
+}
+
+.menu-categorias button:hover {
+  background: #ffffff16;
   color: white;
-  font-weight: 800;
 }
 
-.sidebar-link-active > div {
-  background: rgba(255, 255, 255, 0.18);
+.menu-categorias button.elegida {
+  background: #ffffff12;
+  border-color: #ff6600;
+  color: #ff8a3d;
+}
+
+.menu-categorias button:focus-visible,
+.riel-enlace:focus-visible,
+.menu-enlace:focus-visible,
+.menu-grupo > button:focus-visible {
+  outline: 2px solid #ff6600;
+  outline-offset: 2px;
+}
+
+.menu-panel {
+  contain: layout paint style;
+  will-change: transform;
+  backface-visibility: hidden;
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.menu-panel--abierto {
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0);
+}
+
+.menu-panel--cerrado {
+  pointer-events: none;
+  transform: translate3d(-100%, 0, 0);
+}
+
+.menu-velo {
+  contain: strict;
+  transition: opacity 100ms linear;
+}
+
+.menu-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 18%) transparent;
+}
+
+.menu-grupo {
+  margin-bottom: 10px;
+}
+
+.menu-grupo > button {
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+  color: #b6c2cf;
+}
+
+.menu-grupo > button:hover {
+  background: #ffffff08;
+}
+
+.menu-grupo > button[aria-expanded="true"] {
   color: white;
+  border-color: #ffffff18;
+  background: #ffffff0c;
 }
 
-.sidebar-link-active > span:last-child {
-  background: white;
+.menu-grupo-icono {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #8c9fb3;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
+.menu-grupo > button[aria-expanded="true"] .menu-grupo-icono {
+  color: #ff8a3d;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
+.menu-grupo-cuenta {
+  font-size: 11px;
+  font-weight: 400;
+  color: #8c9fb3;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
+.menu-grupo ul {
+  padding: 8px 0 6px 12px;
+  margin: 4px 0 0 23px;
+  border-left: 1px solid #ffffff1c;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
+.menu-enlace {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.menu-enlace.activo {
+  background: #ff66001c;
+  color: #ff9a57;
+  box-shadow: inset 3px 0 #ff6600;
+  font-weight: 700;
+}
+
+.menu-globo {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  transform: translateY(-50%);
+  padding: 9px 12px;
+  border: 1px solid #ffffff1f;
+  border-radius: 5px;
+  background: #14212f;
+  color: white;
+  box-shadow: 0 6px 20px #00000030;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.menu-globo::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 5px);
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  background: #14212f;
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel,
+  .menu-velo,
+  .riel-enlace,
+  .menu-enlace {
+    transition: none;
+  }
 }
 </style>

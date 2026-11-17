@@ -63,9 +63,6 @@ const cleanValue = (value) => {
   return !stringValue || stringValue === "-" ? "" : stringValue
 }
 
-const formatValue = (value, fallback = "-") => {
-  return value === null || value === undefined || value === "" ? fallback : value
-}
 
 const parseGpsGateMessage = (message = "") => {
   const pairs = {}
@@ -171,65 +168,4 @@ export const normalizeHistoryLog = (log = {}) => {
     time: log.time || getTime(),
     date: log.date || getDate(),
   })
-}
-
-const buildGpsGateReportMessage = (activo = {}) => {
-  return [
-    "(GpsValid=True)",
-    `(Latitude=${formatValue(activo.lat)})`,
-    `(Longitude=${formatValue(activo.lng)})`,
-    `(Speed=${formatValue(activo.speed || activo.velocidad, "0")})`,
-    "(Heading=-)",
-    "(Altitude=-)",
-    `(Ignition=${formatValue(activo.ignicion ?? activo.ignition ?? activo.contacto)})`,
-    "(InputVoltage=-)",
-    "(BatteryVoltage=-)",
-    `(Fuel=${formatValue(activo.combustible || activo.fuel)})`,
-    `(TotalOdometer=${formatValue(activo.odometro || activo.odometer)})`,
-    `(DriverID=${formatValue(activo.ibutton)})`,
-    `(Address=${formatValue(activo.direccion || activo.ubicacion)})`,
-  ].join(" ")
-}
-
-export const createSimulatedHistory = (activo = {}) => {
-  const imei = activo.imei || "-"
-  const protocol = String(activo.protocol || "teltonika").toUpperCase()
-
-  return [
-    createLog({
-      type: "server",
-      source: "Server",
-      message: `${imei} ${protocol} TCP connected`,
-    }),
-    createLog({
-      type: "report",
-      source: "Report",
-      message: buildGpsGateReportMessage(activo),
-    }),
-    createLog({
-      type: "client",
-      source: "Client",
-      message: "status",
-    }),
-    createLog({
-      type: "server",
-      source: "Server",
-      message: `${imei} command queued by server`,
-    }),
-    createLog({
-      type: "report",
-      source: "Report",
-      message: "(CommandResult=OK) (Status=Online) (Message=Tracker accepted command)",
-    }),
-    createLog({
-      type: "client",
-      source: "Client",
-      message: "getgps",
-    }),
-    createLog({
-      type: "report",
-      source: "Report",
-      message: buildGpsGateReportMessage(activo),
-    }),
-  ]
 }

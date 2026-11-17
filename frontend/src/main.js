@@ -7,6 +7,7 @@ import {
 } from "./services/app/staleBuildReload.js"
 
 import "./style.css"
+import "./assets/styles/diseno-sebastian.css"
 
 // Antes de montar: si esta pestana quedo abierta durante un despliegue,
 // los trozos que va a pedir ya no existen.

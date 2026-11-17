@@ -36,7 +36,7 @@
 
             <div class="flex flex-wrap gap-2">
               <button
-                v-if="canEditGeofences"
+                v-if="acciones.geocercaCrear"
                 type="button"
                 class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#102372] px-4 text-[11px] font-black text-white shadow-sm transition hover:bg-[#0c1b59]"
                 @click="showCreateGeofenceHelpModal = true"
@@ -50,7 +50,7 @@
                 class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#d8dee8] bg-white px-4 text-[11px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600]"
                 @click="openGeofenceFileModal"
               >
-                Importar / exportar
+                {{ acciones.geocercaCrear ? "Importar / exportar" : "Exportar" }}
               </button>
 
               <button
@@ -257,6 +257,7 @@
                         </button>
 
                         <button
+                          v-if="acciones.geocercaBorrar"
                           type="button"
                           class="rounded-md px-2 py-1 text-[10px] font-black text-red-600 transition hover:bg-red-50"
                           @click="handleDeleteGeofenceGroup(group)"
@@ -375,6 +376,7 @@
               </button>
 
               <button
+                v-if="acciones.geocercaCrear"
                 type="button"
                 class="h-9 rounded-lg text-[11px] font-black transition disabled:cursor-not-allowed disabled:opacity-60"
                 :class="
@@ -796,7 +798,7 @@
               </button>
 
               <button
-                v-if="canEditGeofences"
+                v-if="acciones.geocercaBorrar"
                 type="button"
                 class="h-9 rounded-lg border px-3 text-[10px] font-black transition"
                 :class="
@@ -844,6 +846,48 @@
                 {{ selectedGeofenceCount }} seleccionadas
               </span>
 
+              <!--
+                AGREGAR AL GRUPO, EN LOTE. Es la operacion que hace
+                usable un grupo de doscientas: de a una son doscientos
+                viajes y nadie lo hace, que es exactamente por lo que la
+                tabla de grupos tenia CERO filas y los grupos vivian en
+                un texto libre.
+              -->
+              <template v-if="canEditGeofences && visibleGeofenceGroups.length">
+                <select
+                  v-model="grupoParaAsignar"
+                  data-prueba="grupo-para-asignar"
+                  class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2 text-[10px] font-black text-[#102372] outline-none focus:border-[#FF6600]"
+                >
+                  <option value="">Elegí un grupo…</option>
+                  <option
+                    v-for="group in visibleGeofenceGroups.filter((g) => !g.isUngrouped)"
+                    :key="group.id"
+                    :value="group.id"
+                  >
+                    {{ group.label }} ({{ group.count }})
+                  </option>
+                </select>
+                <button
+                  type="button"
+                  data-prueba="agregar-al-grupo"
+                  :disabled="!grupoParaAsignar || asignandoAGrupo"
+                  class="h-8 rounded-lg border border-[#102372] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:bg-[#eef2ff] disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="asignarSeleccionadas('agregar')"
+                >
+                  Agregar al grupo
+                </button>
+                <button
+                  type="button"
+                  data-prueba="quitar-del-grupo"
+                  :disabled="!grupoParaAsignar || asignandoAGrupo"
+                  class="h-8 rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600] disabled:cursor-not-allowed disabled:opacity-40"
+                  @click="asignarSeleccionadas('quitar')"
+                >
+                  Quitar del grupo
+                </button>
+              </template>
+
               <button
                 type="button"
                 class="h-8 rounded-lg border border-red-200 bg-red-50 px-3 text-[10px] font-black text-red-600 transition hover:border-red-300 hover:bg-red-100"
@@ -859,6 +903,21 @@
               >
                 Limpiar
               </button>
+
+              <!--
+                QUE REGLAS DE ALERTA CAMBIARON DE ALCANCE, dicho acá: una
+                regla que vigila el grupo se amplía SOLA, así que alguien
+                que agrega una bodega no sabe que con eso encendió una
+                alerta -- y es lo que más conviene que sepa. El servidor
+                las nombra en la respuesta.
+              -->
+              <span
+                v-if="mensajeDeAsignacion"
+                data-prueba="mensaje-de-asignacion"
+                class="w-full rounded-lg border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-bold leading-snug text-[#102372]"
+              >
+                {{ mensajeDeAsignacion }}
+              </span>
             </div>
           </div>
 
@@ -961,7 +1020,7 @@
                             <span
                               class="mt-1 block truncate text-[10px] font-semibold text-slate-500"
                             >
-                              {{ getGeofenceDescription(geofence) }}
+                              {{ canEditGeofences ? getGeofenceDescription(geofence) : descripcionSoloVer(geofence) }}
                             </span>
                           </span>
                         </button>
@@ -1010,7 +1069,7 @@
                           </button>
 
                           <button
-                            v-if="canEditGeofences"
+                            v-if="acciones.geocercaBorrar"
                             type="button"
                             class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"
                             title="Eliminar geocerca"
@@ -1057,6 +1116,9 @@
   </div>
 </template>
 <script setup>
+import { useRoute } from "vue-router"
+import { useAccionesPermitidas } from "../../../composables/auth/useAccionesPermitidas.js"
+import { idDeGrupoDeGeocercas } from "../../../utils/ids.js"
 import { computed, ref, watch } from "vue"
 import { descargarArchivo } from "../../../utils/descargarArchivo.js"
 
@@ -1074,6 +1136,22 @@ import {
   getGeofenceMeta,
 } from "../../../utils/geofenceUtils.js"
 import { normalizeId } from "../../../utils/idUtils.js"
+
+/*
+ * LO QUE LA API RECHAZARIA NO SE MUESTRA (11-11-2026): crear e importar
+ * piden `geofences-manage:create` y borrar `:delete`, no `:edit`, que es
+ * lo unico que decia `canEditGeofences`. Ver `utils/auth/accionesPermitidas.js`.
+ */
+const rutaActual = useRoute()
+const acciones = useAccionesPermitidas(computed(() => String(rutaActual.params.empresaId || "")))
+
+/* Para quien solo puede ver, la fila no promete «Permite editar…». */
+const NOMBRE_DE_TIPO = { circle: "Círculo", route: "Ruta", polygon: "Polígono" }
+const descripcionSoloVer = (geofence) => {
+  const grupo = String(geofence?.groupName || "").trim()
+  if (grupo) return getGeofenceDescription(geofence)
+  return NOMBRE_DE_TIPO[geofence?.type] || "Polígono"
+}
 
 const props = defineProps({
   geofences: {
@@ -1117,6 +1195,7 @@ const emit = defineEmits([
   "create-geofence-group",
   "delete-geofence-group",
   "rename-geofence-group",
+  "assign-geofences-to-group",
   "update:search",
   "update:use-geofence-location-address",
 ])
@@ -1147,6 +1226,9 @@ const showCreateGeofenceHelpModal = ref(false)
 const selectedGeofenceSort = ref("name")
 const isGeofenceBulkSelectionMode = ref(false)
 const selectedGeofenceIds = ref([])
+const grupoParaAsignar = ref("")
+const asignandoAGrupo = ref(false)
+const mensajeDeAsignacion = ref("")
 
 const geofenceSortOptions = [
   {
@@ -1171,9 +1253,40 @@ const getGeofenceGroupName = (geofence = {}) => {
   ).trim()
 }
 
-const getGeofenceGroupId = (geofence = {}) => {
-  return getGeofenceGroupName(geofence) || UNGROUPED_GEOFENCE_GROUP
+/*
+ * A QUE GRUPOS PERTENECE UNA GEOCERCA, que desde la migracion 0056
+ * pueden ser VARIOS: una bodega es «Bodegas» y tambien «Zona sur», y una
+ * regla por cada una tiene que poder encontrarla.
+ *
+ * SE AGRUPA POR NOMBRE y no por id porque es lo que la seccion de la
+ * lista muestra y lo que el filtro de arriba ofrece; los ids los
+ * resuelve el mapa de abajo. `groupName` --el espejo del primero-- queda
+ * como RESPALDO para una respuesta vieja todavia en el caché.
+ */
+const nombrePorGrupoId = computed(() => {
+  const mapa = new Map()
+
+  ;(props.geofenceGroups || []).forEach((group) => {
+    const n = Number(idDeGrupoDeGeocercas(group))
+
+    if (Number.isFinite(n) && group.name) mapa.set(n, String(group.name))
+  })
+
+  return mapa
+})
+
+const getGeofenceGroupIds = (geofence = {}) => {
+  const nombres = (Array.isArray(geofence.groupIds) ? geofence.groupIds : [])
+    .map((id) => nombrePorGrupoId.value.get(Number(id)))
+    .filter(Boolean)
+
+  if (nombres.length) return nombres
+
+  return [getGeofenceGroupName(geofence) || UNGROUPED_GEOFENCE_GROUP]
 }
+
+/** El primero, para lo que necesita UN grupo y no la lista. */
+const getGeofenceGroupId = (geofence = {}) => getGeofenceGroupIds(geofence)[0]
 
 const getGeofenceGroupLabel = (groupId) => {
   return groupId === UNGROUPED_GEOFENCE_GROUP ? "Sin grupo" : groupId
@@ -1187,18 +1300,22 @@ const geofenceGroupsFromGeofences = computed(() => {
   const groupsById = new Map()
 
   props.geofences.forEach((geofence) => {
-    const groupId = getGeofenceGroupId(geofence)
-    const currentGroup = groupsById.get(groupId) || {
-      id: groupId,
-      name: groupId === UNGROUPED_GEOFENCE_GROUP ? "" : groupId,
-      label: getGeofenceGroupLabel(groupId),
-      count: 0,
-      color: getGeofenceColor(geofence),
-      isUngrouped: groupId === UNGROUPED_GEOFENCE_GROUP,
-    }
+    // UNA GEOCERCA CUENTA EN CADA UNO DE SUS GRUPOS: si contara solo en
+    // el primero, un grupo de doce bodegas compartidas diria cero y
+    // nadie entenderia por que la regla vigila doce.
+    getGeofenceGroupIds(geofence).forEach((groupId) => {
+      const currentGroup = groupsById.get(groupId) || {
+        id: groupId,
+        name: groupId === UNGROUPED_GEOFENCE_GROUP ? "" : groupId,
+        label: getGeofenceGroupLabel(groupId),
+        count: 0,
+        color: getGeofenceColor(geofence),
+        isUngrouped: groupId === UNGROUPED_GEOFENCE_GROUP,
+      }
 
-    currentGroup.count += 1
-    groupsById.set(groupId, currentGroup)
+      currentGroup.count += 1
+      groupsById.set(groupId, currentGroup)
+    })
   })
 
   return Array.from(groupsById.values()).sort((firstGroup, secondGroup) => {
@@ -1271,7 +1388,9 @@ const selectedExportGeofences = computed(() => {
   if (!selectedExportGroupIds.value.length) return []
 
   return props.geofences.filter((geofence) => {
-    return selectedExportGroupIdSet.value.has(getGeofenceGroupId(geofence))
+    return getGeofenceGroupIds(geofence).some((id) =>
+      selectedExportGroupIdSet.value.has(id),
+    )
   })
 })
 
@@ -1428,7 +1547,7 @@ const visibleFilteredGeofences = computed(() => {
   }
 
   return props.filteredGeofences.filter((geofence) => {
-    return getGeofenceGroupId(geofence) === selectedGeofenceGroup.value
+    return getGeofenceGroupIds(geofence).includes(selectedGeofenceGroup.value)
   })
 })
 
@@ -1484,16 +1603,20 @@ const groupedFilteredGeofences = computed(() => {
   const groupsById = new Map()
 
   sortedVisibleFilteredGeofences.value.forEach((geofence) => {
-    const groupId = getGeofenceGroupId(geofence)
-    const currentGroup = groupsById.get(groupId) || {
-      id: groupId,
-      label: getGeofenceGroupLabel(groupId),
-      color: getGeofenceColor(geofence),
-      geofences: [],
-    }
+    // APARECE EN CADA GRUPO AL QUE PERTENECE, y es la unica forma de que
+    // la pertenencia multiple se VEA: una geocerca que esta en dos
+    // grupos y se lista en uno se lee como que el otro la perdio.
+    getGeofenceGroupIds(geofence).forEach((groupId) => {
+      const currentGroup = groupsById.get(groupId) || {
+        id: groupId,
+        label: getGeofenceGroupLabel(groupId),
+        color: getGeofenceColor(geofence),
+        geofences: [],
+      }
 
-    currentGroup.geofences.push(geofence)
-    groupsById.set(groupId, currentGroup)
+      currentGroup.geofences.push(geofence)
+      groupsById.set(groupId, currentGroup)
+    })
   })
 
   return Array.from(groupsById.values()).sort((firstGroup, secondGroup) => {
@@ -1576,6 +1699,60 @@ const toggleGeofenceBulkSelectionMode = () => {
   if (!isGeofenceBulkSelectionMode.value) {
     clearSelectedGeofences()
   }
+}
+
+/*
+ * AGREGAR O QUITAR LAS SELECCIONADAS DE UN GRUPO.
+ *
+ * NO LIMPIA LA SELECCIÓN al terminar, a diferencia del borrado: lo
+ * normal es agregar las mismas doce a dos grupos seguidos --«Bodegas» y
+ * «Zona sur»-- y volver a marcarlas sería castigar el caso normal.
+ *
+ * EL RESULTADO VUELVE POR UN `onResultado` DENTRO DEL EVENTO, y no por
+ * un `await` del emit --que no devuelve nada-- ni por una prop que
+ * hubiera que enhebrar por los tres componentes de la cadena. Lo que
+ * tiene que llegar es QUÉ REGLAS DE ALERTA cambiaron de alcance: una
+ * regla que vigila el grupo se amplía SOLA, así que quien agrega una
+ * bodega no sabe que con eso encendió una alerta -- y es lo que más
+ * conviene que sepa.
+ */
+const asignarSeleccionadas = (accion) => {
+  const ids = selectedGeofences.value.map((g) => g.id)
+
+  if (!grupoParaAsignar.value || !ids.length) return
+
+  asignandoAGrupo.value = true
+  mensajeDeAsignacion.value = ""
+
+  emit("assign-geofences-to-group", {
+    groupId: grupoParaAsignar.value,
+    geofenceIds: ids,
+    accion,
+    onResultado: (r) => {
+      asignandoAGrupo.value = false
+
+      if (!r) {
+        mensajeDeAsignacion.value =
+          accion === "quitar"
+            ? "No se pudieron quitar del grupo."
+            : "No se pudieron agregar al grupo."
+
+        return
+      }
+
+      const cuantas = r.cambiadas ?? ids.length
+      const verbo = accion === "quitar" ? "quitadas de" : "agregadas a"
+      const reglas = (r.reglas || []).map((x) => x.nombre)
+
+      mensajeDeAsignacion.value =
+        `${cuantas} ${cuantas === 1 ? "geocerca" : "geocercas"} ${verbo} ` +
+        `«${r.grupo || ""}», que ahora tiene ${r.geocercas ?? "?"}.` +
+        (reglas.length
+          ? ` Cambió lo que vigilan ${reglas.length === 1 ? "la regla" : "las reglas"} ` +
+            `${reglas.join(", ")}: queda registrado en su historial.`
+          : "")
+    },
+  })
 }
 
 const deleteSelectedGeofences = () => {
@@ -1780,7 +1957,7 @@ const setActiveGeofenceFileModule = (module) => {
 
 const openGeofenceFileModal = () => {
   clearFileMessage()
-  activeGeofenceFileModule.value = exportableGeofenceGroups.value.length
+  activeGeofenceFileModule.value = exportableGeofenceGroups.value.length || !acciones.value.geocercaCrear
     ? GEOFENCE_FILE_MODULE_EXPORT
     : GEOFENCE_FILE_MODULE_IMPORT
   selectedExportGroupIds.value = getDefaultExportGroupIds()

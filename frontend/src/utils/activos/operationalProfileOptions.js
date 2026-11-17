@@ -7,7 +7,6 @@ const createProfile = ({
   reports = [],
   kpis = [],
   columnKeys = [],
-  eventRuleIds = [],
 }) => ({
   id,
   label,
@@ -16,7 +15,6 @@ const createProfile = ({
   reportTypeIds: reports.map((report) => report.id),
   kpis,
   columnKeys,
-  eventRuleIds,
 })
 
 export const operationalProfileOptions = {
@@ -32,7 +30,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Estado", "Velocidad", "Ultimo dato", "Kilometraje"],
     columnKeys: ["estado", "velocidad", "ultimoDato", "odometro", "gpsSignal"],
-    eventRuleIds: ["movement", "speeding", "gpsSignal"],
   }),
   pickup: createProfile({
     id: "pickup",
@@ -47,7 +44,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Estado", "Velocidad", "Geocerca", "Ultimo dato"],
     columnKeys: ["estado", "velocidad", "geocerca", "ultimoDato", "odometro"],
-    eventRuleIds: ["movement", "geofence", "speeding", "stops"],
   }),
   truck: createProfile({
     id: "truck",
@@ -65,7 +61,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Velocidad", "Combustible", "Ralenti", "Horas motor"],
     columnKeys: ["estado", "velocidad", "combustible", "horometro", "ignition", "ultimoDato"],
-    eventRuleIds: ["movement", "stops", "idle", "fuel", "engine", "geofence", "speeding"],
   }),
   bus: createProfile({
     id: "bus",
@@ -80,7 +75,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Estado", "Velocidad", "Paradas", "Ultimo dato"],
     columnKeys: ["estado", "velocidad", "geocerca", "ultimoDato", "odometro"],
-    eventRuleIds: ["movement", "stops", "speeding", "geofence", "gpsSignal"],
   }),
   van: createProfile({
     id: "van",
@@ -95,7 +89,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Estado", "Velocidad", "Geocerca", "Kilometraje"],
     columnKeys: ["estado", "velocidad", "geocerca", "odometro", "ultimoDato"],
-    eventRuleIds: ["movement", "stops", "geofence", "speeding"],
   }),
   motorcycle: createProfile({
     id: "motorcycle",
@@ -110,7 +103,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Estado", "Velocidad", "Senal GPS", "Ultimo dato"],
     columnKeys: ["estado", "velocidad", "gpsSignal", "ultimoDato", "coordinates"],
-    eventRuleIds: ["movement", "speeding", "gpsSignal", "geofence"],
   }),
   machinery: createProfile({
     id: "machinery",
@@ -126,7 +118,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Horas motor", "Encendido", "Ralenti", "Combustible"],
     columnKeys: ["estado", "ignition", "horometro", "combustible", "geocerca", "ultimoDato"],
-    eventRuleIds: ["engine", "ignition", "idle", "fuel", "geofence", "gpsSignal"],
   }),
   trailer: createProfile({
     id: "trailer",
@@ -140,7 +131,6 @@ export const operationalProfileOptions = {
     ],
     kpis: ["Ubicacion", "Geocerca", "Senal GPS", "Ultimo dato"],
     columnKeys: ["estado", "geocerca", "gpsSignal", "ultimoDato", "coordinates"],
-    eventRuleIds: ["geofence", "gpsSignal", "movement"],
   }),
 }
 

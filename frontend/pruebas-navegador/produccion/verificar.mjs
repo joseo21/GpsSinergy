@@ -1,0 +1,464 @@
+/*
+ * VERIFICACION EN PRODUCCION, CON SESION REAL (rediseño, 11-11-2026).
+ *
+ * Entra con el usuario de solo lectura «verificador» y recorre lo que
+ * cada paquete cambio, con los datos de verdad, a 1.440 y 390 px y con
+ * el telefono acostado. Se corre despues de CADA despliegue de un paquete.
+ *
+ * SOLO LEE: toda peticion a /api/ que no sea GET se aborta, salvo el
+ * login y la renovacion de la sesion. Un recorrido de verificacion que
+ * pudiera escribir en produccion no se corre sin pensarlo, y este se
+ * tiene que poder correr sin pensarlo.
+ *
+ * La clave llega por el entorno (--env-file del lanzador) y no se
+ * imprime nunca: ni en la consola ni en las capturas, que se sacan
+ * despues de entrar.
+ *
+ *     ./pruebas-navegador/produccion/verificar.sh
+ */
+import { strict as assert } from "node:assert"
+import { mkdirSync } from "node:fs"
+import { firefox } from "playwright"
+
+const BASE = process.env.BASE_URL || "https://gps.sinergychile.cl"
+const USUARIO = process.env.VERIFICADOR_USUARIO
+const CLAVE = process.env.VERIFICADOR_CLAVE
+const EMPRESA = process.env.VERIFICADOR_EMPRESA || "company-001"
+const SALIDA = "/salida"
+mkdirSync(SALIDA, { recursive: true })
+assert.ok(USUARIO && CLAVE, "faltan las credenciales del verificador")
+
+const PERMITIDAS = /\/api\/auth\/(login|refresh|logout)/
+const nav = await firefox.launch()
+const errores = []
+const bloqueadas = []
+const fallas = []
+const informe = []
+
+const contexto = async (ancho, alto) => {
+  const ctx = await nav.newContext({ viewport: { width: ancho, height: alto } })
+  await ctx.route("**/api/**", (r) => {
+    const req = r.request()
+    if (req.method() !== "GET" && !PERMITIDAS.test(req.url())) {
+      bloqueadas.push(`${req.method()} ${new URL(req.url()).pathname}`)
+      return r.abort()
+    }
+    return r.continue()
+  })
+  const p = await ctx.newPage()
+  p.on("pageerror", (e) => errores.push(`${ancho}x${alto}: ${e.message}`))
+  p.on("response", (res) => {
+    if (res.url().includes("/api/") && res.status() >= 500) fallas.push(`${res.status()} ${new URL(res.url()).pathname}`)
+  })
+  await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" })
+  await p.fill("input[autocomplete='username']", USUARIO)
+  await p.fill("input[autocomplete='current-password']", CLAVE)
+  await Promise.all([p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }), p.click("button[type='submit']")])
+  return { ctx, p }
+}
+
+const anota = (texto) => { informe.push(texto); console.log(texto) }
+/*
+ * IR A UNA PANTALLA Y COMPROBAR QUE SE LLEGO. Justo despues del login la
+ * app todavia esta cargando, y un `goto` en ese momento lo aborta Firefox
+ * con NS_BINDING_ABORTED: la version que se tragaba el error medía la
+ * pantalla ANTERIOR creyendo que era la pedida (11-11-2026, Informes
+ * medido sobre Flota). Ahora reintenta y exige la ruta.
+ */
+const ir = async (p, ruta) => {
+  const destino = `/app/${EMPRESA}/${ruta}`
+  for (let intento = 1; intento <= 3; intento += 1) {
+    await p.waitForLoadState("networkidle").catch(() => {})
+    try {
+      await p.goto(`${BASE}${destino}`, { waitUntil: "networkidle", timeout: 60000 })
+      break
+    } catch (e) {
+      if (intento === 3) throw e
+      await p.waitForTimeout(1500)
+    }
+  }
+  await p.waitForTimeout(3000)
+  assert.ok(new URL(p.url()).pathname.startsWith(destino), `se pidio ${destino} y se llego a ${new URL(p.url()).pathname}`)
+}
+
+const medirComun = (p) =>
+  p.evaluate(() => {
+    const caja = (el) => {
+      if (!el) return null
+      const r = el.getBoundingClientRect()
+      return { x: r.left, y: r.top, w: r.width, h: r.height, ve: r.width > 0 && r.height > 0 }
+    }
+    const header = document.querySelector("header")
+    const insignias = [...document.querySelectorAll("a[data-prueba^='riel-'], a[data-prueba^='menu-'], aside a[aria-label*='Sin reporte'], nav a[aria-label*='Sin reporte']")]
+      .filter((a) => /\(\d+\)/.test(a.getAttribute("aria-label") || "") || a.querySelector("span.rounded-full"))
+      .map((a) => {
+        const s = [...a.querySelectorAll("span")].find((x) => /^\d+\+?$/.test(x.textContent.trim()))
+        const icono = a.querySelector("svg")
+        const ci = caja(icono), cs = caja(s)
+        return {
+          nombre: (a.getAttribute("aria-label") || a.textContent).trim().replace(/\s+/g, " "),
+          numero: s ? s.textContent.trim() : null,
+          sobreIcono: !!(ci && cs && cs.ve && cs.x < ci.x + ci.w && cs.x + cs.w > ci.x && cs.y < ci.y + ci.h && cs.y + cs.h > ci.y),
+          visible: !!(cs && cs.ve),
+        }
+      })
+    return {
+      cabecera: caja(header),
+      ubicacion: document.querySelector("[data-prueba='ubicacion-actual']")?.innerText.replace(/\s+/g, " ").trim(),
+      insignias,
+      desborde: document.documentElement.scrollWidth > window.innerWidth + 1,
+    }
+  })
+
+const medirMapa = (p) =>
+  p.evaluate(() => ({
+    teselas: document.querySelectorAll(".leaflet-tile-loaded").length,
+    marcadores: document.querySelectorAll(".leaflet-marker-icon, .leaflet-overlay-pane path.leaflet-interactive").length,
+    // Lo que el mapa MUESTRA, sacado de las teselas cargadas (z/x/y de su
+    // url): el encuadre inicial abria en medio Atlantico por los equipos
+    // sin posicion dibujados en el 0,0 (11-11-2026).
+    encuadre: (() => {
+      const zxy = [...document.querySelectorAll("img.leaflet-tile-loaded")]
+        .map((i) => i.src.match(/\/(\d+)\/(\d+)\/(\d+)(?:@2x)?\.(?:png|jpg|webp)/))
+        .filter(Boolean).map((m) => m.slice(1).map(Number))
+      if (!zxy.length) return null
+      const lon = (x, z) => (x / 2 ** z) * 360 - 180
+      const lat = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI
+      const z = Math.max(...zxy.map((v) => v[0]))
+      const de = zxy.filter((v) => v[0] === z)
+      return {
+        z,
+        oeste: lon(Math.min(...de.map((v) => v[1])), z), este: lon(Math.max(...de.map((v) => v[1])) + 1, z),
+        norte: lat(Math.min(...de.map((v) => v[2])), z), sur: lat(Math.max(...de.map((v) => v[2])) + 1, z),
+      }
+    })(),
+    contadores: [...document.querySelectorAll("[data-prueba^='contador-']")].map((c) => c.innerText.replace(/\s+/g, " ").trim()),
+    solapas: [...document.querySelectorAll("[role='tab'], [data-prueba^='solapa-']")].map((s) => {
+      const r = s.getBoundingClientRect()
+      return { texto: s.innerText.replace(/\s+/g, " ").trim(), ve: r.width > 0 }
+    }).filter((s) => s.ve),
+  }))
+
+// ── ESCRITORIO 1.440 ───────────────────────────────────────────────
+{
+  const { ctx, p } = await contexto(1440, 900)
+  await ir(p, "activos")
+  const c = await medirComun(p), m = await medirMapa(p)
+  await p.screenshot({ path: `${SALIDA}/escritorio-flota.png` })
+  anota(`escritorio · Flota: cabecera ${Math.round(c.cabecera.h)} px, «${c.ubicacion}»`)
+  anota(`  mapa: ${m.teselas} teselas, ${m.marcadores} vehiculos; contadores ${m.contadores.join(" | ")}`)
+  anota(`  solapas: ${m.solapas.map((s) => s.texto).join(" | ")}`)
+  anota(`  insignias: ${c.insignias.map((i) => `${i.nombre} -> ${i.numero} ${i.sobreIcono ? "sobre el icono" : "FUERA del icono"}`).join(" ; ")}`)
+  assert.ok(m.teselas > 0 && m.marcadores > 0, "escritorio: el mapa carga con vehiculos")
+  const e = m.encuadre
+  anota(`  encuadre: z${e.z}, lon ${e.oeste.toFixed(1)} a ${e.este.toFixed(1)}, lat ${e.sur.toFixed(1)} a ${e.norte.toFixed(1)}`)
+  // Chile continental va de -17,5 a -56 de latitud y de -76 a -66 de
+  // longitud; el encuadre tiene que estar sobre eso y no llegar a Africa.
+  // Leaflet carga teselas de MAS alrededor de lo visible, asi que los
+  // bordes exageran: se mide el CENTRO.
+  const centro = { lon: (e.oeste + e.este) / 2, lat: (e.norte + e.sur) / 2 }
+  anota(`  centro del mapa: lat ${centro.lat.toFixed(1)}, lon ${centro.lon.toFixed(1)}`)
+  assert.ok(centro.lon > -80 && centro.lon < -64 && centro.lat < -15 && centro.lat > -57,
+    "escritorio: el mapa abre sobre Chile, no sobre el Atlantico")
+  assert.ok(c.insignias.length > 0 && c.insignias.every((i) => i.sobreIcono), "escritorio: las insignias estan sobre su icono")
+  // El contador de Sin reporte tiene que decir lo mismo que la API. Hasta
+  // el 11-11-2026 nunca aparecia para un usuario de empresa: se pedia con
+  // «company-company-001» y el 403 se callaba.
+  const esperado = await p.evaluate(async (empresa) => {
+    const r = await fetch(`/api/offline?companyId=${empresa}&resumen=1`, { credentials: "include" })
+    return r.ok ? (await r.json()).requiereRevision : `HTTP ${r.status}`
+  }, EMPRESA)
+  const sinReporte = c.insignias.find((i) => /sin reporte/i.test(i.nombre))
+  anota(`  sin reporte: la API dice ${esperado}, el menu muestra ${sinReporte ? sinReporte.numero : "nada"}`)
+  if (typeof esperado === "number" && esperado > 0) {
+    assert.ok(sinReporte, "escritorio: el contador de Sin reporte aparece")
+    assert.equal(sinReporte.numero, esperado > 99 ? "99+" : String(esperado), "escritorio: Sin reporte cuenta lo que dice la API")
+  }
+  assert.ok(m.solapas.length >= 4 && m.solapas.every((s) => /[A-Za-zÁ-ú]{3}/.test(s.texto)), "escritorio: las solapas llevan nombre")
+  await ir(p, "informes")
+  const t = await p.evaluate(() => ({
+    tarjetas: document.querySelectorAll("main article").length,
+    eventos: [...document.querySelectorAll("main article")].some((a) => /^\s*eventos\s*$/im.test(a.innerText)),
+  }))
+  await p.screenshot({ path: `${SALIDA}/escritorio-informes.png` })
+  anota(`escritorio · Informes: ${t.tarjetas} tarjetas, rotulo «Eventos»: ${t.eventos ? "SI" : "no"}`)
+  assert.ok(t.tarjetas > 0 && !t.eventos, "escritorio: informes sin el rotulo vacio")
+  // La bandeja de alertas (paquete 4): se mira, no se atiende -- atender
+  // es un POST y el recorrido lo aborta.
+  await ir(p, "alertas")
+  const b = await p.evaluate(() => ({
+    filas: document.querySelectorAll("[data-prueba^='grupo-'], [data-prueba^='alerta-']").length,
+    cuenta: document.querySelector("[data-prueba='cuenta-bandeja']")?.innerText.trim(),
+  }))
+  await p.screenshot({ path: `${SALIDA}/escritorio-alertas.png` })
+  anota(`escritorio · Alertas: ${b.cuenta || "sin cuenta"}`)
+
+  // Sin reporte (paquete 7): la tabla tiene que contar lo mismo que la API
+  // y pedirla con «company-001», no con el prefijo doble de antes.
+  const pedidos = []
+  const mirar = (req) => {
+    if (/\/api\/offline/.test(req.url()) && !/resumen=1/.test(req.url())) pedidos.push(new URL(req.url()).searchParams.get("companyId"))
+  }
+  p.on("request", mirar)
+  await ir(p, "offline")
+  await p.locator("[data-prueba='sin-reporte-total']").waitFor({ timeout: 20000 })
+  await p.waitForTimeout(800)
+  const deLaApi = await p.evaluate(async (empresa) => {
+    const r = await fetch(`/api/offline?companyId=${empresa}&resumen=1`, { credentials: "include" })
+    return r.ok ? (await r.json()).total : `HTTP ${r.status}`
+  }, EMPRESA)
+  const enPantalla = (await p.innerText("[data-prueba='sin-reporte-total']")).trim()
+  p.off("request", mirar)
+  await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte.png` })
+  anota(`escritorio · Sin reporte: la API dice ${deLaApi}, la pantalla ${enPantalla}; pedida con ${[...new Set(pedidos)].join(", ")}`)
+  assert.equal(enPantalla, String(deLaApi), "escritorio: Sin reporte muestra los mismos equipos que la API")
+  assert.ok(pedidos.length && pedidos.every((c) => c === EMPRESA), "escritorio: Sin reporte pide la empresa sin prefijo doble")
+  // El historial de desconexiones (12-11-2026): se pide al abrir la solapa.
+  const inicioHistorial = Date.now()
+  await p.click("[data-prueba='solapa-historial']")
+  await p.locator("[data-prueba='historial-total'], [data-prueba='historial-vacio']").first().waitFor({ timeout: 30000 })
+  const enHistorial = await p.locator("[data-prueba='historial-total']").count()
+    ? (await p.innerText("[data-prueba='historial-total']")).trim() : "0"
+  await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-historial.png` })
+  anota(`escritorio · Sin reporte · Historial: ${enHistorial} equipos con silencios terminados en 30 días, ${((Date.now() - inicioHistorial) / 1000).toFixed(1)} s`)
+
+  // Conductores (paquete 8): el verificador es Visualizador, asi que ve la
+  // lista y NINGUNA accion -- ni alta, ni renovar, ni exportar.
+  await ir(p, "conductores")
+  await p.locator("[data-prueba='conductores-estados']").waitFor({ timeout: 20000 })
+  const delApi = await p.evaluate(async (empresa) => {
+    const r = await fetch(`/api/conductores?companyId=${empresa}`, { credentials: "include" })
+    return r.ok ? (await r.json()).conductores.filter((c) => c.activo).length : `HTTP ${r.status}`
+  }, EMPRESA)
+  const accionesConductores = await p.locator(
+    "[data-prueba='conductores-nuevo'], [data-prueba='conductores-exportar'], [data-prueba='conductores-excel'], [data-prueba='conductores-pdf'], [data-prueba^='conductor-renovar-']").count()
+  await p.screenshot({ path: `${SALIDA}/escritorio-conductores.png` })
+  anota(`escritorio · Conductores: la API dice ${delApi} activos; acciones ofrecidas al Visualizador: ${accionesConductores}`)
+  assert.equal(typeof delApi, "number", "escritorio: /api/conductores contesta")
+  assert.equal(accionesConductores, 0, "escritorio: Conductores no le ofrece acciones a quien solo ve")
+  await ctx.close()
+}
+
+// ── LO QUE LA API LE RECHAZARIA NO SE LE MUESTRA (11-11-2026) ─────
+// El verificador es Visualizador: solo «view». Cada accion de esta lista
+// pide un permiso que no tiene (ver `utils/auth/accionesPermitidas.js`),
+// asi que no tiene que verla. Se buscan botones y enlaces VISIBLES por su
+// texto o su rotulo accesible.
+{
+  const { ctx, p } = await contexto(1440, 900)
+  const visibles = () => p.evaluate(() => {
+    const ve = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" }
+    return [...document.querySelectorAll("button, a[href], [role='button'], [role='tab']")].filter(ve)
+      .map((b) => [b.innerText, b.getAttribute("aria-label"), b.title].filter(Boolean).join(" | ").replace(/\s+/g, " ").trim())
+  })
+  const prohibidas = async (donde, patrones) => {
+    const v = await visibles()
+    const encontradas = v.filter((texto) => patrones.some((re) => re.test(texto)))
+    anota(`sin permiso · ${donde}: ${encontradas.length ? "VE " + encontradas.join(" ; ") : "nada que no pueda usar"}`)
+    assert.deepEqual(encontradas, [], `${donde}: ve acciones que la API le rechazaria`)
+  }
+  const texto = () => p.evaluate(() => document.querySelector("main")?.innerText || "")
+  const solapa = async (nombre) => {
+    await p.locator("main button", { hasText: nombre }).first().click()
+    await p.waitForTimeout(2000)
+  }
+
+  await ir(p, "informes")
+  await p.screenshot({ path: `${SALIDA}/sin-permiso-informes.png` })
+  await p.waitForSelector("main article", { timeout: 30000 })
+  await prohibidas("Informes", [/^Nuevo\b/, /^Editar\b/])
+  await p.locator("main button", { hasText: "Programados" }).first().click()
+  await p.waitForTimeout(1500)
+  await prohibidas("Informes · Programados", [/^Nueva\b/i, /^Editar\b/i, /^Eliminar\b/i])
+  await p.keyboard.press("Escape")
+
+  await ir(p, "activos")
+  await solapa("Informes")
+  await prohibidas("Flota · Informes", [/^Nuevo\b/, /Editar informe/, /Eliminar informe/, /Programar informe/])
+  await solapa("Geocercas")
+  await prohibidas("Flota · Geocercas", [/Nueva geocerca/, /Importar/, /Eliminar/, /^Editar\b/, /Renombrar/])
+  assert.ok(!/Permite editar/.test(await texto()), "Flota · Geocercas: ninguna fila promete «Permite editar»")
+  await p.screenshot({ path: `${SALIDA}/sin-permiso-geocercas.png` })
+
+  await ir(p, "alertas")
+  await prohibidas("Alertas", [/^Las reglas$/, /Configurar reglas/i])
+
+  // Configuracion (paquete 5): al Visualizador se le ofrece Etiquetas
+  // para MIRAR. Ni crear, ni editar, ni eliminar; y Limites (que pide
+  // `assets-manage:edit` para guardar) no le aparece.
+  await p.goto(`${BASE}/app/${EMPRESA}/configuracion`, { waitUntil: "networkidle" }).catch(() => {})
+  await p.waitForTimeout(2500)
+  const destinoConfig = new URL(p.url()).pathname
+  anota(`configuracion · el verificador cae en ${destinoConfig}`)
+  await prohibidas("Configuración · Etiquetas", [/Nueva etiqueta/i, /Crear primera etiqueta/i, /^Editar$/, /^Eliminar$/])
+  const ofreceLimites = await p.locator("[data-prueba='configuracion-limites']").count()
+  anota(`configuracion · ofrece Límites: ${ofreceLimites ? "SI" : "no"}`)
+
+  // Administracion (paquete 6): el Visualizador no tiene `users-view`
+  // ni `audit-view`, y Empresas es de la cuenta de plataforma. No se le
+  // ofrecen en el menu, y entrando por la URL la ruta lo saca.
+  await p.click("button[aria-label='Abrir menú']").catch(() => {})
+  await p.waitForTimeout(800)
+  const enMenu = await p.evaluate(() =>
+    [...document.querySelectorAll("aside a, nav a")].filter((a) => a.getBoundingClientRect().width > 0)
+      .flatMap((a) => [a.innerText, a.getAttribute("aria-label")]).filter(Boolean)
+      .map((t) => t.replace(/\s+/g, " ").trim()))
+  const administra = enMenu.filter((t) => /^(Empresas|Usuarios|Auditoría)\b/.test(t))
+  anota(`sin permiso · menu: ${administra.length ? "VE " + administra.join(" ; ") : "ni Empresas ni Usuarios ni Auditoría"}`)
+  assert.deepEqual(administra, [], "el menu ofrece Administración a quien no la puede usar")
+  await p.keyboard.press("Escape")
+  for (const seccion of ["usuarios", "auditoria", "empresas"]) {
+    await p.goto(`${BASE}/app/${EMPRESA}/${seccion}`, { waitUntil: "networkidle" }).catch(() => {})
+    await p.waitForTimeout(2000)
+    const llego = new URL(p.url()).pathname
+    anota(`sin permiso · /${seccion} por la URL: termina en ${llego}`)
+    assert.ok(!llego.endsWith(`/${seccion}`), `/${seccion}: la ruta deja entrar a quien no tiene el permiso`)
+  }
+
+  // El menu de un vehiculo: «Terminal» (y con el «Comandos») pide
+  // `assets-manage:edit`; editar y eliminar tambien.
+  await ir(p, "activos")
+  await p.locator("tbody tr[data-activo-id]").first().click({ button: "right" })
+  await p.waitForTimeout(700)
+  const menu = await p.evaluate(() =>
+    [...document.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0)
+      .map((b) => b.innerText.replace(/\s+/g, " ").trim()).filter(Boolean))
+  const ofrecidas = menu.filter((x) => /^(Terminal|Editar|Eliminar activo|Comandos)/i.test(x))
+  anota(`sin permiso · menu del vehiculo: ${ofrecidas.length ? "VE " + ofrecidas.join(" ; ") : "ni Terminal ni Editar ni Eliminar"}`)
+  assert.deepEqual(ofrecidas, [], "el menu del vehiculo ofrece acciones que la API le rechazaria")
+  await p.keyboard.press("Escape")
+
+  // ── Y LO QUE SI PUEDE USAR SIGUE FUNCIONANDO ──────────────────────
+  // Todo esto es lectura: si alguna pieza escribiera, el bloqueo de
+  // escrituras de arriba lo haria fallar al final.
+  // 1 · ejecutar un informe y ver su previa
+  await ir(p, "informes")
+  await p.waitForSelector("main article", { timeout: 30000 })
+  await p.locator("main article", { hasText: "Kilometraje diario" }).first()
+    .locator("button", { hasText: "Ejecutar" }).click()
+  await p.waitForTimeout(2500)
+  const generar = p.getByRole("button", { name: /^(Generar|Ejecutar)( informe)?$/i }).last()
+  if (await generar.count()) await generar.click().catch(() => {})
+  // 104 vehiculos y una semana tardan: se espera a que aparezca la
+  // exportacion, que es lo que dice que el documento se armo.
+  await p.getByRole("button", { name: /Exportar PDF/i }).first().waitFor({ timeout: 120000 }).catch(() => {})
+  await p.waitForTimeout(1000)
+  const previa = await p.evaluate(() => ({
+    pdf: document.querySelectorAll("iframe, embed, object, canvas").length,
+    texto: document.body.innerText,
+  }))
+  await p.screenshot({ path: `${SALIDA}/puede-ejecutar.png` })
+  const paginas = (previa.texto.match(/(\d+) páginas/) || [])[1]
+  const descarga = (await p.getByRole("button", { name: /Exportar PDF/i }).count()) > 0
+  anota(`puede · ejecutar «Kilometraje diario»: ${descarga ? `sale la previa (${paginas || "?"} paginas) con su exportacion` : "NO salio la previa"}`)
+  assert.ok(descarga, "el verificador puede ejecutar un informe y ver su previa")
+  await p.keyboard.press("Escape")
+
+  // 2 · exportar geocercas
+  await ir(p, "activos")
+  await p.locator("main button", { hasText: "Geocercas" }).first().click()
+  await p.waitForTimeout(1500)
+  await p.locator("main button", { hasText: /^Exportar$/ }).first().click()
+  await p.waitForTimeout(800)
+  const exportar = await p.evaluate(() => /Exportar/.test(document.body.innerText) && !/^Importar$/m.test(document.body.innerText))
+  anota(`puede · exportar geocercas: ${exportar ? "abre Exportar, sin Importar" : "NO"}`)
+  assert.ok(exportar, "el verificador puede exportar geocercas, y no se le ofrece importar")
+  await p.keyboard.press("Escape")
+
+  // 3 · buscar el recorrido de hoy de un vehiculo
+  await ir(p, "activos")
+  await p.locator("main button", { hasText: "Itinerarios" }).first().click()
+  await p.waitForTimeout(1500)
+  await p.locator("main button", { hasText: /^Buscar recorrido$/ }).first().click().catch(() => {})
+  await p.waitForTimeout(6000)
+  const recorrido = await p.evaluate(() => document.querySelectorAll("main tbody tr").length)
+  await p.screenshot({ path: `${SALIDA}/puede-itinerario.png` })
+  anota(`puede · buscar recorrido: ${recorrido} filas`)
+  assert.ok(recorrido > 0, "el verificador puede ver un recorrido")
+
+  // 4 · desplegar un grupo de alertas
+  await ir(p, "alertas")
+  const ver = p.locator("main button", { hasText: /^Ver \d+$/i }).first()
+  const antes = await p.locator("main").innerText()
+  await ver.click()
+  await p.waitForTimeout(2000)
+  const despues = await p.locator("main").innerText()
+  anota(`puede · desplegar un grupo de alertas: ${despues.length > antes.length ? "se despliega" : "NO cambio nada"}`)
+  assert.ok(despues.length > antes.length, "el verificador puede desplegar un grupo de alertas")
+  await ctx.close()
+}
+
+// ── TELEFONO PARADO 390 ────────────────────────────────────────────
+{
+  const { ctx, p } = await contexto(390, 844)
+  await ir(p, "activos")
+  const c = await medirComun(p), m = await medirMapa(p)
+  await p.screenshot({ path: `${SALIDA}/telefono-flota.png` })
+  anota(`telefono · Flota: cabecera ${Math.round(c.cabecera.h)} px, desborde ${c.desborde ? "SI" : "no"}`)
+  anota(`  solapas: ${m.solapas.map((s) => s.texto).join(" | ")}`)
+  assert.ok(!c.desborde, "telefono: sin desborde lateral")
+  assert.ok(m.solapas.length >= 4 && m.solapas.every((s) => /[A-Za-zÁ-ú]{3}/.test(s.texto)), "telefono: las solapas llevan nombre")
+  await p.evaluate(() => document.querySelector("[data-prueba='herramientas-mapa']")?.closest("section")?.scrollIntoView({ block: "end" }))
+  await p.waitForTimeout(2500)
+  const m2 = await medirMapa(p)
+  await p.screenshot({ path: `${SALIDA}/telefono-mapa.png` })
+  anota(`  mapa: ${m2.teselas} teselas, ${m2.marcadores} vehiculos; contadores ${m2.contadores.join(" | ")}`)
+  assert.ok(m2.teselas > 0 && m2.marcadores > 0, "telefono: el mapa carga con vehiculos")
+  // el menu, para ver las insignias en el telefono
+  await p.click("button[aria-label='Abrir menú']")
+  await p.waitForTimeout(800)
+  const c2 = await medirComun(p)
+  await p.screenshot({ path: `${SALIDA}/telefono-menu.png` })
+  anota(`  menu: ${c2.insignias.filter((i) => i.visible).map((i) => `${i.nombre} -> ${i.numero}`).join(" ; ")}`)
+  await p.keyboard.press("Escape")
+  await ir(p, "informes")
+  const t = await p.evaluate(() => {
+    const a = document.querySelector("main article")
+    return { ejecutar: a ? a.querySelector("button:last-of-type").getBoundingClientRect().right : null }
+  })
+  await p.screenshot({ path: `${SALIDA}/telefono-informes.png` })
+  await ir(p, "alertas")
+  await p.screenshot({ path: `${SALIDA}/telefono-alertas.png`, fullPage: false })
+  // La tira de numeros de la bandeja: en una fila de cinco «Con atraso»
+  // quedaba fuera de la pantalla (11-11-2026). Ahora 3 + 2.
+  const tira = await p.evaluate(() =>
+    [...document.querySelectorAll(".tira-celda")].map((c) => {
+      const r = c.getBoundingClientRect()
+      return { texto: c.innerText.replace(/\s+/g, " ").trim(), d: r.right }
+    }))
+  anota(`telefono · Alertas: ${tira.map((c) => c.texto).join(" | ")}`)
+  assert.equal(tira.length, 5, "telefono: la tira de la bandeja tiene sus cinco numeros")
+  assert.ok(tira.every((c) => c.d <= 390), "telefono: ningun numero de la bandeja queda fuera de la pantalla")
+  anota(`telefono · Informes: «Ejecutar» termina en ${Math.round(t.ejecutar)} px`)
+  assert.ok(t.ejecutar && t.ejecutar <= 390, "telefono: «Ejecutar» se ve entero")
+  await ir(p, "offline")
+  await p.locator("[data-prueba='sin-reporte-total']").waitFor({ timeout: 20000 })
+  const desbordeSR = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  await p.screenshot({ path: `${SALIDA}/telefono-sin-reporte.png`, fullPage: false })
+  anota(`telefono · Sin reporte: desborde ${desbordeSR} px`)
+  assert.ok(desbordeSR <= 0, "telefono: Sin reporte sin desborde lateral")
+  await ctx.close()
+}
+
+// ── TELEFONO ACOSTADO 844x390 ──────────────────────────────────────
+{
+  const { ctx, p } = await contexto(844, 390)
+  for (const ruta of ["activos", "informes"]) {
+    await ir(p, ruta)
+    const c = await medirComun(p)
+    await p.screenshot({ path: `${SALIDA}/acostado-${ruta}.png` })
+    anota(`acostado · ${ruta}: cabecera ${Math.round(c.cabecera.h)} px, «${c.ubicacion}», desborde ${c.desborde ? "SI" : "no"}`)
+    assert.ok(c.cabecera.h <= 72, `acostado ${ruta}: la cabecera va en una fila`)
+  }
+  await ctx.close()
+}
+
+await nav.close()
+anota(`escrituras bloqueadas: ${bloqueadas.length ? bloqueadas.join(", ") : "ninguna"}`)
+anota(`respuestas 5xx de la API: ${fallas.length ? fallas.join(", ") : "ninguna"}`)
+assert.deepEqual(errores, [], `errores de pagina: ${errores.join(" | ")}`)
+assert.deepEqual(fallas, [], "la API no devolvio 5xx")
+// ENTRAR Y MIRAR NO ESCRIBE NADA (11-11-2026): hasta esa fecha el primer
+// ingreso creaba una «Vista principal» con un POST.
+assert.deepEqual(bloqueadas, [], `la plataforma intento escribir: ${bloqueadas.join(", ")}`)
+console.log("\n  OK: produccion verificada con sesion real")

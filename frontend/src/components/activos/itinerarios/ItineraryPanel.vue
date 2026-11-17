@@ -112,6 +112,7 @@
               <button
                 type="button"
                 class="flex h-full w-[124px] shrink-0 cursor-pointer items-center justify-between gap-1.5 px-2 text-left transition hover:bg-[#fff7ed]"
+                data-prueba="abrir-vehiculos"
                 :title="selectedAssetsSummary"
                 @click="showDeviceList = !showDeviceList"
               >
@@ -281,6 +282,7 @@
                 v-for="asset in filteredAssets"
                 :key="asset.id"
                 type="button"
+                :data-prueba="`vehiculo-${asset.patente || asset.id}`"
                 class="grid w-full cursor-pointer grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-2 border-b border-[#edf1f5] px-2 py-1.5 text-left transition last:border-b-0 hover:bg-[#f8fafc]"
                 :class="isAssetSelected(asset.id) ? 'bg-[#fff7ed]' : 'bg-white'"
                 @click="toggleAsset(asset)"
@@ -376,6 +378,8 @@
       <div v-if="routeResult && activePanelView === 'itinerarios'" class="space-y-2">
         <ItinerarySummary :summary="routeResult.summary" />
 
+        <ItineraryTramos :routes="routeResult.routes || [routeResult]" />
+
         <ItineraryCharts
           v-if="routeResult.rows.length"
           ref="itineraryChartsRef"
@@ -394,13 +398,116 @@
           </p>
         </div>
 
+        <!--
+          LAS ALERTAS DEL PERIODO.
+          La fila no se dibuja cuando no hubo ninguna: un interruptor y
+          dos filtros para cero alertas es ruido en un panel que arranca
+          en 380 px. Lo que SI se dice es cuando no se pudieron cargar.
+        -->
+        <div
+          v-if="alertasDelPeriodo.length || errorDeAlertas"
+          data-prueba="controles-alertas"
+          class="rounded-xl border border-[#d8dee8] bg-white p-2"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <label
+              class="flex cursor-pointer items-center gap-2 text-[11px] font-black text-[#102372]"
+            >
+              <input
+                v-model="mostrarAlertas"
+                type="checkbox"
+                data-prueba="ver-alertas"
+                class="h-4 w-4 cursor-pointer accent-[#FF6600]"
+              />
+              Alertas en el mapa
+            </label>
+
+            <span
+              data-prueba="cuenta-alertas"
+              class="ml-auto rounded-md bg-[#eef2ff] px-2 py-1 text-[9px] font-black uppercase tracking-[0.06em] text-[#102372]"
+            >
+              {{ alertasVisibles.length }}
+              {{ alertasVisibles.length === 1 ? "alerta" : "alertas" }}
+            </span>
+          </div>
+
+          <div v-if="mostrarAlertas" class="mt-2 grid gap-2">
+            <!--
+              LAS REGLAS SALEN DE LAS ALERTAS y no de las configuradas:
+              un filtro que ofrece una regla que no disparó en este
+              período se aprieta y deja el mapa vacío.
+            -->
+            <label v-if="reglasDeLasAlertas.length > 1" class="block">
+              <select
+                v-model="reglaDeAlertas"
+                data-prueba="filtro-regla-alertas"
+                class="h-8 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/15"
+              >
+                <option value="todas">
+                  Todas las reglas ({{ alertasDelPeriodo.length }})
+                </option>
+                <option v-for="r in reglasDeLasAlertas" :key="r.id" :value="r.id">
+                  {{ r.nombre }} ({{ r.n }})
+                </option>
+              </select>
+            </label>
+
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                data-prueba="nivel-todos"
+                class="cursor-pointer rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.05em] transition"
+                :class="
+                  nivelDeAlertas === 'todos'
+                    ? 'border-[#102372] bg-[#eef2ff] text-[#102372]'
+                    : 'border-[#d8dee8] bg-white text-slate-500 hover:border-[#FF6600]'
+                "
+                @click="nivelDeAlertas = 'todos'"
+              >
+                Todos
+              </button>
+
+              <button
+                v-for="n in nivelesPresentes"
+                :key="n.id"
+                type="button"
+                :data-prueba="`nivel-${n.id}`"
+                class="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.05em] transition"
+                :class="
+                  nivelDeAlertas === n.id
+                    ? 'border-[#102372] bg-[#eef2ff] text-[#102372]'
+                    : 'border-[#d8dee8] bg-white text-slate-500 hover:border-[#FF6600]'
+                "
+                @click="nivelDeAlertas = n.id"
+              >
+                <span
+                  class="h-[7px] w-[7px] shrink-0 rounded-full"
+                  :style="{ background: n.color }"
+                ></span>
+                {{ n.rotulo }}
+              </button>
+            </div>
+          </div>
+
+          <p
+            v-if="errorDeAlertas"
+            data-prueba="error-alertas"
+            class="m-0 mt-2 text-[10px] font-bold text-[#991b1b]"
+          >
+            {{ errorDeAlertas }}
+          </p>
+        </div>
+
         <ItineraryTable
-          v-else
+          v-if="routeResult.rows.length"
           ref="itineraryTableRef"
           :rows="routeResult.rows"
           :route="routeResult"
           :selected-point-id="selectedPointId"
+          :alertas="alertasVisibles"
+          :alerta-elegida-id="alertaElegidaId"
           @select-point="selectPoint"
+          @select-alerta="elegirAlerta"
         />
       </div>
 
@@ -463,23 +570,17 @@
 </template>
 
 <script setup>
-import {
-  computed,
-  defineAsyncComponent,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from "vue"
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import { useGeofences } from "../../../composables/activos/geocercas/useGeofences.js"
 
 import ItineraryDaySummary from "./ItineraryDaySummary.vue"
 import ItinerarySummary from "./ItinerarySummary.vue"
+import ItineraryTramos from "./ItineraryTramos.vue"
 import ItineraryTable from "./ItineraryTable.vue"
 
+import { useItineraryAlertas } from "../../../composables/activos/itinerarios/useItineraryAlertas.js"
 import { useItineraryAssets } from "../../../composables/activos/itinerarios/useItineraryAssets.js"
 import { useItineraryFilters } from "../../../composables/activos/itinerarios/useItineraryFilters.js"
 import { useItineraryRoute } from "../../../composables/activos/itinerarios/useItineraryRoute.js"
@@ -487,6 +588,10 @@ import { usePlannedRouteCatalog } from "../../../composables/activos/routes/useP
 import { useRouteComparisonUiState } from "../../../composables/activos/routes/useRouteComparisonUiState.js"
 
 import { addDays, buildItineraryResult } from "../../../data/itineraryData.js"
+import {
+  idDeEquipo,
+  NIVELES_DE_ALERTA,
+} from "../../../utils/activos/itineraryAlertUtils.js"
 
 const ItineraryCharts = defineAsyncComponent(() => import("./ItineraryCharts.vue"))
 const RouteComparisonModal = defineAsyncComponent(
@@ -540,7 +645,45 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(["route-selected", "point-selected", "clear-route"])
+const emit = defineEmits([
+  "route-selected",
+  "point-selected",
+  "clear-route",
+  // POR UN CANAL PROPIO Y NO POR `route-selected`: ese reinicia el punto
+  // seleccionado y la seccion activa (`handleItineraryRouteSelected`),
+  // asi que reemitirlo al mover un filtro le borraria a la persona el
+  // punto que estaba mirando. Es el mismo molde que `point-selected`.
+  "alertas-itinerario",
+])
+
+/*
+ * LAS ALERTAS DEL PERIODO, con estado LOCAL: ver el comentario de
+ * `useItineraryAlertas`. La bandeja de Operacion tiene estado de modulo
+ * --lo comparte con la campana-- y esto es otra pregunta.
+ */
+const {
+  alertas: alertasDelPeriodo,
+  error: errorDeAlertas,
+  mostrar: mostrarAlertas,
+  reglaElegida: reglaDeAlertas,
+  nivelElegido: nivelDeAlertas,
+  elegidaId: alertaElegidaId,
+  reglas: reglasDeLasAlertas,
+  visibles: alertasVisibles,
+  cargar: cargarAlertasDelPeriodo,
+  limpiar: limpiarAlertas,
+  elegir: elegirAlerta,
+} = useItineraryAlertas()
+
+/*
+ * Solo los niveles QUE APARECEN en el periodo. Ofrecer «critica» cuando
+ * no hubo ninguna critica es ofrecer un filtro que vacia el mapa.
+ */
+const nivelesPresentes = computed(() => {
+  const hay = new Set(alertasDelPeriodo.value.map((a) => a.nivel))
+
+  return NIVELES_DE_ALERTA.filter((n) => hay.has(n.id))
+})
 
 const getLocalDateString = () => {
   const date = new Date()
@@ -721,10 +864,78 @@ watch(
   },
 )
 
+/**
+ * Las alertas del recorrido que se acaba de armar.
+ *
+ * UN VEHICULO POR VEZ: con seleccion multiple se piden las del primario,
+ * que es el que el mapa centra y el que la tabla ordena. Pedir las de
+ * todos multiplicaria la consulta por vehiculo para pintar tramos de
+ * recorridos que se superponen.
+ */
+const traerAlertasDelRecorrido = async () => {
+  const asset = routeResult.value?.asset || primarySelectedAsset.value
+  const equipo = idDeEquipo(asset)
+
+  if (!equipo || !fromDate.value || !toDate.value) {
+    limpiarAlertas()
+    return
+  }
+
+  await cargarAlertasDelPeriodo({
+    empresaId: empresaActiva.value,
+    equipo,
+    desde: fromDate.value,
+    hasta: toDate.value,
+  })
+}
+
 const searchItinerary = handleGenerateRoute
 const refreshItinerary = handleRefreshRoute
 const selectPoint = handleSelectPoint
 const clearResult = handleClearRoute
+
+/*
+ * LAS ALERTAS SIGUEN AL RECORRIDO, Y NO AL BOTON.
+ *
+ * La primera version envolvia «Buscar» y «Actualizar», y se le escapaban
+ * los otros dos caminos que generan un recorrido: los botones de rango
+ * rapido (`handleDateRangeSelection`) y el pedido que llega desde otra
+ * pantalla (`applyContextRequest`). Por ahi quedaban las alertas del
+ * periodo ANTERIOR dibujadas sobre el recorrido nuevo, que es peor que no
+ * mostrarlas.
+ *
+ * `routeResult` se reemplaza en un solo lugar --`rebuildRouteResult`, que
+ * llaman esos cuatro caminos-- asi que mirarlo cubre todos, y las fechas
+ * ya estan aplicadas (`applyDateRange()` corre antes).
+ */
+watch(
+  routeResult,
+  async (actual) => {
+    if (!actual) {
+      limpiarAlertas()
+      return
+    }
+
+    await traerAlertasDelRecorrido()
+  },
+  { immediate: true },
+)
+
+/*
+ * EL MAPA SE ENTERA POR SU PROPIO CANAL. Se manda la lista YA FILTRADA:
+ * el filtro vive en un solo lado, y si el mapa recibiera todas y
+ * filtrara por su cuenta serian dos reglas que se separan solas.
+ */
+watch(
+  [alertasVisibles, alertaElegidaId],
+  () => {
+    emit("alertas-itinerario", {
+      alertas: alertasVisibles.value,
+      elegidaId: alertaElegidaId.value,
+    })
+  },
+  { immediate: true },
+)
 
 const handleDateRangeSelection = async (range) => {
   setDateRange(range)

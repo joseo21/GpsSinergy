@@ -10,7 +10,7 @@
       ></div>
 
       <div
-        class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 lg:grid-cols-[minmax(240px,340px)_minmax(220px,1fr)_auto] 2xl:grid-cols-[minmax(340px,440px)_minmax(320px,560px)_auto]"
+        class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 acostado:grid-cols-[minmax(0,auto)_minmax(150px,1fr)_auto] acostado:py-1.5 lg:grid-cols-[minmax(300px,400px)_minmax(220px,1fr)_auto] 2xl:grid-cols-[minmax(400px,500px)_minmax(320px,560px)_auto]"
       >
         <div class="flex min-w-0 items-center gap-2 overflow-hidden sm:gap-3">
           <button
@@ -30,7 +30,7 @@
           </button>
 
           <div
-            class="relative flex h-[48px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm min-[390px]:w-[136px] sm:h-[52px] sm:w-[150px] xl:h-[56px] xl:w-[168px]"
+            class="relative flex h-[48px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm min-[390px]:w-[136px] sm:h-[52px] sm:w-[150px] acostado:h-10 acostado:w-[116px] acostado:rounded-xl xl:h-[56px] xl:w-[168px]"
           >
             <div
               class="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.05] to-transparent"
@@ -44,17 +44,35 @@
             />
           </div>
 
-          <div class="hidden min-w-0 border-l border-white/10 pl-3 min-[520px]:block">
-            <p class="text-[9px] font-black uppercase tracking-[0.18em] text-white/40">
-              {{ activeContextLabel }}
+          <!--
+            DONDE ESTAS (rediseño, 10-11-2026): la empresa arriba y el
+            modulo destacado. Ver `utils/layout/ubicacionActual.js`.
+          -->
+          <div
+            class="hidden min-w-0 border-l-2 border-[#ff6600] pl-3 min-[520px]:block"
+            aria-label="Ubicación actual"
+            data-prueba="ubicacion-actual"
+          >
+            <p class="truncate text-[12px] font-semibold text-white/75 acostado:text-[11px]" :title="ubicacionEmpresa">
+              {{ ubicacionEmpresa }}
             </p>
             <p
-              class="mt-0.5 max-w-[140px] truncate text-[12px] font-black text-white sm:max-w-[190px] xl:max-w-[230px] xl:text-[13px]"
+              class="mt-0.5 truncate text-[18px] font-bold leading-tight text-[#ff8a3d] acostado:mt-0 acostado:text-[15px]"
+              :title="ubicacionModulo"
             >
-              {{ activeContextName }}
+              {{ ubicacionModulo }}
             </p>
           </div>
         </div>
+
+        <!-- En un telefono va en su propia fila, en una linea. -->
+        <p
+          class="col-span-2 row-start-2 min-w-0 truncate border-l-2 border-[#ff6600] pl-3 text-[13px] font-semibold text-white/75 min-[520px]:hidden"
+          aria-label="Ubicación actual"
+        >
+          {{ ubicacionEmpresa }}
+          <span v-if="ubicacionModulo" class="font-bold text-[#ff8a3d]"> · {{ ubicacionModulo }}</span>
+        </p>
 
         <HeaderGlobalSearch
           :enabled="Boolean(currentUser)"
@@ -69,7 +87,7 @@
           :users="searchableUsers"
           :visible-assets="visibleAssets"
           :workspaces="workspaces"
-          class="relative z-40 col-span-2 row-start-2 w-full min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:max-w-[460px] lg:justify-self-center xl:max-w-[520px] 2xl:max-w-[560px]"
+          class="relative z-40 col-span-2 row-start-3 w-full min-w-0 min-[520px]:row-start-2 acostado:col-span-1 acostado:col-start-2 acostado:row-start-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:max-w-[460px] lg:justify-self-center xl:max-w-[520px] 2xl:max-w-[560px]"
           @open="openGlobalSearchDropdown"
           @close="closeGlobalSearchDropdown"
           @before-open="raiseHeaderLayer"
@@ -78,10 +96,10 @@
         />
 
         <div
-          class="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-1.5 justify-self-end sm:gap-2 lg:col-start-3"
+          class="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-1.5 justify-self-end sm:gap-2 acostado:col-start-3 lg:col-start-3"
         >
           <WorkspaceSelector
-            class="hidden shrink-0 xl:block"
+            class="hidden shrink-0 xl:block acostado:block"
             :enabled="showWorkspacesControl"
             :is-open="showWorkspaceDropdown"
             :workspaces="workspaces"
@@ -103,7 +121,7 @@
           />
 
           <HeaderFleetAssetFilterMenu
-            class="hidden shrink-0 xl:block"
+            class="hidden shrink-0 xl:block acostado:block"
             :enabled="showPersonalViewsControl"
             :is-open="showPersonalViewsDropdown"
             :available-assets="headerVisibleAssets"
@@ -125,9 +143,79 @@
             @update-vehicle-group="handleUpdateVehicleAssetGroup"
           />
 
+          <!--
+            LA CAMPANA. Lleva al mismo lugar que el menu; no abre un
+            panel propio.
+
+            Un desplegable con las ultimas alertas seria una tercera
+            copia de la lista --la bandeja, el menu y esto-- y las tres
+            se separarian solas. Lo que la campana aporta y el menu no es
+            que el numero se ve desde CUALQUIER pantalla, que es lo que
+            se pidio.
+
+            Es la UNICA que carga el resumen: el contador del menu lee el
+            mismo estado de modulo.
+          -->
+          <RouterLink
+            v-if="rutaDeAlertas"
+            :to="rutaDeAlertas"
+            data-prueba="campana-alertas"
+            class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white acostado:h-10 acostado:w-10 transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08]"
+            :aria-label="
+              alertasPendientes
+                ? `Alertas: ${alertasPendientes} sin atender`
+                : 'Alertas: ninguna sin atender'
+            "
+            :title="tituloDeLaCampana"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+
+            <!--
+              El punto rojo NO reemplaza al numero: dice CUANTAS, porque
+              «hay alertas» y «hay once alertas» se atienden distinto.
+              Arriba de 99 se recorta, que es cuando el numero exacto ya
+              no cambia ninguna decision.
+            -->
+            <span
+              v-if="alertasPendientes"
+              data-prueba="campana-contador"
+              class="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[9px] font-black leading-none text-white shadow-sm"
+              :class="alertasCriticas ? 'bg-[#dc2626]' : 'bg-[#ff6600]'"
+            >
+              {{ alertasPendientes > 99 ? "99+" : alertasPendientes }}
+            </span>
+
+            <!--
+              EL PUNTO AMBAR: hay alertas que se supieron TARDE. Es una
+              marca y no un segundo número: en un botón de 48 px dos
+              contadores no se leen, y lo que cambia la decisión es que
+              exista, no cuántas. El cuántas está en el title y en la
+              tira de la bandeja.
+            -->
+            <span
+              v-if="alertasTarde"
+              data-prueba="campana-atraso"
+              class="absolute -bottom-0.5 -right-0.5 h-[9px] w-[9px] rounded-full
+                     border border-[#102372] bg-[#f59e0b] shadow-sm"
+            />
+          </RouterLink>
+
           <div v-if="currentUser" class="relative z-40 shrink-0">
             <button
-              class="group flex h-12 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2 text-white backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] sm:px-2.5"
+              class="group flex h-12 items-center gap-2 rounded-xl acostado:h-10 border border-white/10 bg-white/[0.04] px-2 text-white backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] sm:px-2.5"
               aria-label="Abrir menú de usuario"
               type="button"
               @click="toggleDropdown"
@@ -187,6 +275,26 @@
 
                 <div class="p-2">
                   <button
+                    class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white transition-all duration-200 hover:bg-white/10"
+                    type="button"
+                    data-prueba="abrir-mis-avisos"
+                    @click="abrirMisAvisos"
+                  >
+                    <div
+                      class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 transition-colors duration-200 group-hover:bg-white/15"
+                    >
+                      <SvgIcon name="mail" class="h-4 w-4" />
+                    </div>
+
+                    <div class="flex flex-col items-start leading-tight">
+                      <span class="font-medium">Mis avisos por correo</span>
+                      <span class="text-[11px] text-gray-300 group-hover:text-white/90">
+                        Qué te llega y darte de baja
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
                     class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white transition-all duration-200 hover:bg-[#ff6600] hover:shadow-[0_8px_24px_rgba(255,102,0,0.28)]"
                     type="button"
                     @click="logout"
@@ -219,7 +327,7 @@
 
         <div
           v-if="currentUser && showSecondaryHeaderControls"
-          class="col-span-2 row-start-3 flex min-w-0 flex-wrap items-center justify-end gap-2 pt-0.5 xl:hidden"
+          class="col-span-2 row-start-4 min-[520px]:row-start-3 flex min-w-0 flex-wrap items-center justify-end gap-2 pt-0.5 xl:hidden acostado:hidden"
         >
           <WorkspaceSelector
             class="shrink-0"
@@ -269,6 +377,7 @@
       </div>
     </header>
 
+    <MisAvisosCorreoModal v-model="misAvisosAbierto" />
     <ConfirmDialog
       v-model="mostrarAvisoDeCambios"
       variant="warning"
@@ -288,6 +397,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { RouterLink } from "vue-router"
+
+import { cargarResumenDeAlertas, useAlertas } from "../../composables/alertas/useAlertas.js"
 import { useAccessControl } from "../../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../../composables/auth/useAuthSession.js"
 import { useAssetCityFilter } from "../../composables/activos/fleet/useAssetCityFilter.js"
@@ -312,13 +424,38 @@ import HeaderFleetAssetFilterMenu from "./HeaderFleetAssetFilterMenu.vue"
 import HeaderGlobalSearch from "./HeaderGlobalSearch.vue"
 import WorkspaceSelector from "./WorkspaceSelector.vue"
 import ConfirmDialog from "../ui/ConfirmDialog.vue"
+import MisAvisosCorreoModal from "../correo/MisAvisosCorreoModal.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
+import { rotuloDeContexto, tituloDelModulo } from "../../utils/layout/ubicacionActual.js"
 
 const emit = defineEmits(["toggle-sidebar"])
 
 const router = useRouter()
 const route = useRoute()
 const { currentUser, currentRole, logout: logoutSession } = useAuthSession()
+
+/*
+ * «MIS AVISOS POR CORREO». Se abre desde el menú y también desde el pie
+ * de cada correo, que trae `?avisos=correo`: el encabezado está en todas
+ * las páginas con sesión, así que el enlace sirve caiga donde caiga.
+ * Después se saca el parámetro, para que recargar no la vuelva a abrir.
+ */
+const misAvisosAbierto = ref(false)
+const abrirMisAvisos = () => {
+  showDropdown.value = false
+  misAvisosAbierto.value = true
+}
+watch(
+  () => route.query.avisos,
+  (valor) => {
+    if (valor !== "correo") return
+    misAvisosAbierto.value = true
+    const query = { ...route.query }
+    delete query.avisos
+    router.replace({ path: route.path, query })
+  },
+  { immediate: true },
+)
 const { accessibleCompanies, visibleAssets, isPlatformAdmin, canAccessModule, canAccessFunction } =
   useAccessControl()
 const { auditRecords } = useAuditService()
@@ -375,6 +512,79 @@ const activeCompanyId = computed(() => {
 const currentUserId = computed(() => {
   return currentUser.value?.id || ""
 })
+
+/* ── La campana de alertas ──────────────────────────────────────────
+ *
+ * ES LA UNICA QUE CARGA EL RESUMEN. El contador del menu lee el mismo
+ * estado de modulo: dos cargas darian dos numeros distintos en la misma
+ * pantalla.
+ *
+ * Se recarga al cambiar de empresa y NO en un intervalo. Un poll desde
+ * el encabezado seria una peticion por minuto en todas las pantallas
+ * para un numero que casi nunca cambia; el que esta mirando la bandeja
+ * la recarga al atender. Si algun dia hace falta en vivo, el camino es
+ * el WebSocket que ya existe, no un temporizador aca.
+ */
+const { resumen: resumenDeAlertas } = useAlertas()
+
+const alertasPendientes = computed(() => {
+  const r = resumenDeAlertas.value || {}
+  return (Number(r.sinAtender) || 0) + (Number(r.enCurso) || 0)
+})
+
+const alertasCriticas = computed(() => Number(resumenDeAlertas.value?.criticas) || 0)
+
+const alertasTarde = computed(() => Number(resumenDeAlertas.value?.tarde) || 0)
+
+const rutaDeAlertas = computed(() => {
+  const empresa = activeCompanyId.value || headerCompanies.value?.[0]?.id || ""
+  return empresa ? `/app/${empresa}/alertas` : ""
+})
+
+const tituloDeLaCampana = computed(() => {
+  if (!alertasPendientes.value) return "Alertas: ninguna sin atender"
+
+  const criticas = alertasCriticas.value ? `, ${alertasCriticas.value} crítica(s)` : ""
+
+  // LAS QUE LLEGARON TARDE, EN LA CAMPANA. Una alerta que se supo cinco
+  // horas después no se atiende igual que una de hace un minuto, y hasta
+  // acá eso sólo se veía abriendo la bandeja. El corte lo pone el
+  // servidor (`reglas_evento.ATRASO_QUE_SE_MENCIONA_S`), así que no hay
+  // dos umbrales.
+  const tarde = alertasTarde.value
+    ? `, ${alertasTarde.value} detectada(s) con atraso`
+    : ""
+
+  return `${alertasPendientes.value} alerta(s) sin atender${criticas}${tarde}`
+})
+
+/*
+ * EL RESUMEN DE LA CAMPANA, AL MONTAR Y AL CAMBIAR DE EMPRESA.
+ *
+ * LA GUARDA MIRA LA EMPRESA Y NO `rutaDeAlertas`, y la diferencia no es
+ * de estilo: ese computed lee `headerCompanies`, que se declara TREINTA
+ * LINEAS MAS ABAJO. Con `immediate: true` el watch corre durante el
+ * setup, antes de esa declaracion, asi que tiraba
+ * «can't access lexical declaration before initialization» y
+ * **el resumen no se cargaba al montar**: la campana aparecia sin
+ * contador hasta que cambiara la empresa.
+ *
+ * No lo vio el arnes de las dos pantallas porque navega a la bandeja, y
+ * ahi el parametro de la ruta cambia y el watch vuelve a correr -- ya
+ * fuera del setup, donde todo existe. Lo encontro `itinerario_alertas.mjs`
+ * el 22-10-2026, mirando los errores de consola de una pantalla que no
+ * tiene nada que ver.
+ *
+ * Y la guarda por la empresa es ademas la correcta: cargar el resumen no
+ * depende de que se pueda armar el enlace de la bandeja.
+ */
+watch(
+  activeCompanyId,
+  (empresa) => {
+    if (empresa) cargarResumenDeAlertas()
+  },
+  { immediate: true },
+)
 
 const isActivosContext = computed(() => {
   return route.name === "Activos" || route.name === "AppActivos"
@@ -499,9 +709,15 @@ const handleDeleteVehicleAssetGroup = (groupId) => {
   }
 }
 
-const activeContextLabel = computed(() => {
-  return activeCompanyId.value ? "Empresa actual" : "Vista actual"
+/*
+ * Lo que la cabecera MUESTRA. `activeContextName` sigue siendo el nombre
+ * por defecto de un espacio de trabajo guardado, y por eso no se toca.
+ */
+const ubicacionEmpresa = computed(() => {
+  return rotuloDeContexto(activeCompanyId.value ? activeHeaderCompany.value?.name : "")
 })
+
+const ubicacionModulo = computed(() => tituloDelModulo(route.name))
 
 const activeContextName = computed(() => {
   if (activeCompanyId.value) {
@@ -604,7 +820,7 @@ const {
 const getAccessibleCompanyEntryPath = (company) => {
   if (canAccessModule("assets", company.id)) return getCompanyWorkspacePath(company)
   if (canAccessFunction("reports-view", company.id, "view")) {
-    return `/app/${company.id}/reportes`
+    return `/app/${company.id}/informes`
   }
   if (canAccessFunction("maintenance-view", company.id, "view")) {
     return `/app/${company.id}/mantenciones`

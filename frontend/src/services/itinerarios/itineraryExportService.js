@@ -389,7 +389,7 @@ const addPdfBrand = ({ doc, image, x, y, width, height }) => {
   }
 }
 
-const addPdfHeader = (doc, report, title = "Reporte de itinerario", brandImage = "") => {
+const addPdfHeader = (doc, report, title = "Informe de itinerario", brandImage = "") => {
   const pageWidth = doc.internal.pageSize.getWidth()
 
   doc.setFillColor(...PDF_COLORS.navy)
@@ -673,7 +673,7 @@ const getStopsPdfAddressLabel = (row = {}, fallback = "-") => {
 const getOperationalPdfTitle = (report = {}) => {
   if (isStopsPdfReport(report)) return "INFORME DE DETENCIONES"
 
-  return asText(report.headerTitle || report.title || "Reporte operativo", "Reporte operativo")
+  return asText(report.headerTitle || report.title || "Informe operativo", "Informe operativo")
     .toUpperCase()
     .replace(/\s+/g, " ")
 }
@@ -697,7 +697,7 @@ const getOperationalPdfGeneralRows = ({ report, rows }) => {
   }
 
   return [
-    ["Reporte", asText(report.headerTitle || report.title, "Reporte operativo")],
+    ["Informe", asText(report.headerTitle || report.title, "Informe operativo")],
     ["Activos", getOperationalPdfAssetsLabel(report)],
     ["Rango consultado", getStopsPdfRangeLabel(report)],
     ["Registros", `${rows.length} ${asText(report.rowsLabel, "registros")}`],
@@ -980,7 +980,7 @@ const addStopsPdfRouteMap = ({ doc, report, x, y, width }) => {
     doc.setTextColor(...PDF_COLORS.slate)
     doc.setFont("helvetica", "normal")
     doc.setFontSize(8)
-    doc.text("No hay imagen de mapa disponible para este reporte.", x + width / 2, y + 52, {
+    doc.text("No hay imagen de mapa disponible para este informe.", x + width / 2, y + 52, {
       align: "center",
     })
 
@@ -1495,7 +1495,7 @@ export const exportItineraryPdfReport = async (report) => {
   const sortedAssets = getSortedReportAssets(report.assets)
   const sortedRows = getSortedReportRows(report.rows)
 
-  addPdfHeader(doc, report, report.headerTitle || "Reporte de itinerario", brandImage)
+  addPdfHeader(doc, report, report.headerTitle || "Informe de itinerario", brandImage)
 
   addPdfSummaryPanel({
     doc,
@@ -2087,7 +2087,7 @@ const addExcelPreviewReportTitle = (
   worksheet.mergeCells(4, startColumnNumber, 4, lastColumnNumber)
   const titleCell = worksheet.getCell(4, startColumnNumber)
 
-  titleCell.value = asText(title, "Reporte operativo").toUpperCase()
+  titleCell.value = asText(title, "Informe operativo").toUpperCase()
   titleCell.font = {
     color: { argb: EXCEL_COLORS.navy },
     bold: true,
@@ -2695,7 +2695,7 @@ const getReportDashboardSummary = (report) => {
   const rowsLabel = report.rowsLabel || "registros"
   const reportType = asText(
     report.headerTitle || report.title || report.detailTitle,
-    "Reporte operativo",
+    "Informe operativo",
   )
   const chartLabel =
     chartCount === 1 ? "1 grafico configurado" : `${chartCount} graficos configurados`
@@ -2718,8 +2718,8 @@ const getExcelGeneralDetailItems = (report) => {
 
   return [
     [
-      "Reporte",
-      asText(report.headerTitle || report.title || report.detailTitle, "Reporte operativo"),
+      "Informe",
+      asText(report.headerTitle || report.title || report.detailTitle, "Informe operativo"),
     ],
     ["Periodo", getExcelReportPeriodLabel(report)],
     ["Activos", asText(report.selectedAssetsSummary, `${assetCount} activos`)],
@@ -2941,7 +2941,7 @@ const prepareExcelChartArea = (worksheet, layout, columnCount, { startColumn = 1
 const buildChartsWorksheet = async (workbook, report) => {
   const detailColumns = getDetailColumns(report)
   const layout = getExcelReportWorksheetLayout(report)
-  const sheet = workbook.addWorksheet("Reporte", {
+  const sheet = workbook.addWorksheet("Informe", {
     views: [createExcelWorksheetView({ zoomScale: EXCEL_REPORT_MAX_VIEW_ZOOM })],
     pageSetup: {
       orientation: "landscape",
@@ -2994,7 +2994,7 @@ const buildChartsWorksheet = async (workbook, report) => {
   ]
   addExcelPreviewReportTitle(
     sheet,
-    report.headerTitle || "Reporte de itinerario",
+    report.headerTitle || "Informe de itinerario",
     `${asText(report.selectedAssetsSummary)} | ${asText(report.fromDate)} a ${asText(report.toDate)}`,
     dashboardLastColumn,
     {
@@ -3058,7 +3058,7 @@ export const createItineraryExcelWorkbook = async (
   workbook.creator = REPORT_BRAND.name
   workbook.created = new Date()
   workbook.modified = new Date()
-  workbook.subject = report.headerTitle || "Reporte de itinerario"
+  workbook.subject = report.headerTitle || "Informe de itinerario"
 
   workbook.views = [{ activeTab: 0 }]
 

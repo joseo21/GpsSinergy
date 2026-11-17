@@ -112,6 +112,30 @@ export const formatearFechaHora = (valor, siNoHay = "-") => {
   return fecha === null ? siNoHay : `${F_FECHA.format(fecha)} ${F_HORA.format(fecha)}`
 }
 
+/**
+ * UN DIA DE LA BASE, dd-mm-aaaa, SIN PASAR POR `new Date()`.
+ *
+ * Un `date` de PostgreSQL llega como «2026-10-21» y ya ES un dia de
+ * Chile: `new Date("2026-10-21")` lo toma como medianoche UTC, que aca
+ * es el dia anterior a las 21:00, asi que todo el almanaque sale corrido
+ * un dia. Paso en el informe basico de consumo y se arreglo ahi con una
+ * copia privada; esta es la UNICA, porque dos conversiones del mismo
+ * texto se separan solas y lo que se rompe es una fecha.
+ *
+ * Lo que no tiene forma de dia se devuelve tal cual: es un texto que
+ * alguien tiene que ver para darse cuenta, no un hueco silencioso.
+ */
+export const formatearDia = (valor, siNoHay = "-") => {
+  const texto = String(valor ?? "")
+
+  if (!texto) return siNoHay
+  if (!/^\d{4}-\d{2}-\d{2}/.test(texto)) return texto
+
+  const [a, m, d] = texto.slice(0, 10).split("-")
+
+  return `${d}-${m}-${a}`
+}
+
 /** 28-09-2026 14:05 */
 export const formatearFechaHoraCorta = (valor, siNoHay = "-") => {
   const fecha = aFecha(valor)
@@ -177,3 +201,23 @@ const F_EMISION = new Intl.DateTimeFormat(LOCALE, {
  * fecha de emision contradice a los datos.
  */
 export const formatearEmision = (valor = new Date()) => F_EMISION.format(aFecha(valor) || new Date())
+
+/**
+ * LA ANTIGUEDAD EN PALABRAS, con sus cortes.
+ *
+ * Los mismos de la tarjeta de variables del mapa, y por lo mismo: una
+ * fecha sola obliga a restar de cabeza y nadie lo hace. Un equipo que
+ * reporta cada minuto y lleva una hora callado ya tiene algo raro, y
+ * algo de mas de un dia no esta contando lo que pasa hoy.
+ */
+export const antiguedadEnPalabras = (segundos) => {
+  const s = Math.max(0, Number(segundos) || 0)
+
+  if (s < 60) return "hace instantes"
+  if (s < 3600) return `hace ${Math.floor(s / 60)} min`
+  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`
+
+  const dias = Math.floor(s / 86400)
+
+  return dias === 1 ? "hace 1 día" : `hace ${dias} días`
+}

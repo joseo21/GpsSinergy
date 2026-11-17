@@ -5,7 +5,7 @@
       <div class="flex items-center justify-between gap-4">
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h3 class="truncate text-[14px] font-black text-[#102372]">Reportes</h3>
+            <h3 class="truncate text-[14px] font-black text-[#102372]">Informes</h3>
 
             <span class="rounded-md bg-[#eef2ff] px-2 py-0.5 text-[9px] font-black text-[#102372]">
               {{ visibleTemplates.length }}
@@ -19,23 +19,6 @@
         </div>
 
         <div class="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            class="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[9px] font-black text-[#102372] transition hover:border-[#102372] hover:bg-[#f8fafc]"
-            @click="openRulesModal"
-          >
-            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
-              <path
-                d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M10 14v6"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-              />
-            </svg>
-
-            Reglas
-          </button>
-
           <button
             type="button"
             class="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[9px] font-black text-[#102372] transition hover:border-[#102372] hover:bg-[#f8fafc]"
@@ -55,6 +38,7 @@
           </button>
 
           <button
+            v-if="acciones.plantillaCrear"
             type="button"
             class="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[#FF6600] px-2.5 text-[9px] font-black text-white transition hover:bg-[#e65c00]"
             @click="openCreateReportModal"
@@ -123,7 +107,7 @@
 
         <div
           class="grid h-8 grid-cols-2 rounded-lg border border-[#d8dee8] bg-[#f8fafc] p-1"
-          aria-label="Vista de reportes en flota"
+          aria-label="Vista de informes en flota"
         >
           <button
             type="button"
@@ -202,7 +186,7 @@
               </div>
 
               <p class="mt-1 line-clamp-2 text-[9px] font-semibold leading-relaxed text-slate-500">
-                {{ template.description || "Reporte operativo de activos." }}
+                {{ template.description || "Informe operativo de activos." }}
               </p>
             </div>
           </div>
@@ -239,30 +223,16 @@
               Reglas asociadas
             </p>
 
-            <div class="mt-1.5 flex min-w-0 items-center gap-2">
-              <span
-                class="h-1.5 w-1.5 shrink-0 rounded-full"
-                :class="
-                  getTemplateEventRuleIds(template).length ? 'bg-emerald-500' : 'bg-slate-300'
-                "
-              ></span>
-
-              <p
-                class="min-w-0 truncate text-[9px] font-bold text-slate-600"
-                :title="getTemplateRuleSummary(template)"
-              >
-                {{ getTemplateRuleSummary(template) }}
-              </p>
-            </div>
           </div>
 
           <div class="mt-auto flex items-center justify-end gap-1.5 pt-3">
             <button
+              v-if="acciones.plantillaEditar"
               type="button"
               class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-[#d8dee8] hover:bg-white hover:text-[#102372] disabled:cursor-not-allowed disabled:opacity-30"
               :disabled="!template.id"
-              title="Editar reporte"
-              aria-label="Editar reporte"
+              title="Editar informe"
+              aria-label="Editar informe"
               @click="openEditReportModal(template)"
             >
               <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
@@ -277,11 +247,12 @@
             </button>
 
             <button
+              v-if="acciones.plantillaBorrar"
               type="button"
               class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
               :disabled="!canDeleteTemplate(template)"
-              title="Eliminar reporte"
-              aria-label="Eliminar reporte"
+              title="Eliminar informe"
+              aria-label="Eliminar informe"
               @click="deleteTemplate(template)"
             >
               <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
@@ -296,11 +267,12 @@
             </button>
 
             <button
+              v-if="acciones.programar"
               type="button"
               class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-[#d8dee8] hover:bg-white hover:text-[#102372] disabled:cursor-not-allowed disabled:opacity-30"
               :disabled="!canScheduleTemplate(template)"
-              title="Programar reporte"
-              aria-label="Programar reporte"
+              title="Programar informe"
+              aria-label="Programar informe"
               @click="openSchedulesModal(template)"
             >
               <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
@@ -343,7 +315,7 @@
         <div
           class="hidden grid-cols-[minmax(0,1.5fr)_120px_minmax(150px,0.8fr)_220px] items-center gap-3 border-b border-[#d8dee8] bg-[#f8fafc] px-3 py-2 @2xl/panel:grid"
         >
-          <p class="text-[8px] font-black uppercase tracking-[0.1em] text-slate-400">Reporte</p>
+          <p class="text-[8px] font-black uppercase tracking-[0.1em] text-slate-400">Informe</p>
 
           <p class="text-[8px] font-black uppercase tracking-[0.1em] text-slate-400">Categoría</p>
 
@@ -410,7 +382,7 @@
                 <p
                   class="mt-1 line-clamp-2 text-[9px] font-semibold leading-relaxed text-slate-500"
                 >
-                  {{ template.description || "Reporte operativo de activos." }}
+                  {{ template.description || "Informe operativo de activos." }}
                 </p>
               </div>
             </div>
@@ -424,31 +396,15 @@
               </span>
             </div>
 
-            <!-- Reglas -->
-            <div class="flex min-w-0 items-center gap-2">
-              <span
-                class="h-1.5 w-1.5 shrink-0 rounded-full"
-                :class="
-                  getTemplateEventRuleIds(template).length ? 'bg-emerald-500' : 'bg-slate-300'
-                "
-              ></span>
-
-              <p
-                class="min-w-0 truncate text-[9px] font-bold text-slate-500"
-                :title="getTemplateRuleSummary(template)"
-              >
-                {{ getTemplateRuleSummary(template) }}
-              </p>
-            </div>
-
             <!-- Acciones -->
             <div class="flex items-center justify-end gap-1.5">
               <button
+                v-if="acciones.plantillaEditar"
                 type="button"
                 class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-[#d8dee8] hover:bg-white hover:text-[#102372] disabled:cursor-not-allowed disabled:opacity-30"
                 :disabled="!template.id"
-                title="Editar reporte"
-                aria-label="Editar reporte"
+                title="Editar informe"
+                aria-label="Editar informe"
                 @click="openEditReportModal(template)"
               >
                 <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
@@ -463,11 +419,12 @@
               </button>
 
               <button
+                v-if="acciones.plantillaBorrar"
                 type="button"
                 class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
                 :disabled="!canDeleteTemplate(template)"
-                title="Eliminar reporte"
-                aria-label="Eliminar reporte"
+                title="Eliminar informe"
+                aria-label="Eliminar informe"
                 @click="deleteTemplate(template)"
               >
                 <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
@@ -482,11 +439,12 @@
               </button>
 
               <button
+                v-if="acciones.programar"
                 type="button"
                 class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-transparent text-slate-400 transition hover:border-[#d8dee8] hover:bg-white hover:text-[#102372] disabled:cursor-not-allowed disabled:opacity-30"
                 :disabled="!canScheduleTemplate(template)"
-                title="Programar reporte"
-                aria-label="Programar reporte"
+                title="Programar informe"
+                aria-label="Programar informe"
                 @click="openSchedulesModal(template)"
               >
                 <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" aria-hidden="true">
@@ -551,7 +509,7 @@
         <p class="mt-3 text-[12px] font-black text-[#102372]">Sin reportes disponibles</p>
 
         <p class="mt-1.5 max-w-[250px] text-[10px] font-semibold leading-relaxed text-slate-500">
-          Cambia la categoría o revisa los reportes habilitados para esta empresa.
+          Cambia la categoría o revisa los informes habilitados para esta empresa.
         </p>
       </div>
     </main>
@@ -576,15 +534,10 @@
       @save="saveReportTemplate"
     />
 
-    <ReportEventRulesModal
-      v-if="isRulesModalOpen"
-      v-model="isRulesModalOpen"
-      :groups="reportGroups"
-    />
-
     <ReportSchedulesModal
       v-if="isSchedulesModalOpen"
       v-model="isSchedulesModalOpen"
+      :puede-programar="acciones.programar"
       :templates="availableTemplates"
       :groups="reportGroups"
       :company-id="currentCompanyId"
@@ -594,14 +547,12 @@
 </template>
 
 <script setup>
+import { useAccionesPermitidas } from "../../../composables/auth/useAccionesPermitidas.js"
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
 
 import { useAuditTrail } from "../../../composables/audit/useAuditTrail.js"
-import { useReportEventRules } from "../../../composables/reports/useReportEventRules.js"
 import {
   canDeleteReportTemplate,
-  normalizeReportTemplateEventRuleIds,
-  normalizeReportTemplateStoredEventRuleIds,
   useReportTemplates,
 } from "../../../composables/reports/useReportTemplates.js"
 import { preloadWhenIdle } from "../../../composables/ui/useIdlePreload.js"
@@ -616,12 +567,10 @@ import {
 import { REPORT_CATEGORIES, REPORT_TEMPLATE_TYPES } from "../../../data/reportCatalog.js"
 
 const loadReportExecutionModal = () => import("../../reports/ReportExecutionModal.vue")
-const loadReportEventRulesModal = () => import("../../reports/ReportEventRulesModal.vue")
 const loadReportSchedulesModal = () => import("../../reports/ReportSchedulesModal.vue")
 const loadReportTemplateModal = () => import("../../reports/ReportTemplateModal.vue")
 
 const ReportExecutionModal = defineAsyncComponent(loadReportExecutionModal)
-const ReportEventRulesModal = defineAsyncComponent(loadReportEventRulesModal)
 const ReportSchedulesModal = defineAsyncComponent(loadReportSchedulesModal)
 const ReportTemplateModal = defineAsyncComponent(loadReportTemplateModal)
 
@@ -667,7 +616,6 @@ const props = defineProps({
 const { reportTemplates, createReportTemplate, updateReportTemplate, deleteReportTemplate } =
   useReportTemplates()
 
-const { reportEventRules } = useReportEventRules()
 const { companyRecords } = useReportsService()
 
 const selectedCategory = ref(CATEGORY_ALL_ID)
@@ -675,7 +623,6 @@ const viewMode = ref("rows")
 const executionTemplate = ref(null)
 const isExecutionModalOpen = ref(false)
 const isReportTemplateModalOpen = ref(false)
-const isRulesModalOpen = ref(false)
 const isSchedulesModalOpen = ref(false)
 const editingTemplateId = ref(null)
 const scheduleTemplate = ref(null)
@@ -711,24 +658,14 @@ const currentCompanyId = computed(() => {
   return String(props.companyId || reportAssets.value[0]?.companyId || "")
 })
 
+// Lo que la API rechazaria no se muestra (11-11-2026).
+const acciones = useAccionesPermitidas(currentCompanyId)
+
 const { recordAudit } = useAuditTrail({
   companyId: currentCompanyId,
 })
 
 const reportGroups = computed(() => [])
-
-const eventRulesById = computed(() => {
-  return new Map(reportEventRules.value.map((rule) => [String(rule.id), rule]))
-})
-
-const activeEventRuleIds = computed(() => {
-  return new Set(
-    reportEventRules.value
-      .filter((rule) => rule.active !== false)
-      .filter((rule) => String(rule.id) !== "all")
-      .map((rule) => String(rule.id)),
-  )
-})
 
 const editingTemplate = computed(() => {
   if (!editingTemplateId.value) return null
@@ -780,7 +717,6 @@ const visibleTemplates = computed(() => {
           template.description,
           template.reportTypeId,
           getCategoryLabel(template.category),
-          getTemplateRuleSummary(template),
           isRecommendedTemplate(template) ? "perfil recomendado" : "",
         ].join(" "),
       )
@@ -834,57 +770,12 @@ const getTemplateOperationalPriority = (template = {}) => {
   })
 }
 
-const getTemplateEventRuleIds = (template = {}) => {
-  return normalizeReportTemplateEventRuleIds(template, activeEventRuleIds.value)
-}
-
-const getTemplateStoredEventRuleIds = (template = {}) => {
-  return normalizeReportTemplateStoredEventRuleIds(template)
-}
-
-const getRunnableTemplate = (template = {}) => {
-  const eventRuleIds = getTemplateEventRuleIds(template)
-
-  return {
-    ...template,
-    eventRuleIds,
-    eventRuleId: eventRuleIds[0] || null,
-  }
-}
-
-const getTemplateRuleSummary = (template = {}) => {
-  const eventRuleIds = getTemplateEventRuleIds(template)
-
-  const labels = eventRuleIds
-    .map((ruleId) => eventRulesById.value.get(String(ruleId))?.label)
-    .filter(Boolean)
-
-  if (!labels.length) {
-    const storedLabels = getTemplateStoredEventRuleIds(template)
-      .map((ruleId) => eventRulesById.value.get(String(ruleId))?.label)
-      .filter(Boolean)
-
-    if (!storedLabels.length) return "Sin reglas activas"
-    if (storedLabels.length === 1) return `${storedLabels[0]} inactiva`
-
-    return `${storedLabels.length} reglas inactivas`
-  }
-
-  if (labels.length <= 2) return labels.join(" + ")
-
-  return `${labels[0]} + ${labels.length - 1} reglas`
-}
-
 const canExecuteTemplate = (template) => {
-  return (
-    template?.status === "active" &&
-    getTemplateEventRuleIds(template).length > 0 &&
-    reportAssets.value.length > 0
-  )
+  return template?.status === "active" && reportAssets.value.length > 0
 }
 
 const canScheduleTemplate = (template) => {
-  return template?.status === "active" && getTemplateEventRuleIds(template).length > 0
+  return template?.status === "active"
 }
 
 const canDeleteTemplate = (template) => {
@@ -926,12 +817,8 @@ watch(
 const openReportExecution = (template) => {
   if (!canExecuteTemplate(template)) return
 
-  executionTemplate.value = getRunnableTemplate(template)
+  executionTemplate.value = { ...template }
   isExecutionModalOpen.value = true
-}
-
-const openRulesModal = () => {
-  isRulesModalOpen.value = true
 }
 
 const openSchedulesModal = (template = null) => {
@@ -981,7 +868,7 @@ const deleteTemplate = (template) => {
 
   recordReportTemplateAudit({
     action: "report:template:delete",
-    description: "Se elimino una plantilla de reporte desde el panel de flota.",
+    description: "Se elimino una plantilla de informe desde el panel de flota.",
     severity: "warning",
     template,
   })
@@ -1017,7 +904,6 @@ onMounted(() => {
   preloadWhenIdle([
     loadReportExecutionModal,
     loadReportTemplateModal,
-    loadReportEventRulesModal,
     loadReportSchedulesModal,
   ])
 })

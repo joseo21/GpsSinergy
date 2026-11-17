@@ -1,4 +1,4 @@
-import { ref, watch } from "vue"
+import { ref, shallowRef, watch } from "vue"
 
 export function useActivosSelection({
   baseSelectedId,
@@ -9,6 +9,21 @@ export function useActivosSelection({
   const selectedId = ref(baseSelectedId || null)
   const selectedGeofenceId = ref(null)
   const selectedItineraryRoute = ref(null)
+
+  /*
+   * LAS ALERTAS DEL ITINERARIO llegan por su propio canal y viven al lado
+   * del recorrido, no adentro: `handleItineraryRouteSelected` reinicia el
+   * punto seleccionado y la seccion activa, asi que meterlas en el mismo
+   * evento haria que mover un filtro de alertas le borrara a la persona
+   * el punto que estaba mirando.
+   */
+  const itineraryAlertas = shallowRef([])
+  const itineraryAlertaElegidaId = ref("")
+
+  const handleItineraryAlertas = (payload) => {
+    itineraryAlertas.value = Array.isArray(payload?.alertas) ? payload.alertas : []
+    itineraryAlertaElegidaId.value = String(payload?.elegidaId || "")
+  }
   const selectedItineraryPoint = ref(null)
   const userClearedSelectedActivo = ref(false)
 
@@ -125,6 +140,9 @@ export function useActivosSelection({
     selectedId,
     selectedGeofenceId,
     selectedItineraryRoute,
+    itineraryAlertas,
+    itineraryAlertaElegidaId,
+    handleItineraryAlertas,
     selectedItineraryPoint,
 
     ensureSelectedActivo,

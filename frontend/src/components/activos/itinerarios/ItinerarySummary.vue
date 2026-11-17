@@ -65,7 +65,7 @@ const summaryItems = computed(() => {
     {
       label: "Detenido",
       value: summary.stoppedLabel || "0 min",
-      footer: `${summary.stopsCount || 0} paradas`,
+      footer: summary.viajesDisponibles === false ? "sin datos del servidor" : `${summary.stopsCount || 0} detenciones`,
       dot: "bg-[#FF6600]",
       valueClass: "text-[#FF6600]",
     },

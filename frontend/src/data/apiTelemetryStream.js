@@ -186,6 +186,15 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
 
     odometro: formatKilometers(odometroKm),
     odometer: odometroKm,
+    /*
+     * DE DONDE SALE ESE NUMERO. En un equipo con CAN el odometro es el
+     * del TABLERO y no el contador propio del GPS, y la diferencia no es
+     * un detalle: en HWFY29 son 381.036 km contra 906.280. La decision la
+     * toma el servidor (`device_state.odometro_fuente`); aca solo viaja,
+     * porque un numero que cambia de un dia para otro sin decir por que
+     * se lee como un error.
+     */
+    odometroFuente: pos.odometro_fuente || "equipo",
     horometroTotal: formatHours(horasTotal),
     horometroDiario: "-", // sin equivalente directo en el equipo
     engineHours: horasTotal,

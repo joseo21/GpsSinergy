@@ -31,7 +31,7 @@ export const REPORT_BEHAVIOR_OPTION_GROUPS = [
   {
     id: "addresses",
     label: "Direcciones",
-    description: "Controla si el reporte transforma coordenadas en ubicaciones legibles.",
+    description: "Controla si el informe transforma coordenadas en ubicaciones legibles.",
     options: [
       {
         id: REPORT_BEHAVIOR_OPTION_IDS.resolveAddresses,

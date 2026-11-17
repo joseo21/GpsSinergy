@@ -4,7 +4,6 @@ export function useFleetPanelSections({
   activeSection,
   allActivos,
   activos,
-  assetTags,
   closeDeviceContextMenu,
   columnSearch,
   configurableColumns,
@@ -24,7 +23,6 @@ export function useFleetPanelSections({
   const isReportesSection = computed(() => activeSection.value === "reportes")
   const isItinerariosSection = computed(() => activeSection.value === "itinerarios")
   const isGeocercasSection = computed(() => activeSection.value === "geocercas")
-  const isEtiquetasSection = computed(() => activeSection.value === "etiquetas")
 
   const menuSections = computed(() => {
     const allowedSectionSet = new Set(allowedSections.value)
@@ -32,36 +30,27 @@ export function useFleetPanelSections({
     return [
       {
         key: "activos",
+        prueba: "solapa-activos",
         label: "Activos",
         count: allActivos.value.length || activos.value.length,
       },
       {
         key: "reportes",
-        label: "Reportes",
+        prueba: "solapa-reportes",
+        label: "Informes",
         count: null,
       },
       {
         key: "itinerarios",
+        prueba: "solapa-itinerarios",
         label: "Itinerarios",
         count: null,
       },
       {
         key: "geocercas",
+        prueba: "solapa-geocercas",
         label: "Geocercas",
         count: geofences.value.length,
-      },
-      {
-        key: "etiquetas",
-        label: "Etiquetas",
-        count: assetTags?.value?.length || 0,
-      },
-      {
-        // Los limites se configuran junto a la flota y no en el informe:
-        // valen para todos los informes y para el calculo nocturno, no
-        // para una consulta suelta.
-        key: "limites",
-        label: "Límites",
-        count: null,
       },
     ].filter((section) => allowedSectionSet.has(section.key))
   })
@@ -173,7 +162,6 @@ export function useFleetPanelSections({
     activeSortedActivos,
     activeTableVisibleColumns,
     isActivosSection,
-    isEtiquetasSection,
     isGeocercasSection,
     isItinerariosSection,
     isReportesSection,

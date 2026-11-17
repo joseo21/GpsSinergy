@@ -146,8 +146,34 @@ const buildSelectedItineraryPointSignature = (point) => {
   return buildPointSignature(point)
 }
 
+/*
+ * LAS ALERTAS DEL ITINERARIO.
+ *
+ * Lleva `elegidaId` porque elegir una cambia lo que se DIBUJA --el tramo
+ * se engrosa y se abre su detalle-- asi que sin eso apretar una alerta en
+ * la lista no haria nada en el mapa.
+ *
+ * Y lleva `fin` y `duracionS` porque el nocturno CORRIGE: una alerta que
+ * el vivo emitio corta termina en otro lado, y el tramo resaltado tiene
+ * que crecer con ella.
+ */
+const buildItineraryAlertasSignature = (alertas, elegidaId = "") => {
+  if (!Array.isArray(alertas) || !alertas.length) return `|${elegidaId || ""}`
+
+  return (
+    alertas
+      .map((a) =>
+        [a.id, a.nivel, a.inicio, a.fin, a.duracionS, a.estado]
+          .map(normalizeSignatureValue)
+          .join(":"),
+      )
+      .join("|") + `|${elegidaId || ""}`
+  )
+}
+
 export {
   buildGeofencesSignature,
+  buildItineraryAlertasSignature,
   buildItineraryRouteSignature,
   buildSelectedItineraryPointSignature,
 }

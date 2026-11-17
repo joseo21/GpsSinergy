@@ -12,7 +12,7 @@ export default [
   ...pluginVue.configs["flat/recommended"],
 
   {
-    files: ["**/*.{js,vue}"],
+    files: ["**/*.{js,mjs,vue}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",

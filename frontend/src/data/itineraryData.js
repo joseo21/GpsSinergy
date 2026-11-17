@@ -14,12 +14,11 @@
  * hueco existe para los tests, no para rellenar huecos de telemetria.
  */
 
-import {
-  STOP_MINUTES,
-  buildStops,
-  normalizeRoutePoints,
-} from "../utils/reports/route/routeReportModel.js"
+import { detencionesDeViajes } from "../utils/activos/viajesDelServidor.js"
 import { formatearFecha, formatearHora } from "./../utils/formatoHora.js"
+
+/* La de `api/viajes.py` (`VEL_MARCHA`): por debajo es el GPS temblando. */
+const VEL_MARCHA = 3
 import {
   acumuladoPorLectura,
   buildFuelUsageSeries,
@@ -122,14 +121,18 @@ const distanciaEstimadaKm = (puntos = []) => {
   return total
 }
 
-export const buildItineraryResult = ({ asset, points }) => {
+/**
+ * `viajes` es lo que devolvio `/api/viajes` para este vehiculo y periodo
+ * (`obtenerViajes`), o `null` si no se pudo traer. Las paradas y el tiempo
+ * en marcha SALEN DE AHI y de ningun otro lado: la definicion vive en el
+ * servidor (`api/viajes.py`) y la comparten el itinerario y el informe.
+ */
+export const buildItineraryResult = ({ asset, points, viajes = null }) => {
   const sortedPoints = sinRepetidos(
     [...points].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp)),
   )
 
   let accumulatedDistanceKm = 0
-  let movingMinutes = 0
-  let stoppedMinutes = 0
 
   /*
    * Lo consumido desde el inicio del periodo, fila por fila. La columna
@@ -172,7 +175,6 @@ export const buildItineraryResult = ({ asset, points }) => {
 
   const rows = sortedPoints.map((point, index) => {
     const previousPoint = sortedPoints[index - 1]
-    const nextPoint = sortedPoints[index + 1]
 
     if (previousPoint) {
       accumulatedDistanceKm += haversineDistanceKm(previousPoint, point)
@@ -181,18 +183,6 @@ export const buildItineraryResult = ({ asset, points }) => {
     // El CAN gana cuando esta: mide las ruedas, no la linea entre dos
     // reportes. Viene en metros.
     const kmDeLaFila = hayOdometroCan ? (odometroCan[index] ?? 0) / 1000 : accumulatedDistanceKm
-
-    if (nextPoint) {
-      const currentTime = new Date(point.timestamp).getTime()
-      const nextTime = new Date(nextPoint.timestamp).getTime()
-      const diffMinutes = Math.max(0, (nextTime - currentTime) / 60000)
-
-      if (point.speed > 0 || nextPoint.speed > 0) {
-        movingMinutes += diffMinutes
-      } else {
-        stoppedMinutes += diffMinutes
-      }
-    }
 
     return {
       ...point,
@@ -205,7 +195,9 @@ export const buildItineraryResult = ({ asset, points }) => {
       // Distancia por GPS, que se conserva aunque mande el CAN: es con la
       // que se puede contrastar si el odometro del vehiculo miente.
       gpsDistanceKm: accumulatedDistanceKm,
-      status: point.speed > 0 ? "moving" : "stopped",
+      // La misma vara que el servidor: por debajo de 3 km/h es el GPS
+      // temblando con el vehiculo quieto.
+      status: point.speed >= VEL_MARCHA ? "moving" : "stopped",
       // Litros gastados desde el primer punto del periodo hasta este.
       fuelUsedPeriodL: combustible.valores[index],
       // Rendimiento acumulado, null hasta que haya recorrido suficiente.
@@ -216,22 +208,30 @@ export const buildItineraryResult = ({ asset, points }) => {
   /* Lo que recorrio en el periodo, de la fuente que haya. */
   const distanciaDelPeriodo = rows.length ? rows.at(-1).accumulatedDistanceKm : 0
 
-  const movingPoints = rows.filter((point) => point.speed > 0)
+  const movingPoints = rows.filter((point) => point.speed >= VEL_MARCHA)
 
   /*
-   * UNA PARADA NO ES UNA FILA EN CERO.
+   * LAS PARADAS Y EL TIEMPO EN MARCHA LOS DICE EL SERVIDOR (30-10-2026).
    *
-   * Contar las filas con velocidad cero daba "17 paradas" en un viaje con
-   * una sola detencion real: cada lectura aislada en cero entre dos a 100
-   * km/h -- un semaforo, un rebote del GPS, un reporte justo al frenar --
-   * sumaba una parada.
-   *
-   * Se usa `buildStops`, la MISMA del informe de recorrido: una parada es
-   * una secuencia de lecturas detenidas de 10 minutos o mas. Compartir la
-   * funcion es lo unico que garantiza que los dos informes digan el mismo
-   * numero.
+   * Hasta esa fecha salian de `buildStops`, aca en el navegador, con
+   * cuatro defectos medidos sobre 10 dias reales: un movimiento de 30 m
+   * partia una parada en dos (GPGG57 el 24-10: 8 paradas sin salir del
+   * lugar), la parada terminaba en el ultimo punto quieto y no al
+   * arrancar, el equipo callado no contaba como detenido, y el tiempo en
+   * movimiento sumaba a traves de huecos de horas. Ahora la definicion es
+   * UNA, la del informe de viajes y detenciones, y aca no se recalcula:
+   * sin respuesta del servidor no hay paradas, y el resumen lo dice.
    */
-  const stops = buildStops(normalizeRoutePoints(rows))
+  const stops = viajes ? detencionesDeViajes(viajes.tramos) : []
+  const resumenDelServidor = (viajes?.resumen || []).reduce(
+    (total, dia) => ({
+      marcha: total.marcha + (dia.segundosEnMarcha || 0) / 60,
+      detenido: total.detenido + (dia.segundosDetenido || 0) / 60,
+    }),
+    { marcha: 0, detenido: 0 },
+  )
+  const movingMinutes = viajes ? resumenDelServidor.marcha : null
+  const stoppedMinutes = viajes ? resumenDelServidor.detenido : null
   const averageSpeed = movingPoints.length
     ? movingPoints.reduce((sum, point) => sum + point.speed, 0) / movingPoints.length
     : 0
@@ -257,14 +257,18 @@ export const buildItineraryResult = ({ asset, points }) => {
         : "suma de coordenadas GPS",
       gpsDistanceKm: accumulatedDistanceKm,
       movingMinutes,
-      movingLabel: formatMinutes(movingMinutes),
+      movingLabel: movingMinutes === null ? "—" : formatMinutes(movingMinutes),
       stoppedMinutes,
-      stoppedLabel: formatMinutes(stoppedMinutes),
+      stoppedLabel: stoppedMinutes === null ? "—" : formatMinutes(stoppedMinutes),
       averageSpeed,
       averageSpeedLabel: `${averageSpeed.toFixed(0)} km/h`,
       stops,
       stopsCount: stops.length,
-      stopsMinMinutes: STOP_MINUTES,
+      stopsMinMinutes: viajes?.minDetencionS ? viajes.minDetencionS / 60 : 10,
+      // Los tramos enteros --detenciones y viajes, en orden--, que el panel
+      // lista; y si se pudieron traer.
+      tramos: viajes?.tramos || [],
+      viajesDisponibles: Boolean(viajes),
       fuel: combustible.consumo,
       // El rendimiento del periodo completo, con el mismo criterio.
       fuelEfficiencyKmL: rendimientoAcumulado(

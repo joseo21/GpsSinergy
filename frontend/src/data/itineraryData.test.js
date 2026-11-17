@@ -11,38 +11,56 @@ const punto = (minuto, speed, metros) => ({
   speed,
 })
 
-test("una lectura aislada en cero no es una parada", () => {
-  /*
-   * Contar las filas con velocidad cero daba "17 paradas" en un viaje con
-   * una sola detencion real: un semaforo, un rebote del GPS o un reporte
-   * justo al frenar sumaban una parada cada uno.
-   */
-  const puntos = [
-    punto(0, 100, 0),
-    punto(1, 0, 1600), // frenada de un minuto
-    punto(2, 100, 3200),
-    punto(3, 0, 4800), // otra
-    punto(4, 100, 6400),
-  ]
+/*
+ * LAS PARADAS LAS DICE EL SERVIDOR (30-10-2026): el itinerario ya no las
+ * cuenta. Lo que se prueba aca es que use lo que llega de `/api/viajes`
+ * --y nada mas-- y que sin respuesta NO invente una cuenta propia. La
+ * definicion se prueba donde vive: `api/test_viajes.py`.
+ */
+const VIAJES = {
+  tramos: [
+    { tipo: "viaje", equipoId: "1", inicio: "2026-09-22T15:00:00Z", fin: "2026-09-22T15:01:00Z",
+      duracionS: 60, kmGps: 1.6 },
+    { tipo: "detencion", equipoId: "1", inicio: "2026-09-22T15:01:00Z", fin: "2026-09-22T15:20:00Z",
+      duracionS: 1140, posicion: { inicio: { lat: -39.846, lng: -72.79 } }, motorS: 300,
+      sinReportarS: 0, deducida: false },
+    { tipo: "detencion", equipoId: "1", inicio: "2026-09-22T16:00:00Z", fin: "2026-09-22T16:40:00Z",
+      duracionS: 2400, posicion: { inicio: { lat: -39.846, lng: -72.79 } }, sinReportarS: 2400,
+      deducida: true },
+  ],
+  resumen: [{ equipoId: "1", fecha: "2026-09-22", segundosEnMarcha: 600, segundosDetenido: 3540 }],
+  minDetencionS: 600,
+}
 
-  assert.equal(buildItineraryResult({ asset: {}, points: puntos }).summary.stopsCount, 0)
+test("las paradas son las del servidor, con la deducida marcada", () => {
+  const puntos = [punto(0, 100, 0), punto(1, 0, 1600), punto(2, 100, 3200)]
+  const { summary } = buildItineraryResult({ asset: {}, points: puntos, viajes: VIAJES })
+
+  assert.equal(summary.stopsCount, 2)
+  assert.equal(summary.stops[0].minutes, 19)
+  assert.equal(summary.stops[1].texto, "Detenido · equipo sin reportar 40 min")
+  assert.equal(summary.movingLabel, "10 min")
+  assert.equal(summary.stoppedLabel, "59 min")
+  assert.equal(summary.tramos.length, 3)
+  assert.equal(summary.viajesDisponibles, true)
 })
 
-test("una secuencia detenida de 10 minutos o mas si es una parada", () => {
-  const puntos = [
-    punto(0, 100, 0),
-    ...Array.from({ length: 13 }, (_, i) => punto(1 + i, 0, 1600)),
-    punto(20, 100, 3200),
-  ]
+test("sin respuesta del servidor no se inventan paradas", () => {
+  const puntos = [punto(0, 100, 0), ...Array.from({ length: 13 }, (_, i) => punto(1 + i, 0, 1600))]
+  const { summary } = buildItineraryResult({ asset: {}, points: puntos, viajes: null })
 
-  const { summary } = buildItineraryResult({ asset: {}, points: puntos })
-
-  assert.equal(summary.stopsCount, 1)
-  assert.ok(summary.stops[0].minutes >= 10, `duro ${summary.stops[0].minutes} min`)
+  assert.equal(summary.stopsCount, 0)
+  assert.equal(summary.viajesDisponibles, false)
+  assert.equal(summary.movingLabel, "—")
 })
 
-test("el umbral es el mismo que usa el informe de recorrido", () => {
-  assert.equal(buildItineraryResult({ asset: {}, points: [] }).summary.stopsMinMinutes, 10)
+test("el umbral lo dice el servidor", () => {
+  assert.equal(buildItineraryResult({ asset: {}, points: [], viajes: VIAJES }).summary.stopsMinMinutes, 10)
+})
+
+test("una fila por debajo de 3 km/h se marca detenida", () => {
+  const { rows } = buildItineraryResult({ asset: {}, points: [punto(0, 2, 0), punto(1, 3, 10)] })
+  assert.deepEqual(rows.map((f) => f.status), ["stopped", "moving"])
 })
 
 test("dos lecturas con la misma hora son una sola", () => {

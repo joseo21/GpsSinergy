@@ -15,30 +15,15 @@ export const getCompanyStatusLabel = (status) => {
   const labels = {
     active: "Activa",
     pending: "Pendiente",
-    inactive: "Suspendida",
+    inactive: "Inactiva",
     internal: "Interna",
   }
 
   return labels[status] || "Sin estado"
 }
 
-export const getCompanyStatusClass = (status) => {
-  const classes = {
-    active: "bg-emerald-50 text-emerald-700",
-    pending: "bg-amber-50 text-amber-700",
-    inactive: "bg-slate-100 text-slate-500",
-    internal: "bg-[#eef3ff] text-[#102372]",
-  }
-
-  return classes[status] || "bg-slate-100 text-slate-500"
-}
-
 export const getCompanyWorkspacePath = (company = {}) => {
   return company.workspacePath || `/app/${company.id}/activos`
-}
-
-export const getEnabledCompanyReports = (company = {}) => {
-  return (company.reports || []).filter((reportAccess) => reportAccess.enabled)
 }
 
 export const getCompanyOperationHealth = (company = {}) => {
@@ -58,10 +43,9 @@ export const companyMatchesSearch = ({ company, term = "" }) => {
   const searchableText = [
     company.name,
     company.rut,
-    company.contactName,
-    company.contactEmail,
-    company.region,
-    company.city,
+    company.giro,
+    company.direccion,
+    company.email,
   ]
     .filter(Boolean)
     .join(" ")

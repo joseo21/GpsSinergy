@@ -12,11 +12,6 @@ import { empresaActiva } from "../../services/reports/empresaActiva.js"
 import { normalizeReportBehaviorOptions } from "../../utils/reports/config/reportBehaviorOptions.js"
 import { normalizeReportOutputOptions } from "../../utils/reports/config/reportOutputOptions.js"
 import { normalizeReportWidgets } from "../../utils/reports/config/reportWidgetUtils.js"
-import {
-  getActiveReportEventRulesSnapshot,
-  normalizeReportEventRuleId,
-  useReportEventRules,
-} from "./useReportEventRules.js"
 
 const { plantillas, guardarPlantilla, eliminarPlantilla } = createApiReportsAdapter()
 const DEPRECATED_REPORT_TEMPLATE_IDS = new Set(["alerts-report"])
@@ -29,67 +24,15 @@ const withRequiredValues = (values, requiredValues) => {
   return Array.from(new Set([...requiredValues, ...(Array.isArray(values) ? values : [])]))
 }
 
-const getActiveEventRuleIds = () => {
-  return new Set(
-    getActiveReportEventRulesSnapshot()
-      .filter((rule) => String(rule.id) !== "all")
-      .map((rule) => String(rule.id)),
-  )
-}
-
-const getActiveEventRulesSignature = (rules = []) => {
-  return rules
-    .filter((rule) => rule?.active !== false && String(rule?.id || "") !== "all")
-    .map((rule) => normalizeReportEventRuleId(rule.id))
-    .filter(Boolean)
-    .sort()
-    .join("|")
-}
-
-const getRawEventRuleIds = (template = {}) => {
-  const sourceIds = Array.isArray(template.eventRuleIds)
-    ? template.eventRuleIds
-    : template.eventRuleId
-      ? [template.eventRuleId]
-      : []
-
-  return Array.from(new Set(sourceIds.map(normalizeReportEventRuleId).filter(Boolean)))
-}
-
-export const normalizeReportTemplateStoredEventRuleIds = (template = {}) => {
-  return getRawEventRuleIds(template).filter((ruleId) => ruleId !== "all")
-}
-
-export const normalizeReportTemplateEventRuleIds = (
-  template = {},
-  validEventRuleIds = getActiveEventRuleIds(),
-) => {
-  const cleanIds = normalizeReportTemplateStoredEventRuleIds(template)
-  const validEventRuleIdSet =
-    validEventRuleIds instanceof Set ? validEventRuleIds : new Set(validEventRuleIds || [])
-
-  return cleanIds.filter((ruleId) => validEventRuleIdSet.has(ruleId))
-}
-
-export const hasRunnableReportTemplateRules = (
-  template = {},
-  validEventRuleIds = getActiveEventRuleIds(),
-) => {
-  return normalizeReportTemplateEventRuleIds(template, validEventRuleIds).length > 0
-}
-
 export const canDeleteReportTemplate = (template = {}) => {
   return Boolean(template?.id)
 }
 
 const cloneReportTemplate = (template) => {
-  const eventRuleIds = normalizeReportTemplateStoredEventRuleIds(template)
   const widgets = normalizeReportWidgets(template.widgets)
 
   return {
     ...template,
-    eventRuleIds,
-    eventRuleId: eventRuleIds[0] || null,
     filters: withRequiredValues(template.filters, REQUIRED_REPORT_FILTER_IDS),
     columns: withRequiredValues(template.columns, REQUIRED_REPORT_COLUMN_IDS),
     widgets,
@@ -128,9 +71,6 @@ export const mergeStoredDefaultTemplate = (template, seedTemplate) => {
     isDefault: true,
     status: template.status || seedTemplate.status,
     presetVersion: template.presetVersion || seedTemplate.presetVersion,
-    eventRuleIds: getStoredArrayOrSeedArray(template.eventRuleIds, seedTemplate.eventRuleIds),
-    eventRuleId:
-      template.eventRuleId || template.eventRuleIds?.[0] || seedTemplate.eventRuleId,
     filters: getStoredArrayOrSeedArray(template.filters, seedTemplate.filters),
     columns: getStoredArrayOrSeedArray(template.columns, seedTemplate.columns),
     widgets: resolveReportTemplateWidgets(template, seedTemplate),
@@ -199,9 +139,7 @@ const mergeStoredReportTemplates = (storedTemplates = []) => {
     return !storedTemplateIds.has(templateId) && !deletedTemplateIds.has(templateId)
   })
 
-  return [...mergedTemplates, ...missingSeedTemplates.map(cloneReportTemplate)].filter(
-    (template) => normalizeReportTemplateStoredEventRuleIds(template).length > 0,
-  )
+  return [...mergedTemplates, ...missingSeedTemplates.map(cloneReportTemplate)]
 }
 
 const createReportId = (name = "reporte") => {
@@ -242,7 +180,6 @@ const desdeElServidor = (plantilla) => ({
   filters: plantilla.filters || [],
   columns: plantilla.columns || [],
   widgets: plantilla.widgets || [],
-  eventRuleIds: plantilla.eventRuleIds || [],
   outputOptions: plantilla.outputOptions || {},
   behaviorOptions: plantilla.behaviorOptions || {},
   createdAt: plantilla.createdAt,
@@ -267,9 +204,7 @@ const mezclarConElCatalogo = (delServidor = []) => {
     .filter((item) => !ocultas.has(String(item.id)) && !guardadasPorId.has(String(item.id)))
     .map(cloneReportTemplate)
 
-  return [...deFabrica, ...guardadas].filter((template) => {
-    return normalizeReportTemplateStoredEventRuleIds(template).length > 0
-  })
+  return [...deFabrica, ...guardadas]
 }
 
 const reportTemplates = ref(defaultReportTemplates.map(cloneReportTemplate))
@@ -282,15 +217,11 @@ watch(
   },
   { immediate: true },
 )
-let hasStartedEventRuleSync = false
-
 const getTemplateCollectionSignature = (templates = []) => {
   return JSON.stringify(
     templates.map((template) => ({
       id: template.id,
       reportTypeId: template.reportTypeId,
-      rawEventRuleIds: getRawEventRuleIds(template),
-      eventRuleIds: normalizeReportTemplateEventRuleIds(template),
       name: template.name,
       category: template.category,
       module: template.module,
@@ -322,16 +253,12 @@ const syncReportTemplatesWithSeed = () => {
 
 const normalizeTemplatePayload = (payload = {}) => {
   const now = new Date().toISOString()
-  const eventRuleIds = normalizeReportTemplateStoredEventRuleIds(payload)
-
   return {
     id: payload.id || createReportId(payload.name),
-    name: payload.name || "Nuevo reporte",
+    name: payload.name || "Nuevo informe",
     category: payload.category || "fleet",
     module: payload.module || "assets",
     reportTypeId: payload.reportTypeId || null,
-    eventRuleIds,
-    eventRuleId: eventRuleIds[0] || null,
     type: payload.type || REPORT_TEMPLATE_TYPES.CUSTOM,
     status: payload.status || REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: Boolean(payload.isDefault),
@@ -347,24 +274,8 @@ const normalizeTemplatePayload = (payload = {}) => {
   }
 }
 
-const startEventRuleTemplateSync = () => {
-  if (hasStartedEventRuleSync) return
-
-  hasStartedEventRuleSync = true
-
-  const { reportEventRules } = useReportEventRules()
-  const activeEventRulesSignature = computed(() => {
-    return getActiveEventRulesSignature(reportEventRules.value)
-  })
-
-  watch(activeEventRulesSignature, () => {
-    syncReportTemplatesWithSeed()
-  })
-}
-
 export function useReportTemplates() {
   syncReportTemplatesWithSeed()
-  startEventRuleTemplateSync()
 
   const templates = computed(() => reportTemplates.value)
 
@@ -382,7 +293,6 @@ export function useReportTemplates() {
     filters: template.filters,
     columns: template.columns,
     widgets: template.widgets,
-    eventRuleIds: template.eventRuleIds,
     outputOptions: template.outputOptions,
     behaviorOptions: template.behaviorOptions,
   })
@@ -392,7 +302,6 @@ export function useReportTemplates() {
     reportTemplates.value = templatesList
       .filter((template) => !isDeprecatedReportTemplate(template))
       .map(cloneReportTemplate)
-      .filter((template) => normalizeReportTemplateStoredEventRuleIds(template).length > 0)
   }
 
   const createReportTemplate = async (payload = {}) => {
@@ -401,8 +310,6 @@ export function useReportTemplates() {
       type: payload.type || REPORT_TEMPLATE_TYPES.CUSTOM,
       isDefault: false,
     })
-
-    if (!nextTemplate.eventRuleIds.length) return null
 
     setReportTemplates([nextTemplate, ...reportTemplates.value])
     await guardarPlantilla(aFormatoDeServidor(nextTemplate), empresaActiva())
@@ -426,8 +333,6 @@ export function useReportTemplates() {
         isDefault: template.isDefault,
         createdAt: template.createdAt,
       })
-
-      if (!nextTemplate.eventRuleIds.length) return template
 
       updatedTemplate = nextTemplate
 

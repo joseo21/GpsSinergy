@@ -29,6 +29,7 @@
       @route-selected="emit('route-selected', $event)"
       @point-selected="emit('point-selected', $event)"
       @clear-route="emit('clear-route', $event)"
+      @alertas-itinerario="emit('alertas-itinerario', $event)"
     />
   </div>
 
@@ -67,22 +68,7 @@
     @create-geofence-group="emit('create-geofence-group', $event)"
     @delete-geofence-group="emit('delete-geofence-group', $event)"
     @rename-geofence-group="emit('rename-geofence-group', $event)"
-  />
-
-  <FleetAssetTagsPanel
-    v-else-if="activeSection === 'etiquetas' && allowedSections.includes('etiquetas')"
-    :activos="activos"
-    :all-activos="allActivos"
-    :asset-tags="assetTags"
-    :can-manage-asset-tags="canManageAssetTags"
-    :search="search"
-    @create-asset-tag="emit('create-asset-tag', $event)"
-    @update-asset-tag="emit('update-asset-tag', $event)"
-    @delete-asset-tag="emit('delete-asset-tag', $event)"
-  />
-
-  <FleetSpeedLimitsPanel
-    v-else-if="activeSection === 'limites' && allowedSections.includes('limites')"
+    @assign-geofences-to-group="emit('assign-geofences-to-group', $event)"
   />
 
   <div v-else class="flex min-h-0 flex-1 items-center justify-center bg-[#eef2f7] p-4 text-center">
@@ -93,8 +79,6 @@
 <script setup>
 import { defineAsyncComponent, h, onBeforeUnmount, onMounted, watch } from "vue"
 
-import FleetAssetTagsPanel from "./FleetAssetTagsPanel.vue"
-import FleetSpeedLimitsPanel from "./FleetSpeedLimitsPanel.vue"
 import FleetTable from "./FleetTable.vue"
 
 const FleetSectionLoading = {
@@ -213,14 +197,6 @@ const props = defineProps({
     type: [String, Number],
     default: "",
   },
-  assetTags: {
-    type: Array,
-    default: () => [],
-  },
-  canManageAssetTags: {
-    type: Boolean,
-    default: false,
-  },
   search: {
     type: String,
     default: "",
@@ -260,6 +236,7 @@ const emit = defineEmits([
   "route-selected",
   "point-selected",
   "clear-route",
+  "alertas-itinerario",
   "select-geofence",
   "edit-geofence",
   "geofence-history",
@@ -270,9 +247,7 @@ const emit = defineEmits([
   "create-geofence-group",
   "delete-geofence-group",
   "rename-geofence-group",
-  "create-asset-tag",
-  "update-asset-tag",
-  "delete-asset-tag",
+  "assign-geofences-to-group",
   "update:search",
   "update:use-geofence-location-address",
 ])

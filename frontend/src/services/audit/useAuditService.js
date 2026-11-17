@@ -12,14 +12,12 @@ import { asegurarAuditoria, createApiAuditAdapter, recargarAuditoria } from "./a
  * viene registrando logins, altas de usuario y empresa, cambios de
  * geocerca y comandos al equipo.
  *
- * appendAuditLog se conserva porque hay eventos que solo existen en el
- * cliente (guardar o renombrar un espacio de trabajo) y el servidor no
- * tiene endpoint para registrarlos. Se muestran en la sesion actual pero
- * NO se persisten: al recargar quedan solo los del servidor. Fingir que
- * se guardaron seria volver al problema anterior.
+ * appendAuditLog se conserva porque lo llaman treinta y tantos lugares,
+ * pero desde el 11-11-2026 lo que anota NO se muestra (ver auditRecords).
+ * Lo que de verdad hay que auditar se audita en el servidor.
  */
 
-const { registros, cargando, error } = createApiAuditAdapter()
+const { registros, llegoAlTope, cargando, error } = createApiAuditAdapter()
 
 /** Eventos de la sesion en curso que el servidor no conoce. */
 const registrosLocales = ref([])
@@ -57,11 +55,14 @@ const normalizeAuditRecord = (entry = {}) => {
   }
 }
 
-const auditRecords = computed(() => {
-  return [...registrosLocales.value, ...registros.value].sort((primero, segundo) => {
-    return String(segundo.timestamp).localeCompare(String(primero.timestamp))
-  })
-})
+/*
+ * SOLO LO DEL SERVIDOR (11-11-2026). Lo que `appendAuditLog` anota en la
+ * sesion no se mezcla mas en la lista: un registro que vive en la memoria
+ * del navegador no es auditoria, y casi todo lo que se anotaba ahi el
+ * servidor ya lo audita de verdad -- se veia DOS veces, y si el pedido
+ * habia fallado, el local decia «se creo» de algo que no existia.
+ */
+const auditRecords = computed(() => registros.value)
 
 export const appendAuditLog = (entry = {}) => {
   const record = normalizeAuditRecord(entry)
@@ -85,6 +86,7 @@ export const resetAuditLog = () => {
 export const useAuditService = () => {
   return {
     auditRecords,
+    llegoAlTope,
     cargando,
     error,
     cargarAuditoria: asegurarAuditoria,

@@ -4,13 +4,6 @@ import {
   getTelemetryTimestamp,
   normalizeTelemetryReports,
 } from "../../../utils/telemetryUtils.js"
-import {
-  appendReportEventsFromTelemetryReports,
-  clearReportEventsForSourceKeys,
-  clearGeneratedReportEvents,
-  clearReportEventsForAsset,
-  getReportEventSourceKeyForReport,
-} from "../../reports/useGeneratedReportEvents.js"
 
 export const TELEMETRY_HISTORY_MAX_REPORTS_PER_ASSET = 1200
 
@@ -394,8 +387,6 @@ const trimReportsForAssetKey = ({ reports = [], reportKeys }) => {
   removedReports.forEach((report) => {
     reportKeys.delete(getTelemetryReportKey(report))
   })
-
-  clearReportEventsForSourceKeys(removedReports.map(getReportEventSourceKeyForReport))
 }
 
 const appendReportForAssetKey = ({ assetKey, report }) => {
@@ -468,7 +459,6 @@ export const appendTelemetryReports = (batch = []) => {
     }
   })
 
-  appendReportEventsFromTelemetryReports(appendedReports)
 
   return appendedReports
 }
@@ -514,13 +504,10 @@ export const clearReportsForAsset = (asset) => {
       telemetryCanonicalAssetIdByAlias.delete(alias)
     }
   })
-
-  clearReportEventsForAsset(asset)
 }
 
 export const clearTelemetryHistory = () => {
   telemetryReportsByAssetId.clear()
   telemetryReportKeysByAssetId.clear()
   telemetryCanonicalAssetIdByAlias.clear()
-  clearGeneratedReportEvents()
 }

@@ -1,13 +1,20 @@
-import { computed, ref } from "vue"
+import { computed, ref, shallowRef } from "vue"
 import { formatLastReportTitle } from "../../../utils/activos/lastReportLabel.js"
 import { formatearFecha, horaDeAhora } from "../../../utils/formatoHora.js"
+import { traerUltimasLecturas } from "../../../services/activos/apiTerminalService.js"
 
 const MAX_TERMINAL_HISTORY_PER_ACTIVO = 200
 
 export function useFleetTerminal() {
   const showTerminalModal = ref(false)
   const terminalActivo = ref(null)
-  const terminalHistoryByActivo = ref({})
+  const terminalHistoryByActivo = shallowRef({})
+  const terminalCargando = ref(false)
+  // Lo que la precarga averiguo de cada equipo: si alguna vez reporto y
+  // cuando fue. Es lo que deja que el texto del vacio diga la verdad en
+  // vez de "sin telemetria recibida" para un vehiculo que reporto hace
+  // veinte minutos.
+  const terminalPrecargaPorActivo = shallowRef({})
 
   const getCurrentTimeLabel = () => {
     return horaDeAhora()
@@ -82,18 +89,69 @@ export function useFleetTerminal() {
     }
   }
 
+  /*
+   * La marca de la LECTURA, que es lo que identifica un paquete. La
+   * precarga y el socket se solapan --el equipo puede reportar mientras
+   * se piden las ultimas cincuenta-- asi que sin esto la misma lectura
+   * aparece dos veces. Un comando no tiene marca y nunca se descarta:
+   * dos "status" seguidos son dos comandos.
+   */
+  const marcaDeLectura = (log) => {
+    const marca = log?.payload?.timestamp
+
+    return marca ? String(marca) : ""
+  }
+
+  const sinRepetidas = (logs, yaVistas) => {
+    return logs.filter((log) => {
+      const marca = marcaDeLectura(log)
+
+      if (!marca) return true
+      if (yaVistas.has(marca)) return false
+
+      yaVistas.add(marca)
+
+      return true
+    })
+  }
+
   const appendTerminalHistory = (activo, logs = []) => {
     if (!activo || !logs.length) return
 
     const key = getTerminalHistoryKey(activo)
     const currentHistory = terminalHistoryByActivo.value[key] || []
-    const nextHistory = [...currentHistory, ...logs.map(normalizeTerminalHistoryLog)].slice(
-      -MAX_TERMINAL_HISTORY_PER_ACTIVO,
-    )
+    const vistas = new Set(currentHistory.map(marcaDeLectura).filter(Boolean))
+    const nuevos = sinRepetidas(logs.map(normalizeTerminalHistoryLog), vistas)
+
+    if (!nuevos.length) return
+
+    const nextHistory = [...currentHistory, ...nuevos].slice(-MAX_TERMINAL_HISTORY_PER_ACTIVO)
 
     terminalHistoryByActivo.value = {
       ...terminalHistoryByActivo.value,
       [key]: nextHistory,
+    }
+  }
+
+  /*
+   * Las lecturas guardadas van ADELANTE y no al final: son mas viejas
+   * que lo que ya este en la lista, y la tabla dibuja en orden. Con
+   * append, una lectura de hace una hora apareceria despues del pulso
+   * que llego recien.
+   */
+  const precargarHistorial = (activo, logs = []) => {
+    if (!activo || !logs.length) return
+
+    const key = getTerminalHistoryKey(activo)
+    const currentHistory = terminalHistoryByActivo.value[key] || []
+    const vistas = new Set(currentHistory.map(marcaDeLectura).filter(Boolean))
+    const nuevos = sinRepetidas(logs.map(normalizeTerminalHistoryLog), vistas)
+
+    if (!nuevos.length) return
+
+    terminalHistoryByActivo.value = {
+      ...terminalHistoryByActivo.value,
+      [key]: [...nuevos, ...currentHistory].slice(-MAX_TERMINAL_HISTORY_PER_ACTIVO),
     }
   }
 
@@ -173,11 +231,47 @@ export function useFleetTerminal() {
     appendTerminalHistory(terminalActivo.value, pulseLogs)
   }
 
-  const openTerminalModal = (activo) => {
+  /*
+   * Al abrirlo se piden las ultimas lecturas GUARDADAS y despues se
+   * sigue en vivo. Se piden en CADA apertura y no una sola vez: mientras
+   * el modal esta cerrado `appendTelemetryPulses` descarta los pulsos,
+   * asi que volver a abrirlo media hora despues dejaria un hueco.
+   *
+   * El modal se abre ANTES de esperar la respuesta. Son 0,155 ms en el
+   * servidor, pero una pantalla que no aparece hasta que vuelve una
+   * peticion se siente igual de lenta que la que no traia nada.
+   */
+  const openTerminalModal = async (activo) => {
     if (!activo) return
 
     terminalActivo.value = activo
     showTerminalModal.value = true
+
+    const key = getTerminalHistoryKey(activo)
+    terminalCargando.value = true
+
+    try {
+      const { lecturas, ultimoReporte, hayLectura, error } = await traerUltimasLecturas({ activo })
+
+      terminalPrecargaPorActivo.value = {
+        ...terminalPrecargaPorActivo.value,
+        [key]: { hayLectura, ultimoReporte, fallo: Boolean(error) },
+      }
+
+      if (lecturas.length) {
+        precargarHistorial(activo, lecturas.map(createTelemetryPulseLog))
+      }
+    } catch (e) {
+      // Nadie espera esta promesa --el modal ya se abrio-- asi que un
+      // error que escapara quedaria como un rechazo sin manejar.
+      console.error("[terminal] no se pudo precargar:", e?.message || e)
+    } finally {
+      // Solo si sigue siendo el mismo equipo: entre la peticion y la
+      // respuesta alguien pudo cerrar y abrir otro.
+      if (getTerminalHistoryKey(terminalActivo.value) === key) {
+        terminalCargando.value = false
+      }
+    }
   }
 
   const closeTerminalModal = () => {
@@ -283,10 +377,18 @@ export function useFleetTerminal() {
     }
   }
 
+  const terminalPrecarga = computed(() => {
+    if (!terminalActivo.value) return null
+
+    return terminalPrecargaPorActivo.value[getTerminalHistoryKey(terminalActivo.value)] || null
+  })
+
   return {
     showTerminalModal,
     terminalActivo,
     terminalHistory,
+    terminalCargando,
+    terminalPrecarga,
     openTerminalModal,
     closeTerminalModal,
     handleTerminalCommand,

@@ -18,6 +18,19 @@ export const traerEquiposSinReporte = async (companyId) => {
   return (await pedirAutenticado(`/api/offline${query}`)) || { equipos: [], resumen: {} }
 }
 
+/**
+ * Los silencios TERMINADOS del periodo (`/api/offline/historial`). Salen
+ * de la misma cuenta que la condicion «sin reportar» de las alertas, y
+ * con el alcance del usuario. Si el periodo no entro entero en el
+ * presupuesto de la API, `recorte` dice cuantos dias se miraron.
+ */
+export const traerHistorialSinReporte = async (companyId, dias = 30) => {
+  const params = new URLSearchParams({ dias: String(dias) })
+  if (companyId) params.set("companyId", companyId)
+
+  return (await pedirAutenticado(`/api/offline/historial?${params}`)) || { episodios: [] }
+}
+
 export const traerResumenSinReporte = async (companyId) => {
   const sep = companyId ? `?companyId=${encodeURIComponent(companyId)}&` : "?"
 

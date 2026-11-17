@@ -519,7 +519,7 @@ const buildReportChartsHtml = (charts = {}) => {
     .map((chart) => {
       return buildReportChartCardHtml({
         title: chart.label || "Grafico",
-        subtitle: chart.unit ? `${chart.unit} por reporte` : getExportChartTypeLabel(chart.type),
+        subtitle: chart.unit ? `${chart.unit} por informe` : getExportChartTypeLabel(chart.type),
         image: chart.image,
         large: charts.items.length === 1,
       })
@@ -1234,7 +1234,7 @@ export const buildItineraryExcelFallbackHtml = (context, charts = {}) => {
   </head>
   <body>
     <table>
-      <tr><td colspan="7" class="title">Reporte de itinerario</td></tr>
+      <tr><td colspan="7" class="title">Informe de itinerario</td></tr>
       <tr><td colspan="7" class="subtitle">Generado: ${escapeHtml(context.generatedAt)}</td></tr>
       <tr><td colspan="7" class="subtitle">Rango: ${escapeHtml(context.fromDate)} a ${escapeHtml(context.toDate)}</td></tr>
       <tr><td colspan="7" class="subtitle">Activos: ${escapeHtml(context.selectedAssetsSummary)}</td></tr>
@@ -1358,7 +1358,7 @@ export const downloadTextFile = ({ content, filename, type }) => {
 export const openPrintableItineraryReport = ({
   html,
   reportWindow = null,
-  fallbackFilename = "reporte-itinerario.html",
+  fallbackFilename = "informe-itinerario.html",
 }) => {
   if (!reportWindow) {
     downloadTextFile({

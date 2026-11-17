@@ -2,8 +2,10 @@
   <div v-if="enabled" class="relative shrink-0">
     <button
       type="button"
-      class="group flex h-10 w-[164px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left text-white transition hover:border-[#ff6600]/50 hover:bg-white/[0.08] min-[1700px]:w-[178px]"
+      class="group flex h-10 w-[164px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left text-white transition hover:border-[#ff6600]/50 hover:bg-white/[0.08] acostado:w-10 acostado:justify-center acostado:px-0 min-[1700px]:w-[178px]"
       :class="isOpen ? 'border-[#ff6600]/70 bg-white/[0.1]' : ''"
+      :title="activeFilterLabel"
+      :aria-label="activeFilterLabel"
       @click.stop="toggleOpen"
     >
       <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white/10">
@@ -18,7 +20,7 @@
         </svg>
       </span>
 
-      <span class="min-w-0 flex-1">
+      <span class="min-w-0 flex-1 acostado:hidden">
         <span class="block truncate text-[11px] font-black text-white">
           {{ activeFilterLabel }}
         </span>

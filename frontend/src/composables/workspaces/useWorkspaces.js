@@ -201,6 +201,12 @@ export function useWorkspaces({
   }
 
   const saveCurrentWorkspaceView = async (workspaceId = activeWorkspaceId.value) => {
+    // SIN ESPACIOS, GUARDAR ES CREAR la «Vista principal» (11-11-2026):
+    // entrar ya no la crea -- ver `asegurarEspacioPorDefecto`, que se fue.
+    if (!userWorkspaces.value.some((espacio) => espacio.ownedByCurrentUser) && !resolveWorkspace(workspaceId)) {
+      return createWorkspace({ name: DEFAULT_WORKSPACE_NAME })
+    }
+
     const snapshot = buildCurrentViewSnapshot()
     const guardado = await parchear(workspaceId, {
       companyId: snapshot.companyId,
@@ -275,12 +281,6 @@ export function useWorkspaces({
     writeJsonStorage(MIGRATED_STORAGE_KEY, true)
   }
 
-  const asegurarEspacioPorDefecto = async () => {
-    if (registros.value.length) return
-
-    await createWorkspace({ name: DEFAULT_WORKSPACE_NAME })
-  }
-
   watch(
     resolvedUserId,
     async (user) => {
@@ -290,7 +290,15 @@ export function useWorkspaces({
 
       await Promise.all([asegurarEspacios(), asegurarPreferencias()])
       await migrarDesDelNavegador()
-      await asegurarEspacioPorDefecto()
+      /*
+       * ENTRAR NO ESCRIBE NADA (11-11-2026). Hasta esa fecha el primer
+       * ingreso creaba una «Vista principal» con un POST: una escritura
+       * auditada de un usuario de SOLO LECTURA por el solo hecho de
+       * entrar, que se reintentaba en cada carga si fallaba y que dos
+       * pestañas abiertas a la vez podian duplicar. Sin espacios, la
+       * cabecera ya muestra «Vista principal» (`WorkspaceSelector`), y se
+       * escribe recien cuando la persona guarda una vista.
+       */
 
       const recordado = normalizeId(leerPreferencia(ACTIVE_WORKSPACE_PREFERENCE, ""))
       const existe = registros.value.some((espacio) => normalizeId(espacio.id) === recordado)

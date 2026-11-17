@@ -1,11 +1,15 @@
-import { getAssetHistoryId, getAssetLabel, normalizeReportText } from "./assetReportAssetUtils.js"
+import {
+  getAssetHistoryId,
+  getAssetLabel,
+  getReportEventSourceKey,
+  normalizeReportText,
+} from "./assetReportAssetUtils.js"
 import { normalizeReportId } from "./assetReportColumnUtils.js"
 import { formatTimestamp, getCurrentDateOnly, getSourceTimestamp } from "./assetReportDateUtils.js"
 import {
   formatClockTime,
   formatLastReportTitle,
 } from "../../activos/lastReportLabel.js"
-import { getReportEventSourceKey } from "./assetReportRuleUtils.js"
 import {
   formatSignedSpeed,
   formatSpeed,

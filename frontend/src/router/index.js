@@ -2,6 +2,11 @@ import { createRouter, createWebHistory } from "vue-router"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession, sesionLista } from "../composables/auth/useAuthSession.js"
 import {
+  rutaDeConfiguracion,
+  seccionDeConfiguracion,
+  seccionesPermitidas,
+} from "../composables/configuracion/useConfiguracionSections.js"
+import {
   readStorageValue,
   removeStorageValue,
   writeStorageValue,
@@ -14,6 +19,9 @@ const routeViewLoaders = {
   activos: () => import("../views/ActivosView.vue"),
   audit: () => import("../views/AuditView.vue"),
   companies: () => import("../views/CompanyManagementView.vue"),
+  alertas: () => import("../views/AlertasView.vue"),
+  configuracion: () => import("../views/ConfiguracionView.vue"),
+  conductores: () => import("../views/ConductoresView.vue"),
   login: () => import("../views/LoginView.vue"),
   maintenance: () => import("../views/MaintenanceView.vue"),
   noAccess: () => import("../views/NoAccessView.vue"),
@@ -22,6 +30,14 @@ const routeViewLoaders = {
   users: () => import("../views/UserManagementView.vue"),
 }
 
+/*
+ * CONFIGURACION NO SE PRECALIENTA, a proposito: su chunk arrastra el
+ * panel de Variables --1.851 lineas, con editor y resaltado-- y son
+ * cuatro pantallas que se abren una vez y no estan en el camino de
+ * nadie. El precalentamiento existe para que el primer clic hacia
+ * Informes o Usuarios no descargue el modulo entero; esto no es ese
+ * caso.
+ */
 const PRIVATE_ROUTE_VIEW_KEYS = [
   "activos",
   "offline",
@@ -157,6 +173,41 @@ const getLastAccessibleAssetsCompany = ({ accessibleCompanies, canAccessModule }
   })
 }
 
+/**
+ * LA SECCION DE CONFIGURACION A LA QUE CAE UNA DIRECCION INCOMPLETA.
+ *
+ * `/configuracion`, `/configuracion/<seccion>` y
+ * `/app/<empresa>/configuracion` se resuelven aca y no con un `redirect`
+ * estatico, porque cual es la primera seccion ABIERTA depende de los
+ * permisos: un administrador de empresa cae en Limites y uno que solo
+ * puede ver cae en Etiquetas. Un destino fijo mandaria a «sin acceso» a
+ * la mitad de la gente.
+ *
+ * Si la seccion pedida existe pero este usuario no la puede abrir, cae
+ * en la primera que si: el enlace guardado sigue llevando a
+ * Configuracion en vez de morir en «sin acceso».
+ */
+const resolverConfiguracion = ({ seccionPedida, empresaId, canAccessFunction, isPlatformAdmin }) => {
+  const permitidas = seccionesPermitidas({
+    empresaId,
+    permisos: {
+      canManageAssets: canAccessFunction("assets-manage", empresaId, "edit"),
+      canViewAssetTags: canAccessFunction("assets-view", empresaId, "view"),
+      isPlatformAdmin,
+    },
+  })
+
+  if (!permitidas.length) return ""
+
+  const pedida = seccionDeConfiguracion(seccionPedida)
+
+  const elegida = permitidas.find((seccion) => {
+    return pedida && seccion.clave === pedida.clave
+  })
+
+  return rutaDeConfiguracion(empresaId, (elegida || permitidas[0]).ruta)
+}
+
 const getLastAccessibleMaintenanceCompany = ({ accessibleCompanies, canAccessFunction }) => {
   return getLastAccessibleCompany({
     accessibleCompanies,
@@ -214,6 +265,18 @@ const routes = [
       requiresModule: "assets",
     },
   },
+  // LA VISTA PREVIA DEL DISEÑO DE SEBASTIAN (17-11-2026): su pantalla
+  // copiada tal cual, con nuestros datos, para compararla antes de que
+  // reemplace a la de arriba. Solo el administrador de plataforma, y fuera
+  // de `routeViewLoaders` para que no se precargue en cada sesion.
+  {
+    path: "/app/:empresaId/sin-reportar-previa",
+    name: "AppUnreportedPreview",
+    component: () => import("../views/UnreportedView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
 
   // ==================
   // ACTIVOS GENERAL
@@ -229,10 +292,19 @@ const routes = [
   },
 
   // ==================
-  // REPORTES GENERAL
+  // INFORMES GENERAL
+  //
+  // La direccion tambien se renombro (20-10-2026): la pantalla dice
+  // «Informes» y la barra decia `/reportes`. `/reportes` queda
+  // redirigiendo, en las dos formas, porque es una direccion que la
+  // gente tiene guardada.
+  //
+  // Los NOMBRES de ruta siguen siendo `Reports` y `AppReports`: son
+  // identificadores internos --los mira el menu y el encabezado-- y
+  // tambien lo que quedo escrito en los espacios de trabajo guardados.
   // ==================
   {
-    path: "/reportes",
+    path: "/informes",
     name: "Reports",
     component: routeViewLoaders.reports,
     meta: {
@@ -307,10 +379,10 @@ const routes = [
   },
 
   // ==================
-  // REPORTES EMPRESA
+  // INFORMES EMPRESA
   // ==================
   {
-    path: "/app/:empresaId/reportes",
+    path: "/app/:empresaId/informes",
     name: "AppReports",
     component: routeViewLoaders.reports,
     meta: {
@@ -355,6 +427,23 @@ const routes = [
   },
 
   // ==================
+  // CONDUCTORES (paquete 8, 12-11-2026)
+  // ==================
+  // Con su permiso propio, que se concede por rol. Cuelga de la empresa
+  // porque los conductores son de la empresa.
+  {
+    path: "/app/:empresaId/conductores",
+    name: "AppConductores",
+    component: routeViewLoaders.conductores,
+    meta: {
+      requiresFunction: {
+        id: "drivers-view",
+        permission: "view",
+      },
+    },
+  },
+
+  // ==================
   // GESTION DE USUARIOS EMPRESA
   // ==================
   {
@@ -384,6 +473,112 @@ const routes = [
   },
 
   // ==================
+  // CONFIGURACION
+  //
+  // Las cuatro pantallas que hasta el 20-10-2026 eran solapas del panel
+  // de Flota. Cada una tiene su propia ruta escrita y su propio guard,
+  // en vez de un comodin `:seccion` que acepte cualquier palabra: asi la
+  // seccion no se valida en tiempo de ejecucion, no existe.
+  //
+  // CUELGAN DE `/app/:empresaId/` Y NO PUEDEN NO COLGAR: `empresaActiva()`
+  // saca la empresa DEL PATH, asi que una ruta `/configuracion/limites`
+  // dejaria a Limites y a Avanzado sin empresa y sin pedir nada.
+  //
+  // El guard niega la entrada, pero el candado de verdad esta en la API
+  // (`exigir_admin_plataforma`, `exigir_permiso`): esconder una pantalla
+  // no es seguridad.
+  // ==================
+  {
+    path: "/app/:empresaId/configuracion/limites",
+    name: "AppConfiguracionLimites",
+    component: routeViewLoaders.configuracion,
+    meta: {
+      preloadKey: "configuracion",
+      seccionConfiguracion: "limites",
+      // Leer los limites pide `assets-view` y GUARDARLOS
+      // `assets-manage:edit`. Se ofrece a quien la puede usar: con
+      // `reports-view` --que era el permiso de la solapa-- un usuario de
+      // informes sin flota entraba y recibia 403 al guardar.
+      requiresFunction: {
+        id: "assets-manage",
+        permission: "edit",
+      },
+    },
+  },
+  {
+    path: "/app/:empresaId/configuracion/etiquetas",
+    name: "AppConfiguracionEtiquetas",
+    component: routeViewLoaders.configuracion,
+    meta: {
+      preloadKey: "configuracion",
+      seccionConfiguracion: "etiquetas",
+      // Verlas es `assets-view`; administrarlas exige
+      // `assets-manage:edit` y eso lo decide el panel y la API.
+      requiresFunction: {
+        id: "assets-view",
+        permission: "view",
+      },
+    },
+  },
+  {
+    path: "/app/:empresaId/configuracion/alertas",
+    name: "AppConfiguracionAlertas",
+    component: routeViewLoaders.configuracion,
+    meta: {
+      preloadKey: "configuracion",
+      seccionConfiguracion: "alertas",
+      // `assets-manage:edit`, el mismo que Limites y el mismo que exige
+      // la API. Configurar por que cosas avisa la flota es de quien
+      // administra la flota; MIRAR las alertas es `assets-view` y vive
+      // en Operacion.
+      requiresFunction: {
+        id: "assets-manage",
+        permission: "edit",
+      },
+    },
+  },
+  {
+    path: "/app/:empresaId/configuracion/variables",
+    name: "AppConfiguracionVariables",
+    component: routeViewLoaders.configuracion,
+    meta: {
+      preloadKey: "configuracion",
+      seccionConfiguracion: "variables",
+      requiresPlatformAdmin: true,
+    },
+  },
+  {
+    path: "/app/:empresaId/configuracion/avanzado",
+    name: "AppConfiguracionAvanzado",
+    component: routeViewLoaders.configuracion,
+    meta: {
+      preloadKey: "configuracion",
+      seccionConfiguracion: "avanzado",
+      requiresPlatformAdmin: true,
+    },
+  },
+
+  // ==================
+  // OPERACION: LA BANDEJA DE ALERTAS
+  //
+  // Mirar lo que disparo es de quien mira la flota, no de quien la
+  // configura: el que ve el camion en el mapa es el que puede decir si
+  // la alerta era real. Misma division que los umbrales de informe.
+  // ==================
+  {
+    path: "/app/:empresaId/alertas",
+    name: "AppAlertas",
+    component: routeViewLoaders.alertas,
+    meta: {
+      preloadKey: "alertas",
+      requiresFunction: {
+        id: "assets-view",
+        permission: "view",
+      },
+    },
+  },
+
+  // ==================
   // LEGACY / REDIRECCIONES
   // ==================
   {
@@ -403,12 +598,49 @@ const routes = [
     redirect: (to) => `/app/${to.params.empresaId}/activos`,
   },
   {
+    path: "/reportes",
+    redirect: "/informes",
+  },
+  {
+    path: "/app/:empresaId/reportes",
+    redirect: (to) => `/app/${to.params.empresaId}/informes`,
+  },
+  {
     path: "/app/:empresaId/can",
     redirect: (to) => `/app/${to.params.empresaId}/activos`,
   },
   {
     path: "/app/:empresaId/ranking",
     redirect: (to) => `/app/${to.params.empresaId}/activos`,
+  },
+
+  /*
+   * CONFIGURACION SIN SECCION Y SIN EMPRESA.
+   *
+   * `/app/<empresa>/configuracion` y `/configuracion[/<seccion>]` no son
+   * direcciones que la plataforma genere: son las que alguien escribe o
+   * recorta de una que le mandaron. Las resuelve el guard, que es el
+   * unico que sabe que empresa y que permisos tiene este usuario -- un
+   * `redirect` estatico tendria que elegir una seccion a ciegas y
+   * mandaria a «sin acceso» a la mitad de la gente.
+   *
+   * La forma larga de cada seccion se arma igual que la de `/activos` y
+   * `/mantenciones`, con la ultima empresa accesible.
+   */
+  {
+    path: "/configuracion",
+    name: "Configuracion",
+    component: routeViewLoaders.noAccess,
+  },
+  {
+    path: "/configuracion/:seccion",
+    name: "ConfiguracionSeccion",
+    component: routeViewLoaders.noAccess,
+  },
+  {
+    path: "/app/:empresaId/configuracion",
+    name: "AppConfiguracion",
+    component: routeViewLoaders.noAccess,
   },
 
   // ==================
@@ -482,6 +714,43 @@ router.beforeEach(async (to) => {
     if (targetCompany) {
       return `/app/${targetCompany.id}/mantenciones`
     }
+  }
+
+  /*
+   * CONFIGURACION SIN SECCION O SIN EMPRESA. Las tres rutas que caen aca
+   * no dibujan nada: existen para que una direccion recortada o escrita
+   * a mano llegue a la pantalla en vez de al catch-all, que manda a
+   * Activos y hace parecer que la configuracion no existe.
+   */
+  if (
+    to.name === "Configuracion" ||
+    to.name === "ConfiguracionSeccion" ||
+    to.name === "AppConfiguracion"
+  ) {
+    const empresaDeLaRuta = to.params.empresaId ? String(to.params.empresaId) : ""
+
+    const empresa =
+      empresaDeLaRuta && canAccessCompany(empresaDeLaRuta)
+        ? { id: empresaDeLaRuta }
+        : getLastAccessibleAssetsCompany({
+            accessibleCompanies,
+            canAccessModule,
+          })
+
+    const destino = empresa
+      ? resolverConfiguracion({
+          seccionPedida: to.params.seccion,
+          empresaId: empresa.id,
+          canAccessFunction,
+          isPlatformAdmin: isPlatformAdmin.value,
+        })
+      : ""
+
+    return (
+      destino || {
+        name: "NoAccess",
+      }
+    )
   }
 
   if (to.meta.requiresPlatformAdmin && !isPlatformAdmin.value) {

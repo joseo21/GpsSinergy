@@ -1,8 +1,9 @@
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
 import { traerEquiposSinReporte } from "../../services/offline/apiOfflineService.js"
 import { formatBatteryLevel, formatOfflineDuration } from "../../utils/activos/offlineDuration.js"
 import { formatLastReportTitle } from "../../utils/activos/lastReportLabel.js"
+import { cumplePlazo, ordenar } from "../../utils/offline/sinReporteLista.js"
 
 const REFRESCO_MS = 60 * 1000
 
@@ -19,12 +20,14 @@ export const GRUPOS_SIN_REPORTE = [
 ]
 
 export function useEquiposSinReporte(companyId) {
-  const equipos = ref([])
+  const equipos = shallowRef([])
   const resumen = ref({})
   const cargando = ref(false)
   const error = ref(null)
   const filtro = ref("")
   const busqueda = ref("")
+  const plazo = ref("")
+  const orden = ref({ clave: "prioridad", sentido: "asc" })
   let timer = null
 
   const cargar = async () => {
@@ -65,11 +68,14 @@ export function useEquiposSinReporte(companyId) {
     }))
   })
 
-  const visibles = computed(() => {
+  // Lo buscado y el plazo, SIN el estado: las cuentas de cada estado
+  // salen de aca. Con «Alfa» escrito, un estado que dice 12 y muestra 1
+  // se leeria como que la lista perdio once.
+  const buscados = computed(() => {
     const texto = busqueda.value.trim().toLowerCase()
 
     return decorado.value.filter((e) => {
-      if (filtro.value && e.clase !== filtro.value) return false
+      if (!cumplePlazo(e, plazo.value)) return false
       if (!texto) return true
 
       return [e.nombre, e.patente, e.imei, e.direccion]
@@ -78,13 +84,38 @@ export function useEquiposSinReporte(companyId) {
     })
   })
 
+  const visibles = computed(() =>
+    ordenar(
+      buscados.value.filter((e) => !filtro.value || e.clase === filtro.value),
+      orden.value.clave,
+      orden.value.sentido,
+    ),
+  )
+
   const conteoPorGrupo = computed(() => {
     const cuenta = {}
     GRUPOS_SIN_REPORTE.forEach((g) => {
-      cuenta[g.id] = decorado.value.filter((e) => e.clase === g.id).length
+      cuenta[g.id] = buscados.value.filter((e) => e.clase === g.id).length
     })
     return cuenta
   })
+
+  /** Apretar la misma columna da vuelta el sentido; otra arranca en asc. */
+  const ordenarPor = (clave) => {
+    const { clave: actual, sentido } = orden.value
+    orden.value =
+      actual === clave
+        ? { clave, sentido: sentido === "asc" ? "desc" : "asc" }
+        : { clave, sentido: clave === "silencio" ? "desc" : "asc" }
+  }
+
+  const hayFiltro = computed(() => Boolean(filtro.value || plazo.value || busqueda.value.trim()))
+
+  const limpiarFiltros = () => {
+    filtro.value = ""
+    plazo.value = ""
+    busqueda.value = ""
+  }
 
   const alternarFiltro = (id) => {
     filtro.value = filtro.value === id ? "" : id
@@ -108,6 +139,11 @@ export function useEquiposSinReporte(companyId) {
     error,
     filtro,
     busqueda,
+    plazo,
+    orden,
+    ordenarPor,
+    hayFiltro,
+    limpiarFiltros,
     alternarFiltro,
     cargar,
   }

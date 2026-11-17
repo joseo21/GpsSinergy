@@ -1,6 +1,6 @@
 import { computed } from "vue"
 
-export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
+export function useActivosPermissions({ activeCompanyId, canAccessFunction, isPlatformAdmin }) {
   const permissionCompanyId = computed(() => {
     return activeCompanyId.value || null
   })
@@ -64,6 +64,22 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
     )
   })
 
+  /**
+   * LAS SOLAPAS DEL PANEL DE FLOTA: solo lo operativo.
+   *
+   * Hasta el 20-10-2026 habia ocho, y cuatro eran configuracion
+   * --Etiquetas, Limites, Avanzado y Variables--. Se fueron al menu
+   * principal, a `/app/<empresa>/configuracion/...`, por dos costos
+   * medidos: ocho solapas de 72 px minimos no entran en un panel que
+   * arranca en 380 px (la tira se desplazaba, y por debajo de 448 px se
+   * esconden los rotulos, con lo cual cuatro de los ocho iconos eran el
+   * mismo), y la pantalla de Variables necesita 896 px para acomodarse.
+   *
+   * Las cuatro que quedan tienen que ver con el mapa o con los vehiculos
+   * elegidos en el, que es lo que justifica que vivan al lado de el.
+   * Quien decide ahora si una pantalla de configuracion se ofrece es
+   * `useConfiguracionSections`.
+   */
   const allowedSidebarSections = computed(() => {
     const sections = []
 
@@ -71,7 +87,6 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction }) {
     if (canViewReports.value) sections.push("reportes")
     if (canViewItineraries.value) sections.push("itinerarios")
     if (canViewGeofences.value) sections.push("geocercas")
-    if (canViewAssetTags.value) sections.push("etiquetas")
 
     return sections
   })

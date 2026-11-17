@@ -244,7 +244,7 @@
                     <div class="mt-3 grid gap-2 md:grid-cols-2">
                       <div class="rounded-lg border border-[#d8dee8] bg-white p-2.5">
                         <p class="text-[9px] font-black uppercase tracking-[0.1em] text-slate-400">
-                          Reportes predeterminados
+                          Informes predeterminados
                         </p>
 
                         <div class="mt-2 flex flex-wrap gap-1.5">
@@ -288,6 +288,105 @@
                       placeholder="Referencia interna, cliente, instalación u observaciones."
                     ></textarea>
                   </label>
+
+                  <!--
+                    LAS DOS MARCAS DE MEDICION.
+                    Deciden si el vehiculo entra en las horas de motor y
+                    el ralenti de los informes, asi que viven en su ficha
+                    y no en una pantalla de configuracion aparte: quien
+                    sabe que una rampla no tiene motor es quien la da de
+                    alta.
+                  -->
+                  <fieldset class="space-y-2 rounded-lg border border-[#cbd5e1] bg-white p-3">
+                    <legend class="px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
+                      Medición de motor
+                    </legend>
+
+                    <label class="flex cursor-pointer items-start gap-2">
+                      <input
+                        v-model="form.noMideMotor"
+                        type="checkbox"
+                        class="mt-0.5 h-4 w-4 accent-[#FF6600]"
+                      />
+                      <span class="text-[11px] font-semibold leading-snug text-[#172033]">
+                        No mide motor
+                        <span class="block text-[10px] font-medium text-slate-500">
+                          El equipo no está conectado a un motor: sensores de rampla, GPS
+                          portátiles. Queda fuera de horas de motor, ralentí, rankings y costo.
+                        </span>
+                      </span>
+                    </label>
+
+                    <label class="flex cursor-pointer items-start gap-2">
+                      <input
+                        v-model="form.ralentiOperativo"
+                        type="checkbox"
+                        class="mt-0.5 h-4 w-4 accent-[#FF6600]"
+                      />
+                      <span class="text-[11px] font-semibold leading-snug text-[#172033]">
+                        Ralentí operativo
+                        <span class="block text-[10px] font-medium text-slate-500">
+                          Marcalo sólo si sabés que en este vehículo el motor detenido
+                          encendido es trabajo —equipo de frío, toma de fuerza—. El informe
+                          no lo deduce: un consumo alto prueba que el motor gasta, no que
+                          esté trabajando. Marcado, se informa aparte, sin entrar al ranking
+                          de problemas ni al costo.
+                        </span>
+                      </span>
+                    </label>
+                  </fieldset>
+
+                  <!--
+                    LA CAPACIDAD DEL ESTANQUE: OPCIONAL y sin valor por
+                    defecto. Sin ella el informe de consumo expresa las
+                    cargas y las caidas en puntos de porcentaje, que es
+                    lo que manda el equipo; con ella, tambien en litros.
+
+                    Poner una capacidad "tipica de camion" convertiria un
+                    dato medido en una estimacion nuestra sin que el que
+                    lo lee se entere.
+                  -->
+                  <fieldset class="space-y-2 rounded-lg border border-[#cbd5e1] bg-white p-3">
+                    <legend class="px-1 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
+                      Combustible
+                    </legend>
+
+                    <label class="block">
+                      <span class="text-[11px] font-semibold text-[#172033]">
+                        Capacidad del estanque
+                      </span>
+                      <div class="mt-1 flex items-center gap-2">
+                        <input
+                          v-model.number="form.capacidadEstanqueL"
+                          type="number"
+                          min="5"
+                          max="5000"
+                          step="1"
+                          placeholder="sin cargar"
+                          class="w-32 rounded-lg border border-[#cbd5e1] px-2 py-1.5 text-[11px] font-semibold text-[#172033]"
+                        />
+                        <span class="text-[11px] font-semibold text-slate-500">litros</span>
+                      </div>
+                      <span class="mt-1 block text-[10px] font-medium text-slate-500">
+                        Opcional. Sin ella, el informe de consumo muestra las cargas y las
+                        caídas de nivel en puntos de porcentaje; con ella, también en litros.
+                      </span>
+                    </label>
+                  </fieldset>
+
+                  <!--
+                    LOS SENSORES de ESTE equipo: como se llama cada uno y
+                    entre que temperaturas tiene que estar la carga. Se
+                    guardan con su propio boton porque viven en otras
+                    tablas --`io_etiquetas` y `rangos_temperatura`, no
+                    `devices`-- y desde aca se copian a los vehiculos que
+                    tienen los mismos sensores.
+
+                    Reemplaza a la pantalla «Senales», que existia aparte
+                    y solo podia copiar los nombres: medido el
+                    15-10-2026, 39 nombres cargados y cero rangos.
+                  -->
+                  <FleetSensorsFieldset :asset-id="activo?.id || ''" />
                 </div>
 
                 <!-- PASO 2: ETIQUETAS -->
@@ -626,6 +725,7 @@
 </template>
 
 <script setup>
+import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"
 
 const props = defineProps({

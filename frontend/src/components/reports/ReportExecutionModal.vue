@@ -8,27 +8,31 @@
       class="flex max-h-[calc(100%-16px)] w-full flex-col overflow-hidden rounded-xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:max-h-[calc(100%-32px)]"
       :class="isExcelPreview && hasReport ? 'max-w-[1540px]' : 'max-w-[1080px]'"
     >
-      <header class="shrink-0 border-b border-slate-200/80 bg-white px-4 py-3">
+      <header class="shrink-0 border-b border-slate-200/80 bg-white px-5 py-3 sm:px-7">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
-              Ejecutar reporte
+              Ejecutar informe
             </p>
 
             <h2 class="mt-0.5 truncate text-[16px] font-black text-[#102372]">
-              {{ template?.name || "Reporte de activos" }}
+              {{ template?.name || "Informe de activos" }}
             </h2>
 
-            <p class="mt-1 line-clamp-1 text-[11px] font-semibold text-slate-500">
+            <p class="mt-1 line-clamp-2 text-[11px] font-semibold leading-snug text-slate-500">
               {{
                 template?.description || "Selecciona fechas y activos para generar la vista previa."
               }}
             </p>
           </div>
 
+          <!-- Un boton cuyo unico contenido es "×" no tiene nombre que
+               leer: sin `aria-label` un lector de pantalla anuncia
+               "boton" y nada mas. -->
           <button
             type="button"
             class="shrink-0 rounded-lg px-2 py-1 text-[18px] font-black leading-none text-slate-400 transition hover:bg-[#f8fafc] hover:text-[#ff6600]"
+            aria-label="Cerrar"
             @click="closeModal"
           >
             ×
@@ -36,29 +40,50 @@
         </div>
       </header>
 
-      <div class="shrink-0 border-b border-slate-200/80 bg-[#f6f8fb] p-3">
-        <div
-          class="grid grid-cols-1 gap-2 md:grid-cols-[130px_130px_170px_minmax(0,1fr)_auto] md:items-end"
-        >
-          <label class="block">
-            <span class="text-[10px] font-black uppercase text-slate-400">Desde</span>
+      <div class="shrink-0 border-b border-slate-200/80 bg-[#f6f8fb] px-5 py-4 sm:px-7">
+        <!--
+          GRILLA DE ANCHO UNIFORME, alineada ARRIBA.
 
+          `items-start` y no `items-end`: el texto de ayuda vive dentro de
+          su `<label>`, asi que estira esa celda. Alineando al fondo, el
+          campo con ayuda quedaba 20 px mas arriba que los demas. Ahora la
+          ayuda cuelga debajo y no mueve a nadie.
+
+          Las columnas son todas `minmax(0,1fr)` para que DESDE y HASTA
+          --el mismo tipo de campo-- midan lo mismo. GENERAR va en su
+          propia columna `auto`, a la derecha y al final.
+        -->
+        <div
+          class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          data-prueba="filtros"
+        >
+          <!-- DESDE y HASTA juntos: son el mismo campo y se leen de a par. -->
+          <label class="block">
+            <span :class="etiquetaDeFiltro">Desde</span>
+            <input v-model="dateFrom" type="date" required :class="campoDeFiltro" />
+          </label>
+
+          <label class="block">
+            <span :class="etiquetaDeFiltro">Hasta</span>
             <input
-              v-model="dateFrom"
+              v-model="dateTo"
               type="date"
               required
-              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+              :max="topeDeFecha || undefined"
+              :class="campoDeFiltro"
             />
+            <span v-if="topeDeFecha" :class="ayudaDeFiltro">
+              Hasta ayer: el ralentí se calcula durante la noche.
+            </span>
           </label>
 
           <!--
-            Los parametros del informe de excesos. Solo aparecen cuando la
-            plantilla los pide: un selector que no aplica confunde mas de
-            lo que ayuda.
+            Los parametros propios de cada informe. Solo aparecen cuando la
+            plantilla los pide: un selector que no aplica confunde mas de lo
+            que ayuda.
           -->
           <label v-if="pideParametrosDeVelocidad" class="block">
-            <span class="text-[10px] font-black uppercase text-slate-400">Límite km/h</span>
-
+            <span :class="etiquetaDeFiltro">Límite km/h</span>
             <input
               v-model="limiteVelocidad"
               type="number"
@@ -66,30 +91,155 @@
               max="200"
               placeholder="por tipo"
               title="Dejalo vacío para usar los límites configurados por tipo de vehículo"
-              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+              :class="campoDeFiltro"
             />
           </label>
 
           <label v-if="pideParametrosDeVelocidad" class="block">
-            <span class="text-[10px] font-black uppercase text-slate-400">Duración mínima</span>
-
-            <select
-              v-model.number="duracionMinima"
-              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-            >
+            <span :class="etiquetaDeFiltro">Duración mínima</span>
+            <select v-model.number="duracionMinima" :class="campoDeFiltro">
               <option v-for="d in DURACIONES" :key="d.valor" :value="d.valor">
                 {{ d.etiqueta }}
               </option>
             </select>
           </label>
 
-          <label class="block">
-            <span class="text-[10px] font-black uppercase text-slate-400">Grupo</span>
+          <label v-if="pideUmbralDeRalenti" class="block">
+            <span :class="etiquetaDeFiltro">Ralentí desde</span>
+            <select v-model="umbralElegido" :class="campoDeFiltro">
+              <option v-for="u in UMBRALES" :key="u.valor" :value="String(u.valor)">
+                {{ u.etiqueta }}
+              </option>
+              <option value="otro">Otro…</option>
+            </select>
+          </label>
 
+          <label v-if="pideUmbralDeRalenti && umbralElegido === 'otro'" class="block">
+            <span :class="etiquetaDeFiltro">Minutos</span>
+            <input
+              v-model.number="umbralLibreMin"
+              type="number"
+              min="0"
+              max="1440"
+              step="1"
+              title="Desde cuántos minutos seguidos cuenta como ralentí"
+              :class="campoDeFiltro"
+            />
+          </label>
+
+          <!--
+            El precio del litro: OPCIONAL. Vacio = el informe muestra los
+            litros estimados y no el costo. No lo fija la plataforma --
+            cambia todas las semanas y cada empresa paga distinto -- y se
+            precarga con el ultimo que uso esta empresa.
+          -->
+          <label v-if="pidePrecioDelLitro" class="block">
+            <span :class="etiquetaDeFiltro">Precio del litro</span>
+            <input
+              v-model="precioLitro"
+              type="number"
+              min="1"
+              step="1"
+              placeholder="sin costo"
+              title="Opcional. Vacío: el informe muestra sólo los litros estimados."
+              :class="campoDeFiltro"
+            />
+            <span v-if="ultimoPrecio" :class="ayudaDeFiltro">
+              Último usado: ${{ ultimoPrecio.precioLitro }}
+            </span>
+          </label>
+
+          <!--
+            EL RANGO DE TEMPERATURA, opcional y para las sondas que no lo
+            tienen en su ficha. El aviso de cuantas lo van a usar no es
+            decoracion: un vehiculo puede llevar una sonda de congelado y
+            otra de refrigerado --HXHR49 anda con una en -13 y la otra en
+            +4-- y un rango unico le inventa excursiones a una de las dos.
+          -->
+          <template v-if="pideRangoDeTemperatura">
+            <label class="block">
+              <span :class="etiquetaDeFiltro">Rango mínimo (°C)</span>
+              <input
+                v-model="temperaturaMinima"
+                type="number"
+                step="0.1"
+                placeholder="sin rango"
+                title="Opcional. Se usa sólo en las sondas sin rango propio en su ficha."
+                :class="campoDeFiltro"
+              />
+            </label>
+
+            <label class="block">
+              <span :class="etiquetaDeFiltro">Rango máximo (°C)</span>
+              <input
+                v-model="temperaturaMaxima"
+                type="number"
+                step="0.1"
+                placeholder="sin rango"
+                :class="campoDeFiltro"
+              />
+              <span v-if="avisoDelRango" :class="ayudaDeFiltro">{{ avisoDelRango }}</span>
+            </label>
+
+            <label v-if="pidePisoDeExcursion" class="block">
+              <span :class="etiquetaDeFiltro">Excursión desde</span>
+              <select v-model.number="pisoExcursion" :class="campoDeFiltro">
+                <option :value="0">Sin mínimo</option>
+                <option :value="5">5 minutos</option>
+                <option :value="10">10 minutos</option>
+                <option :value="15">15 minutos</option>
+                <option :value="30">30 minutos</option>
+                <option :value="60">60 minutos</option>
+              </select>
+            </label>
+          </template>
+
+          <!--
+            EL PASO DEL REGISTRO del informe basico. Con el aviso de
+            cuanto va a pesar: las filas son un intervalo por vehiculo,
+            asi que pasar de 60 a 5 minutos multiplica el informe por
+            doce y el servidor lo rechaza arriba de 20.000 filas.
+          -->
+          <label v-if="pideIntervaloDeRegistro" class="block">
+            <span :class="etiquetaDeFiltro">Intervalo del registro</span>
+            <select v-model.number="intervaloRegistro" :class="campoDeFiltro">
+              <option :value="5">5 minutos</option>
+              <option :value="15">15 minutos</option>
+              <option :value="30">30 minutos</option>
+              <option :value="60">60 minutos</option>
+            </select>
+            <span v-if="avisoDelIntervalo" :class="ayudaDeFiltro">
+              {{ avisoDelIntervalo }}
+            </span>
+          </label>
+
+          <!--
+            LA PRESENTACION DEL PDF de viajes y detenciones. El aviso de
+            cuantas paginas va a tener sale debajo, con el de lo que hay
+            que calcular.
+          -->
+          <label v-if="esViajes" class="block">
+            <span :class="etiquetaDeFiltro">Presentación del PDF</span>
             <select
-              v-model="selectedGroupId"
-              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+              :value="presentacionViajes"
+              :class="campoDeFiltro"
+              data-prueba="presentacion-viajes"
+              @change="elegirPresentacionViajes($event.target.value)"
             >
+              <option value="resumen">
+                Resumen: una fila por vehículo y día{{ presentacionSugeridaDeViajes === "resumen" ? " (sugerida)" : "" }}
+              </option>
+              <option value="vehiculo">
+                Por vehículo: una fila por vehículo{{ presentacionSugeridaDeViajes === "vehiculo" ? " (sugerida)" : "" }}
+              </option>
+              <option value="detalle">Detalle: cada viaje y detención</option>
+            </select>
+            <span :class="ayudaDeFiltro">El Excel lleva cada día, cada vehículo y, si entran, cada tramo.</span>
+          </label>
+
+          <label class="block">
+            <span :class="etiquetaDeFiltro">Grupo</span>
+            <select v-model="selectedGroupId" :class="campoDeFiltro">
               <option v-for="group in groupOptions" :key="group.id" :value="String(group.id)">
                 {{ group.name }} ({{ group.assetCount }})
               </option>
@@ -97,38 +247,24 @@
           </label>
 
           <label class="block">
-            <span class="text-[10px] font-black uppercase text-slate-400">Hasta</span>
-
-            <input
-              v-model="dateTo"
-              type="date"
-              required
-              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-            />
-          </label>
-
-          <label class="block">
-            <span class="text-[10px] font-black uppercase text-slate-400">Buscar activo</span>
-
+            <span :class="etiquetaDeFiltro">Buscar activo</span>
             <input
               v-model="assetSearch"
               type="search"
               placeholder="Patente, activo o conductor..."
-              class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[11px] font-bold text-[#102372] outline-none placeholder:text-slate-400 focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
+              :class="campoDeFiltro"
             />
           </label>
 
-          <button
-            type="button"
-            class="h-9 rounded-lg bg-[#ff6600] px-4 text-[10px] font-black uppercase tracking-[0.08em] text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
-            :disabled="!canExecuteReport || isExecutingReport"
-            @click="handleExecuteReport"
-          >
-            {{ isExecutingReport ? "Generando..." : "Generar" }}
-          </button>
         </div>
 
-        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <!--
+          GENERAR cierra el formulario, a la derecha y SIEMPRE en el mismo
+          lugar. Dentro de la grilla de campos se caia a una segunda fila
+          --debajo de DESDE-- en cuanto un informe pedia un parametro mas,
+          y parecia parte de ese campo en vez de la accion principal.
+        -->
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
           <p
             class="text-[10px] font-black"
             :class="dateRangeError ? 'text-[#ff6600]' : 'text-slate-500'"
@@ -137,15 +273,170 @@
               {{ dateRangeError }}
             </template>
 
+            <!--
+              Sin "Rango obligatorio": era el rango de FECHAS, que los dos
+              campos ya marcan como requeridos, y en los informes de
+              temperatura se leia como que el rango de grados era
+              obligatorio. Es opcional.
+            -->
             <template v-else-if="singleAssetReport">
-              Rango obligatorio · Este informe es de un vehiculo: elegi uno de los
+              Este informe es de un vehículo: elegí uno de los
               {{ groupAssetCount }} de {{ selectedGroupLabel }}
             </template>
 
             <template v-else>
-              Rango obligatorio · {{ selectedGroupLabel }} · {{ selectedAssetCount }} de
-              {{ groupAssetCount }} patentes seleccionadas
+              {{ selectedGroupLabel }}
             </template>
+          </p>
+
+          <!--
+            CUANTO PESA EL PEDIDO, antes de apretar Generar. Cuando no
+            entra, el boton queda deshabilitado: el 09-10-2026 un pedido
+            de 204.246 lecturas congelo la pestaña, y la unica senal que
+            tuvo el usuario fue el cartel de Firefox.
+          -->
+          <p
+            v-if="avisoDelVolumen"
+            class="w-full text-[10px] font-black"
+            :class="registroNoEntra ? 'text-[#b32e2e]' : 'text-slate-500'"
+          >
+            {{ avisoDelVolumen }}
+          </p>
+
+          <!--
+            LAS REGLAS DEL INFORME DE EVENTOS, activas o no. Una inactiva
+            dice que lo de esos dias lo calcula el motor: es lo que la fila
+            va a decir, y conviene saberlo antes de generar.
+          -->
+          <div v-if="esEventosDeReglas" class="w-full space-y-1.5" data-prueba="reglas-del-informe">
+            <span :class="etiquetaDeFiltro">
+              Reglas · {{ reglasElegidas.length }}
+              {{ reglasElegidas.length === 1 ? "elegida" : "elegidas" }}
+            </span>
+            <div class="flex flex-wrap gap-1.5">
+              <label
+                v-for="r in opcionesDeEventos?.reglas || []"
+                :key="r.id"
+                class="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
+                :class="reglasElegidas.includes(r.id)
+                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
+                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
+              >
+                <input
+                  type="checkbox"
+                  class="h-3.5 w-3.5 accent-[#ff6600]"
+                  :checked="reglasElegidas.includes(r.id)"
+                  :data-prueba="`regla-${r.id}`"
+                  @change="alternarRegla(r.id)"
+                />
+                <span class="truncate">{{ r.nombre }}</span>
+                <span class="font-semibold text-slate-400">
+                  {{ r.tipoRotulo }}{{ r.activa ? "" : " · inactiva: esos días se calculan" }}
+                </span>
+              </label>
+              <p
+                v-if="opcionesDeEventos && !opcionesDeEventos.reglas.length"
+                class="text-[10px] font-semibold text-slate-400"
+              >
+                Esta empresa no tiene reglas: se crean en Configuración → Alertas y reglas.
+              </p>
+            </div>
+            <p
+              v-if="avisoDeEventos"
+              class="text-[10px] font-black"
+              :class="eventosNoEntran ? 'text-[#b32e2e]' : 'text-slate-500'"
+              data-prueba="aviso-de-eventos"
+            >
+              {{ avisoDeEventos }}
+            </p>
+          </div>
+
+          <!--
+            LAS GEOCERCAS DEL INFORME DE VISITAS: los grupos primero --son
+            los que se eligen cuando hay doscientas bodegas-- y despues las
+            geocercas, con un buscador. Sin elegir ninguna entran todas las
+            que la persona ve, y el texto lo dice.
+          -->
+          <div v-if="esVisitasDeGeocercas" class="w-full space-y-1.5" data-prueba="geocercas-del-informe">
+            <span :class="etiquetaDeFiltro">
+              Geocercas ·
+              {{ geocercasElegidas.length || gruposElegidos.length
+                ? `${geocercasElegidas.length} elegidas, ${gruposElegidos.length} grupos`
+                : `todas (${(opcionesDeVisitas?.geocercas || []).length})` }}
+            </span>
+            <div v-if="opcionesDeVisitas?.grupos?.length" class="flex flex-wrap gap-1.5">
+              <label
+                v-for="g in opcionesDeVisitas.grupos"
+                :key="`grupo-${g.id}`"
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
+                :class="gruposElegidos.includes(g.id)
+                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
+                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
+              >
+                <input
+                  type="checkbox"
+                  class="h-3.5 w-3.5 accent-[#ff6600]"
+                  :checked="gruposElegidos.includes(g.id)"
+                  :data-prueba="`grupo-${g.id}`"
+                  @change="alternarGrupo(g.id)"
+                />
+                <span>Grupo {{ g.nombre }}</span>
+                <span class="font-semibold text-slate-400">{{ g.cuantas }}</span>
+              </label>
+            </div>
+            <input
+              v-if="(opcionesDeVisitas?.geocercas || []).length > 12"
+              v-model="buscarGeocerca"
+              type="search"
+              placeholder="Buscar geocerca"
+              class="h-8 w-full max-w-xs rounded-md border border-[#d8dee8] px-2.5 text-[11px] text-[#102372] outline-none focus:border-[#ff6600]"
+              data-prueba="buscar-geocerca"
+            />
+            <div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+              <label
+                v-for="g in geocercasVisibles"
+                :key="`geo-${g.id}`"
+                class="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
+                :class="geocercasElegidas.includes(g.id)
+                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
+                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
+              >
+                <input
+                  type="checkbox"
+                  class="h-3.5 w-3.5 accent-[#ff6600]"
+                  :checked="geocercasElegidas.includes(g.id)"
+                  :data-prueba="`geocerca-${g.id}`"
+                  @change="alternarGeocerca(g.id)"
+                />
+                <span class="truncate">{{ g.nombre }}</span>
+                <span class="font-semibold text-slate-400">
+                  {{ g.tipo === "route" ? "ruta" : "área" }}{{ g.activa ? "" : " · desactivada" }}
+                </span>
+              </label>
+              <p
+                v-if="opcionesDeVisitas && !opcionesDeVisitas.geocercas.length"
+                class="text-[10px] font-semibold text-slate-400"
+              >
+                Esta empresa no tiene geocercas: se dibujan en Flota → Geocercas.
+              </p>
+            </div>
+            <p
+              v-if="avisoDeVisitas"
+              class="text-[10px] font-black"
+              :class="visitasNoEntran ? 'text-[#b32e2e]' : 'text-slate-500'"
+              data-prueba="aviso-de-visitas"
+            >
+              {{ avisoDeVisitas }}
+            </p>
+          </div>
+
+          <p
+            v-if="esViajes && avisoDeViajes"
+            class="w-full text-[10px] font-black"
+            :class="viajesNoEntran ? 'text-[#b32e2e]' : 'text-slate-500'"
+            data-prueba="aviso-de-viajes"
+          >
+            {{ avisoDeViajes }}
           </p>
 
           <label
@@ -160,23 +451,14 @@
             Incluir los que no se movieron
           </label>
 
-          <div v-if="!singleAssetReport" class="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              class="rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
-              @click="selectFilteredAssets"
-            >
-              Seleccionar visibles
-            </button>
-
-            <button
-              type="button"
-              class="rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-slate-500 transition hover:border-[#ff6600] hover:text-[#ff6600]"
-              @click="clearSelectedAssets"
-            >
-              Limpiar
-            </button>
-          </div>
+          <button
+            type="button"
+            class="ml-auto h-9 rounded-lg bg-[#ff6600] px-7 text-[11px] font-black uppercase tracking-[0.08em] text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
+            :disabled="!canExecuteReport || isExecutingReport"
+            @click="handleExecuteReport"
+          >
+            {{ isExecutingReport ? "Generando..." : "Generar" }}
+          </button>
         </div>
       </div>
 
@@ -186,8 +468,39 @@
         <aside
           class="flex min-h-0 flex-col border-b border-slate-200/80 bg-white lg:border-b-0 lg:border-r lg:border-slate-200/80"
         >
-          <div class="shrink-0 border-b border-[#edf1f5] px-3 py-2">
-            <p class="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">Activos</p>
+          <!--
+            Los controles de seleccion viven CON la lista sobre la que
+            actuan. Abajo, en la barra de filtros, quedaban a media
+            pantalla de lo que modifican.
+          -->
+          <div class="shrink-0 space-y-2 border-b border-[#edf1f5] px-3 py-2">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">
+                Activos
+              </p>
+
+              <p v-if="!singleAssetReport" class="text-[10px] font-black text-slate-500">
+                {{ selectedAssetCount }} de {{ groupAssetCount }}
+              </p>
+            </div>
+
+            <div v-if="!singleAssetReport" class="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                class="rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+                @click="selectFilteredAssets"
+              >
+                Seleccionar visibles
+              </button>
+
+              <button
+                type="button"
+                class="rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-slate-500 transition hover:border-[#ff6600] hover:text-[#ff6600]"
+                @click="clearSelectedAssets"
+              >
+                Limpiar
+              </button>
+            </div>
           </div>
 
           <div class="min-h-0 flex-1 overflow-auto p-2">
@@ -289,6 +602,20 @@
                 </button>
               </div>
             </div>
+
+            <!--
+              El aviso va JUNTO AL BOTON, no en el estado vacio: lo que
+              fallo fue el clic. Un boton que no descarga y no dice nada
+              es indistinguible de un boton roto.
+            -->
+            <p
+              v-if="errorDeDescarga"
+              class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[11px] font-bold leading-relaxed text-red-800"
+              role="alert"
+              data-prueba="error-de-descarga"
+            >
+              {{ errorDeDescarga }}
+            </p>
           </div>
 
           <div class="min-h-0 flex-1 overflow-auto bg-[#e8edf5] p-3 sm:p-4">
@@ -301,13 +628,82 @@
               una por dia y vehiculo. Lo que se ve aca son exactamente los
               bytes que se bajan.
             -->
+            <!--
+              EL AVISO DEL TOPE del registro de lecturas. Va antes del
+              visor porque explica lo que se va a ver: un PDF sin tabla.
+            -->
+            <p
+              v-if="avisoDelRegistro"
+              class="mb-3 rounded-lg border border-[#ff6600]/30 bg-[#fff7f0] px-3 py-2 text-[11px] font-semibold text-[#8a4a12]"
+            >
+              {{ avisoDelRegistro }}
+            </p>
+
             <template v-if="esKilometraje && dedicatedArtifacts">
-              <iframe
+              <!--
+                EL VISOR DEL PDF.
+
+                Sigue siendo el MISMO archivo que se descarga: el `src` es
+                el blob de `pdfBytes`, no un segundo render. Lo que se
+                agrega son controles, porque antes era un marco de 70% del
+                alto sin zoom ni forma de agrandarlo.
+
+                El zoom viaja en el `#` de la URL, que es lo que entienden
+                los visores de PDF de Firefox y Chrome. No dibujamos
+                nosotros el PDF.
+              -->
+              <div
                 v-if="!isExcelPreview"
-                :src="pdfPreviewUrl"
-                class="h-[70vh] w-full rounded-lg border border-[#d8dee8] bg-white"
-                title="Vista previa del PDF"
-              />
+                ref="visorPdf"
+                class="flex flex-col overflow-hidden rounded-lg border border-[#d8dee8] bg-white"
+                :class="aPantallaCompleta ? 'fixed inset-0 z-[980] rounded-none' : ''"
+                :style="aPantallaCompleta ? {} : { height: altoDelVisor }"
+              >
+                <div
+                  class="flex shrink-0 flex-wrap items-center gap-1 border-b border-[#edf1f5] bg-[#f8fafc] px-2 py-1.5"
+                >
+                  <button type="button" :class="botonDelVisor" title="Alejar" @click="alejar">
+                    −
+                  </button>
+                  <button type="button" :class="botonDelVisor" title="Acercar" @click="acercar">
+                    +
+                  </button>
+                  <span class="px-1 text-[10px] font-black tabular-nums text-[#102372]">
+                    {{ etiquetaDeZoom }}
+                  </span>
+
+                  <button type="button" :class="botonDelVisor" @click="zoomA('page-width')">
+                    Ajustar al ancho
+                  </button>
+                  <button type="button" :class="botonDelVisor" @click="zoomA(100)">
+                    100 %
+                  </button>
+
+                  <span class="ml-auto flex items-center gap-1">
+                    <button type="button" :class="botonDelVisor" @click="abrirEnPestana">
+                      Abrir en pestaña nueva
+                    </button>
+                    <button type="button" :class="botonDelVisor" @click="handleExportPdf">
+                      Descargar PDF
+                    </button>
+                    <button
+                      type="button"
+                      :class="botonDelVisor"
+                      @click="alternarPantallaCompleta"
+                    >
+                      {{ aPantallaCompleta ? "Salir de pantalla completa (Esc)" : "Pantalla completa" }}
+                    </button>
+                  </span>
+                </div>
+
+                <!-- `flex-1` y no una altura fija: el PDF usa lo que haya
+                     y el scroll entre páginas lo pone el visor. -->
+                <iframe
+                  :src="urlConZoom"
+                  class="min-h-0 w-full flex-1 bg-white"
+                  title="Vista previa del PDF"
+                />
+              </div>
 
               <div v-else class="space-y-4">
                 <section
@@ -345,6 +741,20 @@
                       </tbody>
                     </table>
                   </div>
+
+                  <!--
+                    La previa muestra las primeras filas; el archivo las
+                    trae todas. Decirlo es obligatorio: si no, se lee
+                    como que el Excel tambien viene recortado.
+                  -->
+                  <p
+                    v-if="hoja.total > hoja.filas.length"
+                    class="border-t border-[#eef2f7] bg-[#f8fafc] px-3 py-2 text-[10px] font-bold text-slate-500"
+                  >
+                    Se muestran las primeras {{ hoja.filas.length.toLocaleString("es-CL") }}
+                    de {{ hoja.total.toLocaleString("es-CL") }} filas. El archivo que se
+                    descarga las trae todas.
+                  </p>
                 </section>
               </div>
             </template>
@@ -365,7 +775,7 @@
             <!--
               Con una flota mixta salen filas de los equipos que si miden
               la variable, y los que no quedan invisibles. Eso es peor que
-              un reporte vacio: parece completo. El aviso va arriba de la
+              un informe vacio: parece completo. El aviso va arriba de la
               tabla, no en el estado vacio.
             -->
             <p
@@ -727,9 +1137,9 @@
               <section v-if="shouldShowCharts" class="px-5 py-3 sm:px-7">
                 <ReportCharts
                   ref="reportChartsRef"
-                  title="Graficos del reporte"
-                  records-label="filas del reporte"
-                  empty-label="No hay graficos agregados al reporte"
+                  title="Graficos del informe"
+                  records-label="filas del informe"
+                  empty-label="No hay graficos agregados al informe"
                   :rows="reportChartRows"
                   :total-records="reportRows.length"
                   :revision="reportRevision"
@@ -793,7 +1203,7 @@
                       class="text-[12px] font-black"
                       :class="isExcelPreview ? 'text-white' : 'text-[#102372]'"
                     >
-                      {{ isExcelPreview ? reportDetailTitle : "Detalle del reporte" }}
+                      {{ isExcelPreview ? reportDetailTitle : "Detalle del informe" }}
                     </h4>
 
                     <span
@@ -864,7 +1274,7 @@
                     class="border-t border-[#d8dee8] bg-[#f8fafc] px-3 py-2 text-[10px] font-bold text-slate-500"
                   >
                     {{ hiddenReportRowsCount }} filas adicionales no se muestran en la vista previa
-                    para mantener fluida la pantalla. La exportacion incluye el reporte completo.
+                    para mantener fluida la pantalla. La exportacion incluye el informe completo.
                   </div>
                 </div>
               </section>
@@ -919,7 +1329,7 @@
                   <p
                     class="mt-1 max-w-[280px] text-[11px] font-semibold leading-relaxed text-slate-500"
                   >
-                    Selecciona activos y presiona generar para revisar el reporte antes de
+                    Selecciona activos y presiona generar para revisar el informe antes de
                     exportarlo.
                   </p>
                 </div>
@@ -977,9 +1387,23 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, nextTick, ref, toRef, watch } from "vue"
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  toRef,
+  watch,
+} from "vue"
 
 import { DURACIONES } from "../../services/reports/speedingService.js"
+import {
+  UMBRALES,
+  UMBRAL_MAX_S,
+  ultimoDiaDisponible,
+} from "../../services/reports/engineHoursService.js"
 import reportBrandLogo from "../../assets/branding/sinergy-group-report.png"
 import { useAuditTrail } from "../../composables/audit/useAuditTrail.js"
 import { useReverseGeocodedRows } from "../../composables/location/useReverseGeocodedRows.js"
@@ -1250,12 +1674,55 @@ const {
   limiteVelocidad,
   duracionMinima,
   pideParametrosDeVelocidad,
+  pidePrecioDelLitro,
+  pideRangoDeTemperatura,
+  pidePisoDeExcursion,
+  esRegistroDeTemperatura,
+  esEventosDeReglas,
+  opcionesDeEventos,
+  reglasElegidas,
+  alternarRegla,
+  avisoDeEventos,
+  eventosNoEntran,
+  esVisitasDeGeocercas,
+  opcionesDeVisitas,
+  geocercasElegidas,
+  gruposElegidos,
+  alternarGeocerca,
+  alternarGrupo,
+  avisoDeVisitas,
+  visitasNoEntran,
+  esViajes,
+  presentacionViajes,
+  elegirPresentacionViajes,
+  presentacionSugeridaDeViajes,
+  avisoDeViajes,
+  viajesNoEntran,
+  avisoDelRegistro,
+  avisoDelVolumen,
+  registroNoEntra,
+  cargarEquiposConSonda,
+  temperaturaMinima,
+  temperaturaMaxima,
+  pisoExcursion,
+  pideIntervaloDeRegistro,
+  intervaloRegistro,
+  avisoDelIntervalo,
+  sondasSinRango,
+  cargarSondasSinRango,
+  avisoDelRango,
+  pideUmbralDeRalenti,
+  umbralRalenti,
+  precioLitro,
+  ultimoPrecio,
+  cargarCombustible,
   singleAssetReport,
   fleetMileageReport,
   incluirSinMovimiento,
   hasReport,
   hasExecutedReport,
   dateRangeError,
+  errorDeDescarga,
   canExecuteReport,
 
   getAssetLabel,
@@ -1274,6 +1741,83 @@ const {
   geofences: geofencesRef,
   groups: groupsRef,
 })
+
+/*
+ * El buscador de geocercas: sobre el nombre, y las elegidas siempre a la
+ * vista aunque no coincidan, para que se puedan desmarcar. DESPUES de la
+ * desestructuracion por la misma razon que el umbral de ralenti de abajo.
+ */
+const buscarGeocerca = ref("")
+const geocercasVisibles = computed(() => {
+  const todas = opcionesDeVisitas.value?.geocercas || []
+  const q = buscarGeocerca.value.trim().toLowerCase()
+  if (!q) return todas
+  return todas.filter((g) => geocercasElegidas.value.includes(g.id)
+    || String(g.nombre).toLowerCase().includes(q))
+})
+
+/*
+ * EL UMBRAL DE RALENTI Y EL TOPE DE FECHA.
+ *
+ * TIENE QUE IR DESPUES de `useAssetReportExecution(...)`: usa `dateTo`,
+ * `umbralRalenti` y `pideUmbralDeRalenti`, que salen de esa
+ * desestructuracion. Arriba de ella son zona muerta temporal y el
+ * `setup` lanza `ReferenceError` -- con los dos `watch` en
+ * `immediate: true` revienta al construir el componente, asi que el
+ * modal no se dibuja y "Ejecutar" no hace nada. Paso el 06-10-2026.
+ *
+ * Ni el lint ni las pruebas de node lo ven: la variable existe, solo que
+ * mas abajo, y nada monta el componente.
+ *
+ * El umbral se elige en DOS controles --una lista y, si se elige "Otro",
+ * un numero en minutos-- pero el composable guarda UN valor en segundos.
+ * La traduccion vive aca: lo que la API recibe es un numero, y que haya
+ * dos cajas para escribirlo es asunto de la pantalla.
+ *
+ * `umbralElegido` es texto y no numero porque `<select>` devuelve texto y
+ * una de las opciones es la palabra "otro".
+ */
+/*
+ * EL ESTILO DE UN CAMPO DE FILTRO, EN UN SOLO LUGAR.
+ *
+ * Antes cada input y cada select repetian la cadena de clases, y
+ * terminaron con alturas y rellenos distintos --DESDE y HASTA, el mismo
+ * tipo de campo, median distinto. Una constante compartida los obliga a
+ * cambiar juntos.
+ */
+const campoDeFiltro =
+  "mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] " +
+  "font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 " +
+  "focus:ring-[#ff6600]/10"
+
+const etiquetaDeFiltro = "text-[10px] font-black uppercase text-slate-400"
+
+/* La ayuda CUELGA del campo: fuera del flujo de alturas de la grilla. */
+const ayudaDeFiltro = "mt-1 block text-[9px] font-semibold leading-tight text-slate-400"
+
+const umbralElegido = ref("0")
+const umbralLibreMin = ref(5)
+
+watch([umbralElegido, umbralLibreMin], () => {
+  if (umbralElegido.value === "otro") {
+    const min = Math.max(0, Math.min(UMBRAL_MAX_S / 60, Number(umbralLibreMin.value) || 0))
+    umbralRalenti.value = Math.round(min * 60)
+    return
+  }
+  umbralRalenti.value = Number(umbralElegido.value) || 0
+}, { immediate: true })
+
+/* El ultimo dia que estos informes pueden contestar. Vacio para los
+ * demas, que si llegan hasta hoy. */
+const topeDeFecha = computed(() =>
+  pideUmbralDeRalenti.value ? ultimoDiaDisponible() : "",
+)
+
+/* Si el rango ya venia hasta hoy, se recorta al abrir. `max` frena al que
+ * elige con el calendario, no a un valor que ya estaba puesto. */
+watch(topeDeFecha, (tope) => {
+  if (tope && dateTo.value && dateTo.value > tope) dateTo.value = tope
+}, { immediate: true })
 
 const recordReportAudit = ({ action, description }) => {
   recordAudit({
@@ -1371,8 +1915,26 @@ const formatearNumero = (valor, decimales = 0) => {
  * Los informes que generan su propio archivo: la pantalla muestra ESOS
  * bytes, no una tabla armada aparte.
  */
+/*
+ * FALTABAN LOS DE HORAS DE MOTOR (visto el 06-10-2026).
+ *
+ * Sin estar en esta lista, la vista previa caia al render HTML generico
+ * --"Datos generales", "Eventos / Movimiento / Detenidos"-- mientras el
+ * boton descargaba el PDF de verdad. Dos cosas distintas en la misma
+ * pantalla, que es exactamente lo que esta lista existe para evitar.
+ *
+ * El informe se GENERABA bien desde el primer dia: lo que fallaba era
+ * que la pantalla no lo mostraba.
+ */
 const CON_ARTEFACTOS = new Set([
-  "daily-km-basic", "daily-km-pro", "speeding-basic", "speeding-pro",
+  "daily-km-basic", "daily-km-pro",
+  "speeding-basic", "speeding-pro",
+  "engine-hours-basic", "engine-hours-pro",
+  "fuel-basic", "fuel-pro",
+  "temperature-basic", "temperature-pro", "temperature-log",
+  "rule-events-basic", "rule-events-pro",
+  "geofence-visits-basic", "geofence-visits-pro",
+  "trips-stops-basic", "trips-stops-pro",
 ])
 const esKilometraje = computed(() => CON_ARTEFACTOS.has(dedicatedRenderer.value))
 
@@ -1384,6 +1946,106 @@ const esKilometraje = computed(() => CON_ARTEFACTOS.has(dedicatedRenderer.value)
  * navegador no los suelta solo mientras la pestaña vive.
  */
 const pdfPreviewUrl = ref("")
+
+/* ── EL VISOR DEL PDF ──────────────────────────────────────────────
+ *
+ * No dibuja nada: muestra el MISMO blob que se descarga y le agrega
+ * controles. El zoom se pasa por el `#` de la URL, que es lo que
+ * entienden los visores integrados de Firefox y Chrome.
+ */
+const visorPdf = ref(null)
+const aPantallaCompleta = ref(false)
+
+/* `page-width` o un porcentaje. Arranca ajustado al ancho, que es como
+ * se lee un informe. */
+const zoom = ref("page-width")
+
+const PASOS_ZOOM = [50, 75, 100, 125, 150, 200, 300]
+
+const botonDelVisor =
+  "rounded-md border border-[#d8dee8] bg-white px-2 py-1 text-[10px] font-black " +
+  "text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+
+const etiquetaDeZoom = computed(() =>
+  zoom.value === "page-width" ? "Ancho" : `${zoom.value} %`,
+)
+
+const urlConZoom = computed(() => {
+  if (!pdfPreviewUrl.value) return ""
+  return `${pdfPreviewUrl.value}#zoom=${zoom.value}&view=FitH`
+})
+
+/*
+ * Sin pantalla completa, el visor usa el alto de la ventana menos lo que
+ * ocupan el encabezado, los filtros y la barra inferior del modal. Una
+ * altura fija recortaba el documento y no se podía ver más.
+ */
+const altoDelVisor = computed(() => "max(420px, calc(100vh - 320px))")
+
+const zoomA = (valor) => {
+  zoom.value = valor
+}
+
+const pasoDeZoom = (direccion) => {
+  const actual = zoom.value === "page-width" ? 100 : Number(zoom.value)
+  const i = PASOS_ZOOM.findIndex((p) => p >= actual)
+  const siguiente = direccion > 0 ? PASOS_ZOOM[i + 1] : PASOS_ZOOM[i - 1]
+  if (siguiente) zoom.value = siguiente
+}
+
+const acercar = () => pasoDeZoom(1)
+const alejar = () => pasoDeZoom(-1)
+
+const abrirEnPestana = () => {
+  if (pdfPreviewUrl.value) window.open(pdfPreviewUrl.value, "_blank", "noopener")
+}
+
+/*
+ * La API de pantalla completa, con respaldo.
+ *
+ * Si el navegador la rechaza --pasa dentro de un iframe sin
+ * `allowfullscreen`, y en algunos modos de privacidad-- queda la clase
+ * `fixed inset-0`, que ocupa la ventana entera igual. Sin el respaldo, el
+ * botón no haría nada y parecería roto.
+ */
+const alternarPantallaCompleta = async () => {
+  const caja = visorPdf.value
+  if (!caja) return
+
+  try {
+    if (!document.fullscreenElement) {
+      aPantallaCompleta.value = true
+      await caja.requestFullscreen?.()
+    } else {
+      await document.exitFullscreen?.()
+      aPantallaCompleta.value = false
+    }
+  } catch {
+    // El respaldo ya está aplicado por `aPantallaCompleta`.
+  }
+}
+
+/* Esc: lo maneja el navegador cuando la API funcionó, y lo manejamos
+ * nosotros cuando estamos en el respaldo. */
+const alSalirDePantallaCompleta = () => {
+  if (!document.fullscreenElement) aPantallaCompleta.value = false
+}
+
+const alPresionarTecla = (evento) => {
+  if (evento.key === "Escape" && aPantallaCompleta.value && !document.fullscreenElement) {
+    aPantallaCompleta.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("fullscreenchange", alSalirDePantallaCompleta)
+  window.addEventListener("keydown", alPresionarTecla)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener("fullscreenchange", alSalirDePantallaCompleta)
+  window.removeEventListener("keydown", alPresionarTecla)
+})
 
 const previewRowsLabel = computed(() => {
   if (esKilometraje.value && dedicatedArtifacts.value) {
@@ -1499,7 +2161,7 @@ const fleetAttention = computed(() => {
     },
     {
       id: "silenciosos",
-      title: "Sin un solo reporte",
+      title: "Sin un solo informe",
       rows: attention.silent,
       detail: "el equipo no envió nada en el período",
     },
@@ -1611,7 +2273,14 @@ const reportDetailTitle = computed(() => {
 })
 
 const activePreviewExportLabel = computed(() => {
-  if (isExportingExcel.value || isExportingPdf.value) return "Exportando..."
+  /*
+   * "Preparando descarga…" y no "Exportando...": en los informes que ya
+   * tienen su archivo generado el boton baja al instante y este texto no
+   * llega a verse. En los demas el motor arma el documento en el momento
+   * --graficos incluidos-- y ahi pueden pasar segundos, en los que hay
+   * que decir que esta pasando algo.
+   */
+  if (isExportingExcel.value || isExportingPdf.value) return "Preparando descarga…"
   if (isExecutingReport.value) return "Generando..."
 
   return isPdfPreview.value ? "Exportar PDF" : "Exportar Excel"
@@ -1809,7 +2478,7 @@ const handleExecuteReport = async () => {
     reportRevision.value += 1
     recordReportAudit({
       action: "report:generate",
-      description: "Se genero la vista previa de un reporte.",
+      description: "Se genero la vista previa de un informe.",
     })
   } finally {
     isExecutingReport.value = false
@@ -1830,17 +2499,51 @@ const handleExportExcel = async () => {
   isExportingExcel.value = true
 
   try {
-    await waitForPaint()
+    /*
+     * Los informes que ya tienen su archivo generado no esperan NADA: ni
+     * un repintado ni la recoleccion de graficos. Con la vista previa
+     * abierta el archivo esta en memoria, y el clic solo tiene que
+     * bajarlo.
+     *
+     * `waitForPaint` espera dos cuadros de animacion, y con la tabla de
+     * la vista previa en pantalla --miles de filas-- un cuadro puede
+     * tardar cientos de ms. `getReportExportCharts` no aplica: estas
+     * plantillas no declaran el widget de graficos.
+     */
+    if (!esKilometraje.value) {
+      await waitForPaint()
+    }
 
-    const charts = await getReportExportCharts({
-      includeImages: false,
-    })
+    const charts = esKilometraje.value
+      ? getEmptyExportCharts()
+      : await getReportExportCharts({ includeImages: false })
 
-    await Promise.resolve(exportExcel(charts))
+    /*
+     * `salio` es lo que informa la exportacion: `false` significa que NO
+     * descargo nada. Sin esto el boton podia terminar sin archivo y sin
+     * una sola palabra en pantalla -- el defecto del 05-10-2026.
+     */
+    const salio = await Promise.resolve(exportExcel(charts))
+
+    if (!salio) {
+      if (!errorDeDescarga.value) {
+        errorDeDescarga.value =
+          "No se pudo preparar el archivo Excel. Volvé a generar el informe."
+      }
+      return
+    }
+
     recordReportAudit({
       action: "report:export:excel",
-      description: "Se exporto un reporte en formato Excel.",
+      description: "Se exporto un informe en formato Excel.",
     })
+  } catch (error) {
+    // Una excepcion tampoco puede quedar solo en la consola: el usuario
+    // apreto un boton y tiene que ver que paso.
+    console.error("[informe] exportacion Excel:", error)
+    errorDeDescarga.value =
+      `No se pudo descargar el Excel: ${error?.message || error}. ` +
+      "Volvé a intentarlo; si sigue fallando, avisá a soporte."
   } finally {
     isExportingExcel.value = false
   }
@@ -1860,17 +2563,51 @@ const handleExportPdf = async () => {
   isExportingPdf.value = true
 
   try {
-    await waitForPaint()
+    /*
+     * Los informes que ya tienen su archivo generado no esperan NADA: ni
+     * un repintado ni la recoleccion de graficos. Con la vista previa
+     * abierta el archivo esta en memoria, y el clic solo tiene que
+     * bajarlo.
+     *
+     * `waitForPaint` espera dos cuadros de animacion, y con la tabla de
+     * la vista previa en pantalla --miles de filas-- un cuadro puede
+     * tardar cientos de ms. `getReportExportCharts` no aplica: estas
+     * plantillas no declaran el widget de graficos.
+     */
+    if (!esKilometraje.value) {
+      await waitForPaint()
+    }
 
-    const charts = await getReportExportCharts({
-      includeImages: true,
-    })
+    const charts = esKilometraje.value
+      ? getEmptyExportCharts()
+      : await getReportExportCharts({ includeImages: true })
 
-    await Promise.resolve(exportPdf(charts))
+    /*
+     * `salio` es lo que informa la exportacion: `false` significa que NO
+     * descargo nada. Sin esto el boton podia terminar sin archivo y sin
+     * una sola palabra en pantalla -- el defecto del 05-10-2026.
+     */
+    const salio = await Promise.resolve(exportPdf(charts))
+
+    if (!salio) {
+      if (!errorDeDescarga.value) {
+        errorDeDescarga.value =
+          "No se pudo preparar el archivo PDF. Volvé a generar el informe."
+      }
+      return
+    }
+
     recordReportAudit({
       action: "report:export:pdf",
-      description: "Se exporto un reporte en formato PDF.",
+      description: "Se exporto un informe en formato PDF.",
     })
+  } catch (error) {
+    // Una excepcion tampoco puede quedar solo en la consola: el usuario
+    // apreto un boton y tiene que ver que paso.
+    console.error("[informe] exportacion PDF:", error)
+    errorDeDescarga.value =
+      `No se pudo descargar el PDF: ${error?.message || error}. ` +
+      "Volvé a intentarlo; si sigue fallando, avisá a soporte."
   } finally {
     isExportingPdf.value = false
   }
@@ -1893,6 +2630,16 @@ watch(
     if (!isOpen) return
 
     resetExecution()
+
+    /* El ultimo precio de la empresa, para precargar el campo. No se
+     * espera: si tarda o falla, el informe igual se puede generar --sale
+     * con litros y sin costo. */
+    if (pidePrecioDelLitro.value) cargarCombustible()
+    if (pideRangoDeTemperatura.value) cargarSondasSinRango()
+    /* La lista de los que miden temperatura, para que el registro ofrezca
+     * solo esos. Tampoco se espera: mientras no llegue, se ofrecen todos. */
+    if (esRegistroDeTemperatura.value) cargarEquiposConSonda()
+
     reportRevision.value = 0
     reportChartCount.value = 0
     resetTripMapPreview()

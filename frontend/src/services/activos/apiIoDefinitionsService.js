@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 
@@ -15,7 +15,7 @@ import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
  * Se pide una sola vez: son unas doscientas filas que casi nunca cambian.
  */
 
-const definiciones = ref([])
+const definiciones = shallowRef([])
 const cargando = ref(false)
 const error = ref(null)
 let carga = null

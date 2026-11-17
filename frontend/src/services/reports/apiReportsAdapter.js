@@ -1,9 +1,9 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 
 /**
- * Plantillas, reglas de evento, programaciones y reportes generados
+ * Plantillas, programaciones y reportes generados
  * contra la API.
  *
  * Antes el modulo entero vivia en localStorage: se perdia al limpiar los
@@ -23,10 +23,9 @@ import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 
 const { usuario, pedirAutenticado } = createApiAuthAdapter()
 
-const plantillas = ref([])
-const reglas = ref([])
-const programaciones = ref([])
-const corridas = ref([])
+const plantillas = shallowRef([])
+const programaciones = shallowRef([])
+const corridas = shallowRef([])
 const cargando = ref(false)
 const error = ref(null)
 
@@ -46,7 +45,6 @@ const consulta = (companyId) => `?companyId=${encodeURIComponent(companyId)}`
 
 const RECURSOS = [
   ["/api/report-templates", plantillas],
-  ["/api/report-event-rules", reglas],
   ["/api/report-schedules", programaciones],
   ["/api/report-runs", corridas],
 ]
@@ -165,33 +163,6 @@ export const createApiReportsAdapter = () => {
     }
   }
 
-  const guardarRegla = async (regla, companyId) => {
-    try {
-      const { id, name, description, active, ...config } = regla
-      const guardada = await pedirAutenticado("/api/report-event-rules", {
-        method: "POST",
-        body: JSON.stringify({ id, name, description, active, config, companyId }),
-      })
-
-      return reemplazar(reglas, guardada.id, guardada)
-    } catch (e) {
-      return fallar("guardar la regla", e)
-    }
-  }
-
-  const eliminarRegla = async (id) => {
-    try {
-      await pedirAutenticado(`/api/report-event-rules/${id}`, { method: "DELETE" })
-      reemplazar(reglas, id, null)
-
-      return true
-    } catch (e) {
-      fallar("eliminar la regla", e)
-
-      return false
-    }
-  }
-
   const guardarProgramacion = async (programacion, companyId) => {
     try {
       /*
@@ -256,7 +227,7 @@ export const createApiReportsAdapter = () => {
 
       return guardada
     } catch (e) {
-      return fallar("guardar el reporte generado", e)
+      return fallar("guardar el informe generado", e)
     }
   }
 
@@ -264,7 +235,7 @@ export const createApiReportsAdapter = () => {
     try {
       return await pedirAutenticado(`/api/report-runs/${id}`)
     } catch (e) {
-      return fallar("abrir el reporte generado", e)
+      return fallar("abrir el informe generado", e)
     }
   }
 
@@ -275,7 +246,7 @@ export const createApiReportsAdapter = () => {
 
       return true
     } catch (e) {
-      fallar("eliminar el reporte generado", e)
+      fallar("eliminar el informe generado", e)
 
       return false
     }
@@ -283,7 +254,6 @@ export const createApiReportsAdapter = () => {
 
   return {
     plantillas,
-    reglas,
     programaciones,
     corridas,
     cargando,
@@ -292,8 +262,6 @@ export const createApiReportsAdapter = () => {
     guardarPlantilla,
     actualizarPlantilla,
     eliminarPlantilla,
-    guardarRegla,
-    eliminarRegla,
     guardarProgramacion,
     eliminarProgramacion,
     guardarCorrida,

@@ -167,6 +167,16 @@ export const createEmptyFleetCreateForm = () => ({
   dailyHourmeter: "",
   totalHourmeter: "",
   odometer: "",
+
+  /*
+   * Las dos marcas de medicion. Deciden si el vehiculo entra en las horas
+   * de motor y el ralenti, asi que se editan con el resto de su ficha y
+   * no en una pantalla aparte.
+   */
+  noMideMotor: false,
+  ralentiOperativo: false,
+  /* Vacio y no cero: cero litros de estanque no es "no se sabe". */
+  capacidadEstanqueL: "",
 })
 
 export const normalizeFleetAssetDate = (value) => {
@@ -281,6 +291,10 @@ export const createFleetEditFormFromActivo = (
     totalHourmeter: extractFleetAssetNumber(activo.horometroTotal ?? activo.totalHourmeter),
 
     odometer: extractFleetAssetNumber(activo.odometro ?? activo.odometer),
+
+    noMideMotor: Boolean(activo.noMideMotor),
+    ralentiOperativo: Boolean(activo.ralentiOperativo),
+    capacidadEstanqueL: activo.capacidadEstanqueL ?? "",
   }
 }
 
@@ -315,8 +329,6 @@ export const buildFleetEditPayload = ({
     defaultReportTypeIds: [...operationalProfile.reportTypeIds],
 
     defaultColumnKeys: [...operationalProfile.columnKeys],
-
-    defaultEventRuleIds: [...operationalProfile.eventRuleIds],
 
     sucursalId: form.sucursalId || null,
 
@@ -373,6 +385,19 @@ export const buildFleetEditPayload = ({
 
     odometer: toFleetNumberOrEmpty(form.odometer),
 
+    // Booleanos y no cadenas: la API las escribe en columnas `boolean`.
+    noMideMotor: Boolean(form.noMideMotor),
+    ralentiOperativo: Boolean(form.ralentiOperativo),
+    /*
+     * NULO cuando esta vacio, no cero. `Number("")` es 0 y un estanque
+     * de cero litros pasaria el CHECK como si fuera un dato cargado, y
+     * el informe convertiria los puntos a litros usando cero.
+     */
+    capacidadEstanqueL:
+      form.capacidadEstanqueL === "" || form.capacidadEstanqueL === null
+        ? null
+        : Number(form.capacidadEstanqueL),
+
     connectionStatus: "updated",
   }
 }
@@ -403,8 +428,6 @@ export const buildFleetCreatePayload = ({
     defaultReportTypeIds: [...operationalProfile.reportTypeIds],
 
     defaultColumnKeys: [...operationalProfile.columnKeys],
-
-    defaultEventRuleIds: [...operationalProfile.eventRuleIds],
 
     sucursalId: form.sucursalId || null,
 

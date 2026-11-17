@@ -3,7 +3,7 @@
     <header class="border-b border-[#d9d9d9] bg-[#102372] px-3 py-3">
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <h3 class="text-[13px] font-black text-white">Reportes base</h3>
+          <h3 class="text-[13px] font-black text-white">Informes base</h3>
           <p class="mt-0.5 text-[10px] font-black text-white/60">
             {{ reportTypes.length }} incluidos para todas las empresas
           </p>

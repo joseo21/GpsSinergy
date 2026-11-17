@@ -98,6 +98,20 @@ test("horaDeAhora devuelve una hora con formato de 24", () => {
  * ZONA_HORARIA y hourCycle h23. */
 const PERMITIDOS = ["formatoHora.js", "activos/lastReportLabel.js"]
 
+/* LOS ARCHIVOS DE SEBASTIAN (17-11-2026): su pantalla de Sin reporte se
+ * copio TAL CUAL, por pedido del usuario, y formatea con su propio Intl.
+ * Los nueve fijan `America/Santiago`, y los tres que mostraban 12 h
+ * («11:00 p. m.») pasaron a `hourCycle: "h23"` --decision del usuario, el
+ * unico cambio sobre sus archivos ademas de los datos--. La prueba de
+ * abajo lo exige, asi que la excepcion no deja pasar una hora en 12 h. */
+const COPIADOS_DE_SEBASTIAN = [
+  "components/unreported/",
+  "composables/unreported/",
+  "services/unreported/",
+  "utils/unreported/",
+  "views/UnreportedView.vue",
+]
+
 const archivosDeFuente = (dir, salida = []) => {
   for (const nombre of readdirSync(dir)) {
     const ruta = join(dir, nombre)
@@ -114,6 +128,12 @@ test("ninguna pantalla formatea la hora por su cuenta", () => {
 
   for (const ruta of archivosDeFuente("src")) {
     if (PERMITIDOS.some((permitido) => ruta.endsWith(permitido))) continue
+    if (COPIADOS_DE_SEBASTIAN.some((copiado) => ruta.replaceAll("\\", "/").includes(copiado))) {
+      const texto = readFileSync(ruta, "utf8")
+      if (/hour12:\s*true/.test(texto) || (/timeStyle/.test(texto) && !/hourCycle:\s*"h23"/.test(texto)))
+        culpables.push(`${ruta}: hora en 12 h`)
+      continue
+    }
 
     const texto = readFileSync(ruta, "utf8")
     const lineas = texto.split("\n")

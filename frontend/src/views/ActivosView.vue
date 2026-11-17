@@ -1,20 +1,30 @@
 <template>
-  <section class="h-full min-h-0 overflow-hidden bg-[#eef2f7]">
+  <!--
+    POR DEBAJO DE `xl` LA PANTALLA SE DESPLAZA: la lista arriba y el mapa
+    abajo, cada uno con su alto. Hasta el 10-11-2026 los dos se repartian
+    el alto de la pantalla y la lista se quedaba con todo lo que pedia:
+    en un telefono el mapa quedaba de 136 px, debajo de la paginacion.
+    Ahora la lista tiene un tope y el mapa un piso de 320 px (344 con el
+    margen de su envoltorio), y se llega a el desplazando, que es como
+    lo resuelve tambien el diseño de Sebastián. En `xl` queda como estaba: lado a lado y sin desplazar.
+  -->
+  <section class="h-full min-h-0 overflow-y-auto bg-[#eef2f7] xl:overflow-hidden">
     <div
       ref="layoutRef"
-      class="grid h-full min-h-0 grid-cols-1 xl:grid-cols-[var(--fleet-grid)]"
+      class="grid min-h-0 grid-cols-1 xl:h-full xl:grid-cols-[var(--fleet-grid)]"
       :style="{
         '--fleet-grid': `${leftPanelWidth}px 8px minmax(0, 1fr)`,
       }"
     >
-      <div class="relative flex min-h-0 flex-col overflow-hidden bg-white">
+      <div
+        class="relative flex h-[min(72svh,640px)] min-h-0 flex-col overflow-hidden bg-white xl:h-auto"
+      >
         <FleetListPanel
           ref="fleetListRef"
           @sort-change="setFleetSortState"
           :activos="personalFilteredActivos"
           :all-activos="personalTableActivos"
           :company-id="activeCompanyId"
-          :asset-tags="activeAssetTags"
           :itinerary-activos="normalizedActivos"
           :geofences="permittedGeofences"
           :geofence-groups="geofenceGroups"
@@ -41,6 +51,7 @@
           @route-selected="handleItineraryRouteSelected"
           @point-selected="handleItineraryPointSelected"
           @clear-route="handleClearItineraryRouteState"
+          @alertas-itinerario="handleItineraryAlertas"
           @open-add-activo="openAddActivoModal"
           @device-action="handleDeviceAction"
           @geofence-selected="handleSidebarGeofenceSelected"
@@ -53,9 +64,7 @@
           @geofence-group-create="handleGeofenceGroupCreated"
           @geofence-group-delete="handleGeofenceGroupDeleted"
           @geofence-group-rename="handleGeofenceGroupRenamed"
-          @asset-tag-create="handleAssetTagCreate"
-          @asset-tag-update="handleAssetTagUpdate"
-          @asset-tag-delete="handleAssetTagDelete"
+          @geofence-group-assign="handleGeofencesAssignedToGroup"
           @update:use-geofence-location-address="setUseGeofenceLocationAddress"
           @select-city-asset-group="selectCityAssetGroup"
           @select-vehicle-asset-group="selectVehicleAssetGroup"
@@ -63,7 +72,15 @@
         />
       </div>
 
+      <!--
+        `data-prueba` porque `cursor-col-resize` NO alcanza para
+        encontrarla: las cabeceras de columna de la tabla de flota traen
+        la misma clase en su tirador, y en el orden del DOM van ANTES,
+        asi que un `.first()` arrastraba una columna y el panel se
+        quedaba igual.
+      -->
       <div
+        data-prueba="barra-panel"
         class="group hidden cursor-col-resize bg-[#d8dee8] transition hover:bg-[#FF6600] xl:block"
         @pointerdown="startFleetResize"
       >
@@ -80,7 +97,9 @@
         </div>
       </div>
 
-      <div class="flex min-h-0 flex-col overflow-hidden bg-[#eef2f7]">
+      <div
+        class="flex h-[max(344px,62svh)] min-h-0 flex-col overflow-hidden bg-[#eef2f7] xl:h-auto"
+      >
         <div class="relative grid min-h-0 flex-1 overflow-hidden p-3">
           <ActivosMapPanel
             ref="mapPanelRef"
@@ -91,6 +110,10 @@
             :geofences="permittedGeofences"
             :geofence-groups="geofenceGroups"
             :itinerary-route="selectedItineraryRoute"
+            :itinerary-alertas="itineraryAlertas"
+            :alertas-por-equipo="alertasPorEquipo"
+            @ir-a-alertas="irALasAlertasDel"
+            :itinerary-alerta-elegida-id="itineraryAlertaElegidaId"
             :selected-itinerary-point="selectedItineraryPoint"
             :active-filter="statusFilter"
             :app-sidebar-open="props.appSidebarOpen"
@@ -139,6 +162,8 @@
       v-model="showTerminalModal"
       :activo="terminalActivo"
       :history="terminalHistory"
+      :cargando="terminalCargando"
+      :precarga="terminalPrecarga"
       @send-command="handleTerminalCommand"
     />
 
@@ -176,8 +201,10 @@ import { useFleetTerminal } from "../composables/activos/fleet/useFleetTerminal"
 import { useFleetTelemetry } from "../composables/activos/fleet/useFleetTelemetry.js"
 import { useGeofences } from "../composables/activos/geocercas/useGeofences.js"
 import { useAuditTrail } from "../composables/audit/useAuditTrail.js"
+import { rutaDeConfiguracion } from "../composables/configuracion/useConfiguracionSections.js"
 import { useConfirmDialog } from "../composables/ui/useConfirmDialog.js"
 import { useGeofenceHistory } from "../composables/activos/geocercas/useGeofenceHistory.js"
+import { seguirAlertasDeFlota, useAlertas } from "../composables/alertas/useAlertas.js"
 import { usePersistedFleetLayout } from "../composables/activos/fleet/usePersistedFleetLayout.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
@@ -221,11 +248,11 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
-const { currentUser } = useAuthSession()
+const { currentUser, isPlatformAdmin } = useAuthSession()
 const { visibleAssets, canAccessFunction } = useAccessControl()
 const { isRouteComparisonModalOpen } = useRouteComparisonUiState()
 
-const { assetTags, createAssetTag, updateAssetTag, deleteAssetTag } = createApiAssetTagsAdapter()
+const { assetTags } = createApiAssetTagsAdapter()
 
 /*
  * El stream de telemetria. Se llamaba "mock" porque hasta hace poco lo
@@ -295,7 +322,6 @@ const {
   canCreateAssets,
   canEditGeofences,
   canManageAssets,
-  canManageAssetTags,
   canViewGeofences,
   canViewGps,
   canViewItineraries,
@@ -303,185 +329,17 @@ const {
 } = useActivosPermissions({
   activeCompanyId,
   canAccessFunction,
+  isPlatformAdmin,
 })
 
-const normalizeAssetTagIds = (assetTagIds = []) => {
-  if (!Array.isArray(assetTagIds)) return []
-
-  return [
-    ...new Set(
-      assetTagIds
-        .map((assetTagId) => {
-          return String(assetTagId ?? "").trim()
-        })
-        .filter(Boolean),
-    ),
-  ]
-}
-
-const normalizeAssetIds = (assetIds = []) => {
-  if (!Array.isArray(assetIds)) return []
-
-  return [
-    ...new Set(
-      assetIds
-        .map((assetId) => {
-          return normalizeId(assetId)
-        })
-        .filter(Boolean),
-    ),
-  ]
-}
-
-/**
- * Aplica la lista de equipos de una etiqueta. Cada cambio es un PATCH a
- * /api/assets, asi que se espera: mientras esto vivia en el mock la
- * asignacion era sincrona y `updatedAssetIds` contaba promesas, que
- * siempre son verdaderas, de modo que la auditoria informaba equipos que
- * podian no haberse guardado.
- *
- * Van de a uno y en serie a proposito: son pocos por etiqueta y cada
- * PATCH recarga el catalogo de acceso.
+/*
+ * La ADMINISTRACION de etiquetas --crear, editar, borrar y aplicar su
+ * lista de equipos, con su auditoria-- se fue a
+ * `composables/activos/etiquetas/useAssetTagsAdmin.js` cuando la
+ * pantalla se mudo a Configuracion (20-10-2026). Esta vista sigue
+ * LEYENDO las etiquetas, que es lo que necesitan el alta y la edicion de
+ * un vehiculo.
  */
-const syncAssetTagAssignments = async (assetTagId, selectedAssetIds = []) => {
-  const normalizedAssetTagId = String(assetTagId ?? "").trim()
-
-  if (!normalizedAssetTagId) {
-    return {
-      updatedAssetIds: [],
-      assignedAssetIds: [],
-    }
-  }
-
-  const selectedAssetIdSet = new Set(normalizeAssetIds(selectedAssetIds))
-  const updatedAssetIds = []
-
-  for (const activo of activosDeLaEmpresa.value) {
-    const activoId = normalizeId(activo?.id)
-
-    if (!activoId) continue
-
-    const currentAssetTagIds = normalizeAssetTagIds(activo.assetTagIds)
-    const hasAssetTag = currentAssetTagIds.includes(normalizedAssetTagId)
-    const shouldHaveAssetTag = selectedAssetIdSet.has(activoId)
-
-    if (hasAssetTag === shouldHaveAssetTag) continue
-
-    const nextAssetTagIds = shouldHaveAssetTag
-      ? normalizeAssetTagIds([...currentAssetTagIds, normalizedAssetTagId])
-      : currentAssetTagIds.filter((currentAssetTagId) => {
-          return currentAssetTagId !== normalizedAssetTagId
-        })
-
-    try {
-      const updatedActivo = await updateActivoRecord(activo.id, {
-        assetTagIds: nextAssetTagIds,
-      })
-
-      if (updatedActivo) updatedAssetIds.push(activoId)
-    } catch (error) {
-      console.error(`[etiquetas] ${activoId}: no se pudo asignar:`, error.message)
-    }
-  }
-
-  return {
-    updatedAssetIds,
-    assignedAssetIds: Array.from(selectedAssetIdSet),
-  }
-}
-
-const handleAssetTagCreate = async (payload = {}) => {
-  if (!canManageAssetTags.value || !activeCompanyId.value) return
-
-  const name = String(payload.name || "").trim()
-
-  if (!name) return
-
-  const { assetIds = [], ...assetTagPayload } = payload
-
-  const createdTag = await createAssetTag({
-    ...assetTagPayload,
-    companyId: activeCompanyId.value,
-    name,
-  })
-
-  if (!createdTag) return
-
-  const assignmentResult = await syncAssetTagAssignments(createdTag.id, assetIds)
-
-  recordAudit({
-    module: "activos",
-    action: "asset-tag:create",
-    entityType: "asset-tag",
-    entityName: createdTag.name,
-    description: "Se creo una etiqueta de activos.",
-    metadata: {
-      assetTagId: createdTag.id,
-      assignedAssetIds: assignmentResult.assignedAssetIds,
-      updatedAssetIds: assignmentResult.updatedAssetIds,
-    },
-  })
-}
-
-const handleAssetTagUpdate = async (payload = {}) => {
-  if (!canManageAssetTags.value) return
-
-  const assetTagId = payload.id
-
-  if (assetTagId === null || assetTagId === undefined) return
-
-  const updatedTag = await updateAssetTag(assetTagId, payload.changes || {})
-
-  if (!updatedTag) return
-
-  const hasAssetAssignments = Array.isArray(payload.assetIds)
-
-  const assignmentResult = hasAssetAssignments
-    ? await syncAssetTagAssignments(assetTagId, payload.assetIds)
-    : {
-        updatedAssetIds: [],
-        assignedAssetIds: [],
-      }
-
-  recordAudit({
-    module: "activos",
-    action: "asset-tag:update",
-    entityType: "asset-tag",
-    entityName: updatedTag.name,
-    description: "Se actualizo una etiqueta de activos.",
-    metadata: {
-      assetTagId: updatedTag.id,
-      changedFields: Object.keys(payload.changes || {}),
-      assetAssignmentsChanged: assignmentResult.updatedAssetIds.length > 0,
-      assignedAssetIds: hasAssetAssignments ? assignmentResult.assignedAssetIds : undefined,
-      updatedAssetIds: assignmentResult.updatedAssetIds,
-    },
-  })
-}
-
-const handleAssetTagDelete = async (assetTagId) => {
-  if (!canManageAssetTags.value) return
-
-  const tag = assetTags.value.find((item) => {
-    return String(item.id) === String(assetTagId)
-  })
-
-  if (!tag) return
-
-  if (!(await deleteAssetTag(assetTagId))) return
-
-  recordAudit({
-    module: "activos",
-    action: "asset-tag:delete",
-    entityType: "asset-tag",
-    entityName: tag.name,
-    severity: "warning",
-    description: "Se elimino una etiqueta de activos.",
-    metadata: {
-      assetTagId: tag.id,
-    },
-  })
-}
 
 const currentUserId = computed(() => {
   return currentUser.value?.id || ""
@@ -532,6 +390,7 @@ const {
   deleteGeofences,
   deleteGeofenceGroup,
   renameGeofenceGroup,
+  assignGeofencesToGroup,
   importGeofences,
 } = useGeofences({
   companyId: activeCompanyId,
@@ -606,6 +465,8 @@ const {
   showTerminalModal,
   terminalActivo,
   terminalHistory,
+  terminalCargando,
+  terminalPrecarga,
   openTerminalModal: openFleetTerminalModal,
   closeTerminalModal,
   handleTerminalCommand,
@@ -649,6 +510,7 @@ const setFleetSortState = (estado) => {
 
 const filters = useActivosFilters({
   refreshMapLayout,
+  getAlertasPorEquipo: () => alertasPorEquipo.value,
 
   onLeaveItinerarios: () => {
     selection?.clearSelectedItinerary()
@@ -681,6 +543,9 @@ const {
   selectedId,
   selectedGeofenceId,
   selectedItineraryRoute,
+  itineraryAlertas,
+  itineraryAlertaElegidaId,
+  handleItineraryAlertas,
   selectedItineraryPoint,
   ensureSelectedActivo,
   selectActivo,
@@ -718,6 +583,18 @@ const {
   fleetSortState,
   activeSidebarSection,
   ensureSelectedActivo,
+  /*
+   * Un espacio de trabajo guardado en una solapa que se mudo a
+   * Configuracion (20-10-2026) lleva a la pantalla nueva en vez de caer
+   * en Activos sin decir nada. `replace` y no `push`: el espacio no es
+   * un paso de navegacion, asi que «atras» tiene que volver a donde
+   * estaba la persona.
+   */
+  onSeccionMudada: (seccion) => {
+    const destino = rutaDeConfiguracion(activeCompanyId.value, seccion)
+
+    if (destino) router.replace(destino)
+  },
   leftPanelWidth,
   pendingWorkspaceViewRestore,
   persistPanelWidth,
@@ -742,6 +619,7 @@ const {
   handleGeofenceGroupCreated,
   handleGeofenceGroupDeleted,
   handleGeofenceGroupRenamed,
+  handleGeofencesAssignedToGroup,
   handleGeofencesImported,
   handleGeofenceUpdated,
   handleSidebarGeofenceEdit,
@@ -761,6 +639,7 @@ const {
   recordAudit,
   refreshMapLayout,
   renameGeofenceGroup,
+  assignGeofencesToGroup,
   selectedGeofenceId,
   selectSidebarGeofence,
   updateGeofence,
@@ -998,12 +877,45 @@ watch(personalMapActivoIdsSignature, () => {
   ensureSelectedActivo()
 })
 
+/*
+ * LAS ALERTAS PENDIENTES DE LA FLOTA.
+ *
+ * Alimentan tres cosas del mapa: el contador, la marca sobre el icono de
+ * cada vehiculo y el filtro. El seguimiento se enciende al montar y se
+ * apaga al salir -- con cuenta de interesados, asi que abrir la bandeja
+ * al mismo tiempo no lo apaga.
+ */
+const { alertasPorEquipo } = useAlertas()
+let dejarDeSeguirAlertas = null
+
+/**
+ * El clic en la marca lleva a LA BANDEJA FILTRADA POR ESE VEHICULO.
+ *
+ * La marca aparece sobre un vehiculo con algo PENDIENTE, y lo que sigue
+ * es atenderlo. El itinerario --que muestra donde paso cada una-- queda
+ * a un clic desde ahi, y contesta otra pregunta: que hizo este camion.
+ */
+const irALasAlertasDel = (activo) => {
+  const equipo = String(activo?.dbId ?? activo?.id ?? "").replace(/^asset-/, "")
+  const empresa = activeCompanyId.value
+
+  if (!empresa) return
+
+  router.push({
+    path: `/app/${empresa}/alertas`,
+    query: equipo ? { equipo } : {},
+  })
+}
+
 onMounted(() => {
   preloadFleetModals()
   flushPendingMapTelemetryBatch()
+  dejarDeSeguirAlertas = seguirAlertasDeFlota()
 })
 
 onBeforeUnmount(() => {
+  dejarDeSeguirAlertas?.()
+  dejarDeSeguirAlertas = null
   cleanupTelemetrySync()
   cleanupLayout()
 })

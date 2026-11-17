@@ -1,4 +1,9 @@
 import { computed, ref, shallowRef, watch } from "vue"
+
+/* Estatico y no dinamico: un import dinamico mete un microtask entre el
+ * clic y la descarga, y el modulo son 60 lineas sin dependencias. */
+import { descargarArchivo } from "../../utils/descargarArchivo.js"
+import { TIPO_EXCEL, TIPO_PDF } from "../../services/reports/artefactos.js"
 import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 
 import {
@@ -17,6 +22,10 @@ import {
   describirFalloDeHistorial,
 } from "../../utils/reports/archivedRangeNotice.js"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
+import {
+  avisoDeLargoDeViajes,
+  presentacionSugerida,
+} from "../../utils/reports/tripsStops/tripsStopsModel.js"
 import { activosSinVariable } from "../../utils/reports/execution/assetReportEventUtils.js"
 import {
   buildAssetReportRows,
@@ -34,9 +43,6 @@ import {
   getAssetVehicleGroupIds,
   normalizeReportVehicleGroup,
 } from "../../utils/reports/execution/assetReportVehicleGroupUtils.js"
-import { ensureReportEventsForAssets, getReportEventsForAsset } from "./useGeneratedReportEvents.js"
-import { useReportEventRules } from "./useReportEventRules.js"
-import { normalizeReportTemplateEventRuleIds } from "./useReportTemplates.js"
 
 const REPORT_ASSET_BATCH_SIZE = 20
 
@@ -123,7 +129,6 @@ const describirVariablesFaltantes = (reportTypeId, activos, obtenerReportes) => 
 }
 
 export function useAssetReportExecution({ template, assets, companies, geofences, groups }) {
-  const { eventRulesById } = useReportEventRules()
 
   const today = new Date()
   const weekAgo = new Date(today)
@@ -168,12 +173,33 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   const ultimaEjecucion = ref(null)
 
   /*
+   * El aviso de una descarga que no salio.
+   *
+   * Ningun camino del boton puede terminar sin archivo Y sin mensaje. El
+   * 05-10-2026, en Firefox, EXPORTAR PDF no hacia NADA --ni consola, ni
+   * peticion, ni descarga-- porque `exportarInformeDedicado` moria en el
+   * guardia de `ultimaEjecucion`, que los informes que lee el servidor
+   * NUNCA asignan: `executeReport` sale por `return` mucho antes. Un
+   * `return false` silencioso es indistinguible de un boton roto.
+   */
+  const errorDeDescarga = ref("")
+
+  /*
    * Lo que el informe dedicado va a mostrar. La vista previa tiene que
    * ensenar LO MISMO que el PDF: si la pantalla arma un mapa de toda la
    * flota y una tabla de viajes, y el archivo arma el recorrido de un
    * camion, son dos informes distintos con el mismo nombre.
+   *
+   * `shallowRef` Y NO `ref`, por la misma razon que `reportRows` de mas
+   * abajo, y con mucho mas en juego: esto guarda el INFORME ENTERO --el
+   * modelo con todas sus filas-- y `ref` lo envuelve en Proxies
+   * propiedad por propiedad. El registro de temperatura trae 184.576
+   * filas con dos celdas cada una: son casi 400.000 objetos que Vue no
+   * necesita observar, porque esto se REEMPLAZA entero y nunca se muta
+   * por adentro. Medido en Firefox el 09-10-2026: con `ref`, 4,7 ms por
+   * lectura; el mismo trabajo en Node tardaba 0,08 ms por fila.
    */
-  const vistaDedicada = ref(null)
+  const vistaDedicada = shallowRef(null)
 
   /*
    * El reporte es un snapshot.
@@ -186,19 +212,6 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return new Map(
       (companies.value || []).map((company) => [normalizeReportId(company.id), company.name]),
     )
-  })
-
-  const activeEventRuleIds = computed(() => {
-    return new Set(
-      Array.from(eventRulesById.value.values())
-        .filter((rule) => rule?.active !== false)
-        .filter((rule) => String(rule?.id) !== "all")
-        .map((rule) => String(rule.id)),
-    )
-  })
-
-  const templateEventRuleIds = computed(() => {
-    return normalizeReportTemplateEventRuleIds(template.value, activeEventRuleIds.value)
   })
 
   /*
@@ -334,8 +347,25 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     })
   })
 
+  /*
+   * Y el filtro del registro: solo los que miden. Va DESPUES del grupo
+   * y antes de la busqueda, asi la cuenta "N de M" que ve el usuario y
+   * lo que elige "Seleccionar visibles" son lo mismo.
+   */
+  const assetsDelInforme = computed(() => {
+    if (!ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer)) {
+      return groupFilteredAssets.value
+    }
+    const conSonda = equiposConSonda.value
+    if (!conSonda) return groupFilteredAssets.value
+
+    return groupFilteredAssets.value.filter((asset) => conSonda.has(
+      normalizeReportId(asset.dbId ?? String(asset.id).replace(/^asset-/, "")),
+    ))
+  })
+
   const groupAssetCount = computed(() => {
-    return groupFilteredAssets.value.length
+    return assetsDelInforme.value.length
   })
 
   const selectedGroupLabel = computed(() => {
@@ -350,10 +380,10 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     const term = normalizeReportText(debouncedAssetSearch.value)
 
     if (!term) {
-      return groupFilteredAssets.value
+      return assetsDelInforme.value
     }
 
-    return groupFilteredAssets.value.filter((asset) => {
+    return assetsDelInforme.value.filter((asset) => {
       const companyName = companyNameById.value.get(normalizeReportId(asset.companyId))
 
       return getAssetSearchText(asset, companyName).includes(term)
@@ -365,7 +395,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       return []
     }
 
-    return groupFilteredAssets.value.filter((asset) => {
+    return assetsDelInforme.value.filter((asset) => {
       return selectedAssetIdSet.value.has(normalizeReportId(asset.id))
     })
   })
@@ -388,7 +418,39 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   const ES_KILOMETRAJE_DIARIO = new Set(["daily-km-basic", "daily-km-pro"])
   /* Los excesos tambien leen del servidor, con los parametros del cliente. */
   const ES_EXCESOS = new Set(["speeding-basic", "speeding-pro"])
-  const LEE_DEL_SERVIDOR = new Set([...ES_KILOMETRAJE_DIARIO, ...ES_EXCESOS])
+  /* Y las horas de motor, con su umbral de ralenti. */
+  const ES_HORAS_MOTOR = new Set(["engine-hours-basic", "engine-hours-pro"])
+  /* Y el consumo, que ademas acepta el precio del litro. */
+  const ES_CONSUMO = new Set(["fuel-basic", "fuel-pro"])
+  /* Y la temperatura, con su rango y su piso de excursion. */
+  const ES_TEMPERATURA = new Set(["temperature-basic", "temperature-pro"])
+  /*
+   * El registro de lecturas es OTRO informe, no una tercera version:
+   * no agrega nada, se pide por vehiculo y no tiene ni piso de
+   * excursion ni intervalo. Lo unico que comparte es el rango, para
+   * marcar lo que se salio.
+   */
+  const ES_REGISTRO_TEMPERATURA = new Set(["temperature-log"])
+  /*
+   * Y los eventos de reglas, que piden QUE REGLAS: el informe es de las
+   * reglas elegidas, activas o no, sobre los vehiculos elegidos.
+   */
+  const ES_EVENTOS_REGLAS = new Set(["rule-events-basic", "rule-events-pro"])
+  /*
+   * Y las visitas a geocercas, que piden QUE GEOCERCAS: una por una o por
+   * grupo, y sin elegir ninguna, todas las que la persona ve.
+   */
+  const ES_VISITAS_GEOCERCAS = new Set(["geofence-visits-basic", "geofence-visits-pro"])
+  /*
+   * Y los viajes y detenciones: los mismos que el itinerario, de los
+   * vehiculos elegidos.
+   */
+  const ES_VIAJES = new Set(["trips-stops-basic", "trips-stops-pro"])
+  const LEE_DEL_SERVIDOR = new Set([
+    ...ES_KILOMETRAJE_DIARIO, ...ES_EXCESOS, ...ES_HORAS_MOTOR, ...ES_CONSUMO,
+    ...ES_TEMPERATURA, ...ES_REGISTRO_TEMPERATURA, ...ES_EVENTOS_REGLAS,
+    ...ES_VISITAS_GEOCERCAS, ...ES_VIAJES,
+  ])
 
   /*
    * Los parametros que el cliente elige al pedir el informe de excesos.
@@ -396,6 +458,286 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    */
   const limiteVelocidad = ref("")
   const duracionMinima = ref(30)
+
+  /*
+   * Desde que duracion un rato quieto cuenta como ralenti, en SEGUNDOS.
+   * 0 es sin minimo. La pantalla ofrece una lista y ademas deja escribir
+   * un valor libre en minutos, asi que aca no se valida contra la lista:
+   * el rango lo controla la API (0 a 24 h).
+   */
+  const umbralRalenti = ref(0)
+
+  /*
+   * El precio del litro, OPCIONAL. Vacio = el informe muestra litros y no
+   * costo. No lo fija la plataforma: cambia todas las semanas y cada
+   * empresa paga distinto.
+   *
+   * Se precarga con el ultimo que uso la empresa, para que el costo no se
+   * pierda por olvido.
+   */
+  const precioLitro = ref("")
+  const ultimoPrecio = ref(null)
+
+  /*
+   * El rango de temperatura que se pide al ejecutar, OPCIONAL y para las
+   * sondas que no tienen el suyo en la ficha. Vacio = las sondas sin
+   * rango propio se informan igual, con su minima, maxima, promedio y
+   * grafico, pero sin excursiones: no hay contra que medirlas.
+   */
+  const temperaturaMinima = ref("")
+  const temperaturaMaxima = ref("")
+  /* Desde que duracion un tramo fuera de rango se informa, en MINUTOS. */
+  const pisoExcursion = ref(15)
+  /*
+   * EL PASO DEL REGISTRO del informe basico, en minutos.
+   *
+   * Es la grilla de la tabla y del grafico: una fila por intervalo, con
+   * la minima y la maxima de cada sonda. Sesenta por defecto porque es
+   * lo que se pide para un periodo de varios dias; los de 5 son para
+   * mirar un viaje.
+   */
+  const intervaloRegistro = ref(60)
+  /*
+   * LA PRESENTACION DEL PDF de viajes y detenciones: «resumen» (una fila
+   * por vehiculo y dia, la de defecto) o «detalle» (cada tramo). El Excel
+   * lleva el detalle siempre.
+   */
+  const presentacionViajes = ref("resumen")
+  /* Hasta que la persona la elige, la presentacion SIGUE al periodo: mas
+   * de 7 dias sugiere «Por vehiculo». Una vez elegida, no se la pisa. */
+  const presentacionElegida = ref(false)
+  const elegirPresentacionViajes = (valor) => {
+    presentacionElegida.value = true
+    presentacionViajes.value = valor
+  }
+  /* Cuantas sondas van a usar el rango escrito, para avisarlo antes. */
+  const sondasSinRango = ref(null)
+
+  /*
+   * LOS VEHICULOS QUE MIDEN TEMPERATURA, para el registro de lecturas.
+   *
+   * `null` es "todavia no se sabe" y no "ninguno": mientras no llegue la
+   * lista no se filtra nada, porque esconder activos por una peticion
+   * que todavia no volvio es peor que mostrarlos de mas.
+   *
+   * Existe porque el 09-10-2026 alguien apreto "Seleccionar visibles"
+   * con los 103 activos de la flota y pidio una semana: 184.576 filas
+   * que colgaron Firefox. Solo 12 de esos 103 tienen sonda. Ofrecer los
+   * 103 era ofrecer un informe que no existe.
+   */
+  const equiposConSonda = ref(null)
+
+  /*
+   * CUANTO PESA EL PEDIDO, consultado ANTES de ejecutar.
+   *
+   * `null` mientras no se sabe. Se vuelve a pedir cada vez que cambian
+   * las fechas o los vehiculos elegidos, con un respiro para no
+   * consultar con cada tecla.
+   */
+  const estimacionDelRegistro = ref(null)
+  let pedidoDeEstimacion = 0
+
+  /*
+   * LAS REGLAS DEL INFORME DE EVENTOS, y lo que pesa el pedido.
+   *
+   * Las opciones las da el servidor --todas las reglas de la empresa,
+   * activas o no, y los vehiculos que la persona ve-- y la estimacion se
+   * pide antes de generar, igual que en el registro de temperatura: dice
+   * cuantas alertas son y cuantos dias hay que calcular, y por arriba del
+   * tope deshabilita Generar diciendo por que.
+   */
+  const opcionesDeEventos = shallowRef(null)
+  const reglasElegidas = ref([])
+  const estimacionDeEventos = ref(null)
+  let pedidoDeEventos = 0
+
+  /* Los vehiculos elegidos, o NINGUNO si estan todos: «todos los que veo». */
+  const equiposDelPedido = () => {
+    const ids = selectedAssets.value
+      .map((a) => a.dbId ?? String(a.id).replace(/^asset-/, ""))
+      .filter(Boolean)
+    return ids.length === (assets.value || []).length ? [] : ids
+  }
+
+  const cargarOpcionesDeEventos = async () => {
+    if (opcionesDeEventos.value) return
+    try {
+      const { traerOpcionesDeEventos } = await import(
+        "../../services/reports/ruleEventsService.js"
+      )
+      opcionesDeEventos.value = await traerOpcionesDeEventos()
+    } catch (error) {
+      console.warn("[informes] no se pudieron traer las reglas", error)
+      opcionesDeEventos.value = { reglas: [], vehiculos: [] }
+    }
+  }
+
+  const alternarRegla = (id) => {
+    const actuales = new Set(reglasElegidas.value)
+    if (actuales.has(String(id))) actuales.delete(String(id))
+    else actuales.add(String(id))
+    reglasElegidas.value = [...actuales]
+  }
+
+  const estimarEventos = async () => {
+    if (!ES_EVENTOS_REGLAS.has(template.value?.pdfRenderer) || !reglasElegidas.value.length
+        || !dateFrom.value || !dateTo.value) {
+      estimacionDeEventos.value = null
+      return
+    }
+    const mio = (pedidoDeEventos += 1)
+    try {
+      const { estimarEventosDeReglas } = await import(
+        "../../services/reports/ruleEventsService.js"
+      )
+      const r = await estimarEventosDeReglas({
+        desde: dateFrom.value, hasta: dateTo.value,
+        reglas: reglasElegidas.value, equipos: equiposDelPedido(),
+      })
+      if (mio === pedidoDeEventos) estimacionDeEventos.value = r
+    } catch {
+      if (mio === pedidoDeEventos) estimacionDeEventos.value = null
+    }
+  }
+
+  /*
+   * LAS GEOCERCAS DEL INFORME DE VISITAS, y lo que pesa el pedido. Mismo
+   * molde que las reglas: las opciones las da el servidor y la estimacion
+   * dice cuantos cruces son y cuanto hay que calcular de los dias que el
+   * nocturno no cubrio.
+   */
+  const opcionesDeVisitas = shallowRef(null)
+  const geocercasElegidas = ref([])
+  const gruposElegidos = ref([])
+  const estimacionDeVisitas = ref(null)
+  let pedidoDeVisitas = 0
+
+  const cargarOpcionesDeVisitas = async () => {
+    if (opcionesDeVisitas.value) return
+    try {
+      const { traerOpcionesDeVisitas } = await import(
+        "../../services/reports/geofenceVisitsService.js"
+      )
+      opcionesDeVisitas.value = await traerOpcionesDeVisitas()
+    } catch (error) {
+      console.warn("[informes] no se pudieron traer las geocercas", error)
+      opcionesDeVisitas.value = { geocercas: [], grupos: [], vehiculos: [] }
+    }
+  }
+
+  const alternarEn = (lista, id) => {
+    const actuales = new Set(lista.value)
+    if (actuales.has(String(id))) actuales.delete(String(id))
+    else actuales.add(String(id))
+    lista.value = [...actuales]
+  }
+  const alternarGeocerca = (id) => alternarEn(geocercasElegidas, id)
+  const alternarGrupo = (id) => alternarEn(gruposElegidos, id)
+
+  const estimarVisitas = async () => {
+    if (!ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer) || !dateFrom.value || !dateTo.value) {
+      estimacionDeVisitas.value = null
+      return
+    }
+    const mio = (pedidoDeVisitas += 1)
+    try {
+      const { estimarVisitasDeGeocercas } = await import(
+        "../../services/reports/geofenceVisitsService.js"
+      )
+      const r = await estimarVisitasDeGeocercas({
+        desde: dateFrom.value, hasta: dateTo.value, geocercas: geocercasElegidas.value,
+        grupos: gruposElegidos.value, equipos: equiposDelPedido(),
+      })
+      if (mio === pedidoDeVisitas) estimacionDeVisitas.value = r
+    } catch {
+      if (mio === pedidoDeVisitas) estimacionDeVisitas.value = null
+    }
+  }
+
+  /* Lo que pesa el pedido de viajes: cuanto hay que calcular de lo que
+   * el nocturno no cubrio. Lo cubierto se lee en milisegundos. */
+  const estimacionDeViajes = ref(null)
+  let pedidoDeViajes = 0
+  const estimarViajes = async () => {
+    if (!ES_VIAJES.has(template.value?.pdfRenderer) || !dateFrom.value || !dateTo.value) {
+      estimacionDeViajes.value = null
+      return
+    }
+    const mio = (pedidoDeViajes += 1)
+    try {
+      const { estimarViajes: estimar } = await import("../../services/reports/tripsStopsService.js")
+      const r = await estimar({ desde: dateFrom.value, hasta: dateTo.value, equipos: equiposDelPedido() })
+      if (mio === pedidoDeViajes) estimacionDeViajes.value = r
+    } catch {
+      if (mio === pedidoDeViajes) estimacionDeViajes.value = null
+    }
+  }
+
+  const estimarRegistro = async () => {
+    if (!ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer)) {
+      estimacionDelRegistro.value = null
+      return
+    }
+    const mio = (pedidoDeEstimacion += 1)
+    try {
+      const { estimarRegistroTemperatura } = await import(
+        "../../services/reports/temperatureLogService.js"
+      )
+      const r = await estimarRegistroTemperatura({
+        desde: dateFrom.value,
+        hasta: dateTo.value,
+        equipos: selectedAssets.value
+          .map((a) => a.dbId ?? String(a.id).replace(/^asset-/, ""))
+          .filter(Boolean),
+      })
+      // La ultima que salio es la que vale: con el usuario moviendo
+      // fechas, una respuesta vieja que llega tarde pisaria a la nueva.
+      if (mio === pedidoDeEstimacion) estimacionDelRegistro.value = r
+    } catch {
+      if (mio === pedidoDeEstimacion) estimacionDelRegistro.value = null
+    }
+  }
+
+  const cargarEquiposConSonda = async () => {
+    if (equiposConSonda.value) return
+    try {
+      const { traerEquiposConTemperatura } = await import(
+        "../../services/reports/temperatureLogService.js"
+      )
+      const lista = await traerEquiposConTemperatura()
+      equiposConSonda.value = new Set(lista.map((e) => normalizeReportId(e.deviceId)))
+    } catch {
+      // Sin la lista no se filtra: ver arriba.
+      equiposConSonda.value = null
+    }
+  }
+
+  const cargarSondasSinRango = async () => {
+    try {
+      const { contarSondasSinRango } = await import(
+        "../../services/activos/sensoresService.js"
+      )
+      sondasSinRango.value = await contarSondasSinRango()
+    } catch (error) {
+      sondasSinRango.value = null
+      console.warn("[informes] no se pudo contar las sondas sin rango", error)
+    }
+  }
+
+  const cargarCombustible = async () => {
+    try {
+      const { traerCombustible } = await import("../../services/reports/engineHoursService.js")
+      const d = await traerCombustible()
+      ultimoPrecio.value = d?.ultimoPrecio || null
+      if (ultimoPrecio.value && !precioLitro.value) {
+        precioLitro.value = String(ultimoPrecio.value.precioLitro)
+      }
+    } catch (error) {
+      // Que no haya precio guardado no puede impedir generar el informe:
+      // sin el, sale con litros y sin costo.
+      console.warn("[informe] no se pudo leer el precio del combustible:", error)
+    }
+  }
 
   /* Sin columna de patente: el nombre del dispositivo alcanza, y una
    * columna que para media flota dice "—" ocupa lugar sin informar. */
@@ -430,6 +772,51 @@ export function useAssetReportExecution({ template, assets, companies, geofences
         { key: "limite", label: "Límite" },
         { key: "velMax", label: "Máxima alcanzada" },
         { key: "exceso", label: "Exceso" },
+      ]
+    }
+
+    if (ES_HORAS_MOTOR.has(vistaDedicada.value?.renderer)) {
+      return [
+        { key: "vehiculo", label: "Vehículo" },
+        { key: "motor", label: "Motor encendido" },
+        { key: "marcha", label: "Motor en marcha" },
+        { key: "ralenti", label: "Ralentí" },
+        { key: "pctRalenti", label: "% ralentí" },
+        { key: "episodios", label: "Episodios" },
+      ]
+    }
+
+    if (ES_REGISTRO_TEMPERATURA.has(vistaDedicada.value?.renderer)) {
+      return [
+        { key: "vehiculo", label: "Vehículo" },
+        { key: "sonda", label: "Sonda" },
+        { key: "rango", label: "Rango" },
+        { key: "lecturas", label: "Lecturas" },
+        { key: "filas", label: "Filas del registro" },
+      ]
+    }
+
+    if (ES_TEMPERATURA.has(vistaDedicada.value?.renderer)) {
+      return [
+        { key: "vehiculo", label: "Vehículo" },
+        { key: "sonda", label: "Sonda" },
+        { key: "rango", label: "Rango" },
+        { key: "min", label: "Mínima" },
+        { key: "max", label: "Máxima" },
+        { key: "dentro", label: "Dentro de rango" },
+        { key: "excursiones", label: "Excursiones" },
+        { key: "sinDatos", label: "Sin datos" },
+      ]
+    }
+
+    if (ES_CONSUMO.has(vistaDedicada.value?.renderer)) {
+      return [
+        { key: "vehiculo", label: "Vehículo" },
+        { key: "litros", label: "Consumo" },
+        { key: "km", label: "Recorrido medido" },
+        { key: "rendimiento", label: "km/L" },
+        { key: "litrosPor100", label: "L/100 km" },
+        { key: "nivel", label: "Estanque" },
       ]
     }
 
@@ -494,9 +881,43 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return ""
   })
 
+  /*
+   * EL PEDIDO NO ENTRA EN EL NAVEGADOR.
+   *
+   * El tope lo manda el servidor con la estimacion, asi que vive en un
+   * solo lugar. Mientras no haya estimacion no se frena nada: bloquear
+   * por una peticion que todavia no volvio seria peor que dejar pasar.
+   */
+  const registroNoEntra = computed(() => {
+    const e = estimacionDelRegistro.value
+    return Boolean(e && e.tope && e.lecturas > e.tope)
+  })
+
+  /* El pedido de eventos no entra: lo dice la estimacion, con sus topes. */
+  const eventosNoEntran = computed(() => {
+    const e = estimacionDeEventos.value
+    return Boolean(e && (e.diasADetectar > e.topeDias || e.alertas > e.topeEventos))
+  })
+
+  /* El pedido de visitas no entra: calcular lo que falta tardaria de mas. */
+  const visitasNoEntran = computed(() => {
+    const e = estimacionDeVisitas.value
+    return Boolean(e && (e.segundosACalcular > e.topeSegundos || e.cruces > e.topeCruces))
+  })
+
+  const viajesNoEntran = computed(() => {
+    const e = estimacionDeViajes.value
+    return Boolean(e && e.segundosACalcular > e.topeSegundos)
+  })
+
   const canExecuteReport = computed(() => {
+    const esEventos = ES_EVENTOS_REGLAS.has(template.value?.pdfRenderer)
+    const esVisitas = ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer)
+    if (ES_VIAJES.has(template.value?.pdfRenderer) && viajesNoEntran.value) return false
     return Boolean(
-      selectedAssets.value.length && templateEventRuleIds.value.length && !dateRangeError.value,
+      selectedAssets.value.length && !dateRangeError.value && !registroNoEntra.value
+        && (!esEventos || (reglasElegidas.value.length && !eventosNoEntran.value))
+        && (!esVisitas || !visitasNoEntran.value),
     )
   })
 
@@ -531,6 +952,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportEmptyReason.value = ""
     coberturaDelRango.value = null
     avisoDeCorte.value = null
+    errorDeDescarga.value = ""
     reportRows.value = []
   }
 
@@ -611,6 +1033,143 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     }))
   }
 
+  const filasDeHorasMotor = (informe) => {
+    const horas = (minutos) => {
+      const total = Math.max(0, Math.round(minutos))
+      return total >= 60 ? `${Math.floor(total / 60)} h ${total % 60} min` : `${total} min`
+    }
+    const pct = (v) =>
+      v === null || v === undefined
+        ? "—"
+        : `${Number(v).toLocaleString("es-CL", { maximumFractionDigits: 1 })}%`
+
+    return informe.model.rows.map((fila) => ({
+      id: `horas-motor-${fila.deviceId}`,
+      asset: { id: fila.deviceId, vehiculo: fila.label },
+      values: {
+        vehiculo: fila.label,
+        motor: horas(fila.minutosMotor),
+        marcha: horas(fila.minutosMarcha),
+        ralenti: horas(fila.minutosRalenti),
+        pctRalenti: pct(fila.pctRalenti),
+        episodios: String(fila.episodiosRalenti),
+      },
+    }))
+  }
+
+  const filasDeConsumo = (informe) => {
+    const n = (valor, decimales) =>
+      valor === null || valor === undefined
+        ? "—"
+        : Number(valor).toLocaleString("es-CL", {
+            minimumFractionDigits: decimales, maximumFractionDigits: decimales,
+          })
+
+    return informe.model.assets.map((v) => ({
+      id: `consumo-${v.deviceId}`,
+      asset: { id: v.deviceId, vehiculo: v.vehiculo },
+      values: {
+        vehiculo: v.vehiculo,
+        litros: `${n(v.litros, 1)} L`,
+        km: `${n(v.kmComb, 0)} km`,
+        // Un vehiculo que casi no se movio no tiene rendimiento: decir
+        // "0,72 km/L" invita a compararlo con los que si recorren.
+        rendimiento: v.sinRecorrido ? "sin recorrido" : n(v.rendimiento, 2),
+        litrosPor100: v.sinRecorrido ? "—" : n(v.litrosPor100, 1),
+        nivel: v.nivelFin === null ? "sin dato" : `${n(v.nivelFin, 0)}%`,
+      },
+    }))
+  }
+
+  const filasDeTemperatura = (informe) => {
+    const n = (valor, decimales) =>
+      valor === null || valor === undefined
+        ? "—"
+        : Number(valor).toLocaleString("es-CL", {
+            minimumFractionDigits: decimales, maximumFractionDigits: decimales,
+          })
+
+    return informe.model.sondas.map((s) => ({
+      id: `temperatura-${s.deviceId}-${s.sonda}`,
+      asset: { id: s.deviceId, vehiculo: s.vehiculo },
+      values: {
+        vehiculo: s.vehiculo,
+        sonda: s.etiqueta,
+        rango: s.conRango ? `${n(s.minC, 1)} a ${n(s.maxC, 1)} °C` : "sin rango definido",
+        min: `${n(s.min, 1)} °C`,
+        max: `${n(s.max, 1)} °C`,
+        // Sin rango no hay porcentaje: no es 0 %, es que no se puede
+        // decir, que es distinto y el cliente lo tiene que ver distinto.
+        dentro: s.conRango ? `${n(s.pctDentro, 1)}%` : "—",
+        excursiones: s.conRango ? String(s.excursiones.length) : "—",
+        sinDatos: s.horasSinDato >= 1 ? `${n(s.horasSinDato, 0)} h` : "—",
+      },
+    }))
+  }
+
+  const filasDeRegistroTemperatura = (informe) =>
+    informe.model.assets.flatMap((v) => v.sondas.map((s) => ({
+      id: `registro-${v.deviceId}-${s.sonda}`,
+      asset: { id: v.deviceId, vehiculo: v.vehiculo },
+      values: {
+        vehiculo: v.vehiculo,
+        sonda: s.etiqueta,
+        rango: s.minC === null || s.minC === undefined
+          ? "sin rango definido"
+          : `${s.minC} a ${s.maxC} °C`,
+        lecturas: Number(s.lecturas || 0).toLocaleString("es-CL"),
+        filas: Number(v.registro.filas.length).toLocaleString("es-CL"),
+      },
+    })))
+
+  const filasDeEventosDeReglas = (informe) =>
+    informe.model.filas.map((f, i) => ({
+      id: `evento-${f.id}-${i}`,
+      asset: { id: f.equipoId, vehiculo: f.vehiculo },
+      values: {
+        fecha: f.fecha,
+        vehiculo: f.vehiculo,
+        regla: f.regla,
+        detalle: f.detalleTexto,
+        atencion: f.atencionTexto,
+      },
+    }))
+
+  const filasDeVisitasDeGeocercas = (informe) =>
+    informe.model.visitas.map((v, i) => ({
+      id: `visita-${v.id}-${i}`,
+      asset: { id: v.equipoId, vehiculo: v.vehiculo },
+      values: {
+        fecha: v.fecha,
+        vehiculo: v.vehiculo,
+        geocerca: v.geocerca,
+        estado: v.estadoTexto,
+      },
+    }))
+
+  // Los tramos si vinieron; si no entraron en el tope, una fila por vehiculo.
+  const filasDeViajes = (informe) => (!informe.model.filas.length
+    ? informe.model.porVehiculo.map((v) => ({
+      id: `vehiculo-${v.equipoId}`,
+      asset: { id: v.equipoId, vehiculo: v.vehiculo },
+      values: {
+        fecha: "",
+        vehiculo: v.vehiculo,
+        tramo: `${v.viajes} viajes · ${v.detenciones} detenciones`,
+        lugar: "",
+      },
+    }))
+    : informe.model.filas.map((f, i) => ({
+      id: `tramo-${f.equipoId}-${f.inicio}-${i}`,
+      asset: { id: f.equipoId, vehiculo: f.vehiculo },
+      values: {
+        fecha: String(f.inicioLocal || "").slice(0, 10),
+        vehiculo: f.vehiculo,
+        tramo: f.texto,
+        lugar: f.lugar || f.origen,
+      },
+    })))
+
   const filasDeKilometraje = (informe) => {
     const km = (valor) =>
       `${Number(valor).toLocaleString("es-CL", { maximumFractionDigits: 1 })} km`
@@ -675,50 +1234,221 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     try {
       avanceDelInforme.value = { etapa: "Consultando el servidor", parte: 1, de: 3 }
 
-      const esExcesos = ES_EXCESOS.has(templateSnapshot.pdfRenderer)
-      const version = templateSnapshot.pdfRenderer.endsWith("-basic")
-        ? "basico"
-        : "profesional"
+      const renderer = templateSnapshot.pdfRenderer
+      const version = renderer.endsWith("-basic") ? "basico" : "profesional"
 
-      let informe
-      if (esExcesos) {
-        const { buildSpeedingReport } = await import(
-          "../../services/reports/speedingService.js"
-        )
-        informe = await buildSpeedingReport({
-          desde, hasta, version, clientLabel: empresa,
-          // Vacio = los limites configurados por tipo de vehiculo.
-          limite: Number(limiteVelocidad.value) || null,
-          duracion: Number(duracionMinima.value),
-        })
-      } else {
-        const { buildDailyKmReport } = await import(
-          "../../services/reports/dailyKmReportService.js"
-        )
-        informe = await buildDailyKmReport({ desde, hasta, version, clientLabel: empresa })
-      }
+      /*
+       * UNA ENTRADA POR FAMILIA DE INFORME, no una cadena de `if`.
+       *
+       * Con dos informes el `if/else` con un booleano `esExcesos` andaba;
+       * con el tercero habria que tocarlo en los DOS lugares --el que
+       * arma el informe y el que arma los artefactos-- y nada obliga a
+       * tocarlos juntos. Un informe nuevo es una entrada mas y nada mas.
+       */
+      const FAMILIAS = [
+        {
+          esta: ES_EXCESOS,
+          informe: async () => {
+            const { buildSpeedingReport } = await import(
+              "../../services/reports/speedingService.js"
+            )
+            return buildSpeedingReport({
+              desde, hasta, version, clientLabel: empresa,
+              // Vacio = los limites configurados por tipo de vehiculo.
+              limite: Number(limiteVelocidad.value) || null,
+              duracion: Number(duracionMinima.value),
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/speedingArtifacts.js"))
+              .buildSpeedingArtifacts(informe),
+          filas: filasDeExcesos,
+          hayDatos: (informe) => informe.model.totals.total > 0,
+        },
+        {
+          esta: ES_HORAS_MOTOR,
+          informe: async () => {
+            const { buildEngineHoursReport } = await import(
+              "../../services/reports/engineHoursService.js"
+            )
+            return buildEngineHoursReport({
+              desde, hasta, version, clientLabel: empresa,
+              umbral: Number(umbralRalenti.value) || 0,
+              // Vacio = sin costo. No se manda un cero: cero no es
+              // "sin precio", es un precio.
+              precio: Number(precioLitro.value) || null,
+              // El filtro aplicado, para el encabezado del profesional.
+              grupo: selectedGroupLabel.value,
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/engineHoursArtifacts.js"))
+              .buildEngineHoursArtifacts(informe),
+          filas: filasDeHorasMotor,
+          hayDatos: (informe) => informe.model.totals.assets > 0,
+        },
+        {
+          esta: ES_CONSUMO,
+          informe: async () => {
+            const { buildFuelReport } = await import(
+              "../../services/reports/fuelService.js"
+            )
+            return buildFuelReport({
+              desde, hasta, version, clientLabel: empresa,
+              // Vacio = sin costo. No se manda un cero: cero no es
+              // "sin precio", es un precio.
+              precio: Number(precioLitro.value) || null,
+              grupo: selectedGroupLabel.value,
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/fuelArtifacts.js"))
+              .buildFuelArtifacts(informe),
+          filas: filasDeConsumo,
+          hayDatos: (informe) => informe.model.totals.assets > 0,
+        },
+        {
+          esta: ES_TEMPERATURA,
+          informe: async () => {
+            const { buildTemperatureReport } = await import(
+              "../../services/reports/temperatureService.js"
+            )
+            return buildTemperatureReport({
+              desde, hasta, version, clientLabel: empresa,
+              // Vacio = sin rango. Cero NO es "sin rango": cero grados es
+              // un limite, y para una camara de congelado uno muy malo.
+              minimo: temperaturaMinima.value === "" ? null : Number(temperaturaMinima.value),
+              maximo: temperaturaMaxima.value === "" ? null : Number(temperaturaMaxima.value),
+              piso: Number(pisoExcursion.value) || 0,
+              intervalo: Number(intervaloRegistro.value) || 60,
+              grupo: selectedGroupLabel.value,
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/temperatureArtifacts.js"))
+              .buildTemperatureArtifacts(informe),
+          filas: filasDeTemperatura,
+          hayDatos: (informe) => informe.model.totals.sondas > 0,
+        },
+        {
+          esta: ES_REGISTRO_TEMPERATURA,
+          informe: async () => {
+            const { buildTemperatureLogReport } = await import(
+              "../../services/reports/temperatureLogService.js"
+            )
+            return buildTemperatureLogReport({
+              desde, hasta, clientLabel: empresa,
+              // Los vehiculos ELEGIDOS en la pantalla. Es el unico
+              // informe que se pide por vehiculo: sin eleccion, el
+              // servidor toma todos los que el usuario puede ver y el
+              // tope de 250.000 lecturas hace el resto.
+              equipos: selectedAssets.value
+                .map((a) => a.dbId ?? String(a.id).replace(/^asset-/, ""))
+                .filter(Boolean),
+              minimo: temperaturaMinima.value === "" ? null : Number(temperaturaMinima.value),
+              maximo: temperaturaMaxima.value === "" ? null : Number(temperaturaMaxima.value),
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/temperatureLogArtifacts.js"))
+              .buildTemperatureLogArtifacts(informe),
+          filas: filasDeRegistroTemperatura,
+          hayDatos: (informe) => informe.model.totals.filas > 0,
+        },
+        {
+          esta: ES_EVENTOS_REGLAS,
+          informe: async () => {
+            const { buildRuleEventsReport } = await import(
+              "../../services/reports/ruleEventsService.js"
+            )
+            return buildRuleEventsReport({
+              desde, hasta, version, clientLabel: empresa,
+              reglas: reglasElegidas.value,
+              // Vacio = todos los que la persona ve; el servidor acota igual.
+              equipos: equiposDelPedido(),
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/ruleEventsArtifacts.js"))
+              .buildRuleEventsArtifacts(informe),
+          filas: filasDeEventosDeReglas,
+          hayDatos: (informe) => informe.model.totals.eventos > 0,
+        },
+        {
+          esta: ES_VISITAS_GEOCERCAS,
+          informe: async () => {
+            const { buildGeofenceVisitsReport } = await import(
+              "../../services/reports/geofenceVisitsService.js"
+            )
+            return buildGeofenceVisitsReport({
+              desde, hasta, version, clientLabel: empresa,
+              // Sin elegir ninguna: todas las que la persona ve.
+              geocercas: geocercasElegidas.value, grupos: gruposElegidos.value,
+              equipos: equiposDelPedido(),
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/geofenceVisitsArtifacts.js"))
+              .buildGeofenceVisitsArtifacts(informe),
+          filas: filasDeVisitasDeGeocercas,
+          hayDatos: (informe) => informe.model.visitas.length > 0,
+        },
+        {
+          esta: ES_VIAJES,
+          informe: async () => {
+            const { buildTripsStopsReport } = await import(
+              "../../services/reports/tripsStopsService.js"
+            )
+            return buildTripsStopsReport({
+              desde, hasta, version, clientLabel: empresa,
+              presentacion: presentacionViajes.value,
+              // Vacio = todos los que la persona ve; el servidor acota igual.
+              equipos: equiposDelPedido(),
+            })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/tripsStopsArtifacts.js"))
+              .buildTripsStopsArtifacts(informe),
+          filas: filasDeViajes,
+          hayDatos: (informe) => informe.model.porVehiculo.length > 0,
+        },
+        {
+          esta: ES_KILOMETRAJE_DIARIO,
+          informe: async () => {
+            const { buildDailyKmReport } = await import(
+              "../../services/reports/dailyKmReportService.js"
+            )
+            return buildDailyKmReport({ desde, hasta, version, clientLabel: empresa })
+          },
+          artefactos: async (informe) =>
+            (await import("../../services/reports/dailyKmArtifacts.js"))
+              .buildDailyKmArtifacts(informe),
+          filas: filasDeKilometraje,
+          hayDatos: (informe) => informe.model.totals.assets > 0,
+        },
+      ]
+
+      const familia = FAMILIAS.find((f) => f.esta.has(renderer))
+      if (!familia) throw new Error(`Informe de servidor sin familia: ${renderer}`)
+
+      const informe = await familia.informe()
 
       if (!vigente()) return reportRows.value
 
       avanceDelInforme.value = { etapa: "Armando el documento", parte: 2, de: 3 }
 
-      const artefactos = esExcesos
-        ? await (await import("../../services/reports/speedingArtifacts.js"))
-            .buildSpeedingArtifacts(informe)
-        : await (await import("../../services/reports/dailyKmArtifacts.js"))
-            .buildDailyKmArtifacts(informe)
+      const artefactos = await familia.artefactos(informe)
 
       if (!vigente()) return reportRows.value
 
       avanceDelInforme.value = { etapa: "Listo", parte: 3, de: 3 }
 
       vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe, artefactos }
-      reportRows.value = esExcesos ? filasDeExcesos(informe) : filasDeKilometraje(informe)
+      reportRows.value = familia.filas(informe)
       executedAt.value = new Date().toISOString()
-      reportEmptyReason.value =
-        (esExcesos ? informe.model.totals.total : informe.model.totals.assets)
-          ? ""
-          : "No hay datos para el período consultado."
+      reportEmptyReason.value = familia.hayDatos(informe)
+        ? ""
+        : "No hay datos para el período consultado."
       coberturaDelRango.value = null
       avisoDeCorte.value = null
     } catch (error) {
@@ -757,15 +1487,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     const selectedAssetsSnapshot = [...selectedAssets.value]
     const reportColumnsSnapshot = [...reportColumns.value]
     const companyNameByIdSnapshot = new Map(companyNameById.value)
-    const eventRulesByIdSnapshot = new Map(eventRulesById.value)
-    const geofencesSnapshot = [...(geofences?.value || [])]
-    const templateEventRuleIdsSnapshot = templateEventRuleIds.value
-
-    const templateSnapshot = {
-      ...template.value,
-      eventRuleIds: templateEventRuleIdsSnapshot,
-      eventRuleId: templateEventRuleIdsSnapshot[0] || null,
-    }
+    const templateSnapshot = { ...template.value }
 
     const dateFromSnapshot = dateFrom.value
     const dateToSnapshot = dateTo.value
@@ -820,13 +1542,6 @@ export function useAssetReportExecution({ template, assets, companies, geofences
         assetIndex + REPORT_ASSET_BATCH_SIZE,
       )
 
-      ensureReportEventsForAssets({
-        assets: assetBatch,
-        getReportsForAsset,
-        eventRulesById: eventRulesByIdSnapshot,
-        eventRuleIds: templateEventRuleIdsSnapshot,
-      })
-
       generatedRows.push(
         ...buildAssetReportRows({
           selectedAssets: assetBatch,
@@ -835,10 +1550,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
           dateFrom: dateFromSnapshot,
           dateTo: dateToSnapshot,
           getReportsForAsset,
-          getReportEventsForAsset,
           template: templateSnapshot,
-          eventRulesById: eventRulesByIdSnapshot,
-          geofences: geofencesSnapshot,
         }),
       )
 
@@ -968,27 +1680,61 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return reportRows.value
   }
 
+  /*
+   * LA UNICA PUERTA de los informes que ya traen su archivo armado.
+   *
+   * PDF y Excel deciden con el MISMO dato: el renderer de lo que esta EN
+   * PANTALLA. Antes el Excel miraba `vistaDedicada.renderer` y el PDF el
+   * argumento que le pasaba `exportPdf` --dos reglas para la misma
+   * pregunta, y una de las dos mal.
+   *
+   * Tres estados y no un booleano: "no-aplica" --este informe no es de
+   * los que traen archivo-- no significa lo mismo que "sin-archivo", y
+   * quien llama tiene que poder seguir al motor generico en el primer
+   * caso y parar con un aviso en el segundo.
+   */
+  const ARTEFACTO_DE = {
+    pdf: { campo: "pdfBytes", tipo: TIPO_PDF, extension: "pdf", etiqueta: "PDF" },
+    excel: { campo: "excelBytes", tipo: TIPO_EXCEL, extension: "xlsx", etiqueta: "Excel" },
+  }
+
+  const descargarArtefactoDeServidor = (formato) => {
+    const vista = vistaDedicada.value
+
+    if (!LEE_DEL_SERVIDOR.has(vista?.renderer)) return "no-aplica"
+
+    const { campo, tipo, extension, etiqueta } = ARTEFACTO_DE[formato]
+    const bytes = vista.artefactos?.[campo]
+
+    if (!bytes?.byteLength) {
+      errorDeDescarga.value =
+        `El informe está en pantalla pero su archivo ${etiqueta} no quedó ` +
+        "armado. Volvé a generarlo; si vuelve a pasar, avisá a soporte."
+      return "sin-archivo"
+    }
+
+    // Los MISMOS bytes que la pantalla esta mostrando, sin esperar nada.
+    descargarArchivo(
+      new Blob([bytes], { type: tipo }),
+      `${vista.artefactos.filename}.${extension}`,
+    )
+
+    return "descargado"
+  }
+
   const exportExcel = async (charts = {}, reportRowsOverride = null) => {
     if (!hasReport.value || dateRangeError.value) {
       return false
     }
 
+    errorDeDescarga.value = ""
+
     /*
-     * El informe de kilometraje exporta lo que la pantalla esta
-     * mostrando -- sus filas y sus dos series -- y no un recalculo del
-     * motor generico. Es la misma regla que el PDF.
+     * El informe exporta lo que la pantalla esta mostrando y no un
+     * recalculo del motor generico. Misma puerta que el PDF.
      */
-    if (LEE_DEL_SERVIDOR.has(vistaDedicada.value?.renderer)) {
-      const { descargarBytes, TIPO_EXCEL } = await import(
-        "../../services/reports/artefactos.js"
-      )
-      const a = vistaDedicada.value.artefactos
-
-      // Los MISMOS bytes que la pantalla esta mostrando.
-      descargarBytes(a.excelBytes, TIPO_EXCEL, `${a.filename}.xlsx`)
-
-      return true
-    }
+    const estado = descargarArtefactoDeServidor("excel")
+    if (estado !== "no-aplica") return estado === "descargado"
 
     const { exportAssetReportExcel } =
       await import("../../utils/reports/export/assetReportExportUtils.js")
@@ -1019,26 +1765,28 @@ export function useAssetReportExecution({ template, assets, companies, geofences
    * la cabecera, el pie y la paleta -- son el mismo informe de la misma
    * empresa.
    */
-  const exportarInformeDedicado = async (renderer) => {
+  const exportarInformeDedicado = async () => {
+    /*
+     * Solo el informe de RECORRIDO llega aca: los que traen su archivo
+     * del servidor ya salieron por `descargarArtefactoDeServidor`, que
+     * corre antes y no depende de `ultimaEjecucion`.
+     */
     const ejecucion = ultimaEjecucion.value
 
-    if (!ejecucion) return false
-
-    const servicio = await import("../../services/reports/routeReportService.js")
-
-    if (LEE_DEL_SERVIDOR.has(renderer)) {
-      const { descargarBytes, TIPO_PDF } = await import(
-        "../../services/reports/artefactos.js"
-      )
-
-      // Los MISMOS bytes que la pantalla esta mostrando. Generar de nuevo
-      // daria otros numeros si el dia en curso avanzo entre una cosa y la
-      // otra, y ademas volveria a abrir el camino que este arreglo cerro.
-      const art = vistaDedicada.value.artefactos
-      descargarBytes(art.pdfBytes, TIPO_PDF, `${art.filename}.pdf`)
-
-      return true
+    if (!ejecucion) {
+      // Nunca un `return false` muudo: eso es exactamente lo que hacia
+      // que el boton pareciera roto.
+      errorDeDescarga.value =
+        "No hay una generación en memoria para exportar. Volvé a generar el informe."
+      return false
     }
+
+    /*
+     * El import pesado --557 KB: jsPDF, el motor de rutas, el
+     * geocodificado inverso-- queda para el unico informe que lo usa.
+     * Los demas ni lo piden: su descarga ya ocurrio antes de llegar aca.
+     */
+    const servicio = await import("../../services/reports/routeReportService.js")
 
     // El informe de recorrido es de UN vehiculo: con varios elegidos se
     // hace el del primero, y quien llama avisa cuantos quedaron afuera.
@@ -1063,8 +1811,18 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       return false
     }
 
+    errorDeDescarga.value = ""
+
+    /*
+     * La MISMA puerta que el Excel, y antes que nada: estos informes no
+     * asignan `ultimaEjecucion`, asi que preguntarle a
+     * `exportarInformeDedicado` primero era morir en su guardia.
+     */
+    const estado = descargarArtefactoDeServidor("pdf")
+    if (estado !== "no-aplica") return estado === "descargado"
+
     if (template.value?.pdfRenderer) {
-      return exportarInformeDedicado(template.value.pdfRenderer)
+      return exportarInformeDedicado()
     }
 
     const { exportAssetReportPdf } =
@@ -1106,6 +1864,87 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     clearReportPreview()
   })
 
+  /*
+   * La lista de los que miden se pide en cuanto la plantilla elegida es
+   * el registro, y no al abrir el modal: cuando el modal se abre, la
+   * plantilla puede no estar asignada todavia en ese mismo tick, y
+   * entonces la lista no se pedia nunca y se ofrecian los 103.
+   */
+  watch(
+    () => template.value?.pdfRenderer,
+    (renderer) => {
+      if (ES_REGISTRO_TEMPERATURA.has(renderer)) cargarEquiposConSonda()
+      if (ES_EVENTOS_REGLAS.has(renderer)) cargarOpcionesDeEventos()
+      if (ES_VISITAS_GEOCERCAS.has(renderer)) cargarOpcionesDeVisitas()
+      estimacionDelRegistro.value = null
+      estimacionDeEventos.value = null
+      estimacionDeVisitas.value = null
+      estimacionDeViajes.value = null
+      estimarRegistro()
+    },
+    { immediate: true },
+  )
+
+  /* La estimacion de eventos, con cada cambio y con un respiro. */
+  let relojDeEventos = null
+  watch(
+    [dateFrom, dateTo, () => selectedAssets.value.length, () => reglasElegidas.value.join(","),
+     () => template.value?.pdfRenderer],
+    () => {
+      if (!ES_EVENTOS_REGLAS.has(template.value?.pdfRenderer)) return
+      clearReportPreview()
+      clearTimeout(relojDeEventos)
+      relojDeEventos = setTimeout(estimarEventos, 350)
+    },
+  )
+
+  /* La estimacion de visitas, igual. */
+  let relojDeVisitas = null
+  watch(
+    [dateFrom, dateTo, () => selectedAssets.value.length, () => geocercasElegidas.value.join(","),
+     () => gruposElegidos.value.join(","), () => template.value?.pdfRenderer],
+    () => {
+      if (!ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer)) return
+      clearReportPreview()
+      clearTimeout(relojDeVisitas)
+      relojDeVisitas = setTimeout(estimarVisitas, 350)
+    },
+  )
+
+  /* Otra presentacion es otro PDF: la previa vieja ya no es la que se pide. */
+  watch(presentacionViajes, () => {
+    if (ES_VIAJES.has(template.value?.pdfRenderer)) clearReportPreview()
+  })
+  watch([dateFrom, dateTo], () => {
+    if (!presentacionElegida.value) {
+      presentacionViajes.value = presentacionSugerida(dateFrom.value, dateTo.value)
+    }
+  }, { immediate: true })
+
+  /* La estimacion de viajes, igual. */
+  let relojDeViajes = null
+  watch(
+    [dateFrom, dateTo, () => selectedAssets.value.length, () => template.value?.pdfRenderer],
+    () => {
+      if (!ES_VIAJES.has(template.value?.pdfRenderer)) return
+      clearReportPreview()
+      clearTimeout(relojDeViajes)
+      relojDeViajes = setTimeout(estimarViajes, 350)
+    },
+  )
+
+  /* Y con cada cambio de fechas o de vehiculos, con un respiro. */
+  let relojDeEstimacion = null
+  watch(
+    [dateFrom, dateTo, () => selectedAssets.value.length,
+     () => template.value?.pdfRenderer],
+    () => {
+      if (!ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer)) return
+      clearTimeout(relojDeEstimacion)
+      relojDeEstimacion = setTimeout(estimarRegistro, 350)
+    },
+  )
+
   watch(availableAssetIdsSignature, () => {
     const availableAssetIds = new Set(
       availableAssets.value.map((asset) => {
@@ -1122,7 +1961,10 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     }
 
     if (!selectedAssetIds.value.length && availableAssets.value.length) {
-      aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
+      // Los del INFORME y no los del grupo: el registro ofrece solo los
+      // que miden temperatura, y la preseleccion no puede traer los 103
+      // por la puerta de atras.
+      aplicarSeleccion(assetsDelInforme.value.map((asset) => asset.id))
     }
   })
 
@@ -1174,13 +2016,252 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     reportSummary,
     dedicatedPdfRenderer: computed(() => template.value?.pdfRenderer || ""),
     dedicatedPreview: computed(() => vistaDedicada.value?.informe || null),
+    /*
+     * EL AVISO DEL TOPE, despues de generar: por arriba de 2.000 filas
+     * el PDF sale con el resumen y el grafico pero sin la tabla, y hay
+     * que decirlo en la pantalla y no solo adentro del PDF -- quien
+     * mira la previa tiene que entender ahi mismo por que baja el
+     * Excel.
+     */
+    avisoDelRegistro: computed(() => {
+      const m = vistaDedicada.value?.informe?.model
+      if (!ES_REGISTRO_TEMPERATURA.has(vistaDedicada.value?.renderer)) return ""
+      if (!m || m.totals.entraEnElPdf) return ""
+
+      return (
+        `El registro tiene ${m.totals.filas.toLocaleString("es-CL")} lecturas, más ` +
+        "de las 2.000 que entran en el PDF: el PDF trae el resumen y el gráfico " +
+        "del período completo, y el registro va entero en el Excel."
+      )
+    }),
     dedicatedRenderer: computed(() => vistaDedicada.value?.renderer || ""),
     dedicatedArtifacts: computed(() => vistaDedicada.value?.artefactos || null),
     avanceDelInforme,
     limiteVelocidad,
     duracionMinima,
+    umbralRalenti,
+    precioLitro,
+    ultimoPrecio,
+    cargarCombustible,
     pideParametrosDeVelocidad: computed(() =>
       ES_EXCESOS.has(template.value?.pdfRenderer),
+    ),
+    pideUmbralDeRalenti: computed(() =>
+      ES_HORAS_MOTOR.has(template.value?.pdfRenderer),
+    ),
+    /*
+     * El precio del litro lo piden los DOS informes que pueden poner un
+     * costo: ralenti y consumo. Estaba atado a `pideUmbralDeRalenti`
+     * porque hasta ahora el unico que lo usaba era horas de motor, y
+     * dejarlo asi habria escondido el campo justo en el informe de
+     * combustible.
+     */
+    /*
+     * El RANGO lo piden los tres informes de temperatura: el registro
+     * tambien marca lo que se salio. El piso y el intervalo, solo los
+     * dos que resumen.
+     */
+    pideRangoDeTemperatura: computed(() =>
+      ES_TEMPERATURA.has(template.value?.pdfRenderer)
+      || ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer),
+    ),
+    pidePisoDeExcursion: computed(() =>
+      ES_TEMPERATURA.has(template.value?.pdfRenderer),
+    ),
+    esRegistroDeTemperatura: computed(() =>
+      ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer),
+    ),
+    esEventosDeReglas: computed(() => ES_EVENTOS_REGLAS.has(template.value?.pdfRenderer)),
+    opcionesDeEventos,
+    reglasElegidas,
+    alternarRegla,
+    eventosNoEntran,
+    /*
+     * LO QUE VA A SALIR, antes de apretar Generar: cuantas alertas, cuantos
+     * dias calcula el motor y por que, y si no entra, que hacer.
+     */
+    avisoDeEventos: computed(() => {
+      if (!ES_EVENTOS_REGLAS.has(template.value?.pdfRenderer)) return ""
+      if (!reglasElegidas.value.length) return "Elegí al menos una regla."
+      const e = estimacionDeEventos.value
+      if (!e) return ""
+      const n = (v) => Number(v || 0).toLocaleString("es-CL")
+      if (e.diasADetectar > e.topeDias) {
+        return (
+          `Hay ${n(e.diasADetectar)} días de reglas inactivas que habría que calcular sobre ` +
+          `la telemetría, y en un pedido entran ${n(e.topeDias)}. Acortá el período, o ` +
+          "aplicá la regla a datos anteriores: queda guardado y el informe lo lee al instante."
+        )
+      }
+      if (e.alertas > e.topeEventos) {
+        return `Son ${n(e.alertas)} alertas y en un informe entran ${n(e.topeEventos)}. ` +
+          "Elegí menos reglas, menos vehículos o un período más corto."
+      }
+      const partes = [`${n(e.alertas)} ${e.alertas === 1 ? "alerta" : "alertas"} de la bandeja`]
+      if (e.diasACalcular) {
+        partes.push(`${n(e.diasACalcular)} ${e.diasACalcular === 1 ? "día" : "días"} ` +
+                    "en que la regla no avisaba: los calcula el motor y la fila lo dice")
+      }
+      return `${partes.join(" · ")}.`
+    }),
+    esViajes: computed(() => ES_VIAJES.has(template.value?.pdfRenderer)),
+    viajesNoEntran,
+    avisoDeViajes: computed(() => {
+      if (!ES_VIAJES.has(template.value?.pdfRenderer)) return ""
+      const e = estimacionDeViajes.value
+      if (!e) return ""
+      const n = (v) => Number(v || 0).toLocaleString("es-CL")
+      if (e.segundosACalcular > e.topeSegundos) {
+        return (
+          `Hay ${n(e.diasACalcular)} días-vehículo que el cálculo nocturno no cubrió, y ` +
+          `calcularlos tardaría unos ${n(Math.round(e.segundosACalcular))} s, más de los ` +
+          `${n(e.topeSegundos)} que entran. Acortá el período o elegí menos vehículos.`
+        )
+      }
+      const partes = []
+      if (e.diasACalcular) {
+        partes.push(`${n(e.diasACalcular)} días-vehículo se calculan al pedir el informe (unos ` +
+                    `${n(Math.max(1, Math.round(e.segundosACalcular)))} s): el cálculo nocturno todavía no pasó.`)
+      }
+      partes.push(avisoDeLargoDeViajes(e, presentacionViajes.value))
+      return partes.filter(Boolean).join(" ")
+    }),
+    presentacionViajes,
+    elegirPresentacionViajes,
+    presentacionSugeridaDeViajes: computed(() => presentacionSugerida(dateFrom.value, dateTo.value)),
+    esVisitasDeGeocercas: computed(() => ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer)),
+    opcionesDeVisitas,
+    geocercasElegidas,
+    gruposElegidos,
+    alternarGeocerca,
+    alternarGrupo,
+    visitasNoEntran,
+    /*
+     * LO QUE VA A SALIR: cuantas geocercas y cruces, y cuantos dias calcula
+     * el informe porque el nocturno no los cubrio. Si no entra, que hacer.
+     */
+    avisoDeVisitas: computed(() => {
+      if (!ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer)) return ""
+      const e = estimacionDeVisitas.value
+      if (!e) return ""
+      const n = (v) => Number(v || 0).toLocaleString("es-CL")
+      if (e.segundosACalcular > e.topeSegundos) {
+        return (
+          "Hay días que el cálculo nocturno no cubrió, y calcularlos al pedir el informe " +
+          `tardaría unos ${n(Math.round(e.segundosACalcular))} s, más de los ` +
+          `${n(e.topeSegundos)} que entran. Acortá el período, elegí menos vehículos o menos rutas.`
+        )
+      }
+      if (e.cruces > e.topeCruces) {
+        return `Son ${n(e.cruces)} cruces y en un informe entran ${n(e.topeCruces)}. ` +
+          "Elegí menos geocercas, menos vehículos o un período más corto."
+      }
+      const partes = [`${n(e.geocercas)} ${e.geocercas === 1 ? "geocerca" : "geocercas"}`,
+                      `${n(e.cruces)} ${e.cruces === 1 ? "cruce" : "cruces"} del cálculo nocturno`]
+      if (e.diasACalcular) {
+        partes.push(`${n(e.diasACalcular)} ${e.diasACalcular === 1 ? "día-geocerca" : "días-geocerca"} ` +
+                    `que el nocturno no cubrió: los calcula el informe (unos ${n(Math.max(1, Math.round(e.segundosACalcular)))} s)`)
+      }
+      if (e.diasSinDatos) {
+        partes.push(`${n(e.diasSinDatos)} sin datos de geocercas desactivadas`)
+      }
+      return `${partes.join(" · ")}.`
+    }),
+    temperaturaMinima,
+    temperaturaMaxima,
+    pisoExcursion,
+    /*
+     * El paso lo piden LAS DOS versiones: es la grilla del registro del
+     * basico y la del grafico de las dos. Si lo pidiera una sola, el
+     * mismo periodo daria graficos de distinta resolucion segun la
+     * version, que es lo que la prueba del catalogo no deja pasar.
+     */
+    pideIntervaloDeRegistro: computed(() =>
+      ES_TEMPERATURA.has(template.value?.pdfRenderer),
+    ),
+    intervaloRegistro,
+    /*
+     * CUANTO VA A PESAR EL REGISTRO, antes de generarlo.
+     *
+     * Las filas son un intervalo por vehiculo con sonda, asi que el paso
+     * elegido cambia el tamano del informe en un orden de magnitud: la
+     * flota de trece vehiculos con paso de 60 da 312 filas por dia y con
+     * paso de 5, 3.744. El servidor rechaza arriba de 20.000, y el
+     * formulario tiene que decirlo antes y no despues del error.
+     */
+    avisoDelIntervalo: computed(() => {
+      const vehiculos = sondasSinRango.value?.vehiculos
+      if (!vehiculos || !dateFrom.value || !dateTo.value) return ""
+      const dias = Math.max(
+        1,
+        Math.round(
+          (new Date(`${dateTo.value}T12:00`) - new Date(`${dateFrom.value}T12:00`))
+            / 86400000,
+        ) + 1,
+      )
+      const filas = Math.round((dias * 1440) / (Number(intervaloRegistro.value) || 60))
+        * vehiculos
+      const paginas = Math.max(1, Math.round(filas / 48))
+      const n = (v) => v.toLocaleString("es-CL")
+      if (filas > 20000) {
+        return (
+          `${n(filas)} intervalos por vehículo para ${vehiculos} vehículos: más de ` +
+          "los 20.000 que entran en un informe. Elegí un intervalo más ancho o un " +
+          "período más corto."
+        )
+      }
+      return `${n(filas)} filas de registro, unas ${n(paginas)} páginas de tabla.`
+    }),
+    sondasSinRango,
+    cargarSondasSinRango,
+    cargarEquiposConSonda,
+    /*
+     * EL AVISO DEL VOLUMEN, antes de apretar Generar. Dice cuantas
+     * lecturas son siempre, y cuando no entran dice que hacer: es la
+     * unica forma de que nadie vuelva a colgar la pestaña con un
+     * pedido de 204.246 lecturas.
+     */
+    avisoDelVolumen: computed(() => {
+      const e = estimacionDelRegistro.value
+      if (!e || !ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer)) return ""
+      const n = (v) => Number(v || 0).toLocaleString("es-CL")
+      if (!e.lecturas) return "El período elegido no tiene lecturas de temperatura."
+      if (e.lecturas > e.tope) {
+        return (
+          `Este pedido son ${n(e.lecturas)} lecturas y en el navegador entran ` +
+          `${n(e.tope)}: la pestaña se congelaría. Elegí menos vehículos o un ` +
+          "período más corto."
+        )
+      }
+      return `${n(e.lecturas)} lecturas en ${e.vehiculos} ` +
+        `${e.vehiculos === 1 ? "vehículo" : "vehículos"}.`
+    }),
+    registroNoEntra,
+    /*
+     * EL AVISO DE A CUANTAS SONDAS LES VA A CAER ESTE RANGO.
+     *
+     * Un rango unico sobre un vehiculo con dos regimenes --HXHR49 lleva
+     * una sonda en -13,5 y la otra en +4,2 de mediana-- le inventa
+     * excursiones a una de las dos. El formulario lo dice ANTES de
+     * generar, con los nombres, y no despues en una nota del PDF.
+     */
+    avisoDelRango: computed(() => {
+      const r = sondasSinRango.value
+      if (!r || temperaturaMinima.value === "" || temperaturaMaxima.value === "") return ""
+      if (!r.sinRango) return "Todas las sondas tienen rango propio: este no se va a usar."
+      const riesgo = (r.vehiculosDeRiesgo || []).join(", ")
+      return (
+        `Se va a aplicar a ${r.sinRango} ` +
+        `${r.sinRango === 1 ? "sonda" : "sondas"} sin rango propio` +
+        (riesgo
+          ? `. Ojo con ${riesgo}: llevan sondas a temperaturas distintas y un ` +
+            "rango único les marca excursiones falsas."
+          : ".")
+      )
+    }),
+    pidePrecioDelLitro: computed(() =>
+      ES_HORAS_MOTOR.has(template.value?.pdfRenderer) ||
+      ES_CONSUMO.has(template.value?.pdfRenderer),
     ),
     singleAssetReport: esDeUnSoloActivo,
     fleetMileageReport: computed(() => ES_KILOMETRAJE_DIARIO.has(template.value?.pdfRenderer)),
@@ -1188,6 +2269,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     hasReport,
     hasExecutedReport,
     dateRangeError,
+    errorDeDescarga,
     canExecuteReport,
 
     getAssetLabel,

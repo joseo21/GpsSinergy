@@ -59,8 +59,6 @@
       :activos="activeSectionActivos"
       :all-activos="activeSectionAllActivos"
       :company-id="companyId"
-      :asset-tags="assetTags"
-      :can-manage-asset-tags="canManageAssets"
       :search="localSearch"
       :geofences="activeSectionGeofences"
       :geofence-groups="geofenceGroups"
@@ -76,6 +74,7 @@
       @route-selected="$emit('route-selected', $event)"
       @point-selected="$emit('point-selected', $event)"
       @clear-route="$emit('clear-route', $event)"
+      @alertas-itinerario="$emit('alertas-itinerario', $event)"
       @select-geofence="handleGeofenceSelect"
       @edit-geofence="handleGeofenceEdit"
       @geofence-history="$emit('geofence-history', $event)"
@@ -86,9 +85,7 @@
       @create-geofence-group="$emit('geofence-group-create', $event)"
       @delete-geofence-group="$emit('geofence-group-delete', $event)"
       @rename-geofence-group="$emit('geofence-group-rename', $event)"
-      @create-asset-tag="$emit('asset-tag-create', $event)"
-      @update-asset-tag="$emit('asset-tag-update', $event)"
-      @delete-asset-tag="$emit('asset-tag-delete', $event)"
+      @assign-geofences-to-group="$emit('geofence-group-assign', $event)"
       @update:search="handleSearchUpdate"
       @update:use-geofence-location-address="$emit('update:use-geofence-location-address', $event)"
     />
@@ -172,10 +169,6 @@ const props = defineProps({
     type: [String, Number],
     default: "",
   },
-  assetTags: {
-    type: Array,
-    default: () => [],
-  },
   itineraryActivos: {
     type: Array,
     default: () => [],
@@ -214,7 +207,7 @@ const props = defineProps({
   },
   allowedSections: {
     type: Array,
-    default: () => ["activos", "reportes", "itinerarios", "geocercas", "etiquetas", "limites"],
+    default: () => ["activos", "reportes", "itinerarios", "geocercas"],
   },
   canManageAssets: {
     type: Boolean,
@@ -260,6 +253,7 @@ const emit = defineEmits([
   "route-selected",
   "point-selected",
   "clear-route",
+  "alertas-itinerario",
   "open-add-activo",
   "device-action",
   "geofence-selected",
@@ -272,9 +266,7 @@ const emit = defineEmits([
   "geofence-group-create",
   "geofence-group-delete",
   "geofence-group-rename",
-  "asset-tag-create",
-  "asset-tag-update",
-  "asset-tag-delete",
+  "geofence-group-assign",
   "update:use-geofence-location-address",
   "select-city-asset-group",
   "select-vehicle-asset-group",
@@ -511,7 +503,6 @@ const {
   activeSection: localActiveSection,
   activos: computed(() => props.activos),
   allActivos: computed(() => props.allActivos),
-  assetTags: computed(() => props.assetTags),
   allowedSections: computed(() => props.allowedSections),
   closeDeviceContextMenu,
   columnSearch,
@@ -531,21 +522,13 @@ const {
   visibleColumns,
 })
 
-const activeSectionActivos = computed(() => {
-  if (localActiveSection.value === "etiquetas") {
-    return props.activos
-  }
-
-  return activeReportActivos.value
-})
-
-const activeSectionAllActivos = computed(() => {
-  if (localActiveSection.value === "etiquetas") {
-    return props.allActivos.length ? props.allActivos : props.activos
-  }
-
-  return activeReportAllActivos.value
-})
+/*
+ * Antes esto desviaba para «etiquetas», que necesitaba la flota entera y
+ * no la de informes. Esa solapa se fue a Configuracion el 20-10-2026,
+ * asi que queda un solo caso.
+ */
+const activeSectionActivos = computed(() => activeReportActivos.value)
+const activeSectionAllActivos = computed(() => activeReportAllActivos.value)
 
 const {
   activeFilteredGeofences,

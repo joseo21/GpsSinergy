@@ -8,7 +8,6 @@ Componentes visuales del modulo de auditoria.
 - `AuditDetailModal.vue`: modal de detalle de un registro. Se carga async desde
   `AuditView.vue` y se monta con `v-if` solo cuando hay detalle abierto.
 - `AuditFilters.vue`: filtros de busqueda, rango de fechas, modulo, accion, estado y exportacion.
-- `AuditSummaryHeader.vue`: encabezado con metricas de auditoria.
 
 ## Regla de mantenimiento
 
@@ -20,7 +19,6 @@ El modulo evita fondos blancos puros para no cansar la vista en tablas largas. L
 
 En la tabla de actividad, `Responsable` y `Entidad` deben diferenciarse visualmente. `Entidad` usa separador vertical y acento naranjo para evitar que ambas columnas se lean como una sola.
 
-La zona superior de auditoria sigue el orden `filtros -> KPI -> tabla`. No duplicar el header global dentro de la vista; el contexto principal ya lo entrega `AppHeader.vue`. `AuditFilters.vue` usa controles tipo tarjeta compacta con icono, etiqueta y valor para busqueda, rango de fechas, modulo, accion y estado. `AuditSummaryHeader.vue` muestra cuatro KPI equivalentes como indicadores minimalistas con punto de color, valor y texto secundario; no debe competir visualmente con la tabla. El KPI activo puede marcarse con borde naranjo cuando aplica un filtro real, pero la tabla de actividad no debe modificarse por cambios en esta zona superior.
 
 Los KPI funcionan tambien como filtros rapidos: `Total` limpia el filtro de KPI, `Correctos` filtra `status: success`, `Fallidos` filtra `status: failed` y `Acciones sensibles` filtra `severity: warning`. Ese KPI no representa alertas operacionales de vehiculos, sino acciones de auditoria que requieren atencion.
 

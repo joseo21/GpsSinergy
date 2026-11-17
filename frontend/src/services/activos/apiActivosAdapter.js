@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { recargarAcceso } from "../access/apiAccessAdapter.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -21,7 +21,7 @@ import { aplanarVariablesDeEquipo } from "../../data/apiTelemetryStream.js"
  * pasaba con useMockDatabase.
  */
 
-const activos = ref([])
+const activos = shallowRef([])
 const cargando = ref(false)
 const error = ref(null)
 let cargaInicial = null

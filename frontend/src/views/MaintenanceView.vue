@@ -59,23 +59,20 @@
         de antes se leía como menú de texto, no como módulo.
       -->
       <nav class="shrink-0 border-b border-[#cbd5e1] bg-white px-3 py-2">
-        <div class="inline-flex rounded-xl border border-[#d8dee8] bg-[#f8fafc] px-1 pt-1">
-          <button
-            v-for="tab in tabs"
-            :key="tab.id"
-            type="button"
-            class="flex h-8 min-w-[96px] items-center justify-center gap-1.5 rounded-t-lg border border-b-0 px-3 text-[10.5px] font-black transition"
-            :class="
-              activeTab === tab.id
-                ? 'translate-y-px border-[#102372] bg-[#102372] text-white shadow-sm'
-                : 'border-transparent bg-transparent text-[#102372] hover:bg-white hover:text-[#ff6600]'
-            "
-            @click="activeTab = tab.id"
-          >
-            <MaintenanceTabIcon :name="tab.icon" />
-            {{ tab.label }}
-          </button>
-        </div>
+        <!--
+          LA MISMA BARRA QUE FLOTA Y CONFIGURACION (`ui/SegmentedTabs`).
+          Hasta el 20-10-2026 esto era una copia, con dos defectos que la
+          copia de Flota tambien tenia: el contenedor llevaba `px-1 pt-1`
+          --sin relleno abajo-- y la solapa activa `rounded-t-lg
+          border-b-0 translate-y-px`, que es el dibujo de una carpeta
+          contra una caja cerrada, asi que se veia cortada; y el radio de
+          la solapa no calzaba con el del contenedor.
+        -->
+        <SegmentedTabs :items="solapas" :active="activeTab" @select="activeTab = $event">
+          <template #icono="{ item }">
+            <MaintenanceTabIcon :name="item.icon" />
+          </template>
+        </SegmentedTabs>
       </nav>
 
       <div class="flex min-h-0 flex-1 flex-col gap-2 p-2">
@@ -315,6 +312,7 @@ import MaintenanceExportMenu from "../components/maintenance/MaintenanceExportMe
 import MaintenanceFleetList from "../components/maintenance/MaintenanceFleetList.vue"
 import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
 import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusCards.vue"
+import SegmentedTabs from "../components/ui/SegmentedTabs.vue"
 import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useMaintenanceWorkspaceState } from "../composables/maintenance/useMaintenanceWorkspaceState.js"
@@ -436,6 +434,16 @@ const {
   applyPlanType,
   savePlanTypeOrder,
 } = useMaintenanceModule({ companyId, focusAssetId, assets: companyAssets })
+
+/*
+ * La barra de solapas habla de `key` y el modulo de mantenciones de
+ * `id`. Se traduce aca, en una linea, en vez de cambiarle el nombre a
+ * un contrato que ya usan el espacio de trabajo guardado y tres
+ * pantallas.
+ */
+const solapas = computed(() => {
+  return tabs.map((tab) => ({ key: tab.id, label: tab.label, icon: tab.icon }))
+})
 
 /* La banda mira la flota entera, no lo filtrado: lo que urge no deja de
    urgir porque alguien escribio algo en el buscador. */

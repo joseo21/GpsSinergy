@@ -58,7 +58,6 @@ export function useScheduledReportRuns() {
   const generarPendientes = async (contexto = {}) => {
     const {
       templates = [],
-      eventRulesById = new Map(),
       assets = [],
       companyNameById = new Map(),
       geofences = [],
@@ -109,9 +108,7 @@ export function useScheduledReportRuns() {
             dateFrom: desde,
             dateTo: hasta,
             getReportsForAsset,
-            getReportEventsForAsset: () => [],
             template,
-            eventRulesById,
             geofences,
           }),
         )

@@ -258,10 +258,20 @@
                     ? 'border-red-200 bg-white text-red-500 hover:bg-red-50'
                     : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                 "
+                :disabled="Boolean(motivoSinEstado)"
+                :title="motivoSinEstado || undefined"
+                data-prueba="usuario-estado"
                 @click="$emit('toggle-user-status')"
               >
                 {{ user.status === "active" ? "Suspender usuario" : "Activar usuario" }}
               </button>
+
+              <p v-if="motivoSinEstado" class="w-full text-[11px] font-semibold text-slate-500">
+                {{ motivoSinEstado }}
+              </p>
+              <p v-if="statusError" class="w-full text-[11px] font-bold text-red-600">
+                No se cambió el estado: {{ statusError }}
+              </p>
             </section>
           </div>
         </template>
@@ -292,7 +302,16 @@
                 </div>
 
                 <!-- AGREGAR ACCESO -->
-                <div v-if="canManageUserPermissions" class="relative z-30 mt-4">
+                <p
+                  v-if="canManageUserPermissions && accesosSinEndpoint"
+                  class="mt-3 rounded-lg bg-[#f8fafc] px-3 py-2 text-[11px] font-semibold text-slate-500"
+                  data-prueba="usuario-accesos-motivo"
+                >
+                  Sumar otra empresa o quitar un acceso todavía no está disponible: la persona
+                  tiene acceso a la empresa con que se la creó.
+                </p>
+
+                <div v-if="canManageUserPermissions && !accesosSinEndpoint" class="relative z-30 mt-4">
                   <p
                     class="mb-1.5 text-[10px] font-black uppercase tracking-[0.05em] text-slate-400"
                   >
@@ -438,6 +457,8 @@
                 :scopable-objects="scopableObjects"
                 :scope-items-by-object="scopeItemsByObject"
                 :can-manage-user-permissions="canManageUserPermissions"
+                :rol-fijo="accesses.length !== 1"
+                :accesos-sin-endpoint="accesosSinEndpoint"
                 @update-access-role="handleUpdateAccessRole"
                 @toggle-access-status="handleToggleAccessStatus"
                 @remove-application-access="handleRemoveApplicationAccess"
@@ -620,6 +641,21 @@ const props = defineProps({
   permissionsSaveError: {
     type: String,
     default: "",
+  },
+  statusError: {
+    type: String,
+    default: "",
+  },
+  // Por que no se puede suspender a esta persona ("" = se puede).
+  motivoSinEstado: {
+    type: String,
+    default: "",
+  },
+  // Sumar, quitar o apagar un acceso no tiene endpoint: se muestra
+  // deshabilitado con el motivo en vez de fallar en la consola.
+  accesosSinEndpoint: {
+    type: Boolean,
+    default: false,
   },
 })
 

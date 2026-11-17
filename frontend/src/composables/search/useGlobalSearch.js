@@ -17,7 +17,7 @@ const RESULT_GROUPS = [
   },
   {
     key: "report",
-    label: "Reportes",
+    label: "Informes",
   },
   {
     key: "workspace",
@@ -190,7 +190,7 @@ export const useGlobalSearch = ({
   }
 
   const getReportsPath = () => {
-    return getFirstCompanyWithFunctionPath("reports-view", "reportes")
+    return getFirstCompanyWithFunctionPath("reports-view", "informes")
   }
 
   const getUserScope = (user) => {
@@ -317,9 +317,9 @@ export const useGlobalSearch = ({
       return createSearchResult({
         id: reportType.id,
         type: "report",
-        typeLabel: "Reporte",
-        title: reportType.name || "Reporte",
-        subtitle: activeCompany.value ? activeCompanyName : "Biblioteca de reportes",
+        typeLabel: "Informe",
+        title: reportType.name || "Informe",
+        subtitle: activeCompany.value ? activeCompanyName : "Biblioteca de informes",
         meta: reportType.description || "",
         path,
         searchValues: [reportType.id, reportType.category, reportType.description],

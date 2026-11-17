@@ -515,7 +515,7 @@ export const buildReportDataWorksheet = (
   const columnCount = Math.max(1, reportColumns.length)
   const lastColumn = getExcelColumnName(columnCount)
 
-  const worksheet = workbook.addWorksheet("Datos reporte", {
+  const worksheet = workbook.addWorksheet("Datos informe", {
     views: [
       {
         state: "frozen",
@@ -549,7 +549,7 @@ export const buildReportDataWorksheet = (
 
   addExcelTitle(
     worksheet,
-    template?.name || "Reporte de activos",
+    template?.name || "Informe de activos",
     `${reportRows.length} ${
       reportRows.length === 1 ? "registro exportado" : "registros exportados"
     }`,
@@ -629,7 +629,7 @@ export const buildReportDataWorksheet = (
   worksheet.pageSetup.printArea = `A1:${lastColumn}${Math.max(5, 5 + sortedReportRows.length)}`
 
   worksheet.headerFooter = {
-    oddFooter: '&L&"Arial"&9Sinergy GPS&C&"Arial"&9Página &P de &N&R&"Arial"&9Reporte generado',
+    oddFooter: '&L&"Arial"&9Sinergy GPS&C&"Arial"&9Página &P de &N&R&"Arial"&9Informe generado',
   }
 
   return worksheet

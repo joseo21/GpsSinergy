@@ -329,7 +329,14 @@ export const buildDailyKmWorkbook = async (report) => {
   const libro = new ExcelJS.Workbook()
 
   libro.creator = "Sinergy Group"
-  libro.created = report.issuedAt || new Date()
+  /*
+   * `created` Y `modified`: ExcelJS escribe las dos en el libro y
+   * `modified` toma `now()` si no se fija, asi que el MISMO informe
+   * generado dos veces daba archivos distintos. Eso rompe la unica forma
+   * de comparar un artefacto programado con uno manual -- que es como se
+   * encontro que al programado le faltaba el logo.
+   */
+  libro.created = libro.modified = report.issuedAt || new Date()
 
   if (report.version === "basico") {
     hojaBasico(libro, report)

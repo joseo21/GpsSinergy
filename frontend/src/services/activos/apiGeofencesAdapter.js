@@ -1,4 +1,4 @@
-import { ref } from "vue"
+import { ref, shallowRef } from "vue"
 
 import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 
@@ -22,8 +22,8 @@ import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 
 const { usuario, pedirAutenticado } = createApiAuthAdapter()
 
-const geocercas = ref([])
-const grupos = ref([])
+const geocercas = shallowRef([])
+const grupos = shallowRef([])
 const cargando = ref(false)
 const error = ref(null)
 
@@ -110,7 +110,19 @@ const cuerpoDeGeocerca = (geocerca = {}, companyId) => {
     name: String(geocerca.name || "").trim() || "Geocerca sin nombre",
     type: geocerca.type,
     color: geocerca.color || null,
-    groupName: geocerca.groupName || "",
+    /*
+     * LOS GRUPOS VAN POR ID, que admiten varios. `groupName` ya no es
+     * una columna que se escriba --desde la migracion 0056 es un espejo
+     * que mantiene un trigger-- y la API lo sigue aceptando para la
+     * importacion, que trae el nombre de la carpeta del KML. Se manda
+     * SOLO si la vista lo trae, para no vaciar los grupos de una
+     * geocerca cuya edicion no habla de grupos.
+     */
+    ...(Array.isArray(geocerca.groupIds)
+      ? { groupIds: geocerca.groupIds.map(Number) }
+      : geocerca.groupName
+        ? { groupName: geocerca.groupName }
+        : {}),
     assetIds: Array.isArray(geocerca.assetIds) ? geocerca.assetIds : [],
     companyId,
   }
@@ -254,6 +266,37 @@ export const createApiGeofencesAdapter = () => {
     }
   }
 
+  /**
+   * AGREGAR O QUITAR VARIAS GEOCERCAS DE UN GRUPO, de una vez.
+   *
+   * Es la operacion que hace usable un grupo de doscientas: de a una son
+   * doscientos viajes y nadie lo hace, que es exactamente por lo que
+   * `geofence_groups` tenia CERO filas.
+   *
+   * Despues RECARGA, y hace falta: el servidor arrastra el espejo
+   * `group_name` con un trigger y las cuentas de cada grupo cambian, asi
+   * que sin recargar el panel seguiria agrupando por lo de antes.
+   */
+  const asignarAGrupo = async (groupId, geofenceIds, accion, companyId) => {
+    try {
+      const r = await pedirAutenticado(
+        `/api/geofence-groups/${encodeURIComponent(groupId)}/geocercas`,
+        {
+          method: "POST",
+          body: JSON.stringify({ geofenceIds, accion, companyId }),
+        },
+      )
+      await recargarGeocercas()
+
+      return r
+    } catch (e) {
+      return fallar(
+        accion === "quitar" ? "quitar las geocercas del grupo" : "agregar las geocercas al grupo",
+        e,
+      )
+    }
+  }
+
   /** Borra el grupo, no las geocercas: quedan sin grupo. */
   const eliminarGrupo = async (groupId, companyId) => {
     try {
@@ -272,6 +315,7 @@ export const createApiGeofencesAdapter = () => {
   }
 
   return {
+    asignarAGrupo,
     geocercas,
     grupos,
     cargando,

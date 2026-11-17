@@ -13,6 +13,8 @@ import {
   isValidLatLng,
   toLatLng,
 } from "./itinerary/itineraryGeometry.js"
+import { idDeEquipo } from "../../../utils/activos/itineraryAlertUtils.js"
+import { createItineraryAlertsLayer } from "./itinerary/itineraryAlertsLayer.js"
 import { createItineraryIcon, createRouteArrowIcon } from "./itinerary/itineraryIcons.js"
 import {
   createItineraryRouteStyles,
@@ -37,6 +39,19 @@ const buildItineraryTooltip = (point, label = "Punto") => {
 export function createItineraryMapController({ props, getMap, getRenderer, layers }) {
   const routeLayers = []
   let selectedItineraryPointLayer = null
+
+  /*
+   * LAS ALERTAS VAN EN LA MISMA CAPA Y CON LAS MISMAS LAYERS que el
+   * recorrido (`addRouteLayer`), y no en una capa propia. Asi se limpian
+   * con el recorrido: una capa aparte se olvida de borrar el dia que
+   * alguien cambie de vehiculo, y quedan tramos resaltados de un
+   * recorrido que ya no esta en pantalla.
+   */
+  const alertsLayer = createItineraryAlertsLayer({
+    getMap,
+    getRenderer,
+    addRouteLayer: (layer) => addRouteLayer(layer),
+  })
 
   const getItineraryRoutes = () => {
     const route = props.itineraryRoute
@@ -97,6 +112,37 @@ export function createItineraryMapController({ props, getMap, getRenderer, layer
   const clearItineraryRoute = () => {
     clearItineraryRouteLayers()
     clearSelectedItineraryPoint()
+    alertsLayer.limpiar()
+  }
+
+  /**
+   * Las alertas que le toca a esta ruta. Se emparejan por el id del
+   * equipo, que es lo que la alerta trae (`equipoId`, el `device_id`).
+   *
+   * Con una sola ruta --el caso normal-- se le dan todas: el panel las
+   * pidio para ESE vehiculo, y si el id del activo no coincidiera con el
+   * del equipo (que pasa con los activos cuyo id no es el del
+   * dispositivo) exigir la coincidencia dejaria el mapa vacio sin decir
+   * por que.
+   */
+  const alertasDeLaRuta = (currentRoute) => {
+    const todas = Array.isArray(props.itineraryAlertas) ? props.itineraryAlertas : []
+
+    if (!todas.length) return []
+
+    const sourceRoutes = props.itineraryRoute?.routes
+    const unaSola = !Array.isArray(sourceRoutes) || sourceRoutes.length <= 1
+
+    if (unaSola) return todas
+
+    // POR EL MISMO HELPER QUE PIDE LAS ALERTAS. Escrito aca aparte,
+    // esto se separaria del otro --y ya se separo una vez: `deviceId`
+    // es el IMEI, no el id del equipo.
+    const id = idDeEquipo(currentRoute.asset)
+
+    if (!id) return todas
+
+    return todas.filter((a) => String(a.equipoId) === id)
   }
 
   const renderRouteDirectionArrows = ({ points, routeColor }) => {
@@ -310,6 +356,24 @@ export function createItineraryMapController({ props, getMap, getRenderer, layer
             lastPoint,
           })
         }
+
+        /*
+         * LAS ALERTAS DE ESTE VEHICULO, y no todas: el recorrido puede
+         * traer varias rutas (seleccion multiple) y pintarle a un camion
+         * las alertas de otro seria peor que no mostrarlas.
+         *
+         * Se cortan sobre `currentRoute.rawPoints` --los puntos SIN
+         * decimar-- porque `points` ya paso por
+         * `buildRenderableItineraryPoints`, que deja hasta
+         * ITINERARY_MAX_RENDER_POINTS repartidos: un tramo de dos minutos
+         * puede no tener ningun punto decimado adentro y el resaltado
+         * desapareceria justo en los recorridos largos.
+         */
+        alertsLayer.dibujar({
+          alertas: alertasDeLaRuta(currentRoute),
+          puntos: currentRoute.rawPoints,
+          elegidaId: props.itineraryAlertaElegidaId,
+        })
       })
 
       renderSelectedItineraryPoint()

@@ -2,7 +2,6 @@ import { normalizeReportText } from "./assetReportAssetUtils.js"
 import { normalizeReportId } from "./assetReportColumnUtils.js"
 import { formatTimestamp } from "./assetReportDateUtils.js"
 import { buildReportRow } from "./assetReportRowBuilderUtils.js"
-import { doesTimelineItemMatchRule } from "./assetReportRuleUtils.js"
 import {
   REPORT_BEHAVIOR_OPTION_IDS,
   isReportBehaviorOptionEnabled,
@@ -93,15 +92,42 @@ const getTimelineItemLocation = (item = {}) => {
   return location || pointLabel || "Sin direccion"
 }
 
-const doesTimelineItemMatchOptionalRule = ({ item, asset, rule }) => {
-  return rule ? doesTimelineItemMatchRule({ item, asset, rule }) : false
+/*
+ * LOS CUATRO ESTADOS DEL RESUMEN DE VIAJE, EN CUATRO FUNCIONES.
+ *
+ * Hasta el 21-10-2026 estos cuatro predicados salian de cuatro REGLAS
+ * DE EVENTO --`movement`, `stops`, `idle` y `tripEnd`-- evaluadas por el
+ * motor del navegador. Las reglas venian del catalogo con condiciones
+ * fijas (velocidad > 3, velocidad == 0, ignicion y velocidad <= 3,
+ * ignicion apagada y velocidad == 0), nadie las habia editado nunca
+ * --`report_event_rules` tenia 0 filas-- y el motor se saco.
+ *
+ * Asi que no eran configuracion: eran estas cuatro constantes dando una
+ * vuelta por un motor de reglas. Ahora estan escritas, con el mismo
+ * valor y el mismo umbral que usa el servidor
+ * (`IDLE_SPEED_THRESHOLD_KMH` = 3 en resumen_diario), que es lo que hace
+ * que el itinerario y el informe de horas de motor cuenten el mismo
+ * ralenti.
+ */
+
+const getTimelineItemIgnition = (item) => {
+  const report = item.report || {}
+  const valor = [report.ignition, report.ignicion, report.contacto].find(
+    (v) => v !== undefined && v !== null && v !== "",
+  )
+
+  if (valor === undefined) return null
+  if (typeof valor === "boolean") return valor
+
+  const texto = normalizeReportText(String(valor))
+
+  if (["true", "1", "on", "si", "encendido", "encendida"].includes(texto)) return true
+  if (["false", "0", "off", "no", "apagado", "apagada"].includes(texto)) return false
+
+  return null
 }
 
-const isMovingTimelineItem = ({ item, asset, movementRule }) => {
-  if (movementRule) {
-    return doesTimelineItemMatchOptionalRule({ item, asset, rule: movementRule })
-  }
-
+const isMovingTimelineItem = ({ item }) => {
   if (getTimelineItemSpeed(item) > ROUTE_TRIP_MOVING_SPEED_THRESHOLD) return true
 
   const report = item.report || {}
@@ -112,18 +138,22 @@ const isMovingTimelineItem = ({ item, asset, movementRule }) => {
   return normalizedStatus === "moving" || normalizedStatus.includes("mov")
 }
 
-const isTripEndTimelineItem = ({ item, asset, tripEndRule }) => {
-  return doesTimelineItemMatchOptionalRule({ item, asset, rule: tripEndRule })
+/* Fin de viaje: motor apagado y quieto. Con la ignicion sin dato NO se
+ * cierra el viaje -- "no se sabe si apago" no es "apago". */
+const isTripEndTimelineItem = ({ item }) => {
+  return getTimelineItemIgnition(item) === false && getTimelineItemSpeed(item) === 0
 }
 
-const isStopTimelineItem = ({ item, asset, movementRule, stopsRule }) => {
-  if (doesTimelineItemMatchOptionalRule({ item, asset, rule: stopsRule })) return true
-
-  return !isMovingTimelineItem({ item, asset, movementRule })
+const isStopTimelineItem = ({ item }) => {
+  return !isMovingTimelineItem({ item })
 }
 
-const isIdleTimelineItem = ({ item, asset, idleRule }) => {
-  return doesTimelineItemMatchOptionalRule({ item, asset, rule: idleRule })
+/* Ralenti: motor encendido y el vehiculo quieto. */
+const isIdleTimelineItem = ({ item }) => {
+  return (
+    getTimelineItemIgnition(item) === true &&
+    getTimelineItemSpeed(item) <= ROUTE_TRIP_MOVING_SPEED_THRESHOLD
+  )
 }
 
 const countTimelineSessions = (items = [], predicate) => {
@@ -182,19 +212,19 @@ const getTripMapPoints = (items = []) => {
     .filter(Boolean)
 }
 
-const getTripStopSessionCount = ({ items, asset, movementRule, stopsRule }) => {
+const getTripStopSessionCount = ({ items }) => {
   return countTimelineSessions(items, (item) => {
-    return isStopTimelineItem({ item, asset, movementRule, stopsRule })
+    return isStopTimelineItem({ item })
   })
 }
 
-const getTripIdleSessionCount = ({ items, asset, idleRule }) => {
+const getTripIdleSessionCount = ({ items }) => {
   return countTimelineSessions(items, (item) => {
-    return isIdleTimelineItem({ item, asset, idleRule })
+    return isIdleTimelineItem({ item })
   })
 }
 
-const getTripEventSummary = ({ items, asset, movementRule, stopsRule, idleRule, template }) => {
+const getTripEventSummary = ({ items, template }) => {
   const includeStopEvents = isReportBehaviorOptionEnabled(
     template,
     REPORT_BEHAVIOR_OPTION_IDS.routeTripIncludeStopEvents,
@@ -204,14 +234,9 @@ const getTripEventSummary = ({ items, asset, movementRule, stopsRule, idleRule, 
     REPORT_BEHAVIOR_OPTION_IDS.routeTripIncludeIdleEvents,
   )
   const stopSessions = includeStopEvents
-    ? getTripStopSessionCount({
-        items,
-        asset,
-        movementRule,
-        stopsRule,
-      })
+    ? getTripStopSessionCount({ items })
     : 0
-  const idleSessions = includeIdleEvents ? getTripIdleSessionCount({ items, asset, idleRule }) : 0
+  const idleSessions = includeIdleEvents ? getTripIdleSessionCount({ items }) : 0
   const events = []
 
   if (stopSessions > 0) {
@@ -230,8 +255,6 @@ const buildRouteHistoryTrips = ({
   asset,
   dateFrom,
   dateTo,
-  movementRule,
-  tripEndRule,
 }) => {
   const trips = []
   let activeTrip = null
@@ -247,7 +270,7 @@ const buildRouteHistoryTrips = ({
   reportTimeline
     .filter((item) => isTimelineItemInsideRange({ item, dateFrom, dateTo }))
     .forEach((item) => {
-      const endsTrip = isTripEndTimelineItem({ item, asset, tripEndRule })
+      const endsTrip = isTripEndTimelineItem({ item })
 
       if (endsTrip) {
         if (activeTrip) {
@@ -258,7 +281,7 @@ const buildRouteHistoryTrips = ({
         return
       }
 
-      const moving = isMovingTimelineItem({ item, asset, movementRule })
+      const moving = isMovingTimelineItem({ item })
 
       if (moving) {
         if (!activeTrip) {
@@ -291,9 +314,6 @@ const buildRouteHistoryTripReport = ({
   asset,
   trip,
   tripIndex,
-  movementRule,
-  stopsRule,
-  idleRule,
   template,
 }) => {
   const startItem = trip.startItem
@@ -311,8 +331,6 @@ const buildRouteHistoryTripReport = ({
     ? getTripStopSessionCount({
         items: trip.items,
         asset,
-        movementRule,
-        stopsRule,
       })
     : 0
   const origin = getTimelineItemLocation(startItem)
@@ -338,9 +356,6 @@ const buildRouteHistoryTripReport = ({
     tripEvents: getTripEventSummary({
       items: trip.items,
       asset,
-      movementRule,
-      stopsRule,
-      idleRule,
       template,
     }),
     event: "Viaje",
@@ -370,20 +385,13 @@ export const buildRouteHistoryTripRows = ({
   dateTo,
   reportColumns,
   companyNameById,
-  eventRulesById,
   template,
 }) => {
-  const movementRule = eventRulesById?.get?.("movement") || null
-  const stopsRule = eventRulesById?.get?.("stops") || null
-  const idleRule = eventRulesById?.get?.("idle") || null
-  const tripEndRule = eventRulesById?.get?.("tripEnd") || null
   const trips = buildRouteHistoryTrips({
     reportTimeline,
     asset,
     dateFrom,
     dateTo,
-    movementRule,
-    tripEndRule,
     template,
   })
 
@@ -392,9 +400,6 @@ export const buildRouteHistoryTripRows = ({
       asset,
       trip,
       tripIndex,
-      movementRule,
-      stopsRule,
-      idleRule,
       template,
     })
     const row = buildReportRow({

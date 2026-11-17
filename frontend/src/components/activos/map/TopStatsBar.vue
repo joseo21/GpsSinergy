@@ -1,11 +1,17 @@
 <template>
-  <div class="flex flex-col gap-1.5">
+  <!--
+    `contadores` y `contador` son para el CSS de abajo: cuando el mapa es
+    mas bajo que la columna, los seis pasan a una fila. Ver el
+    envoltorio en `ActivosMapPanel.vue`.
+  -->
+  <div class="contadores absolute bottom-3 left-3 flex flex-col gap-1.5">
     <button
       v-for="item in stats"
       :key="item.label"
       type="button"
       :title="`${item.label}: ${item.value}`"
-      class="group relative flex h-[48px] w-[48px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-white text-center shadow-[0_12px_28px_rgba(15,23,42,0.34)] transition hover:-translate-y-[1px] hover:scale-[1.03] hover:bg-white hover:shadow-[0_16px_36px_rgba(15,23,42,0.42)]"
+      :data-prueba="`contador-${item.filter}`"
+      class="contador group relative flex h-[48px] w-[48px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-white text-center shadow-[0_12px_28px_rgba(15,23,42,0.34)] transition hover:-translate-y-[1px] hover:scale-[1.03] hover:bg-white hover:shadow-[0_16px_36px_rgba(15,23,42,0.42)]"
       :class="
         activeFilter === item.filter
           ? 'border-[#FF6600] ring-4 ring-[#FF6600]/25 shadow-[0_0_0_1px_rgba(255,102,0,0.35),0_16px_36px_rgba(15,23,42,0.42)]'
@@ -45,6 +51,15 @@ const props = defineProps({
   activeFilter: {
     type: String,
     default: "all",
+  },
+  /*
+   * CUANTOS VEHICULOS TIENEN ALGO PENDIENTE, no cuantas alertas hay.
+   * Es una columna de vehiculos: los otros cinco cuentan vehiculos y
+   * este tambien. Cuantas tiene cada uno va en la marca de su icono.
+   */
+  vehiculosConAlertas: {
+    type: Number,
+    default: 0,
   },
 })
 
@@ -128,5 +143,56 @@ const stats = computed(() => [
     valueClass: "text-slate-700",
     filter: "offline",
   },
+  /*
+   * VA AL FINAL Y NO ENTRE LOS ESTADOS.
+   *
+   * Online, Ruta, Detenido, Espera y Offline son EL ESTADO del equipo y
+   * son excluyentes: suman la flota. «Alertas» no es un estado -- un
+   * vehiculo con alerta esta ademas en ruta o detenido -- asi que
+   * metido entre ellos haria que los cinco dejaran de sumar.
+   *
+   * Y cuenta solo PENDIENTES: una cerrada ya se atendio, y contarla
+   * dejaria el numero clavado para siempre. Las historicas tampoco
+   * entran, que es lo que hace que un pase retroactivo sobre 94 dias no
+   * deje este contador en 102.
+   */
+  {
+    label: "Vehículos con alertas pendientes",
+    shortLabel: "Alertas",
+    value: props.vehiculosConAlertas,
+    dot: "bg-[#b91c1c]",
+    valueClass: "text-[#b91c1c]",
+    filter: "alertas",
+  },
 ])
 </script>
+
+<style scoped>
+/*
+ * EL MAPA BAJO: LA COLUMNA PASA A FILA.
+ *
+ * La columna mide 6 x 48 + 5 x 6 = 318 px, y arriba a la izquierda esta
+ * el boton del menu del mapa (top 12 + 40 px). Por debajo de 390 px de
+ * alto la columna lo tapa, que es lo que se vio en el telefono el
+ * 10-11-2026. En fila van a 44 px: seis entran en 284, y el mapa del
+ * telefono deja ~290 entre el borde y el zoom. No lleva `overflow`: un
+ * desplazamiento recortaria la sombra y el anillo del activo, y las
+ * seis entran. Lo mide `mapa_telefono.mjs`.
+ *
+ * Va con `@container` sobre el envoltorio y no con una media query: lo
+ * que decide es el alto del MAPA, y el mismo alto de pantalla da mapas
+ * muy distintos segun el panel.
+ */
+@container contadores-mapa (max-height: 390px) {
+  .contadores {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .contador {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+}
+</style>

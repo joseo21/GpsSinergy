@@ -4,6 +4,7 @@
     <button
       type="button"
       title="Herramientas"
+      data-prueba="herramientas-mapa"
       class="group absolute left-3 top-3 z-[540] flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#d8dee8] bg-white text-[18px] font-black text-[#102372] shadow-lg transition hover:border-[#FF6600] hover:bg-[#fff7ed] hover:text-[#FF6600]"
       :class="toolsMenuOpen ? 'border-[#FF6600] bg-[#fff7ed] text-[#FF6600]' : ''"
       @click.stop="toggleToolsMenu"

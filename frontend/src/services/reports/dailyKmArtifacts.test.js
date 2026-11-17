@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
@@ -204,12 +204,22 @@ test("la pantalla no arma la vista previa del kilometraje por su cuenta", () => 
     "y tiene que generarlos una sola vez, al ejecutar el informe",
   )
 
-  // El ENLACE concreto, no una mencion: dejar la variable declarada y
-  // desconectarla del visor es exactamente como se vuelve a la pantalla
-  // vacia sin que nada avise.
+  /*
+   * El ENLACE concreto, no una mencion: dejar la variable declarada y
+   * desconectarla del visor es exactamente como se vuelve a la pantalla
+   * vacia sin que nada avise.
+   *
+   * El `src` es `urlConZoom`, que es `pdfPreviewUrl` mas el `#zoom=` que
+   * entienden los visores del navegador. Se comprueban los dos extremos
+   * de la cadena para que no se pueda cortar en el medio.
+   */
   assert.ok(
-    /:src="pdfPreviewUrl"/.test(modal),
+    /:src="urlConZoom"/.test(modal),
     "el visor tiene que apuntar al PDF generado",
+  )
+  assert.ok(
+    /urlConZoom = computed\([\s\S]{0,200}pdfPreviewUrl/.test(modal),
+    "y esa URL tiene que salir de los bytes generados, no de otro lado",
   )
   assert.ok(
     /v-for="hoja in dedicatedArtifacts\.hojas"/.test(modal),
@@ -314,13 +324,37 @@ test("el alto del logo sale de la proporcion del archivo, no de un numero", asyn
   )
 })
 
-test("ningun informe lleva columna de patente", async () => {
-  for (const archivo of [
-    "src/services/reports/dailyKmPdf.js",
-    "src/services/reports/dailyKmExcel.js",
-    "src/services/reports/speedingPdf.js",
-    "src/services/reports/speedingExcel.js",
-  ]) {
+/*
+ * NINGUN INFORME LLEVA PATENTE, Y LA LISTA NO SE ESCRIBE A MANO.
+ *
+ * La version anterior nombraba cuatro archivos. El informe de consumo se
+ * agrego despues, salio con la columna puesta en el PDF y en el Excel, y
+ * esta prueba siguio en verde: controlaba los informes que existian el
+ * dia que se escribio, no la decision.
+ *
+ * Ahora la lista la arma `readdirSync`, asi que un informe nuevo entra al
+ * control el dia que se crea su generador, sin que nadie se acuerde.
+ *
+ * Queda afuera a proposito la exportacion del panel de itinerarios
+ * (`services/itinerarios/`): ahi las columnas las elige el usuario antes
+ * de exportar, y la patente es una de las que puede pedir.
+ */
+test("ningun informe lleva columna de patente", () => {
+  const carpeta = "src/services/reports"
+  const generadores = readdirSync(resolve(RAIZ, carpeta))
+    .filter((nombre) => /(Pdf|Excel)\.js$/.test(nombre))
+    .sort()
+
+  /* Si el filtro deja de encontrar los generadores, la prueba pasaria
+   * vacia y no controlaria nada. */
+  assert.ok(
+    generadores.length >= 6,
+    `se esperaban al menos 6 generadores en ${carpeta} y se encontraron ` +
+      `${generadores.length}: ${generadores.join(", ")}`,
+  )
+
+  for (const nombre of generadores) {
+    const archivo = `${carpeta}/${nombre}`
     const codigo = readFileSync(resolve(RAIZ, archivo), "utf8")
     assert.ok(
       !codigo.includes('"Patente"'),
@@ -331,6 +365,61 @@ test("ningun informe lleva columna de patente", async () => {
       `${archivo} todavia lee .patente`,
     )
   }
+})
+
+/*
+ * EL CONSUMO NO DICE DE QUE CONTADOR SALIERON LOS LITROS.
+ *
+ * Que variable CAN se eligio --y que dio la otra-- es una decision
+ * nuestra, no un dato del cliente. El modelo la sigue calculando y la
+ * sigue exponiendo para la revision interna; lo que no puede es volver
+ * al PDF, al Excel ni a la vista previa, que es de donde se saco el
+ * 08-10-2026 junto con la seccion de metodologia.
+ */
+test("el informe de consumo no muestra de que contador salieron los litros", () => {
+  for (const archivo of [
+    "src/services/reports/fuelPdf.js",
+    "src/services/reports/fuelExcel.js",
+    "src/composables/reports/useAssetReportExecution.js",
+  ]) {
+    const codigo = readFileSync(resolve(RAIZ, archivo), "utf8")
+    for (const rastro of ["sourceDetail", "sourceLabel", "consumo.alternative"]) {
+      assert.ok(
+        !codigo.includes(rastro),
+        `${archivo} vuelve a mostrar la fuente del consumo (${rastro})`,
+      )
+    }
+  }
+
+  const pdf = readFileSync(resolve(RAIZ, "src/services/reports/fuelPdf.js"), "utf8")
+  assert.ok(
+    !pdf.includes("Metodología y notas"),
+    "el informe de consumo volvio a tener seccion de metodologia",
+  )
+  assert.ok(
+    pdf.includes("report.observations"),
+    "los avisos del informe de consumo se perdieron con la metodologia",
+  )
+})
+
+/*
+ * Y TAMPOCO LA LLEVA LA VISTA PREVIA.
+ *
+ * El PDF y el Excel salen de `services/reports`, pero la tabla que se ve
+ * en pantalla antes de exportar la arma el composable, con su propia
+ * lista de columnas. Sacarla de los dos artefactos y dejarla en la
+ * pantalla seria el mismo descuido al reves.
+ */
+test("la vista previa de los informes tampoco lleva patente", () => {
+  const archivo = "src/composables/reports/useAssetReportExecution.js"
+  const codigo = readFileSync(resolve(RAIZ, archivo), "utf8")
+  const columnas = codigo.match(/\{ key: "[^"]+", label: "[^"]+" \}/g) || []
+
+  assert.ok(columnas.length >= 10, `se esperaban columnas y hay ${columnas.length}`)
+  assert.ok(
+    !columnas.some((columna) => columna.includes('label: "Patente"')),
+    `${archivo} declara una columna "Patente" en la vista previa`,
+  )
 })
 
 /*
@@ -420,4 +509,169 @@ test("la bajada de marca dice Transmisión, no Transformación", () => {
     "la bajada tiene que ser exactamente 'Ingeniería en Transmisión de Datos'",
   )
   assert.ok(!/Transformaci/i.test(cabecera), "no dice Transformación")
+})
+
+/*
+ * EL CLIC DE EXPORTAR NO ESPERA NADA.
+ *
+ * La vista previa ya genero el archivo: el boton solo tiene que bajarlo.
+ * El 05-10-2026 tardaba segundos porque antes de bajar hacia tres cosas
+ * que no necesitaba: esperar dos cuadros de animacion --con miles de
+ * filas en pantalla, cientos de ms cada uno--, recolectar graficos que
+ * estas plantillas no tienen, y un `await import` incondicional de
+ * `routeReportService`, que arrastra 557 KB de jsPDF, motor de rutas y
+ * geocodificado inverso.
+ */
+test("el camino de exportacion no importa nada pesado antes de descargar", () => {
+  const codigo = readFileSync(
+    resolve(RAIZ, "src/composables/reports/useAssetReportExecution.js"),
+    "utf8",
+  )
+
+  /*
+   * Acotado a `exportPdf`, donde vive la puerta de descarga. Hay otro
+   * import del mismo modulo en `executeReport` --el informe de
+   * recorrido-- que es otro camino: comparar posiciones contra el
+   * primero que aparezca en el archivo da un resultado que no significa
+   * nada.
+   */
+  const desde = codigo.indexOf("const exportPdf = async")
+  assert.ok(desde > 0, "se pudo ubicar exportPdf")
+  const funcion = codigo.slice(desde)
+
+  const salida = funcion.indexOf('descargarArtefactoDeServidor("pdf")')
+  const delegacion = funcion.indexOf("exportarInformeDedicado()")
+
+  assert.ok(salida > 0, "exportPdf tiene que pasar por la puerta de descarga")
+  assert.ok(delegacion > 0, "y delegar el informe de recorrido")
+  assert.ok(
+    salida < delegacion,
+    "la puerta tiene que correr ANTES de delegar: `exportarInformeDedicado` " +
+      "arranca con el guardia de `ultimaEjecucion`, que estos informes nunca " +
+      "asignan, y en Firefox el boton no hacia NADA (05-10-2026).",
+  )
+
+  /*
+   * El import pesado --557 KB: jsPDF, el motor de rutas, el geocodificado
+   * inverso-- vive en `exportarInformeDedicado`, que ahora es SOLO del
+   * informe de recorrido. Comparar posiciones en el archivo no sirve:
+   * esa funcion se declara antes que `exportPdf` pero se ejecuta despues.
+   * Lo que se verifica es que no quede ninguna descarga de artefactos
+   * ahi adentro, asi que estos cuatro informes no pueden llegar a pagar
+   * ese import.
+   */
+  // Sin comentarios: lo que importa es lo que el codigo HACE, y los
+  // comentarios de esa funcion nombran la puerta para explicar por que
+  // no la usa.
+  const sinComentarios = (texto) =>
+    texto.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")
+
+  const dedicada = sinComentarios(
+    codigo.slice(
+      codigo.indexOf("const exportarInformeDedicado"),
+      codigo.indexOf("const exportPdf = async"),
+    ),
+  )
+  assert.ok(
+    dedicada.includes('await import("../../services/reports/routeReportService.js")'),
+    "el import pesado sigue siendo del informe de recorrido",
+  )
+  for (const campo of ["pdfBytes", "excelBytes", "descargarArtefactoDeServidor"]) {
+    assert.ok(
+      !dedicada.includes(campo),
+      `exportarInformeDedicado no puede tocar ${campo}: los informes con ` +
+        "archivo ya salieron antes, sin pagar los 557 KB",
+    )
+  }
+
+  /*
+   * Y la puerta descarga SIN ESPERAR: un `await` entre el clic y la
+   * descarga mete un microtask, y algunos navegadores bloquean una
+   * descarga que no sale del gesto del usuario.
+   */
+  const puerta = codigo.slice(
+    codigo.indexOf("const descargarArtefactoDeServidor"),
+    codigo.indexOf("const exportExcel"),
+  )
+  assert.equal(
+    (puerta.match(/await/g) || []).length,
+    0,
+    "la puerta de descarga no puede esperar nada",
+  )
+
+  /*
+   * LAS DOS RAMAS DECIDEN CON EL MISMO DATO. El defecto de Firefox fue
+   * exactamente esto: el Excel miraba la pantalla y el PDF su argumento.
+   */
+  for (const formato of ["pdf", "excel"]) {
+    assert.ok(
+      codigo.includes(`descargarArtefactoDeServidor("${formato}")`),
+      `${formato} tiene que decidir por la puerta unica`,
+    )
+  }
+  assert.ok(
+    !/LEE_DEL_SERVIDOR\.has\((?!vista\?\.renderer|templateSnapshot)/.test(codigo),
+    "nadie mas puede preguntarle a LEE_DEL_SERVIDOR por su cuenta",
+  )
+
+  // La descarga se importa estatica: un import dinamico mete un microtask
+  // entre el clic y la descarga.
+  assert.ok(
+    /^import \{ descargarArchivo \}/m.test(codigo),
+    "descargarArchivo tiene que importarse estatico",
+  )
+
+  const modal = readFileSync(
+    resolve(RAIZ, "src/components/reports/ReportExecutionModal.vue"),
+    "utf8",
+  )
+  assert.ok(
+    /if \(!esKilometraje\.value\) \{\s*\n\s*await waitForPaint\(\)/.test(modal),
+    "no se espera el repintado cuando el archivo ya esta generado",
+  )
+  assert.ok(
+    modal.includes("Preparando descarga…"),
+    "el boton tiene que avisar mientras prepara, para los que si tardan",
+  )
+})
+
+test("todos los informes con artefactos muestran SU PDF en la vista previa", () => {
+  /*
+   * `CON_ARTEFACTOS` decide si la pantalla muestra el PDF generado o cae
+   * al render HTML generico. El 06-10-2026 los dos informes de horas de
+   * motor no estaban en la lista: se descargaba el PDF correcto y la
+   * pantalla mostraba otra cosa -- "Datos generales", "Eventos /
+   * Movimiento / Detenidos"--, que es justo lo que esta lista evita.
+   *
+   * La fuente de verdad es `LEE_DEL_SERVIDOR` del composable: todo
+   * informe que trae su archivo del servidor tiene que mostrarlo.
+   */
+  const modal = readFileSync(
+    resolve(RAIZ, "src/components/reports/ReportExecutionModal.vue"),
+    "utf8",
+  )
+  const composable = readFileSync(
+    resolve(RAIZ, "src/composables/reports/useAssetReportExecution.js"),
+    "utf8",
+  )
+
+  const renderers = (texto, nombre) => {
+    const i = texto.indexOf(nombre)
+    assert.ok(i > 0, `no se encontró ${nombre}`)
+    const bloque = texto.slice(i, texto.indexOf("])", i))
+    return new Set(bloque.match(/"[a-z-]+-(basic|pro)"/g)?.map((x) => x.slice(1, -1)) || [])
+  }
+
+  const enPantalla = renderers(modal, "const CON_ARTEFACTOS = new Set([")
+  const delServidor = new Set([
+    ...renderers(composable, "const ES_KILOMETRAJE_DIARIO = new Set(["),
+    ...renderers(composable, "const ES_EXCESOS = new Set(["),
+    ...renderers(composable, "const ES_HORAS_MOTOR = new Set(["),
+  ])
+
+  const faltan = [...delServidor].filter((r) => !enPantalla.has(r))
+  assert.deepEqual(
+    faltan, [],
+    `estos informes descargan un PDF que la pantalla NO muestra: ${faltan.join(", ")}`,
+  )
 })

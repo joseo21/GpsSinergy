@@ -3,7 +3,9 @@ import test from "node:test"
 
 import {
   acumularContador,
+  acumuladoPorLectura,
   buildFuelConsumption,
+  buildFuelConsumptionFromTotals,
   buildFuelEfficiency,
   buildFuelUsageSeries,
 } from "./fuelConsumptionModel.js"
@@ -251,10 +253,151 @@ test("una bajada chica es ruido del equipo, no un reinicio", () => {
    * no un contador que volvio a cero. Tratarlos como reinicio sumaria el
    * contador ENTERO -- 244.364 L por un retroceso de una decima -- que es
    * el mismo error de sumar valores absolutos, disfrazado.
+   *
+   * El total es 10 y no 10,1: entre la primera y la ultima lectura el
+   * contador subio 10. La version anterior daba 10,1 porque sumaba el
+   * salto de 6,1 desde el valor retrocedido, contando dos veces la
+   * decima que ya habia contado al subir. Contar contra el maximo ya
+   * alcanzado no permite cobrar dos veces el mismo terreno.
    */
   const { total, resets } = acumularContador([244360, 244364, 244363.9, 244370])
 
-  // Sube 4, retrocede 0,1 (ruido, aporta 0), sube 6,1.
-  assert.ok(Math.abs(total - 10.1) < 0.001, `dio ${total}`)
+  assert.ok(Math.abs(total - 10) < 0.001, `dio ${total}`)
   assert.equal(resets, 0)
+})
+
+/* ------------------------------------------------------------------ *
+ * EL POZO: EL CONTADOR CAE Y VUELVE
+ *
+ * Las series de estas pruebas son las de produccion, medidas el
+ * 07-10-2026 sobre 30 dias. Los valores de antes y de despues del pozo
+ * son los reales, no inventados.
+ * ------------------------------------------------------------------ */
+
+test("el contador que cae a cero y vuelve no consumio el contador entero", () => {
+  /*
+   * SCLK84 el 10-05: el contador se fue a 0 durante 4,8 h y volvio al
+   * MISMO valor. La regla vieja no sumaba la bajada pero si la subida de
+   * vuelta, y el equipo informaba 220.432 L en el mes.
+   */
+  const { total, pozos, resets } = acumularContador([
+    216763.0, 218451.0, 0, 0, 0, 218451.0, 218744.5,
+  ])
+
+  assert.ok(Math.abs(total - 1981.5) < 0.001, `dio ${total}`)
+  assert.equal(pozos, 1, "el pozo se cuenta una vez, no una por lectura")
+  assert.equal(resets, 0, "un pozo no es un reinicio")
+})
+
+test("el pozo que no vuelve es un reinicio y lo que sigue se cuenta", () => {
+  /*
+   * La otra cara: si el contador se queda abajo, arranco de nuevo. No se
+   * inventa lo que paso en el medio, pero lo posterior es consumo real y
+   * tiene que sumar. Contra el maximo viejo se perderia entero.
+   */
+  const { total, pozos, resets } = acumularContador([85769.0, 0, 12.5, 40.0])
+
+  assert.ok(Math.abs(total - 40) < 0.001, `dio ${total}`)
+  assert.equal(resets, 1)
+  assert.equal(pozos, 0)
+})
+
+test("el pozo abierto al final del periodo no borra lo medido", () => {
+  // PHLG30 el 10-07: 19 lecturas en 0 al cierre, sin vuelta posible.
+  const { total, resets } = acumularContador([84758.3, 85769.0, 0, 0, 0])
+
+  assert.ok(Math.abs(total - 1010.7) < 0.001, `dio ${total}`)
+  assert.equal(resets, 1, "sin vuelta no se puede afirmar que fue un pozo")
+})
+
+test("el pozo del odometro: una lectura baja aislada no son 76.000 km", () => {
+  /*
+   * El equipo 866948061373067 daba 80.662 km contra 4.542 del odometro
+   * del equipo. Una sola lectura fuera de linea y la vuelta sumaba
+   * 76.002 km de un paso. Es el mismo pozo, en metros y sin pasar por
+   * cero, y por eso la regla no puede ser "ignorar los ceros".
+   */
+  const { total, pozos } = acumularContador([
+    203372150, 203464875, 129121030, 205123675, 205160000,
+  ])
+
+  assert.equal(total, 205160000 - 203372150)
+  assert.equal(pozos, 1, "bajar 74 millones de metros no es ruido de medicion")
+})
+
+test("el acumulado por fila sale del mismo recorrido que el total", () => {
+  /*
+   * La condicion que importa: la ultima entrada de la columna por fila y
+   * el total del periodo son el mismo numero por construccion. La
+   * columna tenia su propia cuenta, con la regla vieja de sumar el valor
+   * nuevo entero al bajar, y sobre este pozo mostraba +218.451 L.
+   */
+  const lecturas = [216763.0, 218451.0, 0, 218451.0, 218744.5]
+  const corrido = acumuladoPorLectura(lecturas)
+  const { total } = acumularContador(lecturas)
+
+  assert.equal(corrido[0], 0)
+  assert.equal(corrido.at(-1), total)
+  assert.ok(Math.max(...corrido) <= total, "ninguna fila puede pasarse del total")
+})
+
+test("el acumulado deja null donde el equipo no mando lectura", () => {
+  const corrido = acumuladoPorLectura([100, null, 108, undefined, 112])
+
+  assert.deepEqual(corrido, [0, null, 8, null, 12])
+})
+
+/* ------------------------------------------------------------------ *
+ * UNA VARIABLE CONSTANTE NO ES UNA FUENTE
+ * ------------------------------------------------------------------ */
+
+test("la variable que llega siempre igual no tapa a la que mide", () => {
+  /*
+   * Dos equipos mandan `can_fuel_consumed` en 0,0 en todas sus lecturas
+   * -- 7.079 y 3.715 -- mientras la otra sube normalmente. Como la
+   * constante tiene mejor resolucion, la regla la elegia y el consumo
+   * salia 0 L tapando 1.256,5 L reales.
+   */
+  const consumo = buildFuelConsumptionFromTotals(
+    {
+      can_total_fuel_used: { liters: 1256.5, readings: 7079, resets: 0 },
+      can_fuel_consumed: { liters: 0, readings: 7079, resets: 0 },
+    },
+    { km: 4542, assetType: "car" },
+  )
+
+  assert.equal(consumo.source, "can_total_fuel_used")
+  assert.equal(consumo.liters, 1256.5)
+})
+
+test("si las dos vienen constantes, el periodo si fue de cero consumo", () => {
+  /*
+   * Un vehiculo parado no es un equipo roto. Con las dos en cero no se
+   * descarta ninguna y el consumo informado es cero, no "no reporta".
+   */
+  const consumo = buildFuelConsumptionFromTotals(
+    {
+      can_total_fuel_used: { liters: 0, readings: 500, resets: 0 },
+      can_fuel_consumed: { liters: 0, readings: 500, resets: 0 },
+    },
+    { km: 0, assetType: "truck" },
+  )
+
+  assert.equal(consumo.reported, true)
+  assert.equal(consumo.liters, 0)
+})
+
+test("dos lecturas iguales no alcanzan para declarar constante una fuente", () => {
+  /*
+   * Un vehiculo que reporto dos veces y no se movio no prueba nada sobre
+   * la variable. Declarar constante con tan poco descartaria la unica
+   * fuente de un equipo que acaba de entrar.
+   */
+  const consumo = buildFuelConsumptionFromTotals(
+    { can_fuel_consumed: { liters: 0, readings: 2, resets: 0 } },
+    { km: 0, assetType: "truck" },
+  )
+
+  assert.equal(consumo.reported, true)
+  assert.equal(consumo.source, "can_fuel_consumed")
 })

@@ -21,6 +21,7 @@
  */
 
 import { VERSION_BASICO } from "./dailyKmReportService.js"
+import { fijarHuella } from "./huellaDePdf.js"
 import {
   TIPO_EXCEL,
   TIPO_PDF,
@@ -60,6 +61,11 @@ export const buildDailyKmArtifacts = async (report) => {
   const render =
     report.version === VERSION_BASICO ? pdf.renderDailyKmBasicPdf : pdf.renderDailyKmProPdf
   const doc = await render({ jsPDF, autoTable, report })
+  // Fecha e identificador derivados del informe: sin esto, el mismo
+  // informe generado dos veces sale con bytes distintos y no se puede
+  // comparar con el que manda el generador programado.
+  fijarHuella(doc, report)
+
   const pdfBytes = new Uint8Array(doc.output("arraybuffer"))
 
   const workbook = await buildDailyKmWorkbook(report)

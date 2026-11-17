@@ -29,27 +29,27 @@ export const REPORT_CATEGORIES = [
   {
     id: "fleet",
     label: "Operación",
-    description: "Reportes principales de operación de flota.",
+    description: "Informes principales de operación de flota.",
   },
   {
     id: "assets",
     label: "Estado",
-    description: "Reportes enfocados en el estado de los activos.",
+    description: "Informes enfocados en el estado de los activos.",
   },
   {
     id: "itineraries",
     label: "Recorridos",
-    description: "Reportes de rutas, detenciones y actividad diaria.",
+    description: "Informes de rutas, detenciones y actividad diaria.",
   },
   {
     id: "geofences",
     label: "Geocercas",
-    description: "Reportes de entradas, salidas y permanencia.",
+    description: "Informes de entradas, salidas y permanencia.",
   },
   {
     id: "telemetry",
     label: "Telemetría",
-    description: "Reportes técnicos de señales y datos GPS.",
+    description: "Informes técnicos de señales y datos GPS.",
   },
 ]
 
@@ -67,8 +67,14 @@ export const REPORT_TYPE_OPTIONS = [
     category: "Operacion",
   },
   {
+    id: "engine",
+    label: "Motor y ralentí",
+    description: "Horas de motor encendido, en marcha y en ralenti por activo.",
+    category: "Operacion",
+  },
+  {
     id: "route-history",
-    label: "Reporte de viajes",
+    label: "Informe de viajes",
     description: "Viajes agrupados por origen, destino, kilometraje y eventos.",
     category: "Operacion",
   },
@@ -115,6 +121,18 @@ export const REPORT_TYPE_OPTIONS = [
     category: "Telemetria",
   },
   {
+    id: "temperature",
+    label: "Temperatura",
+    description: "Temperatura de la carga por sonda, con su rango y sus excursiones.",
+    category: "Telemetria",
+  },
+  {
+    id: "rule-events",
+    label: "Eventos de reglas",
+    description: "Lo que dispararon las reglas de alerta, con su atención, activas o no.",
+    category: "Control",
+  },
+  {
     id: "ignition",
     label: "Encendido",
     description: "Cambios de contacto, encendido y apagado.",
@@ -127,7 +145,7 @@ export const REPORT_AVAILABLE_FILTERS = [
     id: "dateRange",
     label: "Fechas",
     type: "date-range",
-    description: "Rango de fechas del reporte.",
+    description: "Rango de fechas del informe.",
   },
   {
     id: "asset",
@@ -448,82 +466,20 @@ export const REPORT_AVAILABLE_WIDGETS = [
   {
     id: "summaryCards",
     label: "Resumen",
-    description: "Indicadores principales del reporte.",
+    description: "Indicadores principales del informe.",
   },
   {
     id: "table",
     label: "Tabla",
-    description: "Detalle del reporte en formato tabla.",
+    description: "Detalle del informe en formato tabla.",
   },
   {
     id: "charts",
     label: "Graficos",
-    description: "Permite agregar graficos al ejecutar y exportar el reporte.",
+    description: "Permite agregar graficos al ejecutar y exportar el informe.",
   },
 ]
 
-export const REPORT_EVENT_RULES = [
-  {
-    id: "movement",
-    label: "Movimiento",
-    description: "Incluye recorridos, kilometraje y actividad en ruta.",
-  },
-  {
-    id: "stops",
-    label: "Detenciones",
-    description: "Incluye paradas y permanencias.",
-  },
-  {
-    id: "idle",
-    label: "Ralenti",
-    description: "Incluye detenciones con actividad de motor.",
-  },
-  {
-    id: "tripEnd",
-    label: "Fin de viaje",
-    description: "Cierra un viaje cuando se cumple la condicion configurada.",
-  },
-  {
-    id: "speeding",
-    label: "Exceso de velocidad",
-    description: "Incluye eventos sobre el limite configurado.",
-  },
-  {
-    id: "geofence",
-    label: "Geocercas",
-    description: "Incluye entradas, salidas y permanencia en zonas.",
-  },
-  {
-    id: "alerts",
-    label: "Alertas",
-    description: "Incluye alertas operativas y eventos criticos.",
-  },
-  {
-    id: "gpsSignal",
-    label: "Senal GPS",
-    description: "Incluye perdida, recuperacion y ultimo reporte.",
-  },
-  {
-    id: "fuel",
-    label: "Combustible",
-    description: "Incluye nivel, consumo y variaciones.",
-  },
-  {
-    id: "can",
-    label: "Datos CAN",
-    description: "Incluye informacion tecnica recibida por CAN.",
-  },
-  {
-    id: "engine",
-    label: "Motor",
-    description: "Incluye horas motor y actividad asociada.",
-  },
-  {
-    id: "ignition",
-    label: "Encendido",
-    description: "Incluye cambios de contacto.",
-  },
-]
 
 /*
  * LAS PLANTILLAS DE FABRICA.
@@ -541,8 +497,6 @@ export const defaultReportTemplates = [
   {
     id: "daily-km-basic",
     reportTypeId: "mileage",
-    eventRuleId: "movement",
-    eventRuleIds: ["movement"],
     pdfRenderer: "daily-km-basic",
     name: "Kilometraje diario",
     category: "fleet",
@@ -562,8 +516,6 @@ export const defaultReportTemplates = [
   {
     id: "daily-km-pro",
     reportTypeId: "mileage",
-    eventRuleId: "movement",
-    eventRuleIds: ["movement"],
     pdfRenderer: "daily-km-pro",
     name: "Kilometraje diario — informe profesional",
     category: "fleet",
@@ -583,8 +535,6 @@ export const defaultReportTemplates = [
   {
     id: "speeding-basic",
     reportTypeId: "speed",
-    eventRuleId: "movement",
-    eventRuleIds: ["movement"],
     pdfRenderer: "speeding-basic",
     name: "Excesos de velocidad",
     category: "fleet",
@@ -606,8 +556,6 @@ export const defaultReportTemplates = [
   {
     id: "speeding-pro",
     reportTypeId: "speed",
-    eventRuleId: "movement",
-    eventRuleIds: ["movement"],
     pdfRenderer: "speeding-pro",
     name: "Excesos de velocidad — informe profesional",
     category: "fleet",
@@ -624,6 +572,312 @@ export const defaultReportTemplates = [
     widgets: ["summaryCards", "table"],
     createdAt: "2026-10-02T09:00:00.000Z",
     updatedAt: "2026-10-02T09:00:00.000Z",
+  },
+  {
+    id: "engine-hours-basic",
+    reportTypeId: "engine",
+    pdfRenderer: "engine-hours-basic",
+    name: "Horas de motor y ralentí",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["umbralRalenti"],
+    description:
+      "Por día y vehículo: motor encendido, motor en marcha, ralentí y qué proporción " +
+      "del tiempo de motor fue ralentí. Agrupado por vehículo con subtotales y total.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-06T09:00:00.000Z",
+    updatedAt: "2026-10-06T09:00:00.000Z",
+  },
+  {
+    id: "engine-hours-pro",
+    reportTypeId: "engine",
+    pdfRenderer: "engine-hours-pro",
+    name: "Horas de motor y ralentí — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["umbralRalenti"],
+    description:
+      "Indicadores de la flota, ralentí por día, ranking por horas y por proporción, " +
+      "calendario y observaciones. La ignición pegada, los días sin motor y el tiempo " +
+      "sin reporte van aparte y no cuentan en el ralentí de la flota.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-06T09:00:00.000Z",
+    updatedAt: "2026-10-06T09:00:00.000Z",
+  },
+  {
+    id: "fuel-basic",
+    reportTypeId: "fuel",
+    pdfRenderer: "fuel-basic",
+    name: "Consumo de combustible",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["precioLitro"],
+    description:
+      "Una fila por vehículo y día: hora de la última lectura, kilometraje, litros, " +
+      "rendimiento en km/L y el último nivel del estanque. Agrupado por vehículo con " +
+      "subtotales y total. Solo los vehículos que miden combustible por CAN.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-07T09:00:00.000Z",
+    updatedAt: "2026-10-07T09:00:00.000Z",
+  },
+  {
+    id: "fuel-pro",
+    reportTypeId: "fuel",
+    pdfRenderer: "fuel-pro",
+    name: "Consumo de combustible — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["precioLitro"],
+    description:
+      "Indicadores de la flota, consumo por día, ranking por rendimiento, comparación " +
+      "con el período anterior, hallazgos, y las cargas de combustible y las caídas " +
+      "bruscas de nivel con el vehículo detenido. Los que consumen sin moverse van " +
+      "aparte, fuera del ranking y del promedio.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-07T09:00:00.000Z",
+    updatedAt: "2026-10-07T09:00:00.000Z",
+  },
+  {
+    id: "temperature-basic",
+    reportTypeId: "temperature",
+    pdfRenderer: "temperature-basic",
+    name: "Temperatura de carga",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["rangoTemperatura", "pisoExcursion", "intervaloRegistro"],
+    description:
+      "Control y trazabilidad de temperatura: resumen, un gráfico por vehículo con " +
+      "una línea por sonda y eje de tiempo proporcional, y el registro con una fila " +
+      "por intervalo fijo --5, 15, 30 o 60 minutos-- con la mínima y la máxima de " +
+      "cada sonda. Solo los vehículos con sonda de temperatura de carga.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-08T09:00:00.000Z",
+    updatedAt: "2026-10-08T09:00:00.000Z",
+  },
+  {
+    id: "temperature-pro",
+    reportTypeId: "temperature",
+    pdfRenderer: "temperature-pro",
+    name: "Temperatura de carga — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    /*
+     * El intervalo tambien lo pide el profesional: su gráfico usa la
+     * MISMA grilla que el registro del básico. Las dos versiones piden
+     * los mismos parámetros porque son dos salidas del mismo cálculo.
+     */
+    parametros: ["rangoTemperatura", "pisoExcursion", "intervaloRegistro"],
+    description:
+      "Indicadores, un gráfico de temperatura en el tiempo por vehículo con la banda " +
+      "del rango, el tiempo dentro y fuera de rango por sonda, cada excursión con su " +
+      "inicio, duración y temperatura alcanzada --y si la puerta se abrió-- y " +
+      "hallazgos automáticos.",
+    filters: ["dateRange", "assetStatus"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-08T09:00:00.000Z",
+    updatedAt: "2026-10-08T09:00:00.000Z",
+  },
+  {
+    id: "temperature-log",
+    reportTypeId: "temperature",
+    pdfRenderer: "temperature-log",
+    name: "Registro de temperatura",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    /*
+     * NO es una tercera versión del informe de temperatura: es otro
+     * informe. Los otros dos resumen --en intervalos o en excursiones--
+     * y éste no resume nada, así que pide sus propios parámetros: los
+     * vehículos, que es el primero en elegirlos, y el rango para marcar
+     * lo que se salió.
+     */
+    parametros: ["rangoTemperatura", "vehiculos"],
+    description:
+      "Las lecturas tal como las registró cada sonda, una por fila: Vehículo, " +
+      "Fecha/Hora y una columna por sonda. Con resumen y un gráfico por vehículo. " +
+      "Se elige uno o varios vehículos y el período.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-09T09:00:00.000Z",
+    updatedAt: "2026-10-09T09:00:00.000Z",
+  },
+  /*
+   * EVENTOS DE REGLAS: lo que dispararon una o varias reglas, ACTIVAS O
+   * NO. Lo que se avisó manda --las filas «Alerta» son la bandeja tal
+   * cual-- y el motor completa los días que ninguna pasada con la regla
+   * activa cubrió, marcados «Calculada». Las dos versiones piden lo
+   * mismo: las reglas y los vehículos.
+   */
+  {
+    id: "rule-events-basic",
+    reportTypeId: "rule-events",
+    pdfRenderer: "rule-events-basic",
+    name: "Eventos de reglas",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["reglasDeEvento", "vehiculosDeEventos"],
+    description:
+      "Lo que dispararon una o varias reglas en el período, agrupado por vehículo: " +
+      "inicio, fin, duración, lugar, el detalle propio de cada tipo y quién atendió " +
+      "la alerta. Las geocercas se leen como visitas. Funciona con reglas inactivas: " +
+      "esos días los calcula el motor y la fila lo dice.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-29T09:00:00.000Z",
+    updatedAt: "2026-10-29T09:00:00.000Z",
+  },
+  {
+    id: "rule-events-pro",
+    reportTypeId: "rule-events",
+    pdfRenderer: "rule-events-pro",
+    name: "Eventos de reglas — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["reglasDeEvento", "vehiculosDeEventos"],
+    description:
+      "Indicadores de atención, eventos por día, los vehículos con más eventos, un " +
+      "mapa esquemático de dónde ocurrieron con las geocercas dibujadas, el tiempo en " +
+      "cada geocerca y hallazgos automáticos; después, la tabla del básico.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-29T09:00:00.000Z",
+    updatedAt: "2026-10-29T09:00:00.000Z",
+  },
+  /*
+   * VISITAS A GEOCERCAS (30-10-2026): cuánto estuvo cada vehículo en cada
+   * geocerca, vigile o no una regla. Los cruces salen del cálculo nocturno
+   * (`geofence_events`); lo que el nocturno no cubrió lo calcula el
+   * informe con la misma función, y la fila lo dice.
+   */
+  {
+    id: "geofence-visits-basic",
+    reportTypeId: "geofences",
+    pdfRenderer: "geofence-visits-basic",
+    name: "Visitas a geocercas",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["geocercasDeVisitas", "vehiculosDeVisitas"],
+    description:
+      "Cuándo llegó y cuándo salió cada vehículo de cada geocerca, cuánto estuvo dentro " +
+      "y las visitas que siguen abiertas, agrupado por vehículo, con el resumen por " +
+      "geocerca. Las rutas se leen como recorridos: entró al corredor y salió.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-30T09:00:00.000Z",
+    updatedAt: "2026-10-30T09:00:00.000Z",
+  },
+  {
+    id: "geofence-visits-pro",
+    reportTypeId: "geofences",
+    pdfRenderer: "geofence-visits-pro",
+    name: "Visitas a geocercas — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["geocercasDeVisitas", "vehiculosDeVisitas"],
+    description:
+      "Indicadores, visitas por día, los vehículos con más tiempo dentro, un mapa " +
+      "esquemático con las geocercas dibujadas, el tiempo en cada geocerca y hallazgos " +
+      "automáticos; después, la tabla del básico.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-30T09:00:00.000Z",
+    updatedAt: "2026-10-30T09:00:00.000Z",
+  },
+  /*
+   * VIAJES Y DETENCIONES (30-10-2026): los MISMOS que muestra el
+   * itinerario del mismo vehículo y día --los dos los piden a la misma
+   * puerta del servidor, `api/viajes.py`--.
+   */
+  {
+    id: "trips-stops-basic",
+    reportTypeId: "route-history",
+    pdfRenderer: "trips-stops-basic",
+    name: "Viajes y detenciones",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["vehiculosDeViajes"],
+    description:
+      "Por vehículo, la secuencia de detenciones y viajes: hora, duración, lugar, " +
+      "kilómetros y minutos con el motor encendido. Los mismos que muestra el itinerario; " +
+      "una detención deducida de un hueco del equipo se marca «equipo sin reportar».",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-30T09:00:00.000Z",
+    updatedAt: "2026-10-30T09:00:00.000Z",
+  },
+  {
+    id: "trips-stops-pro",
+    reportTypeId: "route-history",
+    pdfRenderer: "trips-stops-pro",
+    name: "Viajes y detenciones — informe profesional",
+    category: "fleet",
+    module: "assets",
+    type: REPORT_TEMPLATE_TYPES.DEFAULT,
+    status: REPORT_TEMPLATE_STATUS.ACTIVE,
+    isDefault: true,
+    parametros: ["vehiculosDeViajes"],
+    description:
+      "Indicadores, viajes por día, los vehículos con más kilómetros, un mapa esquemático " +
+      "de dónde se detienen, los lugares con más tiempo detenido y hallazgos automáticos; " +
+      "después, la tabla del básico.",
+    filters: ["dateRange", "asset"],
+    columns: ["fecha", "vehiculo"],
+    widgets: ["summaryCards", "table"],
+    createdAt: "2026-10-30T09:00:00.000Z",
+    updatedAt: "2026-10-30T09:00:00.000Z",
   },
 ]
 

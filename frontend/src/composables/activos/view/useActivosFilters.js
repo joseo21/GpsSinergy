@@ -2,7 +2,26 @@ import { computed, ref } from "vue"
 
 import { useDebouncedValue } from "../../ui/useDebouncedValue.js"
 
-export function useActivosFilters({ onLeaveItinerarios, onFilterChanged, refreshMapLayout }) {
+/*
+ * `alerts` ERA UN RESTO. Estaba en la lista de filtros permitidos desde
+ * antes de que existieran las alertas y hacia `estado === "stopped"`, o
+ * sea que un espacio de trabajo guardado con ese filtro mostraba
+ * detenidos. Se mantiene como ALIAS del nuevo para que esos espacios
+ * hagan lo que su nombre dice, en vez de seguir mintiendo.
+ */
+const FILTRO_DE_ALERTAS = new Set(["alertas", "alerts"])
+
+export function useActivosFilters({
+  onLeaveItinerarios,
+  onFilterChanged,
+  refreshMapLayout,
+  /*
+   * QUE VEHICULOS TIENEN ALGO PENDIENTE. Llega como funcion y no como
+   * lista: el filtro se evalua por cada activo en cada repintado, y la
+   * fuente es un Map que se actualiza solo cada 60 s.
+   */
+  getAlertasPorEquipo = () => new Map(),
+}) {
   const statusFilter = ref("all")
   const activeSidebarSection = ref("activos")
 
@@ -11,7 +30,6 @@ export function useActivosFilters({ onLeaveItinerarios, onFilterChanged, refresh
     reportes: "",
     itinerarios: "",
     geocercas: "",
-    etiquetas: "",
   })
   const debouncedSectionSearch = useDebouncedValue(sectionSearch, 180)
 
@@ -28,7 +46,12 @@ export function useActivosFilters({ onLeaveItinerarios, onFilterChanged, refresh
   const matchesStatusFilter = (activo) => {
     if (statusFilter.value === "all") return true
     if (statusFilter.value === "online") return activo.estado !== "offline"
-    if (statusFilter.value === "alerts") return activo.estado === "stopped"
+
+    if (FILTRO_DE_ALERTAS.has(statusFilter.value)) {
+      const id = String(activo?.dbId ?? activo?.id ?? "").replace(/^asset-/, "")
+
+      return Boolean(getAlertasPorEquipo().get(id)?.pendientes)
+    }
 
     return activo.estado === statusFilter.value
   }
@@ -80,7 +103,7 @@ export function useActivosFilters({ onLeaveItinerarios, onFilterChanged, refresh
   }
 
   const setSidebarSection = (section) => {
-    const allowedSections = ["activos", "reportes", "itinerarios", "geocercas", "etiquetas", "limites"]
+    const allowedSections = ["activos", "reportes", "itinerarios", "geocercas"]
     const nextSection = allowedSections.includes(section) ? section : "activos"
     const previousSection = activeSidebarSection.value
 
@@ -102,7 +125,16 @@ export function useActivosFilters({ onLeaveItinerarios, onFilterChanged, refresh
 
     onLeaveItinerarios?.()
 
-    statusFilter.value = filter
+    /*
+     * APRETAR EL FILTRO ACTIVO LO APAGA.
+     *
+     * Hasta el 22-10-2026 no lo hacia: volver a ver la flota entera
+     * pedia encontrar «Ver todos los activos» al pie de la lista, y
+     * quien aprieta un contador espera que el mismo contador lo
+     * deshaga. Vale para los SEIS: hacerlo solo en el nuevo seria un
+     * contador que se comporta distinto de los cinco de al lado.
+     */
+    statusFilter.value = statusFilter.value === filter ? "all" : filter
 
     await onFilterChanged?.(filter)
     await refreshMapLayout(true)

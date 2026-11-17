@@ -22,11 +22,6 @@ export const SPEED_RANGES = [
   { id: "90+", label: "90 o mas", min: 90, max: Infinity },
 ]
 
-/** Una detencion cuenta recien a los diez minutos quieto. */
-export const STOP_MINUTES = 10
-
-/* Mas abajo no es movimiento: es el GPS temblando parado. */
-const VELOCIDAD_EN_MARCHA = 3
 
 const numero = (valor, porDefecto = 0) => {
   const convertido = Number(valor)
@@ -132,53 +127,13 @@ export const buildSpeedRanges = (puntos = [], { maxGapMinutes = 30 } = {}) => {
   }
 }
 
-/**
- * Las detenciones de diez minutos o mas.
- *
- * Una detencion arranca cuando el vehiculo baja de 3 km/h y termina
- * cuando vuelve a superarlos. La direccion se resuelve despues, fuera de
- * aca: geocodificar es una llamada de red y esto es una funcion pura.
+/*
+ * LAS DETENCIONES YA NO SE CUENTAN ACA (30-10-2026). `buildStops` vivia en
+ * este archivo y la usaban el itinerario y el informe de recorrido; la
+ * definicion paso al servidor (`api/viajes.py`) y las dos pantallas la
+ * piden a `/api/viajes`. Se saco para que no vuelva a usarse como una
+ * segunda definicion: ver `utils/activos/viajesDelServidor.js`.
  */
-export const buildStops = (puntos = [], { minMinutes = STOP_MINUTES } = {}) => {
-  const detenciones = []
-  let inicio = null
-  let ultimoQuieto = null
-
-  const cerrar = () => {
-    if (!inicio || !ultimoQuieto) return
-
-    const duracion = minutosEntre(inicio.fecha, ultimoQuieto.fecha)
-
-    if (duracion >= minMinutes) {
-      detenciones.push({
-        desde: inicio.fecha,
-        hasta: ultimoQuieto.fecha,
-        minutes: duracion,
-        lat: inicio.lat,
-        lng: inicio.lng,
-      })
-    }
-
-    inicio = null
-    ultimoQuieto = null
-  }
-
-  puntos.forEach((punto) => {
-    if (punto.speed < VELOCIDAD_EN_MARCHA) {
-      if (!inicio) inicio = punto
-
-      ultimoQuieto = punto
-
-      return
-    }
-
-    cerrar()
-  })
-
-  cerrar()
-
-  return detenciones
-}
 
 /** La suma de los tramos, en metros. */
 export const buildDistanceMeters = (puntos = []) => {

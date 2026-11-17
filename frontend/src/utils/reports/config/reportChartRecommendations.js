@@ -21,7 +21,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Velocidad",
     chartTypeLabel: "Linea",
     reportTypeIds: ["speed", "route-history", "mileage"],
-    eventRuleIds: ["movement", "speeding"],
     columnIds: ["velocidad", "speed"],
   },
   {
@@ -32,7 +31,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Limite de velocidad",
     chartTypeLabel: "Linea",
     reportTypeIds: ["speed"],
-    eventRuleIds: ["speeding"],
     columnIds: ["speedLimit"],
   },
   {
@@ -43,7 +41,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Sobre limite",
     chartTypeLabel: "Barras",
     reportTypeIds: ["speed", "alerts"],
-    eventRuleIds: ["speeding", "alerts"],
     columnIds: ["speedingDelta"],
   },
   {
@@ -54,7 +51,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Distancia acumulada",
     chartTypeLabel: "Linea",
     reportTypeIds: ["route-history", "mileage"],
-    eventRuleIds: ["movement"],
     columnIds: ["accumulatedDistanceKm", "odometro"],
   },
   {
@@ -65,18 +61,16 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Duracion",
     chartTypeLabel: "Barras",
     reportTypeIds: ["stops", "idle-time", "geofences"],
-    eventRuleIds: ["stops", "idle", "geofence"],
     columnIds: ["duracion"],
   },
   {
     id: "gpsSatellites",
     label: "Satelites GPS",
-    detail: "Calidad de recepcion GPS por reporte.",
+    detail: "Calidad de recepcion GPS por informe.",
     variableKey: "gpsSatellites",
     variableLabel: "Satelites GPS",
     chartTypeLabel: "Barras",
     reportTypeIds: ["gps-signal", "route-history"],
-    eventRuleIds: ["gpsSignal"],
     columnIds: ["gpsSatellites"],
   },
   {
@@ -87,7 +81,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Senal GPS",
     chartTypeLabel: "Linea",
     reportTypeIds: ["gps-signal"],
-    eventRuleIds: ["gpsSignal"],
     columnIds: ["gpsSignal"],
   },
   {
@@ -98,7 +91,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Nivel de combustible",
     chartTypeLabel: "Linea",
     reportTypeIds: ["fuel"],
-    eventRuleIds: ["fuel"],
     columnIds: ["combustible"],
   },
   {
@@ -109,7 +101,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Horometro total",
     chartTypeLabel: "Barras",
     reportTypeIds: ["engine-hours"],
-    eventRuleIds: ["engine"],
     columnIds: ["horometro", "horometroTotal"],
   },
   {
@@ -120,7 +111,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Encendido",
     chartTypeLabel: "Linea",
     reportTypeIds: ["ignition", "engine-hours", "idle-time"],
-    eventRuleIds: ["ignition", "engine", "idle"],
     columnIds: ["ignition", "ignicion", "contacto"],
   },
   {
@@ -131,7 +121,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "RPM del motor",
     chartTypeLabel: "Linea",
     reportTypeIds: ["can"],
-    eventRuleIds: ["can", "engine"],
     columnIds: ["canRpm", "canSummary"],
   },
   {
@@ -142,7 +131,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Temperatura del motor",
     chartTypeLabel: "Linea",
     reportTypeIds: ["can", "engine-hours"],
-    eventRuleIds: ["can", "engine"],
     columnIds: ["canEngineTemp", "canSummary"],
   },
   {
@@ -153,7 +141,6 @@ const REPORT_CHART_RECOMMENDATIONS = [
     variableLabel: "Estado operativo",
     chartTypeLabel: "Dona",
     reportTypeIds: ["mileage", "route-history", "gps-signal"],
-    eventRuleIds: ["movement", "stops", "idle", "gpsSignal"],
     columnIds: ["estado", "evento"],
   },
 ]
@@ -162,13 +149,11 @@ const DEFAULT_RECOMMENDATIONS = ["speed", "gpsSatellites", "status"]
 
 export const getReportChartRecommendations = ({
   reportTypeId = "",
-  eventRuleIds = [],
   columnIds = [],
   category = "",
   limit = DEFAULT_RECOMMENDATION_LIMIT,
 } = {}) => {
   const reportTypeSet = normalizeSet(reportTypeId)
-  const eventRuleSet = normalizeSet(eventRuleIds)
   const columnSet = normalizeSet(columnIds)
   const categorySet = normalizeSet(category)
   const normalizedLimit = Math.max(1, Number(limit) || DEFAULT_RECOMMENDATION_LIMIT)
@@ -176,7 +161,6 @@ export const getReportChartRecommendations = ({
   const scoredRecommendations = REPORT_CHART_RECOMMENDATIONS.map((recommendation, index) => {
     const score =
       scoreByMatches(reportTypeSet, recommendation.reportTypeIds, 5) +
-      scoreByMatches(eventRuleSet, recommendation.eventRuleIds, 3) +
       scoreByMatches(columnSet, recommendation.columnIds, 2) +
       scoreByMatches(categorySet, recommendation.categoryIds, 1)
 

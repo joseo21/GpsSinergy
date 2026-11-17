@@ -9,50 +9,12 @@ import {
 import { REPORT_OUTPUT_OPTION_IDS } from "../../utils/reports/config/reportOutputOptions.js"
 import { REPORT_WIDGET_IDS } from "../../utils/reports/config/reportWidgetUtils.js"
 import { createEmptyReportDraft } from "./useReportBuilder.js"
-import { normalizeReportEventRuleId } from "./useReportEventRules.js"
 import {
   canDeleteReportTemplate,
-  hasRunnableReportTemplateRules,
   mergeStoredDefaultTemplate,
-  normalizeReportTemplateEventRuleIds,
-  normalizeReportTemplateStoredEventRuleIds,
   resolveReportTemplateWidgets,
   useReportTemplates,
 } from "./useReportTemplates.js"
-
-test("report templates keep associated event rules separate from runnable active rules", () => {
-  const template = {
-    eventRuleIds: ["movement", "all", "inactive-rule", "movement"],
-  }
-
-  assert.deepEqual(normalizeReportTemplateStoredEventRuleIds(template), [
-    "movement",
-    "inactive-rule",
-  ])
-  assert.deepEqual(normalizeReportTemplateEventRuleIds(template, new Set(["movement"])), [
-    "movement",
-  ])
-  assert.equal(hasRunnableReportTemplateRules(template, new Set(["movement"])), true)
-  assert.equal(hasRunnableReportTemplateRules(template, new Set(["speeding"])), false)
-})
-
-test("report event rule ids preserve system casing after edits", () => {
-  assert.equal(normalizeReportEventRuleId("gpssignal"), "gpsSignal")
-  assert.equal(normalizeReportEventRuleId("gps-signal"), "gpsSignal")
-  assert.equal(normalizeReportEventRuleId("gpsSignal"), "gpsSignal")
-})
-
-test("report templates migrate old gps signal rule ids", () => {
-  const template = {
-    eventRuleIds: ["gpssignal"],
-  }
-
-  assert.deepEqual(normalizeReportTemplateStoredEventRuleIds(template), ["gpsSignal"])
-  assert.deepEqual(normalizeReportTemplateEventRuleIds(template, new Set(["gpsSignal"])), [
-    "gpsSignal",
-  ])
-  assert.equal(hasRunnableReportTemplateRules(template, new Set(["gpsSignal"])), true)
-})
 
 test("default report templates can be deleted", () => {
   const defaultTemplate = defaultReportTemplates.find((template) => template.isDefault)
@@ -118,7 +80,14 @@ test("el catalogo son los informes nuevos, en sus dos versiones", () => {
   const ids = defaultReportTemplates.map((plantilla) => plantilla.id).sort()
 
   assert.deepEqual(ids, [
-    "daily-km-basic", "daily-km-pro", "speeding-basic", "speeding-pro",
+    "daily-km-basic", "daily-km-pro",
+    "engine-hours-basic", "engine-hours-pro",
+    "fuel-basic", "fuel-pro",
+    "geofence-visits-basic", "geofence-visits-pro",
+    "rule-events-basic", "rule-events-pro",
+    "speeding-basic", "speeding-pro",
+    "temperature-basic", "temperature-log", "temperature-pro",
+    "trips-stops-basic", "trips-stops-pro",
   ])
 })
 
@@ -141,12 +110,30 @@ test("las dos versiones de un informe leen lo MISMO", () => {
     porFamilia.get(familia).push(p)
   }
 
-  assert.equal(porFamilia.size, 2, "dos familias: kilometraje y excesos")
+  assert.equal(
+    porFamilia.size, 9,
+    "ocho familias en dos versiones mas el registro de temperatura, que va solo",
+  )
 
-  for (const [familia, [a, b]] of porFamilia) {
+  /*
+   * EL REGISTRO DE TEMPERATURA VA SOLO, y es la unica excepcion
+   * permitida. No es una tercera version del informe de temperatura:
+   * los otros dos resumen --en intervalos y en excursiones-- y este no
+   * resume nada, se pide por vehiculo y no tiene ni piso ni intervalo.
+   * La lista esta escrita para que agregar otro informe suelto sin
+   * pensarlo falle aca y haya que venir a justificarlo.
+   */
+  const SOLOS = ["temperature-log"]
+  const sueltas = [...porFamilia.entries()]
+    .filter(([, versiones]) => versiones.length === 1)
+    .map(([familia]) => familia)
+  assert.deepEqual(sueltas, SOLOS, "los informes de una sola version son los previstos")
+
+  for (const [familia, versiones] of porFamilia) {
+    if (versiones.length === 1) continue
+    const [a, b] = versiones
     assert.deepEqual(a.filters, b.filters, `${familia}: mismos filtros`)
     assert.equal(a.reportTypeId, b.reportTypeId, `${familia}: mismo tipo`)
-    assert.deepEqual(a.eventRuleIds, b.eventRuleIds, `${familia}: mismas reglas`)
     assert.deepEqual(a.parametros, b.parametros, `${familia}: mismos parametros`)
   }
 })

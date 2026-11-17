@@ -6,8 +6,38 @@ import { normalizeId } from "../../../utils/idUtils.js"
 
 const GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY = "sinergy-geofence-location-address-enabled"
 const ACTIVOS_WORKSPACE_MODULE = "activos"
-const ALLOWED_SIDEBAR_SECTIONS = ["activos", "reportes", "itinerarios", "geocercas", "etiquetas", "limites"]
-const ALLOWED_STATUS_FILTERS = ["all", "online", "offline", "moving", "stopped", "alerts"]
+const ALLOWED_SIDEBAR_SECTIONS = ["activos", "reportes", "itinerarios", "geocercas"]
+
+/**
+ * LAS CUATRO SOLAPAS QUE SE MUDARON, Y A DONDE.
+ *
+ * Es la unica «direccion vieja» que de verdad existia: las solapas no
+ * tenian URL --la unica era `/app/<empresa>/activos`-- pero el espacio
+ * de trabajo guardado SI guarda `activeSidebarSection`, y en la base hay
+ * espacios que dicen «variables», «limites», «avanzado» o «etiquetas».
+ *
+ * Sin esto, esa seccion ya no existe y `applyActiveSection` cae en
+ * Activos EN SILENCIO: el que guardo su espacio en Variables abre Flota
+ * y no entiende que paso. Con esto, el espacio lo lleva a la pantalla
+ * nueva, que es lo que pidio cuando lo guardo.
+ *
+ * Las claves son las de la solapa y no se pueden cambiar: son lo que
+ * quedo escrito en la base. Y no se borra la fila guardada: la proxima
+ * vez que se publique el estado quedara en «activos», sin pisarle nada a
+ * nadie mientras tanto.
+ */
+const SECCIONES_MUDADAS = {
+  etiquetas: "etiquetas",
+  limites: "limites",
+  avanzado: "avanzado",
+  variables: "variables",
+}
+// `alerts` se mantiene por los espacios de trabajo guardados: era un
+// resto que filtraba detenidos, y ahora es alias de `alertas`. Las claves
+// NO se pueden cambiar -- son lo que quedo escrito en la base.
+const ALLOWED_STATUS_FILTERS = [
+  "all", "online", "offline", "moving", "stopped", "idle", "alertas", "alerts",
+]
 
 const normalizeWorkspaceSidebarSection = (section) => {
   return ALLOWED_SIDEBAR_SECTIONS.includes(section) ? section : "activos"
@@ -78,6 +108,7 @@ export function useActivosWorkspacePersistence({
   fleetSortState,
   mapViewState,
   ensureSelectedActivo,
+  onSeccionMudada,
   leftPanelWidth,
   pendingWorkspaceViewRestore,
   persistPanelWidth,
@@ -151,6 +182,16 @@ export function useActivosWorkspacePersistence({
         ...sectionSearch.value,
         ...normalizeWorkspaceSectionSearch(settings.sectionSearch),
       }
+    }
+
+    /*
+     * Un espacio guardado en una solapa que se mudo a Configuracion no
+     * cae en Activos: se redirige a la pantalla donde esta ahora.
+     */
+    const seccionMudada = SECCIONES_MUDADAS[String(settings.activeSidebarSection || "")]
+
+    if (seccionMudada && typeof onSeccionMudada === "function") {
+      onSeccionMudada(seccionMudada)
     }
 
     activeSidebarSection.value = normalizeWorkspaceSidebarSection(settings.activeSidebarSection)
