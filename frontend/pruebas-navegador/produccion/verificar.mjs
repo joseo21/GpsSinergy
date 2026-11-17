@@ -238,8 +238,16 @@ const medirMapa = (p) =>
     await revisar.first().click()
     const dialogo = p.locator("dialog[open]")
     await dialogo.waitFor({ timeout: 5000 })
-    const registrar = dialogo.getByRole("button", { name: "Registrar consulta" })
-    assert.ok(await registrar.isDisabled(), "escritorio: «Registrar consulta» va deshabilitado (no hay donde guardarla)")
+    // Desde la 0065 se registra de verdad, pero el verificador es
+    // Visualizador: la API no se lo aceptaria, asi que no se le ofrece.
+    const permisosSR = await p.evaluate(async (empresa) => {
+      const r = await fetch(`/api/offline/registros?companyId=${empresa}`, { credentials: "include" })
+      return r.ok ? (await r.json()).permisos : `HTTP ${r.status}`
+    }, EMPRESA)
+    const ofrecido = await dialogo.getByRole("button", { name: "Registrar consulta" }).count()
+    anota(`escritorio · Sin reporte · Revisar equipo: la API dice registrar=${permisosSR?.registrar}; «Registrar consulta» ofrecido ${ofrecido} vez/veces`)
+    assert.equal(permisosSR?.registrar, false, "escritorio: el Visualizador no puede registrar consultas")
+    assert.equal(ofrecido, 0, "escritorio: «Registrar consulta» no aparece para quien no puede")
     await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-revisar.png` })
     await dialogo.getByRole("button", { name: "Cerrar" }).last().click()
   }
