@@ -247,7 +247,11 @@
               {{ section.label }}
               <span
                 class="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-slate-100 px-1 text-[12px]"
-                >{{ sectionCounts[section.id] }}</span
+                >{{
+                  section.id === "history" && lifecycle.historialCargando.value
+                    ? "…"
+                    : sectionCounts[section.id]
+                }}</span
               >
             </button>
             <div class="ml-auto flex flex-wrap items-center justify-end gap-3 pb-2">
@@ -550,7 +554,9 @@
                   >
                     {{
                       equipmentSection === "history"
-                        ? "No hay equipos con desconexiones para esta busqueda"
+                        ? lifecycle.historialCargando.value
+                          ? "Cargando desconexiones…"
+                          : "No hay equipos con desconexiones para esta busqueda"
                         : "No se encontraron equipos"
                     }}
                   </div>
@@ -719,7 +725,9 @@ const operationRow = ref(null),
   flowNotice = ref("")
 const searchTerm = ref("")
 const filtersExpanded = ref(false)
-const historyPeriod = ref("all")
+// 30 dias por defecto (17-11-2026, decision del usuario): es lo que la
+// fuente de datos pide primero. Un periodo mas largo le pide los 90.
+const historyPeriod = ref("month")
 const historySituation = ref("all")
 const historyDuration = ref("all")
 const historyReview = ref("all")
@@ -1084,6 +1092,11 @@ const observeReports = () => {
   }
 }
 watch([authorizedEquipment, silenceThresholdHours], observeReports, { immediate: true })
+// Un periodo mas largo que los 30 dias que se piden primero: la fuente de
+// datos trae los 90 (el maximo de la API) una sola vez.
+watch(historyPeriod, (periodo) => {
+  if (periodo !== "month") lifecycle.pedirHistorial(90)
+})
 watch(silenceThresholdHours, (value) => {
   if (!writeStorageValue("sinergy-unreported-threshold-hours", value))
     flowError.value = "No se pudo guardar el umbral."
@@ -1189,7 +1202,7 @@ const simulateReport = async (row) => {
     if (flowError.value) return
     searchTerm.value = String(row.imei)
     selectedCompany.value = row.company
-    historyPeriod.value = "all"
+    historyPeriod.value = "month"
     historySituation.value = "all"
     historyDuration.value = "all"
     historyReview.value = "all"
@@ -1238,7 +1251,7 @@ const clearFilters = () => {
   historySituation.value = "all"
   historyDuration.value = "all"
   historyReview.value = "all"
-  historyPeriod.value = "all"
+  historyPeriod.value = "month"
   historyFrom.value = ""
   historyTo.value = ""
   tableSort.value = { key: "", direction: "asc" }

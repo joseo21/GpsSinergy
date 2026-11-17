@@ -60,10 +60,16 @@ const consultaDe = (datos, previa = {}) => ({
 })
 const responder = (r, cuerpo, status = 200) =>
   r.fulfill({ status, contentType: "application/json", body: JSON.stringify(cuerpo) })
-await ctx.route("**/api/**", (r) => {
+const diasHistorial = []
+let demoraHistorial = 0
+await ctx.route("**/api/**", async (r) => {
   const q = r.request()
   const url = q.url()
   const ruta = new URL(url).pathname
+  if (/\/api\/offline\/historial/.test(ruta)) {
+    diasHistorial.push(new URL(url).searchParams.get("dias"))
+    if (demoraHistorial) await new Promise((listo) => setTimeout(listo, demoraHistorial))
+  }
   if (/\/api\/offline\/consultas/.test(ruta) && q.method() !== "GET") {
     if (registro.fallarProxima) {
       const detalle = registro.fallarProxima
@@ -194,9 +200,23 @@ await dialogo.getByRole("button", { name: "Cerrar" }).last().click()
 console.log("  sin permiso: no se ofrece registrar ni tocar lo ajeno")
 
 // ── el historial ──────────────────────────────────────────────────────
+// 30 dias primero (17-11-2026), y 90 cuando el filtro lo pide.
+assert.ok(diasHistorial.length && diasHistorial.every((d) => d === "30"), `el historial se pide de 30 dias: ${diasHistorial}`)
 await p.getByRole("button", { name: /Historial de desconexiones/ }).click()
 await p.waitForTimeout(600)
 const historial = await p.innerText(".unreported-workspace")
+// El filtro de 90 dias pide los 90, y mientras llegan la solapa no dice 0.
+demoraHistorial = 2500
+const filtrosPlegados = p.getByRole("button", { name: "Filtros", exact: true })
+if (await filtrosPlegados.isVisible()) await filtrosPlegados.click()
+await p.locator("select").filter({ hasText: "Ultimos 90 dias" }).selectOption("quarter")
+await p.waitForTimeout(300)
+const solapa = await p.getByRole("button", { name: /Historial de desconexiones/ }).innerText()
+assert.match(solapa, /…/, `mientras carga, la solapa dice «…» y no 0: ${solapa}`)
+await p.waitForTimeout(2800)
+demoraHistorial = 0
+assert.equal(diasHistorial.at(-1), "90", "y el filtro de 90 dias pide 90")
+console.log("  historial: 30 días primero, «…» mientras carga, 90 cuando el filtro lo pide")
 for (const nombre of ["Camión 210", "Bus 4", "Rampla 329", "Grúa 7"])
   assert.match(historial, new RegExp(nombre), `el historial trae ${nombre}`)
 await p.screenshot({ path: `${SALIDA}/1440-historial.png` })

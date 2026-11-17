@@ -78,7 +78,12 @@ export const parseUnreportedTimestamp = (value) => {
 // minutos como mucho, no en cada vuelta de su reloj de un minuto.
 const VIEJA_MS = 15 * 1000
 const HISTORIAL_VIEJO_MS = 5 * 60 * 1000
-const HISTORIAL_DIAS = 90
+// 30 dias por defecto (17-11-2026): pedir 90 tardaba varios segundos y la
+// solapa decia «0» mientras tanto. Si el filtro pide mas (90 dias, todo,
+// un rango anterior), la vista llama a `pedirHistorial(90)`: es el maximo
+// que da la API, la telemetria mas vieja esta archivada.
+const HISTORIAL_DIAS = 30
+const HISTORIAL_DIAS_MAX = 90
 const PENDIENTE = "Integración pendiente: la plataforma no guarda esto."
 // El id numerico del dispositivo, el que viaja en los cuerpos (la regla
 // de utils/ids.js: un id prefijado no viaja en un cuerpo).
@@ -113,6 +118,10 @@ export const useUnreportedLifecycleStore = () => {
   const ahora = ref(Date.now())
   let ultimaCarga = 0
   let ultimoHistorial = 0
+  const diasHistorial = ref(HISTORIAL_DIAS)
+  // Hasta que llega la primera respuesta, y mientras se pide un periodo
+  // mas largo: la vista muestra «cargando» y no un cero.
+  const historialCargando = ref(true)
 
   const cargarRegistros = async () => {
     registros.value = await traerRegistrosSinReporte(empresa.value)
@@ -123,8 +132,21 @@ export const useUnreportedLifecycleStore = () => {
     ahora.value = Date.now()
   }
   const cargarHistorial = async () => {
-    const datos = await traerHistorialSinReporte(empresa.value, HISTORIAL_DIAS)
-    episodios.value = datos.episodios || []
+    const dias = diasHistorial.value
+    try {
+      const datos = await traerHistorialSinReporte(empresa.value, dias)
+      if (dias === diasHistorial.value) episodios.value = datos.episodios || []
+    } finally {
+      if (dias === diasHistorial.value) historialCargando.value = false
+    }
+  }
+  const pedirHistorial = (dias) => {
+    const pedidos = Math.min(Math.max(Number(dias) || HISTORIAL_DIAS, HISTORIAL_DIAS), HISTORIAL_DIAS_MAX)
+    if (pedidos <= diasHistorial.value) return
+    diasHistorial.value = pedidos
+    historialCargando.value = true
+    ultimoHistorial = Date.now()
+    cargarHistorial().catch(avisar)
   }
   const avisar = (e) => console.error("[sin reporte] no se pudo traer la lista:", e)
   const cargar = () => {
@@ -321,6 +343,8 @@ export const useUnreportedLifecycleStore = () => {
     assets,
     records,
     migrationWarning: shallowRef(""),
+    historialCargando,
+    pedirHistorial,
     allowed,
     observe,
     receiveReport: pendiente,
