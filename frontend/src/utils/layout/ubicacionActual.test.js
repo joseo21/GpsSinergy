@@ -9,6 +9,7 @@ test("los nombres de los modulos son los nuestros, no los del diseño de origen"
   assert.equal(tituloDelModulo("AppReports"), "Informes")
   assert.equal(tituloDelModulo("Reports"), "Informes")
   assert.equal(tituloDelModulo("AppOffline"), "Sin reporte")
+  assert.equal(tituloDelModulo("AppUnreportedPreview"), "Sin reporte", "la vista previa tambien lo dice")
   assert.equal(tituloDelModulo("AppAlertas"), "Alertas")
 })
 

@@ -1,24 +1,27 @@
 <template>
-  <section class="h-full min-h-0 overflow-hidden bg-[#f5f8fc] p-4 sm:p-5 lg:p-6">
+  <section class="unreported-page h-full min-h-0 overflow-hidden bg-[#f5f8fc] p-4 sm:p-5 lg:p-6">
     <div class="flex h-full min-h-0 flex-col">
       <h1 class="sr-only">Equipos sin reporte</h1>
       <p v-if="exportError" role="alert" class="mb-3 shrink-0 text-[12px] text-red-600">
         {{ exportError }}
       </p>
 
-      <button
-        type="button"
-        class="module-button filters-toggle mb-3 self-start"
-        :aria-expanded="filtersExpanded"
-        aria-controls="unreported-filters"
-        @click="filtersExpanded = !filtersExpanded"
-      >
-        {{ filtersExpanded ? "Ocultar filtros" : "Mostrar filtros" }}
-      </button>
+      <!-- RESPONSIVO (17-11-2026): por debajo de 1.400 px los filtros se
+           pliegan en el boton «Filtros» de la barra de solapas y se abren
+           encima de la tabla, que conserva todo el ancho. -->
       <div
-        class="unreported-workspace grid min-h-0 flex-1 gap-4 xl:grid-cols-[315px_minmax(0,1fr)]"
+        class="unreported-workspace relative grid min-h-0 flex-1 gap-4 min-[1400px]:grid-cols-[315px_minmax(0,1fr)]"
         :class="{ 'filters-open': filtersExpanded }"
+        @keydown.esc="filtersExpanded = false"
       >
+        <button
+          v-if="filtersExpanded"
+          type="button"
+          class="filters-backdrop"
+          aria-label="Cerrar filtros"
+          tabindex="-1"
+          @click="filtersExpanded = false"
+        />
         <aside
           id="unreported-filters"
           :class="{ 'filters-expanded': filtersExpanded }"
@@ -250,6 +253,28 @@
             <div class="ml-auto flex flex-wrap items-center justify-end gap-3 pb-2">
               <button
                 type="button"
+                class="module-button filters-toggle items-center justify-center gap-2"
+                :class="{ 'filters-toggle--active': filtersExpanded }"
+                :aria-expanded="filtersExpanded"
+                aria-controls="unreported-filters"
+                @click="filtersExpanded = !filtersExpanded"
+              >
+                <svg
+                  class="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />
+                </svg>
+                Filtros
+              </button>
+              <button
+                type="button"
                 class="module-button module-button--primary flex items-center justify-center gap-2"
                 :disabled="isExporting || !filteredRows.length"
                 @click="exportExcel"
@@ -291,7 +316,7 @@
               <div class="equipment-table-scroll min-h-0 flex-1 overflow-auto">
                 <div
                   class="equipment-table-content"
-                  :style="{ minWidth: tableMinimumWidth + 'px' }"
+                  :style="tableSizeStyle"
                 >
                   <div
                     :style="tableGridStyle"
@@ -300,6 +325,7 @@
                     <div
                       v-for="column in tableColumns"
                       :key="column.key"
+                      :class="'col-' + column.key"
                       role="columnheader"
                       :aria-sort="
                         column.key === 'actions'
@@ -371,7 +397,7 @@
                             :title="row.company"
                             >{{ row.company }}</span
                           >
-                          <span class="mt-1 block text-[12px] font-medium text-slate-400"
+                          <span class="imei-line mt-1 block text-[12px] font-medium text-slate-400"
                             ><UnreportedCopyImei :imei="String(row.imei)"
                           /></span>
                           <span
@@ -390,6 +416,21 @@
                             class="mt-1 block text-[13px] font-bold text-red-700"
                             >Actualmente sin reportar</span
                           >
+                          <span
+                            v-if="equipmentSection === 'active'"
+                            class="only-narrow mt-2 flex-wrap items-center gap-x-3 gap-y-1"
+                          >
+                            <span
+                              class="inline-flex rounded px-2 py-1 text-[12px] font-bold"
+                              :class="followUpChipClass(row.followUp)"
+                              >{{ followUpChipLabel(row.followUp) }}</span
+                            >
+                            <span class="text-[14px] font-bold text-[#102372]">{{
+                              row.lastConsultation
+                                ? situationLabel(row.lastConsultation.situation)
+                                : "Sin consultar"
+                            }}</span>
+                          </span>
                         </div>
                       </div>
                       <div
@@ -410,7 +451,7 @@
                       >
                         {{ formatReportAt(row.lastRecoveryAt) }}
                       </div>
-                      <div v-if="visibleColumnKeys.includes('review')" class="min-w-0 pr-3">
+                      <div v-if="visibleColumnKeys.includes('review')" class="col-review min-w-0 pr-3">
                         <span
                           class="inline-flex rounded px-2 py-1 text-[12px] font-bold"
                           :class="
@@ -451,7 +492,10 @@
                         <span class="block">{{ splitReportDate(row.lastReport)[0] }}</span>
                         <span class="mt-1 block">{{ splitReportDate(row.lastReport)[1] }}</span>
                       </div>
-                      <div v-if="visibleColumnKeys.includes('consultation')" class="min-w-0 pr-4">
+                      <div
+                        v-if="visibleColumnKeys.includes('consultation')"
+                        class="col-consultation min-w-0 pr-4"
+                      >
                         <strong class="block text-[15px] font-black text-[#102372]">{{
                           row.lastConsultation
                             ? situationLabel(row.lastConsultation.situation)
@@ -482,7 +526,7 @@
                           >
                         </span>
                       </div>
-                      <div class="flex flex-col items-center gap-1 py-2">
+                      <div class="col-actions flex flex-col items-center gap-1 py-2">
                         <button
                           type="button"
                           class="module-button row-action-button"
@@ -710,37 +754,65 @@ const historyRange = computed(() => {
   start.setUTCDate(start.getUTCDate() - (historyPeriod.value === "month" ? 30 : 90))
   return { from: start.toISOString().slice(0, 10), to: end }
 })
+/*
+ * RESPONSIVO (17-11-2026). Las proporciones (`track`) son las suyas, asi
+ * que en pantalla grande la tabla se reparte igual que en su diseño. Lo que
+ * cambia es el PISO de cada columna: los suyos (`width`) sumaban 1.182 px y
+ * a 1.440 con los filtros al lado la tabla ya no entraba. `compact` es el
+ * piso con el que el texto todavia entra bajando de linea, y `narrow: false`
+ * marca las columnas que, cuando ni asi entra, pasan a la celda del equipo
+ * (el detalle completo sigue en «Revisar equipo»).
+ */
 const activeTableColumns = [
-  { key: "equipment", label: "Equipo / empresa", locked: true, width: 240, track: "1.35fr" },
-  { key: "review", label: "Revision en terreno", width: 190, track: "1.1fr" },
-  { key: "silence", label: "Tiempo sin reportar", width: 160, track: "0.85fr" },
-  { key: "report", label: "Ultimo reporte", width: 160, track: "0.9fr" },
-  { key: "consultation", label: "Ultima consulta", width: 180, track: "1fr" },
-  { key: "actions", label: "Acciones", locked: true, width: 160, track: "160px" },
+  { key: "equipment", label: "Equipo / empresa", locked: true, width: 240, compact: 210, track: "1.35fr" },
+  { key: "review", label: "Revision en terreno", width: 190, compact: 140, narrow: false, track: "1.1fr" },
+  { key: "silence", label: "Tiempo sin reportar", width: 160, compact: 120, track: "0.85fr" },
+  { key: "report", label: "Ultimo reporte", width: 160, compact: 110, track: "0.9fr" },
+  { key: "consultation", label: "Ultima consulta", width: 180, compact: 120, narrow: false, track: "1fr" },
+  { key: "actions", label: "Acciones", locked: true, width: 160, compact: 150, track: "160px" },
 ]
 const historyTableColumns = [
-  { key: "equipment", label: "Equipo / empresa", width: 280, track: "1.6fr" },
-  { key: "historyTotal", label: "Desconexiones terminadas", width: 190, track: "1fr" },
-  { key: "historyLatest", label: "Volvio a reportar", width: 210, track: "1fr" },
-  { key: "actions", label: "Acciones", width: 200, track: "200px" },
+  { key: "equipment", label: "Equipo / empresa", width: 280, compact: 200, track: "1.6fr" },
+  { key: "historyTotal", label: "Desconexiones terminadas", width: 190, compact: 140, track: "1fr" },
+  { key: "historyLatest", label: "Volvio a reportar", width: 210, compact: 150, track: "1fr" },
+  { key: "actions", label: "Acciones", width: 200, compact: 180, track: "180px" },
 ]
 const tableColumns = computed(() =>
   equipmentSection.value === "history" ? historyTableColumns : activeTableColumns,
 )
 const visibleColumnKeys = computed(() => tableColumns.value.map((column) => column.key))
-const tableGridStyle = computed(() => ({
-  gridTemplateColumns: tableColumns.value
+const gridTracks = (columns) =>
+  columns
     .map((column) =>
-      column.track.endsWith("fr") ? `minmax(${column.width}px, ${column.track})` : column.track,
+      column.track.endsWith("fr") ? `minmax(${column.compact}px, ${column.track})` : column.track,
     )
-    .join(" "),
+    .join(" ")
+const minimumWidth = (columns) =>
+  columns.reduce((total, column) => total + column.compact, 32 + (columns.length - 1) * 12)
+const narrowColumns = computed(() => tableColumns.value.filter((column) => column.narrow !== false))
+// Las dos formas viajan como variables y el CSS elige con una consulta al
+// CONTENEDOR de la tabla: lo que decide es su ancho, no el de la pantalla
+// (depende de si el menu y los filtros estan abiertos).
+const tableGridStyle = computed(() => ({
+  "--table-columns": gridTracks(tableColumns.value),
+  "--table-columns-narrow": gridTracks(narrowColumns.value),
 }))
-const tableMinimumWidth = computed(() =>
-  tableColumns.value.reduce(
-    (total, column) => total + column.width,
-    32 + (tableColumns.value.length - 1) * 12,
-  ),
-)
+const tableSizeStyle = computed(() => ({
+  "--table-min": minimumWidth(tableColumns.value) + "px",
+  "--table-min-narrow": minimumWidth(narrowColumns.value) + "px",
+}))
+const followUpChipLabel = (followUp) =>
+  followUp === "field_review"
+    ? "Requiere visita"
+    : followUp === "no_visit"
+      ? "No necesita visita"
+      : "Pendiente de confirmar"
+const followUpChipClass = (followUp) =>
+  followUp === "field_review"
+    ? "bg-blue-50 text-blue-700"
+    : followUp === "no_visit"
+      ? "bg-emerald-50 text-emerald-700"
+      : "bg-amber-50 text-amber-800"
 const splitReportDate = (value) => String(value || "").split(/,\s*/)
 
 const activeStatus = ref("all")
@@ -1450,7 +1522,7 @@ watch(
 }
 .table-grid {
   display: grid;
-  grid-template-columns: 1.35fr 1.1fr 0.85fr 0.9fr 1fr 160px;
+  grid-template-columns: var(--table-columns, 1.35fr 1.1fr 0.85fr 0.9fr 1fr 160px);
   padding-right: 1rem;
   padding-left: 1rem;
 }
@@ -1464,27 +1536,114 @@ watch(
 .table-grid > div {
   min-width: 0;
 }
+/*
+ * RESPONSIVO (17-11-2026). Nada de esto se activa a 1.920 px: ahi la tabla
+ * mide 1.460 y las proporciones son las del diseño.
+ *
+ * 1. Los filtros se pliegan por debajo de 1.400 px de pantalla en el boton
+ *    «Filtros» y se abren ENCIMA de la tabla, no arriba de ella: apilados
+ *    se comian un tercio del alto, y con zoom 150 % en un notebook la
+ *    pantalla mide 512 px.
+ */
 .filters-toggle {
   display: none;
 }
-@media (max-width: 1279px) {
+.filters-toggle--active {
+  border-color: #102372;
+  background: #eaf2ff;
+}
+.filters-backdrop {
+  display: none;
+}
+@media (max-width: 1399px) {
   .filters-toggle {
     display: inline-flex;
-    align-items: center;
+  }
+  .unreported-workspace {
+    grid-template-rows: minmax(0, 1fr);
   }
   .unreported-filters {
     display: none;
   }
   .unreported-filters.filters-expanded {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
     display: block;
-    max-height: 35vh;
+    width: min(315px, 100%);
     overflow: auto;
+    box-shadow: 0 18px 40px rgb(15 35 80 / 22%);
+  }
+  .filters-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: block;
+    border: 0;
+    border-radius: 0.5rem;
+    background: rgb(15 35 80 / 18%);
+    cursor: pointer;
+  }
+}
+/*
+ * 2. La tabla baja sus pisos (`compact`) y el texto baja de linea. Su ancho
+ *    minimo sale de las variables que arma la vista.
+ * 3. Acciones queda FIJA a la derecha: si algo igual no entra, lo que se
+ *    desplaza es el resto, nunca el boton.
+ * 4. Si el CONTENEDOR no llega al piso de las seis columnas (942 px),
+ *    «Revision en terreno» y «Ultima consulta» pasan a la celda del equipo.
+ */
+.equipment-table-scroll {
+  container: tabla / inline-size;
+}
+.equipment-table-content {
+  min-width: var(--table-min);
+}
+.table-grid > .col-actions,
+.table-grid > [role="columnheader"]:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: inherit;
+}
+.equipment-table-body > article {
+  background: #fff;
+}
+.equipment-table-body > article:hover {
+  background: #fafcff;
+}
+.only-narrow {
+  display: none;
+}
+.table-grid .imei-line {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+/* 5. Con poca altura (un notebook con zoom 150 %: 512 px) la tabla no se
+ *    aplasta a una fila: la pagina se desplaza hacia abajo. */
+@media (max-height: 640px) {
+  .unreported-page {
+    overflow-y: auto;
   }
   .unreported-workspace {
-    grid-template-rows: minmax(0, 1fr);
+    min-height: 440px;
   }
-  .unreported-workspace.filters-open {
-    grid-template-rows: auto minmax(0, 1fr);
+}
+@container tabla (max-width: 941px) {
+  .equipment-table-content {
+    min-width: var(--table-min-narrow);
+  }
+  .table-grid {
+    grid-template-columns: var(--table-columns-narrow);
+  }
+  .table-grid > .col-review,
+  .table-grid > .col-consultation {
+    display: none;
+  }
+  .only-narrow {
+    display: flex;
   }
 }
 .status-filter {
