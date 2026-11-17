@@ -29,6 +29,10 @@
  *     POST   /api/asset-tags                assets-manage:create
  *     PATCH  /api/asset-tags/{id}           assets-manage:edit
  *     DELETE /api/asset-tags/{id}           assets-manage:delete
+ *     POST   /api/offline/consultas, notas  unreported-manage:create
+ *            (editar y borrar: la API manda `canEdit`/`canDelete` por
+ *            registro -- el autor con edit, cualquiera con delete)
+ *     PATCH  /api/companies/{id}/contacto   companies-manage:edit
  *
  * Si un endpoint cambia de permiso, esta tabla cambia con el: la pantalla
  * no puede tener su propia idea de quien puede que.
@@ -59,6 +63,10 @@ export const ACCIONES = {
   conductorEditar: ["drivers-manage", "edit"],
   conductorBaja: ["drivers-manage", "delete"],
   conductoresExportar: ["drivers-view", "export"],
+  // Sin reporte (0065): registrar consultas, notas y fallas; y el contacto
+  // de la empresa, desde Administración → Empresas.
+  sinReporteRegistrar: ["unreported-manage", "create"],
+  empresaContactoEditar: ["companies-manage", "edit"],
 }
 
 /**

@@ -13,10 +13,15 @@
  *   lo vacio      sin consultas registradas: «Pendiente de confirmar» y
  *                 nada inventado
  *   el modal      «Revisar equipo» abre, con el diagnostico de la ultima
- *                 lectura, y «Registrar consulta» esta deshabilitado
+ *                 lectura
+ *   CONSULTAS     (0065) registrar, editar y borrar contra una API simulada
+ *                 CON ESTADO: el cuerpo lleva el id numerico, la columna
+ *                 «Revision en terreno» sale de la ultima consulta, un
+ *                 error del servidor llega al modal, y quien no tiene el
+ *                 permiso no ve «Registrar consulta» ni «Editar»
  *   el historial  sale de /api/offline/historial: los equipos con
  *                 desconexiones terminadas, y «Ver desconexiones»
- *   y nada escribe
+ *   y no se escribe nada fuera de las consultas
  *
  *     SPEC=sin_reporte.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
@@ -41,10 +46,53 @@ p.on("console", (m) => {
   if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errores.push(`consola: ${m.text()}`)
 })
 await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
+// La API de las consultas, con estado: lo que se registra se devuelve en
+// `registros`, como en el servidor (api/sin_reporte_registro.py).
+const registro = { permisos: true, consultas: [], siguiente: 1, fallarProxima: null, cuerpos: [] }
+const decisionDe = (s) => (s === "working" ? "field_review" : "pending")
+const consultaDe = (datos, previa = {}) => ({
+  ...previa,
+  ...Object.fromEntries(Object.entries(datos).filter(([k]) =>
+    ["situation", "observation", "contactedPerson", "contactedRole"].includes(k))),
+  ...(datos.situation === "workshop" ? { workshopDays: Number(datos.workshopDays) } : { workshopDays: undefined }),
+  decision: decisionDe(datos.situation ?? previa.situation),
+  canEdit: registro.permisos, canDelete: registro.permisos,
+})
+const responder = (r, cuerpo, status = 200) =>
+  r.fulfill({ status, contentType: "application/json", body: JSON.stringify(cuerpo) })
 await ctx.route("**/api/**", (r) => {
   const q = r.request()
   const url = q.url()
-  if (q.method() !== "GET" && !/auth\//.test(url)) escrituras.push(`${q.method()} ${new URL(url).pathname}`)
+  const ruta = new URL(url).pathname
+  if (/\/api\/offline\/consultas/.test(ruta) && q.method() !== "GET") {
+    if (registro.fallarProxima) {
+      const detalle = registro.fallarProxima
+      registro.fallarProxima = null
+      return responder(r, { detail: detalle }, 409)
+    }
+    const datos = q.postDataJSON() || {}
+    registro.cuerpos.push({ metodo: q.method(), datos })
+    const id = ruta.split("/").pop()
+    if (q.method() === "POST") {
+      const nueva = consultaDe(datos, { id: String(registro.siguiente++), equipo: datos.equipo,
+        createdAt: new Date().toISOString(), author: "Prueba Firefox", nextCallDate: "", visitResult: "", visitDate: "" })
+      registro.consultas.push(nueva)
+      return responder(r, nueva, 201)
+    }
+    if (q.method() === "PATCH") {
+      const i = registro.consultas.findIndex((c) => c.id === id)
+      registro.consultas[i] = consultaDe(datos, { ...registro.consultas[i], updatedAt: new Date().toISOString(), editedBy: "Prueba Firefox" })
+      return responder(r, registro.consultas[i])
+    }
+    registro.consultas = registro.consultas.filter((c) => c.id !== id)
+    return responder(r, { ok: true })
+  }
+  if (/\/api\/offline\/registros/.test(ruta))
+    return responder(r, { permisos: { registrar: registro.permisos, editarPropias: registro.permisos, editarTodas: registro.permisos },
+                          contacto: { name: "", phone: "" },
+                          consultas: registro.consultas.map((c) => ({ ...c, canEdit: registro.permisos, canDelete: registro.permisos })),
+                          notas: [] })
+  if (q.method() !== "GET" && !/auth\//.test(url)) escrituras.push(`${q.method()} ${ruta}`)
   if (/\/api\/offline/.test(url)) {
     if (!/resumen=1/.test(url)) empresas.add(new URL(url).searchParams.get("companyId"))
     return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SIN_REPORTE(url)) })
@@ -70,19 +118,80 @@ assert.doesNotMatch(texto, /Grúa 7/, "la grúa no está sin reportar hoy: no va
 await p.screenshot({ path: `${SALIDA}/1440-ahora.png` })
 console.log("  la lista sale de /api/offline")
 
-// ── Revisar equipo ────────────────────────────────────────────────────
-await p.getByRole("button", { name: "Revisar equipo" }).first().click()
+// ── Revisar equipo y las consultas (0065) ─────────────────────────────
+const fila = () => filas().filter({ hasText: "Furgón reparto 053" }).first()
+await fila().getByRole("button", { name: "Revisar equipo" }).click()
 const dialogo = p.locator("dialog[open]")
 await dialogo.waitFor({ timeout: 5000 })
-const registrar = dialogo.getByRole("button", { name: "Registrar consulta" })
-assert.ok(await registrar.isDisabled(), "registrar consulta está deshabilitado")
-assert.match(await registrar.getAttribute("title"), /Integración pendiente/)
 const modal = await dialogo.innerText()
 assert.doesNotMatch(modal, /[ap]\.\s*m\./i, "la hora va en 24 h, como el resto de la plataforma")
 assert.match(modal, /\d{2}-\d{2}-\d{2}, \d{2}:\d{2}/, "la última evidencia con hora de 24 h")
 await p.screenshot({ path: `${SALIDA}/1440-revisar.png` })
+
+// registrar
+const registrar = dialogo.getByRole("button", { name: "Registrar consulta" })
+assert.ok(await registrar.isEnabled(), "con permiso, «Registrar consulta» está habilitado")
+await registrar.click()
+await dialogo.locator("select").first().selectOption("working")
+await dialogo.getByPlaceholder("Nombre de la persona...").fill("Pedro Soto")
+await dialogo.locator("textarea").first().fill("Dicen que el camión anda: revisar el equipo")
+await p.screenshot({ path: `${SALIDA}/1440-registrar.png` })
+await dialogo.getByRole("button", { name: "Guardar consulta" }).click()
+await dialogo.getByText("Dicen que el camión anda").waitFor({ timeout: 5000 })
+const alta = registro.cuerpos.at(-1)
+assert.equal(alta.metodo, "POST")
+assert.ok(Number.isInteger(alta.datos.equipo), `el equipo viaja como número, no «asset-…»: ${alta.datos.equipo}`)
+assert.equal(alta.datos.companyId, "company-001")
+assert.match(await dialogo.innerText(), /Requiere revision en terreno/i, "la decisión es la de la situación")
+assert.match(await fila().innerText(), /Requiere visita/, "la columna «Revisión en terreno» sale de la última consulta")
+await p.screenshot({ path: `${SALIDA}/1440-consulta-registrada.png` })
+console.log("  registrar: el cuerpo con el id numérico, y la revisión en terreno en la tabla")
+
+// editar
+await dialogo.getByRole("button", { name: "Editar consulta" }).click()
+await dialogo.locator("select").first().selectOption("workshop")
+await dialogo.locator("input[type=number]").fill("5")
+await dialogo.getByRole("button", { name: "Guardar cambios" }).click()
+await dialogo.getByText(/Estadia estimada en taller: 5 dias/).waitFor({ timeout: 5000 })
+assert.match(await dialogo.innerText(), /Editada por Prueba Firefox/, "queda quién la editó")
+assert.match(await fila().innerText(), /Pendiente de confirmar/, "en taller: pendiente de confirmar")
+console.log("  editar: en taller, 5 días, pendiente de confirmar")
+
+// un error del servidor llega al modal y no cierra el formulario
+registro.fallarProxima = "El equipo no tiene una incidencia actual disponible."
+await dialogo.getByRole("button", { name: "Editar consulta" }).click()
+await dialogo.getByRole("button", { name: "Guardar cambios" }).click()
+await dialogo.getByText("El equipo no tiene una incidencia actual disponible.").waitFor({ timeout: 5000 })
+assert.ok(await dialogo.getByRole("button", { name: "Guardar cambios" }).isVisible(), "el formulario sigue abierto")
+await dialogo.getByRole("button", { name: "Cancelar" }).click()
+console.log("  un error del servidor se muestra en el modal")
+
+// borrar
+await dialogo.getByRole("button", { name: "Eliminar consulta" }).first().click()
+await dialogo.getByRole("button", { name: "Eliminar consulta" }).last().click()
+await dialogo.getByText("Sin consultas para esta desconexion").waitFor({ timeout: 5000 })
+assert.equal(registro.cuerpos.at(-1).metodo, "DELETE")
 await dialogo.getByRole("button", { name: "Cerrar" }).last().click()
-console.log("  Revisar equipo abre y no deja registrar")
+console.log("  borrar: la consulta deja de verse")
+
+// sin permiso: ni registrar ni editar lo ajeno
+registro.consultas.push({ id: "99", equipo: alta.datos.equipo, situation: "not_in_use", decision: "pending",
+  observation: "La registró otra persona", contactedPerson: "", contactedRole: "", nextCallDate: "",
+  visitResult: "", visitDate: "", createdAt: new Date().toISOString(), author: "Otra persona" })
+registro.permisos = false
+await p.reload({ waitUntil: "networkidle" }).catch(() => p.reload({ waitUntil: "networkidle" }))
+await filas().first().waitFor({ timeout: 15000 })
+await fila().getByRole("button", { name: "Revisar equipo" }).click()
+await dialogo.waitFor({ timeout: 5000 })
+assert.equal(await dialogo.getByRole("button", { name: "Registrar consulta" }).count(), 0,
+  "sin permiso, «Registrar consulta» no aparece")
+await dialogo.getByRole("button", { name: /Consultas registradas/ }).click()
+await dialogo.getByText("La registró otra persona").waitFor({ timeout: 5000 })
+assert.equal(await dialogo.getByRole("button", { name: "Editar consulta" }).count(), 0, "ni «Editar»")
+assert.equal(await dialogo.getByRole("button", { name: "Eliminar consulta" }).count(), 0, "ni «Eliminar»")
+await p.screenshot({ path: `${SALIDA}/1440-sin-permiso.png` })
+await dialogo.getByRole("button", { name: "Cerrar" }).last().click()
+console.log("  sin permiso: no se ofrece registrar ni tocar lo ajeno")
 
 // ── el historial ──────────────────────────────────────────────────────
 await p.getByRole("button", { name: /Historial de desconexiones/ }).click()
@@ -106,7 +215,7 @@ await p.goto(`${BASE}/app/company-001/offline`, { waitUntil: "networkidle" })
 await filas().first().waitFor({ timeout: 15000 })
 await p.screenshot({ path: `${SALIDA}/390-ahora.png`, fullPage: true })
 
-assert.deepEqual(escrituras, [], "la pantalla solo lee")
+assert.deepEqual(escrituras, [], "fuera de las consultas, la pantalla solo lee")
 assert.deepEqual(errores, [], "sin errores en la consola")
 console.log("  nada escribe, sin errores")
 await nav.close()

@@ -203,9 +203,22 @@ const medirMapa = (p) =>
     if (/\/api\/offline/.test(req.url()) && !/resumen=1/.test(req.url())) pedidos.push(new URL(req.url()).searchParams.get("companyId"))
   }
   p.on("request", mirar)
-  await ir(p, "offline")
+  // DESDE EL MENU, no por la direccion (17-11-2026): el usuario veia la
+  // pantalla vieja entrando por «Sin reporte» del menu mientras la
+  // direccion directa mostraba la nueva.
+  // Es el icono del riel (el menu cerrado), que es por donde se entra.
+  await ir(p, "activos")
+  const menuSR = p.locator("[data-prueba='riel-sin-reporte']").first()
+  const destinoMenu = await menuSR.getAttribute("href")
+  await menuSR.click()
+  await p.waitForURL(/\/offline/, { timeout: 20000 })
   await p.locator(".table-pagination").first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(1500)
+  const vieja = await p.getByRole("button", { name: /^Detalle$/ }).count()
+  const nueva = await p.getByRole("button", { name: "Revisar equipo" }).count()
+  await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-desde-menu.png` })
+  anota(`escritorio · Sin reporte desde el menu: ${destinoMenu} -> ${new URL(p.url()).pathname}; «Revisar equipo» ${nueva}, «Detalle» ${vieja}`)
+  assert.ok(nueva > 0 && vieja === 0, "escritorio: el menu abre la pantalla de Sebastian, no la vieja")
   const deLaApi = await p.evaluate(async (empresa) => {
     const r = await fetch(`/api/offline?companyId=${empresa}`, { credentials: "include" })
     if (!r.ok) return `HTTP ${r.status}`

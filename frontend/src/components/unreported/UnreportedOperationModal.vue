@@ -228,8 +228,12 @@
                   {{ visitResultLabel(call.visitResult) }}
                 </p>
               </div>
-              <div v-if="!equipment.archived" class="consultation-actions">
+              <div
+                v-if="!equipment.archived && (call.canEdit || call.canDelete)"
+                class="consultation-actions"
+              >
                 <button
+                  v-if="call.canEdit"
                   type="button"
                   title="Editar consulta"
                   aria-label="Editar consulta"
@@ -238,6 +242,7 @@
                   <SvgIcon name="pencil" />Editar
                 </button>
                 <button
+                  v-if="call.canDelete"
                   type="button"
                   title="Eliminar consulta"
                   aria-label="Eliminar consulta"
@@ -377,11 +382,9 @@
           <template v-else>
             <button type="button" @click="emit('close')">Cerrar</button>
             <button
-              v-if="equipment.mode === 'active' && !equipment.archived"
+              v-if="equipment.mode === 'active' && !equipment.archived && equipment.canRegister"
               class="primary"
               type="button"
-              disabled
-              title="Integración pendiente: la plataforma todavía no guarda consultas"
               @click="startConsultation"
             >
               Registrar consulta

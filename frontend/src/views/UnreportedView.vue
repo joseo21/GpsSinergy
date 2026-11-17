@@ -1206,25 +1206,28 @@ const simulateReport = async (row) => {
     flowError.value = error.message
   }
 }
-const saveConsultation = (data) => {
+// Las tres esperan a la API (17-11-2026): en su repo escribian en
+// localStorage y eran instantaneas; aca un error del servidor tiene que
+// llegar a `flowError`, que el modal muestra.
+const saveConsultation = async (data) => {
   try {
-    lifecycle.addConsultation(operationRow.value, data, equipmentContext.value)
+    await lifecycle.addConsultation(operationRow.value, data, equipmentContext.value)
     flowError.value = ""
   } catch (error) {
     flowError.value = error.message
   }
 }
-const editConsultation = (data) => {
+const editConsultation = async (data) => {
   try {
-    lifecycle.editConsultation(operationRow.value, data.id, data, equipmentContext.value)
+    await lifecycle.editConsultation(operationRow.value, data.id, data, equipmentContext.value)
     flowError.value = ""
   } catch (error) {
     flowError.value = error.message
   }
 }
-const deleteConsultation = (id) => {
+const deleteConsultation = async (id) => {
   try {
-    lifecycle.deleteConsultation(operationRow.value, id, equipmentContext.value)
+    await lifecycle.deleteConsultation(operationRow.value, id, equipmentContext.value)
     flowError.value = ""
   } catch (error) {
     flowError.value = error.message

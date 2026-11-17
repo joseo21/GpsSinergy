@@ -22,6 +22,7 @@ import { reportTypeCatalog } from "../../data/reportTypeCatalog.js"
  *
  * LIMITES CONOCIDOS, a la espera de endpoints:
  *   - No hay PATCH /api/companies: updateCompany avisa en vez de fingir.
+ *     El CONTACTO si (17-11-2026): `updateCompanyContact`.
  *   - La API no guarda sucursales, reportes habilitados ni datos de
  *     contacto por empresa. Esos campos llegan vacios y el panel de
  *     configuracion los muestra asi.
@@ -156,6 +157,18 @@ export const createApiCompaniesAdapter = () => {
     return Promise.reject(new Error(mensaje))
   }
 
+  /*
+   * El contacto de Sin reporte (0065): el unico dato de la empresa que hoy
+   * se edita. Espera, tira si falla y recarga el catalogo.
+   */
+  const updateCompanyContact = async (companyId, { contactName, contactPhone }) => {
+    await pedirAutenticado(`/api/companies/${encodeURIComponent(companyId)}/contacto`, {
+      method: "PATCH",
+      body: JSON.stringify({ contactName, contactPhone }),
+    })
+    await recargarAcceso()
+  }
+
   const updateCompany = () => sinEndpoint("editar una empresa")
   const updateAsset = () => sinEndpoint("editar un activo desde el modulo de empresas")
 
@@ -167,6 +180,7 @@ export const createApiCompaniesAdapter = () => {
     getCompany,
     createCompany,
     updateCompany,
+    updateCompanyContact,
     updateAsset,
   }
 }

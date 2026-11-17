@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory } from "vue-router"
+import { START_LOCATION, createRouter, createWebHistory } from "vue-router"
+import { versionServidaEsOtra } from "../services/app/staleBuildReload.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession, sesionLista } from "../composables/auth/useAuthSession.js"
 import {
@@ -657,7 +658,15 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+  // Si se desplego otra version mientras la pestaña estaba abierta, esta
+  // navegacion se hace como carga completa: si no, el menu abre la
+  // pantalla de la version vieja (ver `staleBuildReload.js`).
+  if (from !== START_LOCATION && (await versionServidaEsOtra())) {
+    window.location.assign(to.fullPath)
+    return false
+  }
+
   // Sin esto, recargar la pagina manda al login a alguien con
   // cookie valida: el guard corre antes de saber si hay sesion.
   await sesionLista

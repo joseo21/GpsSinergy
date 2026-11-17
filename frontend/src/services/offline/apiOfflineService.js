@@ -31,6 +31,46 @@ export const traerHistorialSinReporte = async (companyId, dias = 30) => {
   return (await pedirAutenticado(`/api/offline/historial?${params}`)) || { episodios: [] }
 }
 
+/**
+ * LO QUE SE REGISTRA DE UN EQUIPO SIN REPORTE (0065, 17-11-2026): las
+ * consultas, las notas, las fallas y el contacto de la empresa. Cada
+ * registro viaja con `canEdit`/`canDelete` que decide la API, y
+ * `permisos.registrar` dice si se ofrece «Registrar consulta».
+ */
+export const traerRegistrosSinReporte = async (companyId) => {
+  const query = companyId ? `?companyId=${encodeURIComponent(companyId)}` : ""
+
+  return (
+    (await pedirAutenticado(`/api/offline/registros${query}`)) || {
+      permisos: {},
+      contacto: {},
+      consultas: [],
+      notas: [],
+    }
+  )
+}
+
+const enviar = (ruta, metodo, cuerpo) =>
+  pedirAutenticado(ruta, {
+    method: metodo,
+    ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}),
+  })
+
+// `equipo` es el id NUMERICO del dispositivo (`dbId`): un id prefijado no
+// viaja en un cuerpo (ver utils/ids.js).
+export const registrarConsultaSinReporte = (companyId, equipo, datos) =>
+  enviar("/api/offline/consultas", "POST", { ...datos, companyId, equipo })
+export const editarConsultaSinReporte = (id, datos) =>
+  enviar(`/api/offline/consultas/${encodeURIComponent(id)}`, "PATCH", datos)
+export const borrarConsultaSinReporte = (id) =>
+  enviar(`/api/offline/consultas/${encodeURIComponent(id)}`, "DELETE")
+export const registrarNotaSinReporte = (companyId, equipo, tipo, text) =>
+  enviar("/api/offline/notas", "POST", { companyId, equipo, tipo, text })
+export const editarNotaSinReporte = (id, text) =>
+  enviar(`/api/offline/notas/${encodeURIComponent(id)}`, "PATCH", { text })
+export const borrarNotaSinReporte = (id) =>
+  enviar(`/api/offline/notas/${encodeURIComponent(id)}`, "DELETE")
+
 export const traerResumenSinReporte = async (companyId) => {
   const sep = companyId ? `?companyId=${encodeURIComponent(companyId)}&` : "?"
 

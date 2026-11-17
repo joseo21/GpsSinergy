@@ -20,9 +20,28 @@ const getVendorChunk = (id) => {
   return undefined
 }
 
+/*
+ * LA VERSION DESPLEGADA (17-11-2026). Cada compilacion lleva un id y lo
+ * publica en `version.json`; la app compara al navegar (ver
+ * `services/app/staleBuildReload.js`). Sin esto, una pestaña abierta antes
+ * de un despliegue seguia mostrando la pantalla vieja al entrar por el
+ * menu: el trozo viejo estaba en la cache del navegador, asi que nada
+ * fallaba y nada recargaba.
+ */
+const BUILD_ID = process.env.BUILD_ID || new Date().toISOString()
+const publicarVersion = {
+  name: "publicar-version",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID }) })
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), tailwindcss(), publicarVersion],
+  define: {
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
   resolve: {
     alias: {
       canvg: optionalPdfDependencyStub,

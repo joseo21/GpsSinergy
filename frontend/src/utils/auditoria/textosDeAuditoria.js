@@ -35,6 +35,7 @@ export const MODULOS = {
   maintenance: "Mantenciones",
   mantenciones: "Mantenciones",
   conductores: "Conductores",
+  sin_reporte: "Sin reporte",
   configuracion: "Configuración",
   correo: "Correo",
   correo_alta: "Correo",
@@ -58,6 +59,7 @@ const ACCIONES = {
   "users/permisos": { titulo: "Permisos actualizados", acceso: true, sensible: true },
 
   "companies/crear": { titulo: "Empresa creada" },
+  "companies/contacto": { titulo: "Contacto de la empresa cambiado" },
 
   "assets/comando": { titulo: "Comando enviado al equipo", sensible: true },
   "activos/actualizar": { titulo: "Activo editado" },
@@ -79,6 +81,17 @@ const ACCIONES = {
   "conductores/renovar_licencia": { titulo: "Licencia renovada" },
   "conductores/dar_de_baja": { titulo: "Conductor dado de baja", sensible: true },
   "conductores/reactivar": { titulo: "Conductor reactivado" },
+
+  // Sin reporte (0065, 17-11-2026): lo que se registra de un equipo callado.
+  "sin_reporte/consulta_registrar": { titulo: "Consulta registrada" },
+  "sin_reporte/consulta_editar": { titulo: "Consulta editada" },
+  "sin_reporte/consulta_borrar": { titulo: "Consulta eliminada", sensible: true },
+  "sin_reporte/nota_registrar": { titulo: "Nota registrada" },
+  "sin_reporte/nota_editar": { titulo: "Nota editada" },
+  "sin_reporte/nota_borrar": { titulo: "Nota eliminada", sensible: true },
+  "sin_reporte/falla_registrar": { titulo: "Falla registrada" },
+  "sin_reporte/falla_editar": { titulo: "Falla editada" },
+  "sin_reporte/falla_borrar": { titulo: "Falla eliminada", sensible: true },
 
   "geofences/crear": { titulo: "Geocerca creada" },
   "geofences/editar": { titulo: "Geocerca editada" },

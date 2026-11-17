@@ -15,11 +15,13 @@
  *                             la condicion de alertas
  *
  * La interfaz es la del suyo (`records`, `allowed`, `observe`…), asi la
- * vista no se toca. Lo que la plataforma TODAVIA NO GUARDA --consultas,
- * revision en terreno, notas, fallas-- llega vacio, y la vista muestra lo
- * que el diseño muestra cuando no hay nada registrado. Escribirlo tira
- * «Integración pendiente»: un registro que se ve guardado y se pierde al
- * recargar seria peor que no ofrecerlo.
+ * vista casi no se toca. Desde el 17-11-2026 (migracion 0065) las
+ * CONSULTAS, la revision en terreno, las NOTAS y las FALLAS tambien son de
+ * la API (`/api/offline/registros` y sus POST/PATCH/DELETE): sus metodos
+ * de escritura son los mismos que los de su store, pero ASINCRONOS --
+ * esperan a la API y despues recargan--, y tiran el mensaje del servidor
+ * si algo no se puede. La revision en terreno sale de la ultima consulta,
+ * como en su diseño, y quien puede registrar o tocar que lo dice la API.
  *
  * `equipmentKey` y `parseUnreportedTimestamp` son los suyos, sin cambios.
  */
@@ -27,9 +29,18 @@ import { computed, ref, shallowRef, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import {
+  borrarConsultaSinReporte,
+  borrarNotaSinReporte,
+  editarConsultaSinReporte,
+  editarNotaSinReporte,
+  registrarConsultaSinReporte,
+  registrarNotaSinReporte,
   traerEquiposSinReporte,
   traerHistorialSinReporte,
+  traerRegistrosSinReporte,
 } from "../offline/apiOfflineService.js"
+import { currentConsultations } from "../../utils/unreported/unreportedFlow.js"
+import { idDeEquipo } from "../../utils/ids.js"
 import { useActivosService } from "../activos/useActivosService.js"
 import { useAccessControl } from "../../composables/auth/useAccessControl.js"
 import { equipmentKey } from "../../utils/unreported/unreportedEquipmentIdentity.js"
@@ -68,8 +79,10 @@ export const parseUnreportedTimestamp = (value) => {
 const VIEJA_MS = 15 * 1000
 const HISTORIAL_VIEJO_MS = 5 * 60 * 1000
 const HISTORIAL_DIAS = 90
-const PENDIENTE =
-  "Integración pendiente: la plataforma todavía no guarda consultas, notas ni revisiones en terreno."
+const PENDIENTE = "Integración pendiente: la plataforma no guarda esto."
+// El id numerico del dispositivo, el que viaja en los cuerpos (la regla
+// de utils/ids.js: un id prefijado no viaja en un cuerpo).
+const dbIdDe = (row) => Number(idDeEquipo(row))
 
 // La ultima lectura antes de callarse, con los nombres que espera su
 // `describeUnreportedDiagnosis`. La señal de la API es la escala 0-5 del
@@ -95,13 +108,17 @@ export const useUnreportedLifecycleStore = () => {
 
   const sinReportar = shallowRef([])
   const episodios = shallowRef([])
+  const registros = shallowRef({ permisos: {}, contacto: {}, consultas: [], notas: [] })
   const umbralHoras = ref(6)
   const ahora = ref(Date.now())
   let ultimaCarga = 0
   let ultimoHistorial = 0
 
+  const cargarRegistros = async () => {
+    registros.value = await traerRegistrosSinReporte(empresa.value)
+  }
   const cargarAhora = async () => {
-    const datos = await traerEquiposSinReporte(empresa.value)
+    const [datos] = await Promise.all([traerEquiposSinReporte(empresa.value), cargarRegistros()])
     sinReportar.value = datos.equipos || []
     ahora.value = Date.now()
   }
@@ -155,8 +172,22 @@ export const useUnreportedLifecycleStore = () => {
   })
 
   // Lo que su store guardaba por equipo, armado con lo que dice la API.
+  const registrosPorEquipo = computed(() => {
+    const porEquipo = new Map()
+    const de = (equipo) => {
+      const clave = String(equipo)
+      if (!porEquipo.has(clave)) porEquipo.set(clave, { consultations: [], notes: [], faults: [] })
+      return porEquipo.get(clave)
+    }
+    for (const c of registros.value.consultas || []) de(c.equipo).consultations.push(c)
+    for (const n of registros.value.notas || [])
+      de(n.equipo)[n.tipo === "falla" ? "faults" : "notes"].push(n)
+    return porEquipo
+  })
+
   const records = computed(() => {
     const umbralMs = umbralHoras.value * 3600000
+    const puedeRegistrar = Boolean(registros.value.permisos?.registrar)
     const callados = new Map(sinReportar.value.map((e) => [e.imei, e]))
     const terminadas = new Map()
     for (const e of episodios.value) {
@@ -182,6 +213,8 @@ export const useUnreportedLifecycleStore = () => {
       const mudoMs = ultimoReporte ? ahora.value - Date.parse(ultimoReporte) : Infinity
       const sinReportarAhora = Boolean(callado) && mudoMs > umbralMs
       const lectura = callado && callado.ultimoReporte ? lecturaDe(callado) : undefined
+      const propios = registrosPorEquipo.value.get(String(dbIdDe(asset))) || {}
+      const falla = (propios.faults || []).at(-1)
       salida[equipmentKey(asset)] = {
         mode: sinReportarAhora ? "active" : "reporting",
         lastSeenAt: ultimoReporte,
@@ -189,8 +222,12 @@ export const useUnreportedLifecycleStore = () => {
         outageDurationMs: null,
         followUp: "pending",
         historyInitialized: true,
-        consultations: [],
-        notes: [],
+        consultations: propios.consultations || [],
+        notes: propios.notes || [],
+        ...(falla ? { fault: falla.text, faultAt: falla.createdAt, faultBy: falla.author } : {}),
+        // Lo decide la API: el boton «Registrar consulta» se ofrece solo
+        // a quien la API se lo va a aceptar.
+        canRegister: puedeRegistrar,
         ...(lectura ? { telemetry: lectura } : {}),
         interruptions: [
           ...cerradas,
@@ -215,6 +252,15 @@ export const useUnreportedLifecycleStore = () => {
           location: asset.direccion || "Sin posicion conocida",
         },
       }
+    }
+    // La revision en terreno es la de la ULTIMA consulta del silencio en
+    // curso (su `commitConsultations`).
+    for (const record of Object.values(salida)) {
+      if (record.mode !== "active") continue
+      const ultima = currentConsultations(record).at(-1)
+      record.followUp = ultima?.decision || "pending"
+      record.followUpAt = ultima?.updatedAt || ultima?.createdAt || ""
+      record.followUpBy = ultima?.editedBy || ultima?.author || ""
     }
     return salida
   })
@@ -250,6 +296,24 @@ export const useUnreportedLifecycleStore = () => {
   const pendiente = () => {
     throw new Error(PENDIENTE)
   }
+  // Escribe en la API, recarga lo registrado y, si algo falla, tira el
+  // mensaje del servidor para que la vista lo muestre.
+  const escribir = async (pedido) => {
+    await pedido
+    await cargarRegistros()
+  }
+  const addConsultation = (row, data) =>
+    escribir(registrarConsultaSinReporte(empresa.value, dbIdDe(row), data))
+  const editConsultation = (_row, id, data) => {
+    if (!id) throw new Error("Selecciona una consulta.")
+    return escribir(editarConsultaSinReporte(id, data))
+  }
+  const deleteConsultation = (_row, id) => escribir(borrarConsultaSinReporte(id))
+  const addNote = (row, text) => escribir(registrarNotaSinReporte(empresa.value, dbIdDe(row), "nota", text))
+  const editNote = (_row, id, text) => escribir(editarNotaSinReporte(id, text))
+  const deleteNote = (_row, id) => escribir(borrarNotaSinReporte(id))
+  const saveFault = (row, reason) =>
+    escribir(registrarNotaSinReporte(empresa.value, dbIdDe(row), "falla", reason))
 
   watch(empresa, cargar)
 
@@ -261,13 +325,14 @@ export const useUnreportedLifecycleStore = () => {
     observe,
     receiveReport: pendiente,
     simulateDisconnection: pendiente,
-    saveFault: pendiente,
-    addNote: pendiente,
-    editNote: pendiente,
-    deleteNote: pendiente,
+    saveFault,
+    addNote,
+    editNote,
+    deleteNote,
+    // La revision en terreno no se fija a mano: sale de la ultima consulta.
     setFollowUp: pendiente,
-    addConsultation: pendiente,
-    editConsultation: pendiente,
-    deleteConsultation: pendiente,
+    addConsultation,
+    editConsultation,
+    deleteConsultation,
   }
 }

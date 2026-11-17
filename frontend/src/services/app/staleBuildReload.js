@@ -85,3 +85,48 @@ export const limpiarMarcaDeRecarga = () => {
 }
 
 export const MARCA_DE_RECARGA = MARCA
+
+/* ── LA VERSION NUEVA SIN QUE NADA FALLE (17-11-2026) ─────────────────
+ *
+ * Lo de arriba solo actua si un trozo FALTA. Pero los trozos se guardan
+ * en la cache del navegador por un año (tienen hash): una pestaña abierta
+ * antes del despliegue que ya habia visitado una pantalla la sigue
+ * sacando de la cache, no falla nada, y muestra la version VIEJA. Paso al
+ * reemplazar Sin reporte: el menu abria la pantalla anterior.
+ *
+ * Asi que al navegar se pregunta por `version.json` (sin cache, a lo sumo
+ * cada `CADA_MS`) y, si la compilacion servida es otra, la navegacion se
+ * hace como carga COMPLETA. Una sola vez por compilacion: si despues de
+ * recargar sigue distinta, no se insiste (evita un bucle).
+ */
+const MARCA_VERSION = "sinergy-version-intentada"
+const CADA_MS = 60 * 1000
+// eslint-disable-next-line no-undef
+export const BUILD_ACTUAL = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : ""
+let ultimaConsulta = 0
+
+/** Pura: hay que recargar si la servida es otra y no se intento ya. */
+export const debeRecargar = (actual, servida, yaIntentada) =>
+  Boolean(actual && servida && servida !== actual && servida !== yaIntentada)
+
+export const versionServidaEsOtra = async ({ ahora = Date.now(), pedir = fetch } = {}) => {
+  if (!BUILD_ACTUAL || ahora - ultimaConsulta < CADA_MS) return null
+  ultimaConsulta = ahora
+  try {
+    const respuesta = await pedir("/version.json", { cache: "no-store" })
+    if (!respuesta.ok) return null
+    const { build } = await respuesta.json()
+    let intentada = null
+    try {
+      intentada = window.sessionStorage.getItem(MARCA_VERSION)
+    } catch {
+      return null
+    }
+    if (!debeRecargar(BUILD_ACTUAL, build, intentada)) return null
+    window.sessionStorage.setItem(MARCA_VERSION, build)
+    return build
+  } catch {
+    // Sin red o sin archivo (desarrollo): se navega normal.
+    return null
+  }
+}

@@ -1162,6 +1162,11 @@ export const CONDUCTORES = [
 
 export const SIN_REPORTE = (url) => {
   if (/\/api\/offline\/historial/.test(url)) return historialSinReporte(url)
+  // Lo registrado (0065). Vacio y con permiso: las pruebas que escriben
+  // arman su propio estado (ver `sin_reporte.mjs`).
+  if (/\/api\/offline\/registros/.test(url))
+    return { permisos: { registrar: true, editarPropias: true, editarTodas: true },
+             contacto: { name: "", phone: "" }, consultas: [], notas: [] }
   const resumen = {
     total: EQUIPOS_SIN_REPORTE.length,
     corteAlimentacion: EQUIPOS_SIN_REPORTE.filter((e) => e.clase === "corte-alimentacion").length,

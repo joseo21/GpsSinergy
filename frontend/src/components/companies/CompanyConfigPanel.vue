@@ -178,6 +178,92 @@
               </dl>
             </section>
 
+            <!--
+              EL CONTACTO DE SIN REPORTE (0065, 17-11-2026): la persona a la
+              que se llama cuando un equipo de esta empresa deja de
+              reportar. Lo muestra «Revisar equipo»; se edita aca, con el
+              permiso de editar empresas.
+            -->
+            <section
+              class="overflow-hidden rounded-lg border border-[#d9d9d9] bg-white"
+              data-prueba="empresa-contacto"
+            >
+              <header
+                class="flex items-center justify-between gap-3 border-b border-[#d9d9d9] bg-[#eef2f7] px-3 py-2.5"
+              >
+                <h3 class="text-[12px] font-black text-[#102372]">Contacto para equipos sin reporte</h3>
+                <button
+                  v-if="acciones.empresaContactoEditar && !editandoContacto"
+                  type="button"
+                  class="h-8 rounded-lg border border-[#d5deea] bg-white px-3 text-[10px] font-black text-[#102372] hover:border-[#FF6600]"
+                  data-prueba="empresa-contacto-editar"
+                  @click="abrirContacto"
+                >
+                  Editar contacto
+                </button>
+              </header>
+              <form
+                v-if="editandoContacto"
+                class="grid gap-3 p-3 md:grid-cols-2"
+                @submit.prevent="guardarContacto"
+              >
+                <label class="grid gap-1 text-[9px] font-black uppercase text-[#FF6600]"
+                  >Nombre
+                  <input
+                    v-model="contacto.contactName"
+                    maxlength="100"
+                    class="h-9 rounded-lg border border-[#d5deea] px-2 text-[12px] font-bold normal-case text-[#102372]"
+                    placeholder="Persona a la que se llama"
+                  />
+                </label>
+                <label class="grid gap-1 text-[9px] font-black uppercase text-[#FF6600]"
+                  >Teléfono
+                  <input
+                    v-model="contacto.contactPhone"
+                    maxlength="20"
+                    inputmode="tel"
+                    class="h-9 rounded-lg border border-[#d5deea] px-2 text-[12px] font-bold normal-case text-[#102372]"
+                    placeholder="+56 9 1234 5678"
+                  />
+                </label>
+                <p v-if="errorContacto" role="alert" class="text-[11px] font-bold text-red-700 md:col-span-2">
+                  {{ errorContacto }}
+                </p>
+                <div class="flex justify-end gap-2 md:col-span-2">
+                  <button
+                    type="button"
+                    class="h-9 rounded-lg border border-[#d5deea] bg-white px-3 text-[11px] font-black text-[#102372]"
+                    @click="editandoContacto = false"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    :disabled="guardandoContacto"
+                    class="h-9 rounded-lg bg-[#102372] px-3 text-[11px] font-black text-white disabled:opacity-60"
+                  >
+                    {{ guardandoContacto ? "Guardando..." : "Guardar contacto" }}
+                  </button>
+                </div>
+              </form>
+              <dl v-else class="grid md:grid-cols-2">
+                <div
+                  class="grid grid-cols-[110px_minmax(0,1fr)] gap-3 border-b border-[#d9d9d9] px-3 py-3 md:border-r"
+                >
+                  <dt class="text-[9px] font-black uppercase text-[#FF6600]">Nombre</dt>
+                  <dd class="min-w-0 truncate text-[11px] font-black text-[#102372]">
+                    {{ company.contactName || "Sin contacto registrado" }}
+                  </dd>
+                </div>
+                <div class="grid grid-cols-[110px_minmax(0,1fr)] gap-3 border-b border-[#d9d9d9] px-3 py-3">
+                  <dt class="text-[9px] font-black uppercase text-[#FF6600]">Teléfono</dt>
+                  <dd class="min-w-0 truncate text-[11px] font-black text-[#102372]">
+                    {{ company.contactPhone || "Sin teléfono registrado" }}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
             <p class="text-[11px] font-semibold text-slate-500 md:hidden">{{ SIN_EDICION }}</p>
             <button
               type="button"
@@ -203,6 +289,8 @@
 import { computed, ref, watch } from "vue"
 
 import CompanyReportPanel from "./CompanyReportPanel.vue"
+import { useAccionesPermitidas } from "../../composables/auth/useAccionesPermitidas.js"
+import { useCompaniesService } from "../../services/companies/useCompaniesService.js"
 
 import {
   getCompanyInitials,
@@ -231,9 +319,38 @@ const props = defineProps({
 defineEmits(["close", "enter-company"])
 
 const SIN_EDICION =
-  "Editar los datos o suspender una empresa todavía no está disponible en la plataforma."
+  "Editar los demás datos (el contacto sí se edita) o suspender una empresa todavía no está disponible en la plataforma."
 
 const activeTab = ref("summary")
+
+// El contacto de Sin reporte: se guarda ESPERANDO la respuesta y, si falla,
+// el formulario queda abierto con el motivo (la regla del paquete 6).
+const acciones = useAccionesPermitidas(computed(() => props.company?.id))
+const { updateCompanyContact } = useCompaniesService()
+const editandoContacto = ref(false)
+const guardandoContacto = ref(false)
+const errorContacto = ref("")
+const contacto = ref({ contactName: "", contactPhone: "" })
+const abrirContacto = () => {
+  contacto.value = {
+    contactName: props.company?.contactName || "",
+    contactPhone: props.company?.contactPhone || "",
+  }
+  errorContacto.value = ""
+  editandoContacto.value = true
+}
+const guardarContacto = async () => {
+  guardandoContacto.value = true
+  errorContacto.value = ""
+  try {
+    await updateCompanyContact(props.company.id, contacto.value)
+    editandoContacto.value = false
+  } catch (error) {
+    errorContacto.value = error.message
+  } finally {
+    guardandoContacto.value = false
+  }
+}
 
 const tabs = [
   {
@@ -295,6 +412,7 @@ const companyDetails = computed(() => [
 watch(
   () => [props.modelValue, props.company?.id],
   ([isOpen]) => {
+    editandoContacto.value = false
     if (isOpen) activeTab.value = "summary"
   },
 )

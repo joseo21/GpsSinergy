@@ -37,3 +37,12 @@ test("no confunde un error del modulo con una version vieja", () => {
     assert.equal(esTrozoQueYaNoExiste(motivo), false, String(motivo))
   })
 })
+
+test("recarga solo si la version servida es otra y no se intento ya", async () => {
+  const { debeRecargar } = await import("./staleBuildReload.js")
+  assert.equal(debeRecargar("a", "b", null), true, "otra version: recargar")
+  assert.equal(debeRecargar("a", "a", null), false, "la misma: no")
+  assert.equal(debeRecargar("a", "b", "b"), false, "ya se intento con esa: no insistir (bucle)")
+  assert.equal(debeRecargar("", "b", null), false, "sin version propia (desarrollo): no")
+  assert.equal(debeRecargar("a", undefined, null), false, "sin respuesta: no")
+})
