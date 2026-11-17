@@ -35,8 +35,8 @@ const bloqueadas = []
 const fallas = []
 const informe = []
 
-const contexto = async (ancho, alto) => {
-  const ctx = await nav.newContext({ viewport: { width: ancho, height: alto } })
+const contexto = async (ancho, alto, densidad = 1) => {
+  const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: densidad })
   await ctx.route("**/api/**", (r) => {
     const req = r.request()
     if (req.method() !== "GET" && !PERMITIDAS.test(req.url())) {
@@ -449,6 +449,22 @@ const medirMapa = (p) =>
     await p.screenshot({ path: `${SALIDA}/acostado-${ruta}.png` })
     anota(`acostado · ${ruta}: cabecera ${Math.round(c.cabecera.h)} px, «${c.ubicacion}», desborde ${c.desborde ? "SI" : "no"}`)
     assert.ok(c.cabecera.h <= 72, `acostado ${ruta}: la cabecera va en una fila`)
+  }
+  await ctx.close()
+}
+
+// ── NOTEBOOK 1366 CON ZOOM 125 % (17-11-2026) ──────────────────────
+// 1366 / 1,25 = 1.093 x 614 px. Hasta esa fecha la cabecera iba en DOS
+// filas (139 px) y la tabla de Sin reporte cortaba la columna Acciones.
+{
+  const { ctx, p } = await contexto(1093, 614, 1.25)
+  for (const ruta of ["activos", "offline"]) {
+    await ir(p, ruta)
+    const c = await medirComun(p)
+    await p.screenshot({ path: `${SALIDA}/zoom125-${ruta}.png` })
+    anota(`1366 al 125 % · ${ruta}: cabecera ${Math.round(c.cabecera.h)} px, «${c.ubicacion}», desborde ${c.desborde ? "SI" : "no"}`)
+    assert.ok(c.cabecera.h <= 60, `1366 al 125 % ${ruta}: la cabecera va en una fila`)
+    assert.ok(!c.desborde, `1366 al 125 % ${ruta}: sin desborde lateral`)
   }
   await ctx.close()
 }
