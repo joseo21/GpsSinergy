@@ -86,6 +86,10 @@ const ACCIONES = {
   "conductores/renovar_licencia": { titulo: "Licencia renovada" },
   "conductores/dar_de_baja": { titulo: "Conductor dado de baja", sensible: true },
   "conductores/reactivar": { titulo: "Conductor reactivado" },
+  // 0066 (17-11-2026): fotos, comprobantes y correcciones de la licencia.
+  "conductores/archivo_subir": { titulo: "Archivo de la licencia agregado" },
+  "conductores/archivo_borrar": { titulo: "Archivo de la licencia eliminado", sensible: true },
+  "conductores/corregir_licencia": { titulo: "Licencia corregida", sensible: true },
 
   // Sin reporte (0065, 17-11-2026): lo que se registra de un equipo callado.
   "sin_reporte/consulta_registrar": { titulo: "Consulta registrada" },
@@ -317,6 +321,9 @@ const CAMPOS = {
   autor: "La había registrado",
   texto: "Texto",
   contacto: "Contacto",
+  archivo: "Archivo",
+  reemplaza: "Reemplaza uno anterior",
+  motivo: "Motivo",
   description: "Descripción",
 }
 
@@ -353,6 +360,7 @@ const VALORES = {
   criterio: { fecha: "fecha", kilometraje: "kilometraje", horometro: "horas de motor" },
   modo: { inmediato: "aviso inmediato", resumen: "resumen diario" },
   via: { enlace: "el enlace del correo", pantalla: "la plataforma", un_clic: "baja de un clic" },
+  archivo: { frente: "foto del frente", reverso: "foto del reverso", comprobante: "comprobante" },
 }
 
 /* Los campos de una lista «campos» (qué cambió), con nombre de persona. */

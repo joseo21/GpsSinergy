@@ -441,6 +441,18 @@ const routes = [
     },
   },
 
+  // LA VISTA PREVIA DE CONDUCTORES CON EL DISEÑO DE SEBASTIAN (17-11-2026):
+  // su pantalla con nuestros datos, para compararla antes de reemplazar a
+  // la de arriba. Solo el administrador de plataforma.
+  {
+    path: "/app/:empresaId/conductores-previa",
+    name: "AppConductoresPrevia",
+    component: () => import("../views/ConductoresPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
+
   // ==================
   // GESTION DE USUARIOS EMPRESA
   // ==================

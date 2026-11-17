@@ -110,6 +110,11 @@ const COPIADOS_DE_SEBASTIAN = [
   "services/unreported/",
   "utils/unreported/",
   "views/UnreportedView.vue",
+  // Conductores (17-11-2026): sus fechas son de calendario, sin hora.
+  "components/maintenance/MaintenanceDriversTab.vue",
+  "components/maintenance/DriverCurrentLicense.vue",
+  "utils/maintenance/driverLicense",
+  "services/maintenance/driverLicense",
 ]
 
 const archivosDeFuente = (dir, salida = []) => {

@@ -70,7 +70,7 @@ const refrescar = async () => {
  * error, y las cuatro fueron un llamador NUEVO, asi que el control no
  * puede depender de que alguien se acuerde de normalizar.
  */
-export const pedirAutenticado = async (ruta, opciones = {}) => {
+const respuestaAutenticada = async (ruta, opciones = {}) => {
   ;({ ruta, opciones } = revisarIdDeSalida(ruta, opciones))
 
   let r = await bruto(ruta, opciones)
@@ -96,8 +96,21 @@ export const pedirAutenticado = async (ruta, opciones = {}) => {
     throw error
   }
 
+  return r
+}
+
+export const pedirAutenticado = async (ruta, opciones = {}) => {
+  const r = await respuestaAutenticada(ruta, opciones)
+
   return r.status === 204 ? null : r.json()
 }
+
+/**
+ * Un ARCHIVO de la API (la foto de una licencia, 17-11-2026): la misma
+ * puerta --sesion, refresco, el control de ids-- pero devuelve el Blob en
+ * vez de leer JSON.
+ */
+export const pedirArchivoAutenticado = async (ruta) => (await respuestaAutenticada(ruta)).blob()
 
 export const createApiAuthAdapter = () => {
   const login = async (email, password) => {
