@@ -75,7 +75,8 @@ test("una accion desconocida no sale cruda", () => {
 test("la entidad se nombra por el detalle y no por el id", () => {
   assert.equal(nombreDeEntidad({ entityType: "geofence", entityId: "7", detail: { name: "Bodega" } }), "Bodega")
   assert.equal(nombreDeEntidad({ entityType: "user", entityId: "3", detail: { email: "a@b.cl" } }), "a@b.cl")
-  assert.equal(nombreDeEntidad({ entityType: "regla", entityId: "4", detail: {} }), "regla 4")
+  // Sin nombre en el detalle: el tipo en castellano, no «regla_evento 4» (17-11-2026).
+  assert.equal(nombreDeEntidad({ entityType: "regla", entityId: "4", detail: {} }), "Regla n.º 4")
   assert.equal(nombreDeEntidad({}), "")
 })
 
@@ -112,4 +113,75 @@ test("la ficha recibe el antes y el después, un campo por fila", () => {
   ])
   assert.deepEqual(before, { "Falla de ignición: minutos en marcha": "30 min", "Temperatura: margen de vuelta": "0,5 °C (de fábrica)" })
   assert.deepEqual(after, { "Falla de ignición: minutos en marcha": "45 min", "Temperatura: margen de vuelta": "0,8 °C" })
+})
+
+/*
+ * NINGUN CODIGO EN INGLES NI JSON EN LO QUE SE VE (17-11-2026). Los
+ * detalles son los que produccion tiene escritos (un ejemplo por accion,
+ * leidos de `audit_log` ese dia) mas los que el codigo escribe y todavia no
+ * tienen fila: usuarios, roles, conductores, correo.
+ */
+const DETALLES_REALES = [
+  ["alertas", "alerta_atender", "alerta", "1", { accion: "vista" }],
+  ["alertas", "alerta_atender_masiva", "alerta", "varias", { accion: "real", filtro: { dia: null, regla: null, equipo: null, estado: "pendientes" }, cuantas: 105, elegidas: null }],
+  ["alertas", "regla_editar", "regla_evento", "4", { campos: ["nombre", "parametros"] }],
+  ["geofences", "crear", "geofence", "9", { name: "Oficina Sinergy", type: "polygon" }],
+  ["geofences", "editar", "geofence", "3", { name: "PUERTO MONTT", type: "circle", color: "#FF6600", center: { lat: -41.4, lng: -73.1 }, radius: 41439, assetIds: [], groupName: "" }],
+  ["geofences", "grupo_eliminar", "geofence_group", "2", { nombre: "Ciudades", geocercas_sin_grupo: 0 }],
+  ["maintenance", "ordenar-tipos", "maintenance_plan_type_order", "x", { typeIds: ["revision-tecnica", "cambio-aceite"] }],
+  ["mantenciones", "ot_crear", "maintenance_work_order", "5", { activo: "asset-3", numero: 1, titulo: "Cambio de aceite" }],
+  ["mantenciones", "plan_crear", "maintenance_plan", "6", { activo: "asset-5", nombre: "Revision tecnica", criterio: "fecha" }],
+  ["reportes", "reporte_programado", "report_run", "8", { error: null, filas: 0, nombre: "Excesos", programacion: "verif-3" }],
+  ["workspaces", "actualizar", "workspace", "4", { campos: ["tenant_id", "estado", "updated_at"] }],
+  ["sin_reporte", "consulta_registrar", "device", "111", { consulta: 1, decision: "field_review", situacion: "working" }],
+  ["sin_reporte", "consulta_editar", "device", "111", { consulta: 1, antes: { situation: "working", observation: "1" }, despues: { situation: "working", observation: "1" } }],
+  ["sin_reporte", "consulta_editar", "device", "111", { equipo: "GRHY60", consulta: 1, diferencias: [{ campo: "situacion", antes: "working", despues: "workshop" }, { campo: "decision", antes: "field_review", despues: "pending" }, { campo: "dias_taller", antes: null, despues: 4 }] }],
+  ["sin_reporte", "consulta_borrar", "device", "111", { equipo: "GRHY60", autor: "jose olate", consulta: 1, situacion: "working" }],
+  ["companies", "contacto", "company", "1", { diferencias: [{ campo: "contacto", antes: null, despues: "Pedro Soto" }] }],
+  ["users", "editar", "user", "34", { roleId: "4", status: "suspended", alcance: "etiquetas" }],
+  ["users", "permisos", "user", "34", { otorgados: 2, quitados: 1, modulosApagados: ["reports", "drivers"], alcances: 1 }],
+  ["conductores", "editar", "conductor", "2", { nombre: "Juan Pérez", campos: ["telefono", "email"] }],
+  ["conductores", "renovar_licencia", "conductor", "2", { nombre: "Juan Pérez", vence: "2032-11-17", clases: ["A2", "B"], venciaAntes: "2026-12-07" }],
+  ["correo", "correo_configurar", "regla_evento", "3", { nombre: "Exceso", activa: true, modo: "inmediato", hora: null, destinatarios: 2 }],
+  ["configuracion", "limite_velocidad", "tipo_vehiculo", "truck", { tipo: "truck", cambios: [{ antes: 85, campo: "limite", unidad: "km/h", despues: 90, origenAntes: "propio", origenDespues: "fabrica" }] }],
+]
+
+const CODIGOS = /\b(polygon|circle|field_review|working|workshop|not_in_use|pending|suspended|active|tenant_id|updated_at|parametros|asset-\d+|device|maintenance_|geofence|truck|reports|drivers|typeIds|assetIds|null|undefined|true|false)\b|[{}"]|\d{4}-\d{2}-\d{2}/
+
+test("ningun detalle de la Auditoria muestra codigos en ingles ni JSON", async () => {
+  const { lineasDeDetalle, nombreDeEntidad } = await import("./textosDeAuditoria.js")
+  const ayudas = {
+    nombreDeActivo: (id) => ({ 3: "Camión 330", 5: "Maxus T60", 111: "GRHY60 - 328 - CERRADURA" })[id] || "",
+    nombreDeRol: (id) => ({ 4: "Visualizador" })[id] || "",
+  }
+  for (const [module, action, entityType, entityId, detail] of DETALLES_REALES) {
+    const entidad = nombreDeEntidad({ module, action, entityType, entityId, detail }, ayudas.nombreDeActivo)
+    const lineas = Array.isArray(detail.cambios) ? [] : lineasDeDetalle(detail, ayudas, entidad)
+    const texto = [entidad, ...lineas].join(" · ")
+    assert.doesNotMatch(texto, CODIGOS, `${module}/${action}: «${texto}»`)
+  }
+})
+
+test("las ediciones dicen SOLO lo que cambio, y una sin cambios lo dice", async () => {
+  const { lineasDeDetalle } = await import("./textosDeAuditoria.js")
+  assert.deepEqual(
+    lineasDeDetalle({ equipo: "GRHY60", diferencias: [{ campo: "situacion", antes: "working", despues: "workshop" }] }, {}, "GRHY60"),
+    ["Situación: está funcionando → en taller"],
+  )
+  assert.deepEqual(
+    lineasDeDetalle({ antes: { situation: "working", observation: "1" }, despues: { situation: "working", observation: "1" } }),
+    ["Sin cambios"],
+  )
+  assert.deepEqual(
+    lineasDeDetalle({ antes: { situation: "working", observation: "a" }, despues: { situation: "working", observation: "b" } }),
+    ["Observación: a → b"],
+  )
+})
+
+test("el vehiculo y el equipo por su nombre, y si no se sabe, en castellano", async () => {
+  const { nombreDeEntidad, valorLegible } = await import("./textosDeAuditoria.js")
+  assert.equal(nombreDeEntidad({ entityType: "device", entityId: "111" }, () => "GRHY60"), "GRHY60")
+  assert.equal(nombreDeEntidad({ entityType: "device", entityId: "111" }), "Equipo n.º 111")
+  assert.equal(nombreDeEntidad({ entityType: "maintenance_work_order", entityId: "5" }), "Orden de trabajo n.º 5")
+  assert.equal(valorLegible("activo", "asset-3", { nombreDeActivo: () => "" }), "vehículo n.º 3")
 })

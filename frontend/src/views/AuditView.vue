@@ -521,10 +521,8 @@ const selectedRecordDetailSections = computed(() => {
           label: "Tipo",
           value: record.entityType,
         },
-        {
-          label: "ID",
-          value: record.id,
-        },
+        // Sin «ID»: era la clave que arma el adaptador para la lista
+        // (`audit-<fecha>-<n>`), no un dato del registro (17-11-2026).
       ],
     },
   ]

@@ -1,9 +1,10 @@
-import { ref } from "vue"
+import { computed, ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { createApiAccessAdapter } from "../access/apiAccessAdapter.js"
 import {
   antesYDespues,
-  nombreDeCampo,
+  lineasDeDetalle,
   nombreDeEntidad,
   nombreDeModulo,
   textoDeAccion,
@@ -37,37 +38,46 @@ import {
 
 /*
  * El detalle SIN lo que ya dice la fila: el nombre de la entidad sale de
- * `name`/`email` y repetirlo al lado («Bodega · Nombre: Bodega») no
- * agrega nada. Un valor con forma de clave («falsa_alarma») va con
- * espacios.
+ * `name`/`email`/`equipo` y repetirlo al lado no agrega nada. Desde el
+ * 17-11-2026 todo pasa por `lineasDeDetalle`: cada clave y cada valor con
+ * codigo en castellano, sin JSON, y de una edicion solo lo que cambio.
  */
-const textoDeDetalle = (detalle, yaDicho = "") => {
+const textoDeDetalle = (detalle, yaDicho, ayudas) => {
   if (!detalle || typeof detalle !== "object") return ""
-
-  const legible = (valor) => {
-    if (Array.isArray(valor)) return valor.join(", ")
-    if (valor && typeof valor === "object") return JSON.stringify(valor)
-    const texto = String(valor)
-    return /^[a-z]+(_[a-z]+)+$/.test(texto) ? texto.replace(/_/g, " ") : texto
-  }
 
   // Los guardados de Configuración traen `cambios` (antes y después) y el
   // `tipo` de vehículo, que ya es la entidad de la fila.
   if (Array.isArray(detalle.cambios)) return detalle.cambios.map(textoDeCambio).join(" · ")
 
-  return Object.entries(detalle)
-    .filter(([, valor]) => valor !== null && valor !== undefined && valor !== "")
-    .filter(([, valor]) => String(valor) !== yaDicho)
-    .map(([clave, valor]) => `${nombreDeCampo(clave)}: ${legible(valor)}`)
-    .join(" · ")
+  return lineasDeDetalle(detalle, ayudas, yaDicho).join(" · ")
 }
 
-const registroDesdeApi = (fila, indice) => {
+/*
+ * Los nombres que la base guarda como id: el vehiculo (`asset-3`, el
+ * equipo 111) y el rol. Salen de lo que el adaptador de acceso ya cargo;
+ * mientras no llega, el texto dice «vehículo n.º 3» y se corrige solo.
+ */
+const acceso = createApiAccessAdapter()
+const ayudas = computed(() => {
+  const activos = new Map(
+    (acceso.assets.value || []).map((a) => [
+      String(a.id).replace(/^asset-/, ""),
+      a.nombrePantalla || a.name || a.vehiculo || a.patente || "",
+    ]),
+  )
+  const roles = new Map((acceso.roles?.value || []).map((r) => [String(r.id), r.name]))
+  return {
+    nombreDeActivo: (id) => activos.get(String(id)) || "",
+    nombreDeRol: (id) => roles.get(String(id)) || "",
+  }
+})
+
+const registroDesdeApi = (fila, indice, ayudasDeNombre = ayudas.value) => {
   const modulo = String(fila.module || "sistema")
   const accion = String(fila.action || "actividad")
   const texto = textoDeAccion(modulo, accion)
-  const entidad = nombreDeEntidad(fila)
-  const detalle = textoDeDetalle(fila.detail, entidad)
+  const entidad = nombreDeEntidad(fila, ayudasDeNombre.nombreDeActivo)
+  const detalle = textoDeDetalle(fila.detail, entidad, ayudasDeNombre)
 
   return {
     // La API no expone un id de fila; el par timestamp + indice es
@@ -105,7 +115,12 @@ const registroDesdeApi = (fila, indice) => {
   }
 }
 
-const registros = ref([])
+// Las filas tal como llegan, y lo que se muestra calculado de ellas: asi,
+// cuando termina de cargar la flota, «vehículo n.º 3» pasa a su nombre.
+const filasCrudas = shallowRef([])
+const registros = computed(() =>
+  filasCrudas.value.map((fila, indice) => registroDesdeApi(fila, indice, ayudas.value)),
+)
 // true si la respuesta llego al tope: hay mas viejos que no vinieron.
 const llegoAlTope = ref(false)
 export const LIMITE_DE_AUDITORIA = 500
@@ -128,13 +143,13 @@ export const recargarAuditoria = async ({ companyId = "", limite = LIMITE_DE_AUD
 
     const filas = (await pedirAutenticado(`/api/audit?${parametros}`)) || []
 
-    registros.value = filas.map(registroDesdeApi)
+    filasCrudas.value = filas
     llegoAlTope.value = filas.length >= limite
     ultimaConsulta = consulta
   } catch (e) {
     // Un 403 aca es lo esperado para quien no tiene audit-view.
     error.value = e.message
-    registros.value = []
+    filasCrudas.value = []
     console.warn("[auditoria] no disponible:", e.message)
   } finally {
     cargando.value = false

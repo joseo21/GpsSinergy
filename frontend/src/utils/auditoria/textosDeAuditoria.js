@@ -21,6 +21,7 @@
  */
 
 import { getAssetTypeOption } from "../activos/assetTypeOptions.js"
+import { formatearDia } from "../formatoHora.js"
 
 export const MODULOS = {
   auth: "Sesión",
@@ -36,6 +37,10 @@ export const MODULOS = {
   mantenciones: "Mantenciones",
   conductores: "Conductores",
   sin_reporte: "Sin reporte",
+  // Los ids de modulo del catalogo de permisos, que aparecen en el detalle
+  // de un cambio de permisos («modulos apagados»).
+  reports: "Informes",
+  drivers: "Conductores",
   configuracion: "Configuración",
   correo: "Correo",
   correo_alta: "Correo",
@@ -183,12 +188,42 @@ export const accionesConocidas = () => Object.keys(ACCIONES)
  * EL NOMBRE DE LA ENTIDAD sale del detalle, no del id: «Geocerca 7» no
  * se puede leer y el servidor ya guarda el nombre en `detail`.
  */
-const CLAVES_DE_NOMBRE = ["name", "nombre", "email", "patente"]
+const CLAVES_DE_NOMBRE = ["equipo", "name", "nombre", "email", "patente"]
+
+/*
+ * LA ENTIDAD CUANDO EL DETALLE NO TRAE NOMBRE (17-11-2026): antes salia
+ * «device 111» o «maintenance_work_order 5», el tipo en ingles tal como lo
+ * guarda la base.
+ */
+const ENTIDADES = {
+  device: "Equipo",
+  geofence: "Geocerca",
+  geofence_group: "Grupo de geocercas",
+  user: "Usuario",
+  role: "Rol",
+  company: "Empresa",
+  conductor: "Conductor",
+  alerta: "Alerta",
+  regla: "Regla",
+  regla_evento: "Regla",
+  workspace: "Vista",
+  report_run: "Informe",
+  report_template: "Plantilla",
+  report_schedule: "Programación",
+  asset_tag: "Etiqueta",
+  vehicle_group: "Grupo de vehículos",
+  maintenance_work_order: "Orden de trabajo",
+  maintenance_plan: "Plan de mantención",
+  maintenance_plan_type_order: "Tipos de mantención",
+  correo_suscripcion: "Suscripción",
+  correo_supresion: "Dirección de correo",
+  "ruta esperada": "Ruta esperada",
+}
 
 /** El tipo de vehículo por su nombre, o la clave si no es un tipo conocido: no se inventa. */
 export const nombreDeTipo = (tipo) => getAssetTypeOption(tipo)?.value === tipo ? getAssetTypeOption(tipo).label : String(tipo ?? "")
 
-export const nombreDeEntidad = (registro = {}) => {
+export const nombreDeEntidad = (registro = {}, nombreDeActivo = () => "") => {
   const detalle = registro.detail && typeof registro.detail === "object" ? registro.detail : {}
   // Los guardados de Configuración: el tipo por su nombre, y los ajustes
   // de la empresa no tienen otra entidad que decir que el título.
@@ -197,7 +232,15 @@ export const nombreDeEntidad = (registro = {}) => {
   const clave = CLAVES_DE_NOMBRE.find((k) => detalle[k])
 
   if (clave) return String(detalle[clave])
-  if (registro.entityId) return `${registro.entityType || "registro"} ${registro.entityId}`
+  if (registro.entityType === "device" && /^\d+$/.test(String(registro.entityId))) {
+    const nombre = nombreDeActivo(registro.entityId)
+    if (nombre) return nombre
+  }
+  if (registro.entityId === "varias") return `Varias (${ENTIDADES[registro.entityType]?.toLowerCase() || "registros"})`
+  if (registro.entityId) {
+    const tipo = ENTIDADES[registro.entityType] || "Registro"
+    return /^\d+$/.test(String(registro.entityId)) ? `${tipo} n.º ${registro.entityId}` : tipo
+  }
 
   return ""
 }
@@ -218,6 +261,196 @@ const CAMPOS = {
   modulosApagados: "Módulos apagados",
   alcances: "Alcances",
   ip: "Dirección IP",
+  // 17-11-2026: todo lo que escribe `api/main.py`, en castellano.
+  equipo: "Equipo",
+  type: "Tipo",
+  tipo: "Tipo de vehículo",
+  radius: "Radio",
+  groupName: "Grupo",
+  assetIds: "Vehículos",
+  campos: "Cambió",
+  filtro: "Filtro",
+  elegidas: "Elegidas",
+  estado: "Estado",
+  regla: "Regla",
+  dia: "Día",
+  desde: "Desde",
+  hasta: "Hasta",
+  rut: "RUT",
+  vence: "Vence",
+  venciaAntes: "Vencía",
+  clases: "Clases",
+  telefono: "Teléfono",
+  notas: "Notas",
+  command: "Comando",
+  creadas: "Creadas",
+  errores: "Con error",
+  geocercas_sin_grupo: "Geocercas que quedaron sin grupo",
+  equipos: "Vehículos",
+  accesos_afectados: "Accesos afectados",
+  activos: "Vehículos",
+  permisos: "Permisos",
+  filas: "Filas",
+  error: "Error",
+  activa: "Activa",
+  modo: "Envío",
+  hora: "Hora",
+  destinatarios: "Destinatarios",
+  via: "Por",
+  typeIds: "Orden",
+  activo: "Vehículo",
+  numero: "Número",
+  titulo: "Título",
+  criterio: "Se mide por",
+  roleId: "Rol",
+  status: "Estado",
+  alcance: "Alcance",
+  situacion: "Situación",
+  decision: "Revisión en terreno",
+  dias_taller: "Días en taller",
+  observacion: "Observación",
+  persona: "Habló con",
+  cargo: "Cargo",
+  proxima_llamada: "Próxima llamada",
+  resultado_visita: "Resultado de la visita",
+  fecha_visita: "Fecha de la visita",
+  autor: "La había registrado",
+  texto: "Texto",
+  contacto: "Contacto",
+  description: "Descripción",
+}
+
+/* Claves que son de la máquina y no le dicen nada a quien lee. */
+const OCULTOS = new Set([
+  "consulta", "registro", "center", "color", "programacion", "updated_at", "password", "functions",
+])
+
+/*
+ * LOS VALORES QUE SON CÓDIGOS, por campo. Lo que no está acá se muestra
+ * tal cual: es lo que la persona escribió (un nombre, una observación).
+ */
+const SITUACIONES = {
+  working: "está funcionando",
+  not_in_use: "sin uso",
+  workshop: "en taller",
+  not_contacted: "no se logró contactar",
+}
+const DECISIONES = {
+  pending: "pendiente de confirmar",
+  field_review: "requiere revisión en terreno",
+  no_visit: "no requiere por ahora",
+}
+const VALORES = {
+  type: { polygon: "polígono", circle: "círculo", route: "ruta" },
+  situacion: SITUACIONES,
+  situation: SITUACIONES,
+  decision: DECISIONES,
+  resultado_visita: { repaired: "falla corregida", pending: "requiere otra intervención", no_fault: "no se encontró falla" },
+  accion: { vista: "la estoy viendo", contacto: "llamé al conductor", real: "era real", falsa: "falsa alarma", nota: "nota" },
+  estado: { pendientes: "pendientes", sin_atender: "sin atender", en_curso: "en curso", cerrada: "atendida", historicas: "históricas" },
+  status: { active: "activo", inactive: "inactivo", suspended: "suspendido" },
+  alcance: { todos: "todos los vehículos", etiquetas: "por etiquetas" },
+  criterio: { fecha: "fecha", kilometraje: "kilometraje", horometro: "horas de motor" },
+  modo: { inmediato: "aviso inmediato", resumen: "resumen diario" },
+  via: { enlace: "el enlace del correo", pantalla: "la plataforma", un_clic: "baja de un clic" },
+}
+
+/* Los campos de una lista «campos» (qué cambió), con nombre de persona. */
+const CAMPOS_CAMBIADOS = {
+  nombre: "nombre",
+  name: "nombre",
+  parametros: "condición",
+  tenant_id: "empresa",
+  estado: "contenido",
+  telefono: "teléfono",
+  email: "correo",
+  notas: "notas",
+  descripcion: "descripción",
+  description: "descripción",
+  activa: "activa",
+  nivel: "nivel",
+  alcance: "alcance",
+  horario: "horario",
+  duracion_minima_s: "duración mínima",
+  silencio_s: "silencio",
+}
+
+const esFecha = (valor) => typeof valor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valor)
+const esFechaHora = (valor) => typeof valor === "string" && /^\d{4}-\d{2}-\d{2}T/.test(valor)
+const deClave = (texto) => (/^[a-z]+(_[a-z]+)+$/.test(texto) ? texto.replace(/_/g, " ") : texto)
+
+/**
+ * Un valor del detalle, legible. `nombreDeActivo` y `nombreDeRol` resuelven
+ * ids que la base guarda (`asset-3`, un rol por número).
+ */
+export const valorLegible = (clave, valor, ayudas = {}) => {
+  const { nombreDeActivo = () => "", nombreDeRol = () => "" } = ayudas
+  if (valor === null || valor === undefined || valor === "") return "vacío"
+  if (typeof valor === "boolean") return valor ? "sí" : "no"
+  const traducido = VALORES[clave]?.[valor]
+  if (traducido) return traducido
+  if (clave === "tipo") return nombreDeTipo(valor)
+  if (clave === "radius") return `${Number(valor).toLocaleString("es-CL")} m`
+  if (clave === "activo" || (typeof valor === "string" && /^asset-\d+$/.test(valor))) {
+    const id = String(valor).replace(/^asset-/, "")
+    return nombreDeActivo(id) || `vehículo n.º ${id}`
+  }
+  if (clave === "roleId") return nombreDeRol(valor) || `n.º ${valor}`
+  if (clave === "modulosApagados" && Array.isArray(valor)) return valor.map(nombreDeModulo).join(", ")
+  if (clave === "campos" && Array.isArray(valor))
+    return valor.filter((c) => !OCULTOS.has(c)).map((c) => CAMPOS_CAMBIADOS[c] || deClave(String(c))).join(", ")
+  if (clave === "assetIds" && Array.isArray(valor)) return String(valor.length)
+  if (Array.isArray(valor)) return valor.map((v) => deClave(String(v)).replace(/-/g, " ")).join(", ")
+  if (typeof valor === "object") {
+    return Object.entries(valor)
+      .filter(([, v]) => v !== null && v !== undefined && v !== "")
+      .map(([k, v]) => `${nombreDeCampo(k).toLowerCase()} ${valorLegible(k, v, ayudas)}`)
+      .join(", ")
+  }
+  if (esFecha(valor)) return formatearDia(valor)
+  if (esFechaHora(valor)) return formatearDia(valor.slice(0, 10))
+  return deClave(String(valor))
+}
+
+/**
+ * Lo que cambió en una edición, en una frase por campo: «Situación: está
+ * funcionando → en taller». Acepta `diferencias` (lo que escribe el
+ * servidor desde el 17-11-2026) y el par viejo `antes`/`despues`, del que
+ * se muestran SOLO los campos distintos.
+ */
+export const textoDeDiferencias = (detalle = {}, ayudas = {}) => {
+  let lista = Array.isArray(detalle.diferencias) ? detalle.diferencias : null
+  if (!lista && detalle.antes && detalle.despues && typeof detalle.antes === "object") {
+    const claves = new Set([...Object.keys(detalle.antes), ...Object.keys(detalle.despues)])
+    lista = [...claves]
+      .filter((c) => JSON.stringify(detalle.antes[c] ?? "") !== JSON.stringify(detalle.despues[c] ?? ""))
+      .map((c) => ({ campo: c, antes: detalle.antes[c], despues: detalle.despues[c] }))
+  }
+  if (!lista) return null
+  if (!lista.length) return ["Sin cambios"]
+  const NOMBRES = { situation: "situacion", observation: "observacion", contactedPerson: "persona",
+    contactedRole: "cargo", workshopDays: "dias_taller", nextCallDate: "proxima_llamada",
+    visitResult: "resultado_visita", visitDate: "fecha_visita" }
+  return lista.map(({ campo, antes, despues }) => {
+    const clave = NOMBRES[campo] || campo
+    return `${nombreDeCampo(clave)}: ${valorLegible(clave, antes, ayudas)} → ${valorLegible(clave, despues, ayudas)}`
+  })
+}
+
+/**
+ * El detalle de un registro en frases cortas, sin códigos ni JSON. Lo que
+ * ya dice la fila (el nombre de la entidad) no se repite.
+ */
+export const lineasDeDetalle = (detalle, ayudas = {}, yaDicho = "") => {
+  if (!detalle || typeof detalle !== "object") return []
+  const diferencias = textoDeDiferencias(detalle, ayudas)
+  const resto = Object.entries(detalle)
+    .filter(([clave]) => !OCULTOS.has(clave) && !["diferencias", "antes", "despues", "cambios"].includes(clave))
+    .filter(([, valor]) => valor !== null && valor !== undefined && valor !== "")
+    .filter(([, valor]) => !(Array.isArray(valor) && !valor.length))
+    .filter(([, valor]) => String(valor) !== yaDicho)
+    .map(([clave, valor]) => `${nombreDeCampo(clave)}: ${valorLegible(clave, valor, ayudas)}`)
+  return [...resto, ...(diferencias || [])]
 }
 
 export const nombreDeCampo = (clave) => CAMPOS[clave] || clave
