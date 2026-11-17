@@ -257,7 +257,7 @@ const medirMapa = (p) =>
   await p.waitForTimeout(2500)
   const enHistorial = ((await p.innerText(".table-pagination")).match(/de\s+(\d+)\s+equipos/) || [])[1] || "0"
   await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-historial.png` })
-  anota(`escritorio · Sin reporte · Historial: ${enHistorial} equipos con desconexiones terminadas en 90 días, ${((Date.now() - inicioHistorial) / 1000).toFixed(1)} s`)
+  anota(`escritorio · Sin reporte · Historial: ${enHistorial} equipos con desconexiones terminadas en 30 días (lo que se pide al abrir), ${((Date.now() - inicioHistorial) / 1000).toFixed(1)} s`)
 
   // Conductores (paquete 8): el verificador es Visualizador, asi que ve la
   // lista y NINGUNA accion -- ni alta, ni renovar, ni exportar.
