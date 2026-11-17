@@ -10,7 +10,7 @@
       ></div>
 
       <div
-        class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 acostado:grid-cols-[minmax(0,auto)_minmax(150px,1fr)_auto] acostado:py-1.5 lg:grid-cols-[minmax(300px,400px)_minmax(220px,1fr)_auto] 2xl:grid-cols-[minmax(400px,500px)_minmax(320px,560px)_auto]"
+        class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 acostado:grid-cols-[minmax(0,auto)_minmax(150px,1fr)_auto] acostado:py-1.5 compacta:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] compacta:py-1.5 lg:grid-cols-[minmax(300px,400px)_minmax(220px,1fr)_auto] 2xl:grid-cols-[minmax(400px,500px)_minmax(320px,560px)_auto]"
       >
         <div class="flex min-w-0 items-center gap-2 overflow-hidden sm:gap-3">
           <button
@@ -30,7 +30,7 @@
           </button>
 
           <div
-            class="relative flex h-[48px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm min-[390px]:w-[136px] sm:h-[52px] sm:w-[150px] acostado:h-10 acostado:w-[116px] acostado:rounded-xl xl:h-[56px] xl:w-[168px]"
+            class="relative flex h-[48px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-sm min-[390px]:w-[136px] sm:h-[52px] sm:w-[150px] acostado:h-10 acostado:w-[116px] acostado:rounded-xl compacta:h-10 compacta:w-[116px] compacta:rounded-xl xl:h-[56px] xl:w-[168px]"
           >
             <div
               class="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.05] to-transparent"
@@ -53,11 +53,11 @@
             aria-label="Ubicación actual"
             data-prueba="ubicacion-actual"
           >
-            <p class="truncate text-[12px] font-semibold text-white/75 acostado:text-[11px]" :title="ubicacionEmpresa">
+            <p class="truncate text-[12px] font-semibold text-white/75 acostado:text-[11px] compacta:text-[11px]" :title="ubicacionEmpresa">
               {{ ubicacionEmpresa }}
             </p>
             <p
-              class="mt-0.5 truncate text-[18px] font-bold leading-tight text-[#ff8a3d] acostado:mt-0 acostado:text-[15px]"
+              class="mt-0.5 truncate text-[18px] font-bold leading-tight text-[#ff8a3d] acostado:mt-0 acostado:text-[15px] compacta:mt-0 compacta:text-[15px]"
               :title="ubicacionModulo"
             >
               {{ ubicacionModulo }}
@@ -74,6 +74,23 @@
           <span v-if="ubicacionModulo" class="font-bold text-[#ff8a3d]"> · {{ ubicacionModulo }}</span>
         </p>
 
+        <!--
+          El buscador va envuelto para poder PLEGARSE (`plegado`, debajo
+          de 1.024 px): ahi se abre con su icono, encima de la fila, y se
+          cierra con Esc, la X o tocando afuera. Se abre desde la DERECHA
+          y con 640 px como maximo: a todo el ancho, sus resultados caian
+          debajo del menu lateral (z 2.000) y se veian cortados.
+        -->
+        <div
+          ref="buscadorRef"
+          class="relative z-40 col-span-2 row-start-3 w-full min-w-0 min-[520px]:row-start-2 acostado:col-span-1 acostado:col-start-2 acostado:row-start-1 compacta:col-span-1 compacta:col-start-2 compacta:row-start-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:max-w-[460px] lg:justify-self-center xl:max-w-[520px] 2xl:max-w-[560px]"
+          :class="
+            buscadorAbierto
+              ? 'plegado:absolute plegado:inset-y-0 plegado:right-0 plegado:left-auto plegado:w-[min(640px,100%)] plegado:z-50 plegado:flex plegado:max-w-none plegado:items-center plegado:gap-2 plegado:bg-[#1f2937] plegado:px-3'
+              : 'plegado:hidden'
+          "
+          data-prueba="buscador-cabecera"
+        >
         <HeaderGlobalSearch
           :enabled="Boolean(currentUser)"
           :is-open="showGlobalSearchDropdown"
@@ -87,19 +104,49 @@
           :users="searchableUsers"
           :visible-assets="visibleAssets"
           :workspaces="workspaces"
-          class="relative z-40 col-span-2 row-start-3 w-full min-w-0 min-[520px]:row-start-2 acostado:col-span-1 acostado:col-start-2 acostado:row-start-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:max-w-[460px] lg:justify-self-center xl:max-w-[520px] 2xl:max-w-[560px]"
+          class="w-full min-w-0 plegado:flex-1"
           @open="openGlobalSearchDropdown"
           @close="closeGlobalSearchDropdown"
           @before-open="raiseHeaderLayer"
           @before-close="raiseHeaderLayer"
           @after-close="releaseHeaderLayer"
         />
+          <button
+            v-if="buscadorAbierto"
+            type="button"
+            class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#1f2937] text-white hover:bg-white/10 plegado:inline-flex"
+            aria-label="Cerrar buscador"
+            @click="cerrarBuscador"
+          >
+            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+          </button>
+        </div>
 
         <div
-          class="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-1.5 justify-self-end sm:gap-2 acostado:col-start-3 lg:col-start-3"
+          class="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-1.5 justify-self-end sm:gap-2 acostado:col-start-3 compacta:col-start-3 lg:col-start-3"
         >
+          <button
+            v-if="currentUser"
+            type="button"
+            class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] plegado:inline-flex"
+            aria-label="Buscar"
+            title="Buscar activo, empresa, usuario o informe"
+            :aria-expanded="buscadorAbierto"
+            @click.stop="abrirBuscador"
+          >
+            <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" aria-hidden="true">
+              <path
+                d="m20 20-4.35-4.35M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
           <WorkspaceSelector
-            class="hidden shrink-0 xl:block acostado:block"
+            class="hidden shrink-0 xl:block acostado:block compacta:block"
             :enabled="showWorkspacesControl"
             :is-open="showWorkspaceDropdown"
             :workspaces="workspaces"
@@ -121,7 +168,7 @@
           />
 
           <HeaderFleetAssetFilterMenu
-            class="hidden shrink-0 xl:block acostado:block"
+            class="hidden shrink-0 xl:block acostado:block compacta:block"
             :enabled="showPersonalViewsControl"
             :is-open="showPersonalViewsDropdown"
             :available-assets="headerVisibleAssets"
@@ -160,7 +207,7 @@
             v-if="rutaDeAlertas"
             :to="rutaDeAlertas"
             data-prueba="campana-alertas"
-            class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white acostado:h-10 acostado:w-10 transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08]"
+            class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white acostado:h-10 acostado:w-10 compacta:h-10 compacta:w-10 transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08]"
             :aria-label="
               alertasPendientes
                 ? `Alertas: ${alertasPendientes} sin atender`
@@ -215,13 +262,13 @@
 
           <div v-if="currentUser" class="relative z-40 shrink-0">
             <button
-              class="group flex h-12 items-center gap-2 rounded-xl acostado:h-10 border border-white/10 bg-white/[0.04] px-2 text-white backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] sm:px-2.5"
+              class="group flex h-12 items-center gap-2 rounded-xl acostado:h-10 compacta:h-10 border border-white/10 bg-white/[0.04] px-2 text-white backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] sm:px-2.5"
               aria-label="Abrir menú de usuario"
               type="button"
               @click="toggleDropdown"
             >
               <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff6600] to-[#ff8c42] text-sm font-bold text-white shadow-[0_0_20px_rgba(255,102,0,0.20)]"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full compacta:h-8 compacta:w-8 bg-gradient-to-br from-[#ff6600] to-[#ff8c42] text-sm font-bold text-white shadow-[0_0_20px_rgba(255,102,0,0.20)]"
               >
                 {{ userInitial }}
               </div>
@@ -327,7 +374,7 @@
 
         <div
           v-if="currentUser && showSecondaryHeaderControls"
-          class="col-span-2 row-start-4 min-[520px]:row-start-3 flex min-w-0 flex-wrap items-center justify-end gap-2 pt-0.5 xl:hidden acostado:hidden"
+          class="col-span-2 row-start-4 min-[520px]:row-start-3 flex min-w-0 flex-wrap items-center justify-end gap-2 pt-0.5 xl:hidden acostado:hidden compacta:hidden"
         >
           <WorkspaceSelector
             class="shrink-0"
@@ -395,7 +442,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { RouterLink } from "vue-router"
 
@@ -470,6 +517,23 @@ const showPersonalViewsDropdown = ref(false)
 const showWorkspaceDropdown = ref(false)
 const headerLayerRaised = ref(false)
 const headerRef = ref(null)
+const buscadorRef = ref(null)
+const buscadorAbierto = ref(false)
+
+// El buscador plegado (`plegado`, debajo de 1.024 px): al abrirlo el foco
+// va al campo, que es para lo que se aprieta el icono.
+const abrirBuscador = async () => {
+  closeUserDropdown()
+  closePersonalViewsDropdown()
+  closeWorkspaceDropdown()
+  buscadorAbierto.value = true
+  await nextTick()
+  buscadorRef.value?.querySelector('input[type="search"]')?.focus()
+}
+const cerrarBuscador = () => {
+  buscadorAbierto.value = false
+  closeGlobalSearchDropdown()
+}
 
 let lastAutoRestoredWorkspaceKey = ""
 
@@ -879,7 +943,17 @@ const closePersonalViewsDropdown = () => {
   showPersonalViewsDropdown.value = false
 }
 
+// Elegir un resultado navega: el buscador plegado no queda abierto encima
+// de la pantalla nueva.
+watch(
+  () => route.fullPath,
+  () => {
+    buscadorAbierto.value = false
+  },
+)
+
 const closeAllDropdowns = () => {
+  buscadorAbierto.value = false
   closeGlobalSearchDropdown()
   closeUserDropdown()
   closePersonalViewsDropdown()

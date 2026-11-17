@@ -7,3 +7,18 @@
  * acostado mide lo mismo de ancho que una tableta parada.
  */
 @custom-variant acostado (@media (orientation: landscape) and (max-height: 500px) and (max-width: 1023.98px));
+
+/*
+ * CABECERA COMPACTA (17-11-2026): notebooks y zoom de Windows 125-150 %.
+ * Entre 640 y 1.279 px la cabecera se partia en dos o tres filas (179 px
+ * de 512 con 1366 al 150 %). Con `compacta` va en UNA: controles de 40 px
+ * y «Vista principal» y el filtro de flota como icono, con el nombre en el
+ * globo. Excluye el telefono acostado, que ya tiene la suya: la segunda
+ * mitad cubre de 1.024 a 1.279 px a cualquier alto, donde `acostado` no
+ * llega.
+ *
+ * Y por debajo de 1.024 (`plegado`) el buscador se pliega en un icono y
+ * se abre encima de la fila.
+ */
+@custom-variant compacta (@media (min-width: 640px) and (max-width: 1279.98px) and (min-height: 501px), (min-width: 1024px) and (max-width: 1279.98px));
+@custom-variant plegado (@media (min-width: 640px) and (max-width: 1023.98px) and (min-height: 501px));

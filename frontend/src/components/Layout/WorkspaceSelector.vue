@@ -2,7 +2,7 @@
   <div v-if="enabled" class="relative shrink-0">
     <button
       type="button"
-      class="group flex h-10 w-[150px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left text-white transition hover:border-[#ff6600]/50 hover:bg-white/[0.08] acostado:w-10 acostado:justify-center acostado:px-0 min-[1700px]:w-[166px]"
+      class="group flex h-10 w-[150px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 text-left text-white transition hover:border-[#ff6600]/50 hover:bg-white/[0.08] acostado:w-10 acostado:justify-center acostado:px-0 compacta:w-10 compacta:justify-center compacta:px-0 min-[1700px]:w-[166px]"
       :class="isOpen ? 'border-[#ff6600]/70 bg-white/[0.1]' : ''"
       :title="activeWorkspaceLabel"
       :aria-label="activeWorkspaceLabel"
@@ -19,7 +19,7 @@
         </svg>
       </span>
 
-      <span class="min-w-0 flex-1 acostado:hidden">
+      <span class="min-w-0 flex-1 acostado:hidden compacta:hidden">
         <span class="block truncate text-[11px] font-black text-white">
           {{ activeWorkspaceLabel }}
         </span>
