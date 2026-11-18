@@ -2,6 +2,7 @@ import { revisarIdDeSalida } from "../../utils/ids.js"
 import { ref } from "vue"
 
 import { normalizarUsuario } from "../access/accessScopeMapping.js"
+import { suspensionDe } from "../../utils/auth/cuentaSuspendida.js"
 
 /**
  * Autenticacion contra la API.
@@ -23,6 +24,14 @@ const API_BASE = (import.meta.env?.VITE_API_BASE || "").replace(/\/$/, "")
 const usuario = ref(null)
 const cargando = ref(false)
 const sesionExpirada = ref(false)
+/**
+ * `{empresas, contacto}` cuando la API rechazo por EMPRESA SUSPENDIDA
+ * (`utils/auth/cuentaSuspendida.js`), o null. La anotan el ingreso, el
+ * refresco y la restauracion: una sesion abierta se corta en el refresco,
+ * asi que `App.vue` la mira y lleva a la pantalla de ingreso, que muestra
+ * el aviso en vez de solo sacar a la persona.
+ */
+const cuentaSuspendida = ref(null)
 
 let refrescando = null
 
@@ -37,6 +46,11 @@ const bruto = async (ruta, opciones = {}) => {
 const detalleDeError = async (r) => {
   try {
     const cuerpo = await r.json()
+    const suspension = suspensionDe(cuerpo)
+    if (suspension) {
+      cuentaSuspendida.value = suspension
+      return cuerpo.detail.mensaje || "Cuenta suspendida"
+    }
     if (typeof cuerpo?.detail === "string") return cuerpo.detail
     if (Array.isArray(cuerpo?.detail)) return cuerpo.detail[0]?.msg || `HTTP ${r.status}`
   } catch {
@@ -50,7 +64,8 @@ const refrescar = async () => {
   if (!refrescando) {
     refrescando = (async () => {
       const r = await bruto("/api/auth/refresh", { method: "POST" })
-      if (!r.ok) throw new Error("refresco fallido")
+      // El cuerpo se lee: si la empresa se suspendio, ahi viene el aviso.
+      if (!r.ok) throw new Error(await detalleDeError(r))
       usuario.value = normalizarUsuario(await r.json())
       return usuario.value
     })().finally(() => {
@@ -116,6 +131,7 @@ export const createApiAuthAdapter = () => {
   const login = async (email, password) => {
     cargando.value = true
     sesionExpirada.value = false
+    cuentaSuspendida.value = null
     try {
       const r = await bruto("/api/auth/login", {
         method: "POST",
@@ -189,6 +205,7 @@ export const createApiAuthAdapter = () => {
     usuario,
     cargando,
     sesionExpirada,
+    cuentaSuspendida,
     login,
     logout,
     restaurar,

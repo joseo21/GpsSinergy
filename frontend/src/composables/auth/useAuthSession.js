@@ -27,7 +27,13 @@ import { recargarUsuarios } from "../../services/users/apiUsersAdapter.js"
  * entonces las funciones existen pero no hacen nada.
  */
 
-const { usuario, login: loginApi, logout: logoutApi, restaurar } = createApiAuthAdapter()
+const {
+  usuario,
+  cuentaSuspendida,
+  login: loginApi,
+  logout: logoutApi,
+  restaurar,
+} = createApiAuthAdapter()
 
 const restaurando = ref(true)
 
@@ -138,6 +144,7 @@ export function useAuthSession() {
     // Extras que el original no tenia
     restaurando,
     sesionLista,
+    cuentaSuspendida,
     impersonatedUser,
     authenticatedUserIsPlatformAdmin,
   }

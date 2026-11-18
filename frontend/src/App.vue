@@ -20,7 +20,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue"
-import { useRoute } from "vue-router"
+import { useRoute, useRouter } from "vue-router"
 
 import AppHeader from "./components/Layout/AppHeader.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
@@ -29,7 +29,8 @@ import { useAuthSession } from "./composables/auth/useAuthSession.js"
 import { preloadPrivateRouteViews } from "./router"
 
 const route = useRoute()
-const { isAuthenticated } = useAuthSession()
+const router = useRouter()
+const { isAuthenticated, cuentaSuspendida } = useAuthSession()
 const showSidebar = ref(false)
 let cancelRouteViewPreload = null
 
@@ -64,6 +65,14 @@ watch(
     immediate: true,
   },
 )
+
+// LA EMPRESA SE SUSPENDIO CON LA SESION ABIERTA (0068): el proximo pedido
+// a la API se corta y la puerta de sesion anota la suspension. En vez de
+// dejar a la persona en una pantalla que ya no carga nada, se la lleva al
+// ingreso, que muestra el aviso.
+watch(cuentaSuspendida, (suspension) => {
+  if (suspension && !isPublicRoute.value) router.replace({ name: "Login" })
+})
 
 onBeforeUnmount(() => {
   if (cancelRouteViewPreload) {

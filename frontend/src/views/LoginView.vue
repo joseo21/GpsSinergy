@@ -122,9 +122,38 @@
               </div>
             </div>
 
+            <!-- CUENTA SUSPENDIDA: un aviso, no la linea de error -->
+            <section
+              v-if="cuentaSuspendida"
+              role="alert"
+              class="suspended-notice flex items-start gap-3.5 rounded-xl"
+              data-prueba="aviso-suspendida"
+            >
+              <div class="suspended-notice-icon grid shrink-0 place-items-center rounded-lg">
+                <SvgIcon name="lock" class="h-[18px] w-[18px]" />
+              </div>
+
+              <div class="min-w-0">
+                <p class="suspended-notice-title font-black">{{ TITULO_SUSPENDIDA }}</p>
+
+                <p class="suspended-notice-text font-medium">
+                  {{ TEXTO_SUSPENDIDA }}
+                  <template v-if="enlaceDeContacto">
+                    Para reactivarlo, escríbenos a
+                    <a
+                      :href="enlaceDeContacto"
+                      class="suspended-notice-link font-bold"
+                      data-prueba="aviso-suspendida-correo"
+                    >{{ cuentaSuspendida.contacto }}</a>
+                  </template>
+                  <template v-else>Para reactivarlo, contacta a Sinergy.</template>
+                </p>
+              </div>
+            </section>
+
             <!-- ERROR -->
             <div
-              v-if="errorMessage"
+              v-else-if="errorMessage"
               role="alert"
               class="flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3"
             >
@@ -188,11 +217,18 @@ import { useRoute, useRouter } from "vue-router"
 
 import SvgIcon from "../components/icons/SvgIcon.vue"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
+import {
+  TEXTO_SUSPENDIDA,
+  TITULO_SUSPENDIDA,
+  enlaceDeReactivacion,
+} from "../utils/auth/cuentaSuspendida.js"
 
 const route = useRoute()
 const router = useRouter()
 
-const { login, defaultAuthenticatedRoute } = useAuthSession()
+const { login, defaultAuthenticatedRoute, cuentaSuspendida } = useAuthSession()
+
+const enlaceDeContacto = computed(() => enlaceDeReactivacion(cuentaSuspendida.value || {}))
 
 const identifier = ref("")
 const password = ref("")
@@ -681,6 +717,49 @@ const handleSubmit = async () => {
 /* =========================================================
    CONEXIÓN SEGURA
    ========================================================= */
+
+/* =========================================================
+   CUENTA SUSPENDIDA
+   ========================================================= */
+
+.suspended-notice {
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 129, 38, 0.55);
+  background: linear-gradient(135deg, rgba(255, 102, 0, 0.16), rgba(16, 35, 114, 0.22));
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+.suspended-notice-icon {
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255, 129, 38, 0.5);
+  background: rgba(255, 102, 0, 0.14);
+  color: var(--sinergy-orange-light);
+}
+
+.suspended-notice-title {
+  color: #ffffff;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.suspended-notice-text {
+  margin-top: 5px;
+  color: #d3d9e3;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.suspended-notice-link {
+  color: var(--sinergy-orange-light);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.suspended-notice-link:hover {
+  color: #ffffff;
+}
 
 .secure-summary {
   margin-top: 40px;
