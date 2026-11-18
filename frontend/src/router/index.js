@@ -395,6 +395,18 @@ const routes = [
   // ==================
   // AUDITORIA EMPRESA
   // ==================
+  // LA VISTA PREVIA DE AUDITORIA CON LOS ARCHIVOS DE SEBASTIAN (18-11-2026):
+  // para compararla antes de reemplazar a la de abajo. Solo el
+  // administrador de plataforma.
+  {
+    path: "/app/:empresaId/auditoria-previa",
+    name: "AppAuditoriaPrevia",
+    component: () => import("../views/AuditoriaPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
+
   {
     path: "/app/:empresaId/auditoria",
     name: "AppAudit",

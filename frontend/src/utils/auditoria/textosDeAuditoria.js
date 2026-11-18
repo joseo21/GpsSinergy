@@ -223,7 +223,14 @@ const ENTIDADES = {
   correo_suscripcion: "Suscripción",
   correo_supresion: "Dirección de correo",
   "ruta esperada": "Ruta esperada",
+  tipo_vehiculo: "Tipo de vehículo",
+  session: "Sesión",
+  empresa: "Empresa",
 }
+
+/** El tipo de registro en castellano («device» -> «Equipo»), o nada: un
+ * código en inglés no se muestra. */
+export const nombreDeTipoDeEntidad = (tipo) => ENTIDADES[tipo] || ""
 
 /** El tipo de vehículo por su nombre, o la clave si no es un tipo conocido: no se inventa. */
 export const nombreDeTipo = (tipo) => getAssetTypeOption(tipo)?.value === tipo ? getAssetTypeOption(tipo).label : String(tipo ?? "")
