@@ -142,6 +142,7 @@ import AlarmAttentionForm from "./AlarmAttentionForm.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import { atrasoEnPalabras, correccionEnPalabras } from "../../composables/alertas/useAlertas.js"
 import { ACCIONES, detalleEnPalabras, duracion, expresionesDeLaAlerta } from "../../utils/alertas/alertaTextos.js"
+import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 
 const props = defineProps({
   attending: { type: Boolean, default: false },
@@ -162,16 +163,6 @@ defineEmits(["close", "attend-alarm", "begin-attention", "cancel-attention"])
 
 const ESTADOS = { sin_atender: "Sin iniciar", en_curso: "En curso", cerrada: "Atendida" }
 
-// En 24 h y en hora de Chile.
-const dateTimeFormatter = new Intl.DateTimeFormat("es-CL", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "America/Santiago",
-})
 const isResolved = computed(() => props.alarm?.attentionState === "attended")
 const isMixed = computed(() => props.alarm?.attentionState === "mixed")
 const statusLabel = computed(() => props.alarm?.attentionLabel || "")
@@ -225,13 +216,8 @@ const informationFields = computed(() => {
   return campos
 })
 
-const formatDateTime = (value) => {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return "-"
-
-  return dateTimeFormatter.format(date)
-}
+// En 24 h y en hora de Chile, con el formateador de la plataforma.
+const formatDateTime = (value) => formatearFechaHoraCorta(value)
 </script>
 <style scoped>
 .alarm-detail-row {

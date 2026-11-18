@@ -167,6 +167,7 @@
  * servidor, con nuestras frases. La hora en 24 h y en hora de Chile.
  */
 import SvgIcon from "../icons/SvgIcon.vue"
+import { aFecha, formatearFecha, formatearHoraCorta } from "../../utils/formatoHora.js"
 
 defineProps({
   rows: {
@@ -187,27 +188,6 @@ defineEmits(["select-alarm", "toggle-group"])
 
 const attentionLabel = (alarm) => alarm.attentionLabel
 const displayRows = (rows) => rows
-
-const DAY_IN_MS = 24 * 60 * 60 * 1000
-
-// En 24 h y en hora de Chile, como el resto de la plataforma.
-const timeFormatter = new Intl.DateTimeFormat("es-CL", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "America/Santiago",
-})
-
-const dateFormatter = new Intl.DateTimeFormat("es-CL", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "2-digit",
-  timeZone: "America/Santiago",
-})
-
-// El dia de Chile, para decir «Hoy» y «Ayer» con el mismo calendario.
-const diaDeChile = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" })
-const getStartOfDay = (date) => Date.parse(diaDeChile.format(date))
 
 const getAlarmStatusTone = (alarm) => {
   const state = alarm.attentionState
@@ -236,19 +216,20 @@ const getAlarmTypeTone = (type) => {
 
 const getLocationText = (alarm) => alarm.location || "-"
 
+// «Hoy, 17:07», «Ayer, 16:37» o la fecha: en 24 h y en hora de Chile, con
+// los formateadores de la plataforma (`utils/formatoHora.js`).
 const formatRelativeDateTime = (value) => {
-  const date = new Date(value)
+  const fecha = aFecha(value)
 
-  if (Number.isNaN(date.getTime())) return "-"
+  if (fecha === null) return "-"
 
-  const today = new Date()
-  const daysDelta = Math.round((getStartOfDay(today) - getStartOfDay(date)) / DAY_IN_MS)
-  const timeLabel = timeFormatter.format(date)
+  const dia = formatearFecha(fecha)
+  const hora = formatearHoraCorta(fecha)
 
-  if (daysDelta === 0) return `Hoy, ${timeLabel}`
-  if (daysDelta === 1) return `Ayer, ${timeLabel}`
+  if (dia === formatearFecha(new Date())) return `Hoy, ${hora}`
+  if (dia === formatearFecha(new Date(Date.now() - 86400000))) return `Ayer, ${hora}`
 
-  return `${dateFormatter.format(date)}, ${timeLabel}`
+  return `${dia}, ${hora}`
 }
 </script>
 
