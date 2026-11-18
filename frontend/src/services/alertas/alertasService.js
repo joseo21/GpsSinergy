@@ -71,9 +71,14 @@ export const traerGruposDeAlertas = ({
   equipo,
   historicas,
   pagina,
+  limite,
+  buscar,
+  periodo,
 } = {}) =>
   pedirAutenticado(
-    conEmpresa(`${BASE}/grupos`, empresaId, { estado, equipo, historicas, pagina }),
+    conEmpresa(`${BASE}/grupos`, empresaId, {
+      estado, equipo, historicas, pagina, limite, buscar, periodo,
+    }),
   )
 
 /**
@@ -122,6 +127,8 @@ export const atenderVarias = ({
   equipo,
   regla,
   dia,
+  buscar,
+  periodo,
   accion,
   nota,
 }) =>
@@ -135,6 +142,10 @@ export const atenderVarias = ({
       equipo: equipo || undefined,
       regla: regla ?? undefined,
       dia: dia || undefined,
+      // La busqueda y el periodo de la bandeja (18-11-2026): «todas las del
+      // filtro» con el MISMO filtro que la lista mostro.
+      buscar: buscar || undefined,
+      periodo: periodo || undefined,
       accion,
       nota: nota || null,
     }),

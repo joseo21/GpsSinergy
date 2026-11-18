@@ -1,0 +1,322 @@
+/*
+ * LA BANDEJA CON LOS ARCHIVOS DE SEBASTIÁN (vista previa, 18-11-2026).
+ *
+ * Su vista, su lista, su detalle, sus filtros y su formulario de atención
+ * sobre NUESTROS grupos del servidor. Contra una API simulada que agrupa como
+ * la de verdad (vehículo + regla + día), pagina, filtra por `buscar` y
+ * `periodo`, y GUARDA lo que se atiende. Lo que se mide:
+ *
+ *   la tira         los cinco números del resumen del servidor
+ *   las páginas     su paginador pide cada página al servidor
+ *   buscar y fecha  viajan a la API como `buscar` y `periodo`
+ *   el detalle      nuestras frases, la dirección del caché, el historial
+ *   atender una     la consecuencia la dice el servidor; manda el id
+ *   la selección    las PENDIENTES de los grupos marcados, con confirmación
+ *   todas           «todas las del filtro» con el MISMO filtro que la lista
+ *   lo que no hay   ni «Reabrir», ni Empresa, ni casillas donde no se atiende
+ *   anchos          1.920 a 1.024 y el zoom de Windows, sin desborde
+ *
+ *     SPEC=bandeja_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ */
+import { strict as assert } from "node:assert"
+import { mkdirSync } from "node:fs"
+import { firefox } from "playwright"
+
+import { para } from "./datos.mjs"
+
+const BASE = process.env.BASE_URL
+const RUTA = `${BASE}/app/company-001/alertas-previa`
+const SALIDA = "/salida/bandeja_previa"
+mkdirSync(SALIDA, { recursive: true })
+
+// ── la API simulada ────────────────────────────────────────────────────
+const ahora = Date.now()
+const hace = (min) => new Date(ahora - min * 60000).toISOString()
+const diaDeChile = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date(iso))
+const HOY = diaDeChile(hace(0))
+const EQUIPOS = {
+  7: { patente: "SSGY01", equipo: "Camioneta SsangYong" },
+  8: { patente: "ABCD11", equipo: "Camión Norte" },
+  9: { patente: "WXYZ99", equipo: "Furgón Sur" },
+}
+const REGLAS = { 1: ["Exceso 100", "exceso_velocidad"], 2: ["Ralentí largo", "ralenti"] }
+let siguiente = 100
+const alerta = (equipo, regla, minutos, extra = {}) => ({
+  id: String(siguiente++), equipoId: equipo, ...EQUIPOS[equipo], reglaId: regla,
+  reglaNombre: REGLAS[regla][0], tipo: REGLAS[regla][1], nivel: "advertencia", estado: "sin_atender",
+  historica: false, inicio: hace(minutos), fin: hace(minutos - 3), duracionS: 180, deteccionS: 40,
+  posicion: { lat: -33.4568 + equipo / 1000, lng: -70.6543 }, atenciones: [], correcciones: [],
+  detalle: regla === 1 ? { vel_max: 112, limite_kmh: 100, exceso_max_kmh: 12, gravedad: "moderado" } : {},
+  ...extra,
+})
+const ALERTAS = [
+  alerta(7, 1, 30),
+  alerta(8, 1, 40), alerta(8, 1, 45), alerta(8, 1, 50, { estado: "cerrada" }),
+  alerta(9, 2, 60),
+  alerta(9, 1, 3000),
+  alerta(7, 2, 70, { estado: "en_curso", atenciones: [{ accion: "vista", nota: "Llamando", cuando: hace(20), autor: "Marta Rojas" }] }),
+  alerta(8, 2, 9000, { historica: true }),
+  ...[1, 2, 3, 4, 5, 6].map((i) => alerta(9, 1, 6000 + i * 1440)),
+]
+const pedidos = []
+const atenciones = []
+
+const pasa = (a, q) => {
+  const estado = q.get("estado") || ""
+  if (q.get("historicas") === "solo" ? !a.historica : a.historica) return false
+  if (estado === "pendientes" && a.estado === "cerrada") return false
+  if (["sin_atender", "en_curso", "cerrada"].includes(estado) && a.estado !== estado) return false
+  const buscar = (q.get("buscar") || "").toLowerCase()
+  if (buscar && ![a.reglaNombre, a.patente, a.equipo, "Sinergy Interno"].some((t) => t.toLowerCase().includes(buscar))) return false
+  const periodo = q.get("periodo")
+  const dias = (Date.parse(HOY) - Date.parse(diaDeChile(a.inicio))) / 86400000
+  if (periodo === "hoy" && dias !== 0) return false
+  if (periodo === "ayer" && dias !== 1) return false
+  if (periodo === "7dias" && dias > 6) return false
+  return true
+}
+const agrupar = (lista) => {
+  const grupos = new Map()
+  for (const a of lista) {
+    const dia = diaDeChile(a.inicio)
+    const clave = `${a.equipoId}|${a.reglaId}|${dia}`
+    if (!grupos.has(clave)) grupos.set(clave, { clave, equipoId: a.equipoId, patente: a.patente, equipo: a.equipo,
+      reglaId: a.reglaId, reglaNombre: a.reglaNombre, tipo: a.tipo, dia, cuantas: 0, pendientes: 0, nivel: "advertencia",
+      primera: a.inicio, ultima: a.inicio, miembros: [] })
+    const g = grupos.get(clave)
+    g.cuantas += 1
+    if (a.estado !== "cerrada") g.pendientes += 1
+    g.miembros.push(a)
+    if (a.inicio > g.ultima) g.ultima = a.inicio
+  }
+  return [...grupos.values()].sort((x, y) => (x.ultima < y.ultima ? 1 : -1))
+    .map(({ miembros, ...g }) => ({ ...g, alerta: g.cuantas === 1 ? miembros[0] : null,
+      velMaxKmh: g.tipo === "exceso_velocidad" ? 112 : null, limiteKmh: g.tipo === "exceso_velocidad" ? 100 : null,
+      peorExcesoKmh: g.tipo === "exceso_velocidad" ? 12 : null, duracionTotalS: g.cuantas * 180 }))
+}
+
+const nav = await firefox.launch()
+const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } })
+const p = await ctx.newPage()
+const errores = []
+p.on("pageerror", (e) => errores.push(String(e)))
+p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errores.push(m.text()) })
+await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
+await ctx.route("**/api/**", (r) => {
+  const q = r.request()
+  const url = new URL(q.url())
+  const ruta = url.pathname
+  const json = (cuerpo, status = 200) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(cuerpo) })
+  if (ruta === "/api/alertas/resumen") {
+    const reales = ALERTAS.filter((a) => !a.historica)
+    return json({ sinAtender: reales.filter((a) => a.estado === "sin_atender").length,
+      enCurso: reales.filter((a) => a.estado === "en_curso").length, hoy: 6, masViejaS: 15 * 86400, tarde: 3,
+      corregidas: 0, criticas: 0, reglasActivas: 2, vehiculos: 3, porEquipo: [] })
+  }
+  if (ruta === "/api/alertas/acciones") {
+    return json([{ id: "vista", deja: "en_curso", dejaRotulo: "En curso" }, { id: "contacto", deja: "en_curso", dejaRotulo: "En curso" },
+      { id: "real", deja: "cerrada", dejaRotulo: "Atendida" }, { id: "falsa", deja: "cerrada", dejaRotulo: "Atendida" }])
+  }
+  if (ruta === "/api/alertas/grupos") {
+    pedidos.push(Object.fromEntries(url.searchParams))
+    const grupos = agrupar(ALERTAS.filter((a) => pasa(a, url.searchParams)))
+    const limite = Number(url.searchParams.get("limite") || 50)
+    const pagina = Number(url.searchParams.get("pagina") || 0)
+    return json({ grupos: grupos.slice(pagina * limite, (pagina + 1) * limite), grupos_total: grupos.length,
+      alertas_total: grupos.reduce((n, g) => n + g.cuantas, 0), hayMas: (pagina + 1) * limite < grupos.length })
+  }
+  if (ruta === "/api/alertas/atender" && q.method() === "POST") {
+    const d = JSON.parse(q.postData())
+    atenciones.push(d)
+    const objetivo = d.ids
+      ? ALERTAS.filter((a) => d.ids.includes(Number(a.id)) && !a.historica && a.estado !== "cerrada")
+      : ALERTAS.filter((a) => pasa(a, new URLSearchParams(Object.entries({ estado: d.estado, buscar: d.buscar || "", periodo: d.periodo || "" }))))
+    const deja = { vista: "en_curso", contacto: "en_curso", real: "cerrada", falsa: "cerrada" }[d.accion]
+    for (const a of objetivo) a.estado = deja
+    return json({ atendidas: objetivo.length }, 201)
+  }
+  if (ruta === "/api/alertas" && q.method() === "GET") {
+    const s = url.searchParams
+    return json(ALERTAS.filter((a) => String(a.equipoId) === s.get("equipo") && String(a.reglaId) === s.get("regla")
+      && diaDeChile(a.inicio) === s.get("dia")))
+  }
+  if (ruta === "/api/geocode/lookup") {
+    const { coordinates } = JSON.parse(q.postData())
+    return json(Object.fromEntries(coordinates.map((c) => [`${Math.round(c.lat * 10000)},${Math.round(c.lon * 10000)}`,
+      "Av. Libertador Bernardo O'Higgins, Santiago"])))
+  }
+  return json(para(q.url(), q.postData()))
+})
+
+const ir = () => p.goto(RUTA, { waitUntil: "networkidle" })
+await ir().catch(ir)
+const cuenta = p.locator("[data-prueba='cuenta-bandeja']")
+await cuenta.waitFor({ timeout: 15000 })
+await p.waitForTimeout(600)
+const filas = p.locator("[data-prueba^='fila-']")
+const ultimo = () => pedidos[pedidos.length - 1]
+
+// Lo que el servidor diria, calculado de los mismos datos: sin numeros a mano.
+const sinIniciar = agrupar(ALERTAS.filter((a) => pasa(a, new URLSearchParams("estado=sin_atender"))))
+const totalSinIniciar = sinIniciar.reduce((n, g) => n + g.cuantas, 0)
+
+// ── la tira y la lista ────────────────────────────────────────────────
+assert.equal((await p.innerText("[data-prueba='tira-sin-iniciar']")).trim(), String(totalSinIniciar),
+  "la tira dice lo del servidor")
+assert.match(await p.innerText("main"), /15 dias/, "la más antigua, en días")
+assert.equal(ultimo().estado, "sin_atender", "«Sin iniciar» pide las sin atender")
+assert.ok((await cuenta.innerText()).startsWith(`${sinIniciar.length} grupos · ${totalSinIniciar} alertas`),
+  `los totales del servidor: ${await cuenta.innerText()}`)
+const enPagina = await filas.count()
+assert.ok(enPagina >= 1 && enPagina <= 4, `la página automática entra en la lista (${enPagina})`)
+assert.equal(Number(ultimo().limite), enPagina, "y es lo que se le pidió al servidor")
+assert.equal(await p.getByText("Reabrir").count(), 0, "sin «Reabrir»: la API no lo tiene")
+assert.equal(await p.locator("select").filter({ hasText: "Todas" }).filter({ hasNotText: "Hoy" }).count(), 0,
+  "sin selector de Empresa")
+await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
+console.log("  la tira y la lista: del servidor, paginada en el servidor")
+
+// ── las páginas ───────────────────────────────────────────────────────
+await p.locator("select[aria-label='Grupos por pagina']").selectOption("10")
+await p.waitForTimeout(500)
+assert.equal(ultimo().limite, "10", "elegir 10 por página lo pide")
+assert.equal(await filas.count(), Math.min(10, sinIniciar.length), "y entran hasta diez")
+await p.locator("select[aria-label='Grupos por pagina']").selectOption("4")
+await p.waitForTimeout(500)
+await p.getByRole("button", { name: "Pagina siguiente" }).click()
+await p.waitForTimeout(500)
+assert.equal(ultimo().pagina, "1", "la página 2 es la `pagina=1` del servidor")
+assert.equal(await filas.count(), 4)
+await p.getByRole("button", { name: "Pagina anterior" }).click()
+await p.waitForTimeout(500)
+console.log("  las páginas: cada una se pide al servidor")
+
+// ── buscar y fecha ────────────────────────────────────────────────────
+await p.locator("[data-prueba='bandeja-buscar']").fill("abcd")
+await p.waitForTimeout(800)
+assert.equal(ultimo().buscar, "abcd", "buscar viaja a la API")
+assert.match(await cuenta.innerText(), /^1 grupo · 2 alertas/, "y la lista es lo que la API filtró")
+await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
+await p.waitForTimeout(600)
+assert.equal(ultimo().periodo, "hoy", "la fecha viaja como período")
+assert.equal(ultimo().buscar, "abcd", "junto con la búsqueda")
+await p.getByRole("button", { name: "Limpiar" }).click()
+await p.waitForTimeout(800)
+assert.ok(!ultimo().buscar && !ultimo().periodo, "Limpiar saca los dos")
+console.log("  buscar y fecha: viajan a la API")
+
+// ── el detalle de una alerta suelta ───────────────────────────────────
+await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
+await p.waitForTimeout(600)
+const suelta = p.locator(`[data-prueba='fila-7|1|${HOY}']`)
+await suelta.locator("button").first().click()
+await p.waitForTimeout(400)
+const panel = p.locator("aside").filter({ hasText: "Fecha y hora" })
+const detalle = await panel.innerText()
+assert.match(detalle, /112 km\/h · límite 100 · \+12 km\/h · moderado/, "el motivo con nuestras frases")
+assert.match(detalle, /Libertador Bernardo O'Higgins/, "la ubicación del caché de direcciones")
+assert.match(detalle, /3 min/, "la duración")
+assert.match(detalle, /Sinergy Interno/, "la empresa")
+await p.screenshot({ path: `${SALIDA}/1440-detalle.png` })
+
+// ── atender una ───────────────────────────────────────────────────────
+await p.locator("[data-prueba='atender']").click()
+const form = p.locator("form.attention-form")
+await form.waitFor()
+assert.match(await form.innerText(), /Era real\s*Quedan Atendida/, "la consecuencia la dice el servidor")
+assert.ok(await p.locator("[data-prueba='registrar']").isDisabled(), "sin elegir no se registra")
+await p.locator("[data-prueba='accion-real']").click()
+await p.locator("[data-prueba='registrar']").click()
+await p.waitForTimeout(800)
+assert.deepEqual(atenciones[0].ids, [100], "una alerta: manda su id")
+assert.equal(atenciones[0].accion, "real")
+assert.equal(ALERTAS[0].estado, "cerrada", "y quedó atendida")
+console.log("  atender una: con la consecuencia del servidor, manda su id")
+
+// ── la selección: las pendientes de los grupos marcados, con confirmación
+await p.getByRole("button", { name: "Limpiar" }).click()
+await p.waitForTimeout(800)
+const grupoDeVarias = p.locator(`[data-prueba='fila-8|1|${HOY}']`)
+await grupoDeVarias.locator("input[type=checkbox]").check()
+await p.locator(`[data-prueba='fila-9|2|${HOY}']`).locator("input[type=checkbox]").check()
+await p.locator("[data-prueba='atender-seleccion']").click()
+await form.waitFor()
+assert.match(await form.innerText(), /Atender 3 alertas/, "cuenta las pendientes: 2 del grupo + 1")
+await p.locator("[data-prueba='accion-falsa']").click()
+await p.locator("[data-prueba='registrar']").click()
+assert.match(await p.innerText("[data-prueba='confirmar-texto']"), /3 alertas → Falsa alarma, y quedan atendida/,
+  "varias piden confirmar con la cuenta, la acción y lo que les deja")
+assert.equal(atenciones.length, 1, "el primer clic no escribe")
+await p.locator("[data-prueba='registrar']").click()
+await p.waitForTimeout(800)
+assert.deepEqual([...atenciones[1].ids].sort(), [101, 102, 104], "manda solo las pendientes (la cerrada no)")
+console.log("  la selección: las pendientes de los grupos, con confirmación")
+
+// ── todas las del filtro, con el mismo filtro ─────────────────────────
+await p.locator("[data-prueba='bandeja-buscar']").fill("wxyz")
+await p.waitForTimeout(800)
+const filtroDeLaLista = ultimo()
+await p.locator("[data-prueba='atender-todas']").click()
+await form.waitFor()
+await p.locator("[data-prueba='accion-vista']").click()
+await p.locator("[data-prueba='registrar']").click()
+await p.locator("[data-prueba='registrar']").click()
+await p.waitForTimeout(800)
+const todas = atenciones[2]
+assert.equal(todas.todasDelFiltro, true)
+assert.equal(todas.buscar, filtroDeLaLista.buscar, "con la MISMA búsqueda que la lista")
+assert.equal(todas.estado, filtroDeLaLista.estado, "y el mismo estado")
+assert.equal(todas.periodo, filtroDeLaLista.periodo)
+console.log("  todas las del filtro: el mismo filtro que la lista")
+
+// ── donde no se atiende no hay con qué ────────────────────────────────
+await p.getByRole("button", { name: "Limpiar" }).click()
+for (const pestana of ["attended", "historical"]) {
+  await p.locator(`[data-prueba='pestana-${pestana}']`).click()
+  await p.waitForTimeout(700)
+  assert.equal(await p.locator("main input[type=checkbox]").count(), 0, `${pestana}: sin casillas`)
+  assert.equal(await p.locator("[data-prueba='atender-seleccion'], [data-prueba='atender-todas']").count(), 0,
+    `${pestana}: sin botones de atender`)
+}
+assert.equal(ultimo().historicas, "solo", "Históricas pide solo las históricas")
+await p.locator("[data-prueba='pestana-in-progress']").click()
+await p.waitForTimeout(700)
+assert.equal(ultimo().estado, "en_curso")
+await p.locator("[data-prueba^='fila-']").first().locator("button").first().click()
+await p.waitForTimeout(400)
+assert.match(await p.innerText("[data-prueba='historial-atencion']"), /Historial de atencion/, "el historial de la API")
+assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
+console.log("  donde no se atiende: sin casillas ni botones; el historial de la API")
+
+// ── anchos ────────────────────────────────────────────────────────────
+await p.locator("[data-prueba='pestana-all']").click()  // las sin iniciar ya se atendieron arriba
+await p.locator("select[aria-label='Grupos por pagina']").selectOption("auto")
+await p.waitForTimeout(600)
+for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
+                              ["1024", 1024, 768], ["1366-zoom125", 1093, 614], ["1366-zoom150", 911, 512]]) {
+  await p.setViewportSize({ width: w, height: h })
+  await p.waitForTimeout(600)
+  const m = await p.evaluate(() => {
+    const ancho = document.documentElement.clientWidth
+    const fuera = [...document.querySelectorAll("main button, main select, main input")].filter((b) => {
+      const r = b.getBoundingClientRect()
+      return r.width && (r.right > ancho + 1 || r.left < -1)
+    }).length
+    return { desborde: document.documentElement.scrollWidth - ancho, fuera,
+      // Las filas que SE VEN enteras dentro de la lista, no las del DOM.
+      filas: (() => {
+        const lista = document.querySelector(".inbox-list-pane")?.getBoundingClientRect()
+        return [...document.querySelectorAll("[data-prueba^='fila-']")].filter((f) => {
+          const r = f.getBoundingClientRect()
+          return lista && r.top >= lista.top - 1 && r.bottom <= lista.bottom + 1
+        }).length
+      })() }
+  })
+  await p.screenshot({ path: `${SALIDA}/${nombre}.png` })
+  console.log(`  ${nombre}: desborde ${m.desborde} px, controles fuera ${m.fuera}, filas ${m.filas}`)
+  assert.ok(m.desborde <= 0, `${nombre}: la página no se desplaza de costado (${m.desborde} px)`)
+  assert.equal(m.fuera, 0, `${nombre}: ningún control fuera de la pantalla`)
+  assert.ok(m.filas >= 2, `${nombre}: la lista muestra al menos dos filas enteras (${m.filas})`)
+}
+await nav.close()
+console.log("OK bandeja_previa")

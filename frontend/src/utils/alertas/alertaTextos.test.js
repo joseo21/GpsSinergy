@@ -134,10 +134,13 @@ test("y las otras cuatro pestañas dicen cada una la suya", () => {
   assert.equal(titulo("historicas"), "No hay alertas históricas")
   assert.equal(titulo(""), "No hay ninguna alerta")
 
-  // Los cinco títulos son DISTINTOS: con un texto compartido, el de
+  // «En curso» es la pestaña de su bandeja (18-11-2026).
+  assert.equal(titulo("en_curso"), "No hay alertas en curso")
+
+  // Los seis títulos son DISTINTOS: con un texto compartido, el de
   // «Atendidas» volvería a decir lo que no corresponde.
-  const todos = ["pendientes", "sin_atender", "cerrada", "", "historicas"].map(titulo)
-  assert.equal(new Set(todos).size, 5)
+  const todos = ["pendientes", "sin_atender", "en_curso", "cerrada", "", "historicas"].map(titulo)
+  assert.equal(new Set(todos).size, 6)
 })
 
 test("con el filtro de un vehículo, el vacío lo dice; y NUNCA habla de un período", () => {

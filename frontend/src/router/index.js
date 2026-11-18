@@ -595,6 +595,18 @@ const routes = [
   // configura: el que ve el camion en el mapa es el que puede decir si
   // la alerta era real. Misma division que los umbrales de informe.
   // ==================
+  // LA VISTA PREVIA DE LA BANDEJA CON LOS ARCHIVOS DE SEBASTIAN
+  // (18-11-2026): para compararla antes de reemplazar a la de abajo. Solo
+  // el administrador de plataforma.
+  {
+    path: "/app/:empresaId/alertas-previa",
+    name: "AppAlertasPrevia",
+    component: () => import("../views/BandejaPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
+
   {
     path: "/app/:empresaId/alertas",
     name: "AppAlertas",

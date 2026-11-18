@@ -360,6 +360,14 @@ export const vacioDeLaBandeja = ({ filtro, reglasActivas, unVehiculo } = {}) => 
     }
   }
 
+  if (filtro === "en_curso") {
+    return {
+      titulo: `No hay alertas en curso${deEsteVehiculo}`,
+      detalle: "Ninguna quedó a medio atender: las que alguien está viendo aparecen acá.",
+      conBotonDeReglas: false,
+    }
+  }
+
   if (filtro === "historicas") {
     return {
       titulo: `No hay alertas históricas${deEsteVehiculo}`,
