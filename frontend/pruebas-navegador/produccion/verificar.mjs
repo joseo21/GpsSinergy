@@ -259,18 +259,28 @@ const medirMapa = (p) =>
   await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte-historial.png` })
   anota(`escritorio · Sin reporte · Historial: ${enHistorial} equipos con desconexiones terminadas en 30 días (lo que se pide al abrir), ${((Date.now() - inicioHistorial) / 1000).toFixed(1)} s`)
 
-  // Conductores (paquete 8): el verificador es Visualizador, asi que ve la
-  // lista y NINGUNA accion -- ni alta, ni renovar, ni exportar.
-  await ir(p, "conductores")
-  await p.locator("[data-prueba='conductores-estados']").waitFor({ timeout: 20000 })
+  // Conductores: la pantalla de Sebastian desde el 18-11-2026. Se entra POR
+  // EL MENU (el icono del riel), que es lo que la persona usa. El
+  // verificador es Visualizador, asi que ve la lista y NINGUNA accion: ni
+  // alta, ni renovar, ni exportar, ni dar de baja ni eliminar.
+  await ir(p, "activos")
+  const menuConductores = p.locator("[data-prueba='riel-conductores']").first()
+  await menuConductores.click()
+  await p.waitForURL(/\/conductores$/, { timeout: 20000 })
+  await p.locator(".driver-license-table").waitFor({ timeout: 20000 })
+  await p.waitForTimeout(1200)
   const delApi = await p.evaluate(async (empresa) => {
     const r = await fetch(`/api/conductores?companyId=${empresa}`, { credentials: "include" })
     return r.ok ? (await r.json()).conductores.filter((c) => c.activo).length : `HTTP ${r.status}`
   }, EMPRESA)
+  const deSebastian = await p.getByText("Licencias de conducir").count()
   const accionesConductores = await p.locator(
-    "[data-prueba='conductores-nuevo'], [data-prueba='conductores-exportar'], [data-prueba='conductores-excel'], [data-prueba='conductores-pdf'], [data-prueba^='conductor-renovar-']").count()
+    "button[aria-label='Agregar conductor'], .driver-export-control, .driver-renew-button").count()
+  const filtroDeBaja = await p.locator("select[aria-label='Filtrar licencias por vencimiento'] option[value='inactive']").count()
   await p.screenshot({ path: `${SALIDA}/escritorio-conductores.png` })
-  anota(`escritorio · Conductores: la API dice ${delApi} activos; acciones ofrecidas al Visualizador: ${accionesConductores}`)
+  anota(`escritorio · Conductores por el menú: ${new URL(p.url()).pathname}, pantalla de Sebastián ${deSebastian ? "sí" : "NO"}; la API dice ${delApi} activos; acciones ofrecidas al Visualizador: ${accionesConductores}; filtro «Dados de baja» ${filtroDeBaja ? "sí" : "no"}`)
+  assert.ok(deSebastian, "escritorio: el menú de Conductores abre la pantalla de Sebastián")
+  assert.equal(filtroDeBaja, 1, "escritorio: Conductores tiene el filtro «Dados de baja»")
   assert.equal(typeof delApi, "number", "escritorio: /api/conductores contesta")
   assert.equal(accionesConductores, 0, "escritorio: Conductores no le ofrece acciones a quien solo ve")
   await ctx.close()

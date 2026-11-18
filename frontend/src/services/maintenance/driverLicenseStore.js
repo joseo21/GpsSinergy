@@ -22,6 +22,10 @@
  *
  * Las validaciones de su `save` se repiten tal cual antes de llamar a la
  * API, con sus mensajes; la API vuelve a validar y manda.
+ *
+ * LO QUE SU DISEÑO NO TENIA (pedido del usuario, 18-11-2026): dar de baja y
+ * reactivar (`active` en cada fila: los dados de baja ya no se descartan al
+ * cargar, la vista los filtra), eliminar definitivamente y quitar una foto.
  */
 import { shallowRef } from "vue"
 
@@ -33,14 +37,20 @@ import {
 } from "../../utils/maintenance/driverLicenseUtils.js"
 import { normalizeDriverLicenseNotifications } from "../../utils/maintenance/driverLicenseNotifications.js"
 import {
+  borrarArchivoDeLicencia,
   corregirLicencia,
   crearConductor,
   editarConductor,
+  eliminarConductorDefinitivamente,
   renovarLicencia,
   subirArchivoDeLicencia,
   traerConductores,
 } from "../conductores/apiConductoresService.js"
-import { archivoPendiente, deleteMaintenanceEvidence } from "./maintenanceEvidenceStorage.js"
+import {
+  archivoPendiente,
+  deleteMaintenanceEvidence,
+  idDeArchivoGuardado,
+} from "./maintenanceEvidenceStorage.js"
 
 export const DIAS_DE_AVISO = 30
 const NO_DISPONIBLE = "Esta función todavía no está disponible en la plataforma."
@@ -96,6 +106,7 @@ export const filaDeConductor = (c, companyId) => {
     id: String(c.id),
     dbId: c.id,
     companyId,
+    active: c.activo !== false,
     name: c.nombre,
     rut: c.rut,
     phone: c.telefono || "",
@@ -116,22 +127,56 @@ export const filaDeConductor = (c, companyId) => {
 
 const mismasClases = (a, b) => [...a].sort().join(",") === [...b].sort().join(",")
 
-export const createDriverLicenseStore = ({ companyId, canView = () => true, canEdit = () => false } = {}) => {
+export const createDriverLicenseStore = ({
+  companyId,
+  canView = () => true,
+  canEdit = () => false,
+  canDelete = () => false,
+} = {}) => {
   const records = shallowRef([])
 
-  const requireAccess = (edit = false) => {
-    if (!canView() || (edit && !canEdit()))
+  const requireAccess = (edit = false, borrar = false) => {
+    if (!canView() || (edit && !canEdit()) || (borrar && !canDelete()))
       throw new Error("No tienes permiso para gestionar conductores de esta empresa.")
   }
 
-  // Los dados de baja no se muestran: su diseño no tiene ese estado.
+  // Todos, con `active`: la vista separa los dados de baja en su filtro.
   const load = async () => {
     requireAccess()
     const datos = await traerConductores(companyId)
-    records.value = (datos.conductores || [])
-      .filter((c) => c.activo !== false)
-      .map((c) => filaDeConductor(c, companyId))
+    records.value = (datos.conductores || []).map((c) => filaDeConductor(c, companyId))
     return records.value
+  }
+
+  const filaDe = (id) => {
+    const fila = records.value.find((row) => row.id === id)
+    if (!fila) throw new Error("El conductor ya no esta disponible.")
+    return fila
+  }
+
+  // Dar de baja y reactivar piden el permiso de borrar, como en la API.
+  const setActive = async (id, activo) => {
+    requireAccess(false, true)
+    await editarConductor(filaDe(id).dbId, { activo: !!activo })
+    await load()
+    return filaDe(id)
+  }
+
+  const eliminate = async (id, nombre) => {
+    requireAccess(false, true)
+    const resultado = await eliminarConductorDefinitivamente(filaDe(id).dbId, nombre)
+    await load()
+    return resultado
+  }
+
+  // Quitar una foto de la licencia VIGENTE, subida por error.
+  const removePhoto = async (id, side) => {
+    requireAccess(true)
+    const archivo = idDeArchivoGuardado(filaDe(id).photos?.[side]?.storageId)
+    if (!archivo) throw new Error("Esa foto ya no esta guardada.")
+    await borrarArchivoDeLicencia(archivo)
+    await load()
+    return filaDe(id)
   }
 
   const subirPendientes = async (conductorId, licenciaId, archivos) => {
@@ -212,6 +257,9 @@ export const createDriverLicenseStore = ({ companyId, canView = () => true, canE
     load,
     save,
     addManagement,
+    setActive,
+    eliminate,
+    removePhoto,
     seedDemoHistory: () => {},
     addDemoHistoryPhotos: () => {},
   }

@@ -466,7 +466,7 @@
       "pasos": {
         "nuestra": [
           {
-            "selector": "[data-prueba='conductor-ver-2']"
+            "selector": "button[aria-label='Ver licencia de Carla Soto']"
           }
         ],
         "suya": [
@@ -531,7 +531,7 @@
       "pasos": {
         "nuestra": [
           {
-            "selector": "[data-prueba='conductor-historial-2']"
+            "selector": "button[aria-label='Historial de Carla Soto']"
           }
         ],
         "suya": [
@@ -596,7 +596,7 @@
       "pasos": {
         "nuestra": [
           {
-            "selector": "[data-prueba='conductor-renovar-2']"
+            "selector": "button[aria-label='Registrar renovacion de Carla Soto']"
           }
         ],
         "suya": [
@@ -661,7 +661,7 @@
       "pasos": {
         "nuestra": [
           {
-            "selector": "[data-prueba='conductores-nuevo']"
+            "selector": "button:has-text('Agregar conductor')"
           }
         ],
         "suya": [

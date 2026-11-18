@@ -1,5 +1,6 @@
 <template>
   <section class="current-license" aria-label="Licencia actual">
+    <p v-if="!active" class="license-inactive" role="status"><SvgIcon name="user" />Dado de baja: no aparece en la lista de conductores activos. Su licencia y su historial se conservan.</p>
     <div class="license-identity"><span>RUT <strong>{{ driver.rut }}</strong></span><span>Clase <strong>{{ driver.classes.join(', ') }}</strong></span><span class="license-status" :class="state.key">{{ state.label }}</span></div>
     <dl class="license-dates">
       <div><dt>Fecha de vencimiento</dt><dd>{{ expiryDate }}</dd></div>
@@ -15,16 +16,24 @@
       <h3>Fotografias de la licencia actual</h3>
       <div class="license-photo-grid">
         <template v-for="side in sides" :key="side.key">
-          <button v-if="driver.photos?.[side.key]" type="button" class="license-photo" :aria-label="'Ampliar licencia: ' + side.label" @click="$emit('photo', side.key)">
+          <div v-if="driver.photos?.[side.key]" class="license-photo-field">
+          <button type="button" class="license-photo" :aria-label="'Ampliar licencia: ' + side.label" @click="$emit('photo', side.key)">
             <img v-if="thumbnails[side.key]?.url" :src="thumbnails[side.key].url" :alt="'Licencia: ' + side.label" />
             <span v-else>{{ thumbnails[side.key]?.error ? 'Imagen no disponible' : 'Cargando imagen...' }}</span>
             <strong>{{ side.label }}</strong><small>Ampliar imagen</small>
           </button>
+          <button v-if="canEdit" type="button" class="license-photo-remove" :aria-label="'Quitar foto: ' + side.label.toLowerCase()" @click="$emit('remove-photo', side.key)"><SvgIcon name="trash" />Quitar fotografia</button>
+          </div>
           <div v-else class="license-photo empty"><SvgIcon name="reporte" /><strong>{{ side.label }}</strong><small>Foto pendiente</small></div>
         </template>
       </div>
     </section>
     <div class="license-actions">
+      <div v-if="canDelete" class="license-danger-actions">
+        <button v-if="active" type="button" class="danger-outline" @click="$emit('deactivate')"><SvgIcon name="user" />Dar de baja</button>
+        <button v-else type="button" @click="$emit('reactivate')"><SvgIcon name="user" />Reactivar</button>
+        <button type="button" class="danger-outline" @click="$emit('eliminate')"><SvgIcon name="trash" />Eliminar definitivamente</button>
+      </div>
       <button type="button" @click="$emit('history')"><SvgIcon name="maintenance-time" />Historial</button>
       <button v-if="canEdit" type="button" @click="$emit('edit')"><SvgIcon name="pencil" />Editar datos y fotos</button>
       <button v-if="canEdit && state.key !== 'unknown'" type="button" class="primary" @click="$emit('renew')"><SvgIcon name="maintenance-calendar" />Renovar licencia</button>
@@ -33,8 +42,8 @@
 </template>
 <script setup>
 import SvgIcon from '../icons/SvgIcon.vue'
-defineProps({ driver: { type: Object, required: true }, state: { type: Object, required: true }, expirySummary: { type: Object, required: true }, expiryDate: { type: String, required: true }, management: { type: Object, required: true }, appointmentDate: { type: String, default: '' }, thumbnails: { type: Object, default: () => ({}) }, canEdit: Boolean, managementEnabled: { type: Boolean, default: true } })
-defineEmits(['manage', 'photo', 'history', 'edit', 'renew'])
+defineProps({ driver: { type: Object, required: true }, state: { type: Object, required: true }, expirySummary: { type: Object, required: true }, expiryDate: { type: String, required: true }, management: { type: Object, required: true }, appointmentDate: { type: String, default: '' }, thumbnails: { type: Object, default: () => ({}) }, canEdit: Boolean, canDelete: Boolean, active: { type: Boolean, default: true }, managementEnabled: { type: Boolean, default: true } })
+defineEmits(['manage', 'photo', 'history', 'edit', 'renew', 'remove-photo', 'deactivate', 'reactivate', 'eliminate'])
 const sides = [{ key: 'front', label: 'Frente' }, { key: 'back', label: 'Reverso' }]
 </script>
 <style scoped>
@@ -65,6 +74,19 @@ h3 { font-size: 13px; margin: 0 0 10px; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; min-height: 36px; border: 1px solid #cfd9e8; border-radius: 5px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 button :deep(svg) { width: 16px; height: 16px; }
 button.primary { background: #102f83; border-color: #102f83; color: #fff; }
+/* Lo que su diseño no tenia (18-11-2026), con sus mismas piezas: el rojo de
+   su «Quitar fotografia» y de una licencia vencida. */
+.license-inactive { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border-radius: 5px; background: #eef2f7; color: #3b4a68; font-size: 12px; }
+.license-inactive :deep(svg) { width: 16px; height: 16px; flex: none; }
+.license-photo-field { display: flex; flex-direction: column; min-width: 0; }
+.license-photo-remove { align-self: flex-start; min-height: 28px; margin-top: 6px; padding: 4px 0; border: 0; background: transparent; color: #b42318; font-size: 12px; }
+.license-photo-remove :deep(svg) { width: 14px; height: 14px; }
+/* Las que borran van en su fila, debajo y a la izquierda, como enlaces: no
+   compiten con las de trabajo y la fila de arriba no se parte. */
+.license-danger-actions { order: 2; display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 4px 18px; padding-top: 8px; border-top: 1px dashed #e3e9f2; }
+.license-danger-actions button { min-height: 28px; padding: 4px 0; border: 0; background: transparent; font-size: 12px; }
+.license-danger-actions button.danger-outline { color: #b42318; }
+.license-danger-actions button :deep(svg) { width: 14px; height: 14px; }
 button:focus-visible { outline: 2px solid #2967db; outline-offset: 2px; }
 @media (max-width: 600px) { .license-dates { grid-template-columns: minmax(0, 1fr); } .license-followup { align-items: flex-start; flex-direction: column; } .license-actions button { flex: 1 1 auto; } }
 </style>

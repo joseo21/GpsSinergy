@@ -49,3 +49,11 @@ export const corregirLicencia = (conductorId, correccion) =>
     method: "POST",
     body: JSON.stringify(correccion),
   })
+
+// Borra de verdad al conductor, sus licencias y archivos, y quita sus datos
+// de la Auditoria. La API pide que se escriba su nombre.
+export const eliminarConductorDefinitivamente = (conductorId, nombre) =>
+  pedirAutenticado(`/api/conductores/${encodeURIComponent(conductorId)}/eliminacion`, {
+    method: "POST",
+    body: JSON.stringify({ nombre }),
+  })

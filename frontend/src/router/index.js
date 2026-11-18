@@ -441,16 +441,11 @@ const routes = [
     },
   },
 
-  // LA VISTA PREVIA DE CONDUCTORES CON EL DISEÑO DE SEBASTIAN (17-11-2026):
-  // su pantalla con nuestros datos, para compararla antes de reemplazar a
-  // la de arriba. Solo el administrador de plataforma.
+  // La vista previa del 17-11-2026 ya ES la pantalla: la direccion vieja
+  // redirige, para los enlaces que hayan quedado.
   {
     path: "/app/:empresaId/conductores-previa",
-    name: "AppConductoresPrevia",
-    component: () => import("../views/ConductoresPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => ({ name: "AppConductores", params: to.params }),
   },
 
   // ==================

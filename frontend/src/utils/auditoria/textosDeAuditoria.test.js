@@ -143,6 +143,8 @@ const DETALLES_REALES = [
   ["conductores", "editar", "conductor", "2", { nombre: "Juan Pérez", campos: ["telefono", "email"] }],
   ["conductores", "renovar_licencia", "conductor", "2", { nombre: "Juan Pérez", vence: "2032-11-17", clases: ["A2", "B"], venciaAntes: "2026-12-07" }],
   ["conductores", "archivo_subir", "conductor", "2", { nombre: "Juan Pérez", archivo: "frente", reemplaza: true }],
+  ["conductores", "eliminar_definitivo", "conductor", "2", { licencias: 2, archivos: 4, registrosAnonimizados: 12 }],
+  ["conductores", "renovar_licencia", "conductor", "2", { anonimizado: true }],
   ["conductores", "corregir_licencia", "conductor", "2", { nombre: "Juan Pérez", motivo: "Se cargó mal el año", diferencias: [{ campo: "vence", antes: "2026-12-07", despues: "2027-12-07" }, { campo: "clases", antes: ["B"], despues: ["A2", "B"] }] }],
   ["correo", "correo_configurar", "regla_evento", "3", { nombre: "Exceso", activa: true, modo: "inmediato", hora: null, destinatarios: 2 }],
   ["configuracion", "limite_velocidad", "tipo_vehiculo", "truck", { tipo: "truck", cambios: [{ antes: 85, campo: "limite", unidad: "km/h", despues: 90, origenAntes: "propio", origenDespues: "fabrica" }] }],

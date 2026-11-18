@@ -90,6 +90,7 @@ const ACCIONES = {
   "conductores/archivo_subir": { titulo: "Archivo de la licencia agregado" },
   "conductores/archivo_borrar": { titulo: "Archivo de la licencia eliminado", sensible: true },
   "conductores/corregir_licencia": { titulo: "Licencia corregida", sensible: true },
+  "conductores/eliminar_definitivo": { titulo: "Conductor eliminado definitivamente", sensible: true },
 
   // Sin reporte (0065, 17-11-2026): lo que se registra de un equipo callado.
   "sin_reporte/consulta_registrar": { titulo: "Consulta registrada" },
@@ -325,11 +326,14 @@ const CAMPOS = {
   reemplaza: "Reemplaza uno anterior",
   motivo: "Motivo",
   description: "Descripción",
+  licencias: "Licencias borradas",
+  archivos: "Fotos y comprobantes borrados",
+  registrosAnonimizados: "Registros de Auditoría sin sus datos",
 }
 
 /* Claves que son de la máquina y no le dicen nada a quien lee. */
 const OCULTOS = new Set([
-  "consulta", "registro", "center", "color", "programacion", "updated_at", "password", "functions",
+  "consulta", "registro", "anonimizado", "center", "color", "programacion", "updated_at", "password", "functions",
 ])
 
 /*

@@ -1,6 +1,7 @@
 <template>
   <section class="drivers-tab" aria-label="Conductores y licencias">
     <p v-if="error" class="driver-error" role="alert">{{ error }}</p>
+    <p v-if="aviso" class="driver-success" role="status">{{ aviso }}</p>
     <div class="drivers-controls">
     <div class="drivers-list-header">
       <div><h2 class="drivers-list-title"><SvgIcon name="reporte" />Licencias de conducir</h2><p class="drivers-list-subtitle">Control de vigencias y registro de renovaciones de las licencias de los conductores.</p></div>
@@ -22,6 +23,7 @@
       <label class="driver-status-filter"><span class="driver-search-label">Vencimiento</span>
         <select v-model="status" aria-label="Filtrar licencias por vencimiento">
           <option v-for="option in states" :key="option.key" :value="option.key">{{ option.label }} ({{ counts[option.key] }})</option>
+          <option value="inactive">Dados de baja ({{ inactiveCount }})</option>
         </select>
       </label>
       <label class="driver-license-filter"
@@ -106,12 +108,13 @@
             <td data-label="Dias restantes" :class="{ 'expired-text': row.state.key === 'expired' }">{{ row.state.days === null ? '-' : `${row.state.days} dias` }}</td>
             <td data-label="Ultima renovacion">{{ latestRenewalLabel(row) }}</td>
             <td data-label="Estado">
-              <span class="driver-state" :class="row.state.key">{{ row.state.label }}</span>
+              <span v-if="!row.active" class="driver-state inactive">Dado de baja</span>
+              <span v-else class="driver-state" :class="row.state.key">{{ row.state.label }}</span>
             </td>
             <td class="driver-row-actions">
               <div class="driver-action-buttons">
               <button type="button" class="driver-view-button" :aria-label="'Ver licencia de ' + row.name" @click="open('detail', row)"><SvgIcon name="reporte" />Ver licencia</button>
-              <button v-if="canEdit && row.state.key !== 'unknown'" type="button" class="driver-renew-button" :title="'Registrar renovacion de ' + row.name" :aria-label="'Registrar renovacion de ' + row.name" @click="open('renew', row)">
+              <button v-if="canEdit && row.active && row.state.key !== 'unknown'" type="button" class="driver-renew-button" :title="'Registrar renovacion de ' + row.name" :aria-label="'Registrar renovacion de ' + row.name" @click="open('renew', row)">
                 <SvgIcon name="maintenance-calendar" />Registrar renovacion
               </button>
               <button type="button" class="driver-history-button" :title="'Historial de ' + row.name" :aria-label="'Historial de ' + row.name" @click="openHistory(row)"><SvgIcon name="maintenance-time" />Historial</button>
@@ -122,8 +125,8 @@
             <td colspan="8" class="driver-empty">
               <SvgIcon name="user" />
               {{
-                records.length
-                  ? "No hay conductores para estos filtros."
+                records.length || status === 'inactive'
+                  ? status === 'inactive' ? "No hay conductores dados de baja." : "No hay conductores para estos filtros."
                   : "Sin conductores registrados en esta empresa."
               }}
             </td>
@@ -430,7 +433,14 @@
         <template v-else>
           <div class="driver-dialog-body" :inert="!!previewUrl">
             <p v-if="dialogError" role="alert" class="driver-error">{{ dialogError }}</p>
-            <DriverCurrentLicense v-if="historySection === 'current'" :driver="selected" :state="selectedLicenseState" :expiry-summary="selectedExpirySummary" :expiry-date="licenseDateLabel(selected.expiresAt)" :management="driverManagementStatus(selected, today)" :appointment-date="licenseDateLabel(driverManagementStatus(selected, today).appointmentDate)" :thumbnails="photoThumbnails" :can-edit="canEdit" :management-enabled="disponible.seguimiento"
+            <section v-if="confirmacion" class="renewal-confirmation driver-danger-confirmation" :aria-label="textosDeConfirmacion.titulo">
+              <h3>{{ textosDeConfirmacion.titulo }}</h3>
+              <p class="driver-note">{{ textosDeConfirmacion.texto }}</p>
+              <p v-if="confirmacion.tipo === 'eliminar'" class="driver-photo-warning" role="alert">No se puede deshacer. En Auditoría queda que se eliminó un conductor, quién y cuándo, sin su nombre ni su RUT.</p>
+              <label v-if="confirmacion.tipo === 'eliminar'" class="driver-confirm-name">Escribe el nombre del conductor para confirmar: <strong>{{ selected.name }}</strong><input v-model="nombreEscrito" autocomplete="off" :disabled="busy" aria-label="Nombre del conductor" /></label>
+            </section>
+            <DriverCurrentLicense v-else-if="historySection === 'current'" :driver="selected" :state="selectedLicenseState" :expiry-summary="selectedExpirySummary" :expiry-date="licenseDateLabel(selected.expiresAt)" :management="driverManagementStatus(selected, today)" :appointment-date="licenseDateLabel(driverManagementStatus(selected, today).appointmentDate)" :thumbnails="photoThumbnails" :can-edit="canEdit && selected.active" :can-delete="canDelete" :active="selected.active" :management-enabled="disponible.seguimiento"
+              @remove-photo="pedirConfirmacion('foto', $event)" @deactivate="pedirConfirmacion('baja')" @reactivate="pedirConfirmacion('reactivar')" @eliminate="pedirConfirmacion('eliminar')"
               @renew="open('renew', selected)" @edit="open('edit', selected)" @manage="open('management', selected)" @history="selectDetailTab('renewals')" @photo="showPhoto(selected.photos[$event], selected.photos, $event)" />
             <template v-else>
               <details v-if="selected.corrections?.length" class="driver-management-history"><summary>Correcciones de datos ({{ selected.corrections.length }})</summary><div v-for="item in selected.corrections" :key="item.id"><strong>{{ licenseDateLabel(driverToday(item.createdAt)) }} · {{ item.author }}</strong><p>{{ item.reason }}</p><small>Anterior: {{ item.previous.classes.join(', ') }} · {{ licenseDateLabel(item.previous.expiresAt) }}</small><small>Corregido: {{ item.corrected.classes.join(', ') }} · {{ licenseDateLabel(item.corrected.expiresAt) }}</small></div></details>
@@ -484,7 +494,11 @@
               </tbody></table></div>
             </template>
           </div>
-          <footer :inert="!!previewUrl">
+          <footer v-if="confirmacion">
+            <button type="button" :disabled="busy" @click="confirmacion = null">Volver</button>
+            <button type="button" :class="confirmacion.tipo === 'reactivar' ? 'primary' : 'driver-danger-button'" :disabled="busy || !confirmacionLista" @click="confirmar">{{ busy ? 'Guardando...' : textosDeConfirmacion.boton }}</button>
+          </footer>
+          <footer v-else :inert="!!previewUrl">
             <button type="button" @click="close">Cerrar</button>
           </footer>
         </template>
@@ -613,6 +627,11 @@ const canExport = computed(
 const canCreate = computed(
   () => canView.value && canAccessFunction("drivers-manage", props.companyId, "create"),
 )
+// Dar de baja, reactivar y eliminar definitivamente piden `delete`, como en
+// la API (pedido del usuario, 18-11-2026; su diseño no los tenia).
+const canDelete = computed(
+  () => canView.value && canAccessFunction("drivers-manage", props.companyId, "delete"),
+)
 // LO QUE LA PLATAFORMA TODAVIA NO GUARDA no se muestra (decision del
 // usuario, 17-11-2026): ver `services/maintenance/driverLicenseStore.js`.
 const disponible = { seguimiento: false, avisos: false, fechaYNotas: false }
@@ -629,11 +648,17 @@ const store = createDriverLicenseStore({
   companyId: props.companyId,
   canView: () => canView.value,
   canEdit: () => active && canEdit.value,
+  canDelete: () => active && canDelete.value,
   author: () => currentUser.value?.name || currentUser.value?.email || "Usuario",
 })
-const records = computed(() => (canView.value ? store.records.value : []))
+// Los dados de baja van en su propio filtro: todo lo demas (cuentas, avisos
+// de vencimiento) es sobre los activos.
+const allRecords = computed(() => (canView.value ? store.records.value : []))
+const records = computed(() => allRecords.value.filter((row) => row.active !== false))
+const inactiveRecords = computed(() => allRecords.value.filter((row) => row.active === false))
 const preparedList = computed(() => buildDriverLicenseList(records.value, today.value))
-const rows = computed(() => preparedList.value.rows)
+const inactiveList = computed(() => buildDriverLicenseList(inactiveRecords.value, today.value))
+const rows = computed(() => (status.value === 'inactive' ? inactiveList.value.rows : preparedList.value.rows))
 const states = DRIVER_LICENSE_FILTERS
 const search = ref(""),
   status = ref("all"),
@@ -697,9 +722,10 @@ watch(pageSizeChoice, () => {
   void nextTick(updateAutomaticPageSize)
 })
 const delayedSearch = useDebouncedValue(search, 120)
-const counts = computed(() => countDriverLicenseFilters(filterDriverLicenseList(rows.value, delayedSearch.value, 'all', licenseClass.value)))
+const counts = computed(() => countDriverLicenseFilters(filterDriverLicenseList(preparedList.value.rows, delayedSearch.value, 'all', licenseClass.value)))
+const inactiveCount = computed(() => filterDriverLicenseList(inactiveList.value.rows, delayedSearch.value, 'all', licenseClass.value).length)
 const matched = computed(() =>
-  filterDriverLicenseList(rows.value, delayedSearch.value, status.value, licenseClass.value),
+  filterDriverLicenseList(rows.value, delayedSearch.value, status.value === 'inactive' ? 'all' : status.value, licenseClass.value),
 )
 const sortableColumns = [
   { key: "name", label: "Conductor" },
@@ -867,6 +893,64 @@ const close = () => {
   dialog.value?.close()
   mode.value = ""
   files.value = {}
+  confirmacion.value = null
+}
+// DAR DE BAJA, REACTIVAR, ELIMINAR Y QUITAR UNA FOTO (18-11-2026): su diseño
+// no los tenia. Cada uno pide confirmar dentro de la misma ventana, con sus
+// piezas (la confirmacion de la renovacion), y eliminar pide ademas escribir
+// el nombre: la API compara igual, sin mayusculas ni espacios de mas.
+const aviso = ref("")
+const confirmacion = ref(null)
+const nombreEscrito = ref("")
+const paraComparar = (texto) => String(texto || "").trim().split(/\s+/).join(" ").toLocaleLowerCase("es")
+const textosDeConfirmacion = computed(() => {
+  const c = confirmacion.value
+  const lado = c?.side === "back" ? "del reverso" : "del frente"
+  return {
+    baja: { titulo: "Dar de baja al conductor", boton: "Dar de baja", texto: "Deja de aparecer en la lista de conductores activos. Su licencia, sus renovaciones y sus fotos se conservan, y se puede ver en el filtro «Dados de baja» y reactivar." },
+    reactivar: { titulo: "Reactivar al conductor", boton: "Reactivar", texto: "Vuelve a la lista de conductores activos, con su licencia y su historial." },
+    eliminar: { titulo: "Eliminar definitivamente", boton: "Eliminar definitivamente", texto: "Se borran sus datos personales, su licencia, sus renovaciones, sus correcciones, sus fotos y sus comprobantes. Es para un conductor creado por error o que pidió borrar sus datos; para que deje de aparecer conservando su historial, usa «Dar de baja»." },
+    foto: { titulo: `Quitar la foto ${lado}`, boton: "Quitar fotografia", texto: `Se borra la foto ${lado} de la licencia actual. Después se puede subir otra desde «Editar datos y fotos».` },
+  }[c?.tipo] || { titulo: "", boton: "", texto: "" }
+})
+const confirmacionLista = computed(() =>
+  confirmacion.value?.tipo !== "eliminar" ||
+  (!!paraComparar(nombreEscrito.value) && paraComparar(nombreEscrito.value) === paraComparar(selected.value?.name)),
+)
+const pedirConfirmacion = (tipo, side = null) => {
+  if (busy.value || !selected.value) return
+  if (tipo === "foto" ? !canEdit.value : !canDelete.value) return
+  clearPreview()
+  dialogError.value = ""
+  nombreEscrito.value = ""
+  confirmacion.value = { tipo, side }
+}
+const confirmar = async () => {
+  const c = confirmacion.value
+  const row = selected.value
+  if (!c || !row || busy.value || !confirmacionLista.value) return
+  busy.value = true
+  dialogError.value = ""
+  aviso.value = ""
+  try {
+    if (c.tipo === "eliminar") {
+      await store.eliminate(row.id, nombreEscrito.value)
+      busy.value = false
+      close()
+      aviso.value = "Se eliminó el conductor con sus datos personales, fotos y comprobantes."
+      return
+    }
+    const updated =
+      c.tipo === "foto"
+        ? await store.removePhoto(row.id, c.side)
+        : await store.setActive(row.id, c.tipo === "reactivar")
+    busy.value = false
+    await open("detail", updated)
+  } catch (failure) {
+    if (alive) dialogError.value = failure.message
+  } finally {
+    busy.value = false
+  }
 }
 const open = async (target, row = null) => {
   if (!['create', 'detail', 'renew', 'edit', 'management'].includes(target)) return
@@ -882,6 +966,8 @@ const open = async (target, row = null) => {
   formRevision++
   clearPreview()
   dialogError.value = ""
+  confirmacion.value = null
+  aviso.value = ""
   files.value = {}
   selected.value = row
   renewalConfirmation.value = false
@@ -2399,6 +2485,14 @@ textarea {
 .driver-renewal-photo-field { min-width: 0; }
 .driver-reference-form .driver-photo-remove { min-height: 28px; margin-top: 6px; padding: 4px 0; border: 0; background: transparent; font-size: 12px; color: #b42318; }
 .driver-photo-remove :deep(svg) { width: 14px; height: 14px; }
+/* Lo que su diseño no tenia (18-11-2026), con sus colores: el gris de una
+   licencia sin fecha, el rojo de una vencida y el verde de una vigente. */
+.driver-state.inactive { color: #52658c; background: #eef2f7; }
+.driver-success { margin: 0 0 12px; padding: 10px 12px; border-radius: 5px; background: #e9f8f1; color: #126047; font-size: 13px; }
+.driver-dialog footer button.driver-danger-button { background: #c22236; border-color: #c22236; color: #fff; }
+.driver-dialog footer button.driver-danger-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.driver-confirm-name { display: grid; gap: 8px; margin-top: 16px; font-size: 13px; color: #102372; }
+.driver-confirm-name input { min-height: 36px; padding: 6px 10px; border: 1px solid #cfd9e8; border-radius: 5px; font: inherit; }
 .driver-photo-warning { margin: 14px 0 0; padding: 10px 12px; background: #fff4e6; border-left: 3px solid #ff6600; border-radius: 4px; color: #8a4a00; font-size: 12px; line-height: 1.5; }
 .driver-confirmed-photos { display: grid; gap: 6px; margin-top: 12px; color: #52658c; font-size: 12px; overflow-wrap: anywhere; }
 .driver-history-no-photos { font-size: 12px; color: #63748e; }

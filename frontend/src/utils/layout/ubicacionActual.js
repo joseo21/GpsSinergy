@@ -35,7 +35,6 @@ const POR_RUTA = {
   UserManagement: "Usuarios",
   AppUserManagement: "Usuarios",
   AppConductores: "Conductores",
-  AppConductoresPrevia: "Conductores",
 }
 
 /** El nombre del modulo de una ruta, por el `name` de la ruta. */
