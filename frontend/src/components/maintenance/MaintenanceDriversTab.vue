@@ -563,6 +563,7 @@ import {
   getMaintenanceEvidence,
   deleteMaintenanceEvidence,
 } from "../../services/maintenance/maintenanceEvidenceStorage.js"
+import { achicarImagen } from "../../utils/conductores/achicarImagen.js"
 import {
   LICENSE_CLASSES,
   driverToday,
@@ -924,9 +925,19 @@ const latestRenewalLabel = (row) => {
   const date = lastDriverRenewalDate(row)
   return date ? licenseDateLabel(date) : '-'
 }
-const selectFile = (side, event) => {
-  const file = event.target.files?.[0]
-  if (!file) return
+// Lo que se acepta ANTES de achicar: decodificar mas que eso traba un telefono.
+const ORIGINAL_MAX_BYTES = 25 * 1024 * 1024
+// Guardar espera al achicado en curso: si no, una foto elegida justo antes
+// de apretar Guardar quedaria afuera sin aviso.
+let achicando = Promise.resolve()
+// Las fotos se achican al elegirlas (`achicarImagen`): el tope de 5 MB mide
+// lo que se va a subir, y una foto de telefono de 8 MB entra.
+const selectFile = async (side, event) => {
+  const original = event.target.files?.[0]
+  if (!original) return
+  const listo = original.size <= ORIGINAL_MAX_BYTES ? achicarImagen(original) : Promise.resolve(original)
+  achicando = listo
+  const file = await listo
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size <= 0 ||
@@ -947,9 +958,12 @@ const removePhoto = (side) => {
   files.value = next
   renewalConfirmation.value = false
 }
-const selectReceipt = (event) => {
-  const file = event.target.files?.[0]
-  if (!file) return
+const selectReceipt = async (event) => {
+  const original = event.target.files?.[0]
+  if (!original) return
+  const listo = original.size <= ORIGINAL_MAX_BYTES ? achicarImagen(original) : Promise.resolve(original)
+  achicando = listo
+  const file = await listo
   if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type) || file.size <= 0 || file.size > 5 * 1024 * 1024) {
     dialogError.value = 'Selecciona PDF, JPG o PNG de hasta 5 MB.'
     event.target.value = ''
@@ -994,6 +1008,7 @@ const showPhoto = async (photo, photos = null, side = "front") => {
 }
 const save = async () => {
   if (busy.value) return
+  await achicando
   const revision = formRevision
   const savingUserId = currentUser.value?.id
   const renewal = isRenewal.value

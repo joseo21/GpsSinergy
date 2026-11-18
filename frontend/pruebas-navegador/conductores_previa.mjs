@@ -156,7 +156,27 @@ await dialogo.getByPlaceholder("Ej: 12.345.678-9").fill("12345678-5")
 await dialogo.getByPlaceholder("Ej: +56 9 1234 5678").fill("+56 9 1111 2222")
 await dialogo.locator('input[type="date"]').first().fill("2030-03-15")
 await dialogo.locator(".driver-class", { hasText: /^B$/ }).click()
-await dialogo.locator('input[type="file"]').first().setInputFiles({ name: "frente.jpg", mimeType: "image/jpeg", buffer: JPG })
+// Una foto de telefono: 3.000 x 2.000, mas de 5 MB en PNG. Se tiene que
+// aceptar y subir achicada (`achicarImagen`).
+const GRANDE = Buffer.from(await p.evaluate(() => {
+  const c = document.createElement("canvas")
+  c.width = 3000
+  c.height = 2000
+  const g = c.getContext("2d")
+  const img = g.createImageData(3000, 2000)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = (Math.random() * 255) | 0
+    img.data[i] = v; img.data[i + 1] = (i / 4000) % 255; img.data[i + 2] = 255 - v; img.data[i + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  g.fillStyle = "#102372"
+  g.font = "bold 160px sans-serif"
+  g.fillText("LICENCIA CLASE B", 200, 1000)
+  return c.toDataURL("image/png").split(",")[1]
+}), "base64")
+assert.ok(GRANDE.length > 5 * 1024 * 1024, `la foto de prueba pesa más de 5 MB: ${GRANDE.length}`)
+await dialogo.locator('input[type="file"]').first().setInputFiles({ name: "frente.png", mimeType: "image/png", buffer: GRANDE })
+await p.waitForTimeout(1500)
 await p.screenshot({ path: `${SALIDA}/1440-alta.png` })
 await dialogo.locator('button[type="submit"].primary').click()
 await p.waitForTimeout(2000)
@@ -173,7 +193,19 @@ assert.equal(marta.rut, "12.345.678-5")
 const subida = api.pedidos.find((x) => x.ruta.endsWith(`/licencias/${marta.licencia.id}/archivos`))
 assert.ok(subida && /tipo=frente/.test(subida.query) && subida.tipo === "image/jpeg",
   `la foto se sube a la licencia nueva, como frente: ${JSON.stringify(subida)}`)
-console.log("  el alta: el conductor y la foto del frente a su licencia")
+const frente = marta.licencia.archivos.find((a) => a.tipo === "frente")
+const cuerpo = api.archivos.get(frente.id).cuerpo
+assert.equal(cuerpo[0], 0xff, "la foto achicada es JPEG")
+assert.match(frente.nombre, /\.jpg$/, "con el nombre en .jpg")
+let lado = 0
+for (let i = 2; i < cuerpo.length - 9; i++)
+  if (cuerpo[i] === 0xff && (cuerpo[i + 1] === 0xc0 || cuerpo[i + 1] === 0xc2)) {
+    lado = Math.max(cuerpo.readUInt16BE(i + 5), cuerpo.readUInt16BE(i + 7))
+    break
+  }
+assert.equal(lado, 1600, `el lado mayor queda en 1.600 px: ${lado}`)
+assert.ok(cuerpo.length < GRANDE.length / 4, `pesa mucho menos que la original: ${cuerpo.length} de ${GRANDE.length}`)
+console.log(`  el alta: el conductor y la foto del frente a su licencia (${(GRANDE.length / 1048576).toFixed(1)} MB -> ${Math.round(cuerpo.length / 1024)} KB, 1.600 px)`)
 
 // ── renovar, con fotos y comprobante ───────────────────────────────────
 await p.getByRole("button", { name: "Ver licencia de Beto Díaz" }).click()
