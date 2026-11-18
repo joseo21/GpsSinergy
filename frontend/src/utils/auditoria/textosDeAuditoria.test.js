@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import {
+  valorLegible,
   accionesConocidas,
   nombreDeEntidad,
   nombreDeModulo,
@@ -169,6 +170,13 @@ test("ningun detalle de la Auditoria muestra codigos en ingles ni JSON", async (
     const texto = [entidad, ...lineas].join(" · ")
     assert.doesNotMatch(texto, CODIGOS, `${module}/${action}: «${texto}»`)
   }
+})
+
+test("«atender todas» dice la búsqueda y el período con los que se atendió", () => {
+  const texto = valorLegible("filtro", { estado: "pendientes", buscar: "abcd", periodo: "7dias", dia: null })
+  assert.match(texto, /búsqueda «abcd»/)
+  assert.match(texto, /período últimos 7 días/)
+  assert.doesNotMatch(texto, /7dias|buscar|periodo\b/)
 })
 
 test("las ediciones dicen SOLO lo que cambio, y una sin cambios lo dice", async () => {

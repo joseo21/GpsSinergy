@@ -285,6 +285,9 @@ const CAMPOS = {
   assetIds: "Vehículos",
   campos: "Cambió",
   filtro: "Filtro",
+  // 18-11-2026: la busqueda y el periodo de la bandeja, en «atender todas».
+  buscar: "Búsqueda",
+  periodo: "Período",
   elegidas: "Elegidas",
   estado: "Estado",
   regla: "Regla",
@@ -411,6 +414,9 @@ const deClave = (texto) => (/^[a-z]+(_[a-z]+)+$/.test(texto) ? texto.replace(/_/
  * Un valor del detalle, legible. `nombreDeActivo` y `nombreDeRol` resuelven
  * ids que la base guarda (`asset-3`, un rol por número).
  */
+// Los periodos de la bandeja (`PERIODOS_DE_BANDEJA` de la API).
+const PERIODOS = { hoy: "hoy", ayer: "ayer", "7dias": "últimos 7 días" }
+
 export const valorLegible = (clave, valor, ayudas = {}) => {
   const { nombreDeActivo = () => "", nombreDeRol = () => "" } = ayudas
   if (valor === null || valor === undefined || valor === "") return "vacío"
@@ -424,6 +430,8 @@ export const valorLegible = (clave, valor, ayudas = {}) => {
     return nombreDeActivo(id) || `vehículo n.º ${id}`
   }
   if (clave === "roleId") return nombreDeRol(valor) || `n.º ${valor}`
+  if (clave === "periodo") return PERIODOS[valor] || deClave(String(valor))
+  if (clave === "buscar") return `«${valor}»`
   if (clave === "modulosApagados" && Array.isArray(valor)) return valor.map(nombreDeModulo).join(", ")
   if (clave === "campos" && Array.isArray(valor))
     return valor.filter((c) => !OCULTOS.has(c)).map((c) => CAMPOS_CAMBIADOS[c] || deClave(String(c))).join(", ")
