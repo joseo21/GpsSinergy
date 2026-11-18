@@ -10,11 +10,16 @@
  *   crear         `POST /api/companies` (solo plataforma), con las reglas de
  *                 `utils/companies/borradorDeEmpresa.js`; el contacto va
  *                 despues por su endpoint
- *   editar        SOLO EL CONTACTO (nombre y telefono, migracion 0065): es lo
- *                 unico de la ficha que la API guarda hoy
- *   lo que no     el estado, la ciudad, la region, y en una edicion el
- *   se guarda     nombre, el RUT y el correo: deshabilitados con su motivo
- *                 (`bloqueados`). Suspender o activar no hace nada.
+ *   editar        la cuenta de plataforma: la ficha entera (nombre, RUT,
+ *                 correo, region y ciudad; `PATCH /api/companies/{id}`,
+ *                 0068) y el contacto. Quien tiene `companies-manage:edit`:
+ *                 solo el contacto (0065); lo demas va apagado con su motivo
+ *   suspender     `setSuspendida`, solo la cuenta de plataforma; la vista
+ *                 pide confirmacion. «suspended» de la API se muestra como su
+ *                 estado «pending», que su pantalla ya cuenta como
+ *                 «Suspendidas»
+ *   el estado     no se elige en el editor: se suspende o reactiva desde la
+ *                 ficha, con confirmacion (`bloqueados`)
  *
  * Su version guardaba en memoria y no podia fallar; esta espera a la API,
  * deja el editor abierto con el error si falla, y no inventa un id.
@@ -66,27 +71,32 @@ const ultimaSenal = (activos = []) => {
   return ultimo ? formatearFechaHoraCorta(ultimo) : "Sin telemetria"
 }
 
-export const MOTIVO_SIN_ESTADO =
-  "Suspender o activar una empresa todavía no se guarda en la plataforma."
-const NO_SE_GUARDA = "La plataforma todavía no guarda este dato."
-const NO_SE_EDITA = "Por ahora se edita solo el contacto; este dato se fija al crear la empresa."
+const ESTADO_DESDE_LA_FICHA = "El estado se cambia desde la ficha: «Suspender empresa» o «Activar empresa»."
+const SOLO_PLATAFORMA = "Solo la cuenta de plataforma edita la ficha; vos podés editar el contacto."
 
-export function useCompanyManagement() {
+// Los campos de la ficha que edita la cuenta de plataforma, con su nombre en
+// la API.
+const CAMPOS_DE_FICHA = { name: "name", rut: "rut", contactEmail: "email", region: "region", city: "city" }
+
+export function useCompanyManagement({ esPlataforma = computed(() => false) } = {}) {
   const {
     companyRecords,
     reportTypes,
     createCompany: createDatabaseCompany,
+    updateCompany: updateDatabaseCompany,
     updateCompanyContact,
+    setCompanySuspended,
   } = useCompaniesService()
 
   // La forma de su registro: el correo de la empresa es su «correo de
-  // contacto», y la ciudad y la region no existen todavia.
+  // contacto», y la empresa suspendida es su «pending» («Suspendidas»).
   const companies = computed(() =>
     companyRecords.value.map((company) => ({
       ...company,
+      status: company.status === "suspended" ? "pending" : company.status,
       contactEmail: company.email || "",
-      city: "",
-      region: "",
+      city: company.city || "",
+      region: company.region || "",
       lastTelemetryAt: ultimaSenal(company.assets),
     })),
   )
@@ -266,16 +276,19 @@ export function useCompanyManagement() {
 
   // Lo que la API no guardaria, apagado y con su motivo.
   const bloqueados = computed(() => {
-    const siempre = { status: NO_SE_GUARDA, city: NO_SE_GUARDA, region: NO_SE_GUARDA }
-    return editorMode.value === "edit"
-      ? { ...siempre, name: NO_SE_EDITA, rut: NO_SE_EDITA, contactEmail: NO_SE_EDITA }
-      : siempre
+    const siempre = { status: ESTADO_DESDE_LA_FICHA }
+    if (editorMode.value !== "edit" || esPlataforma.value) return siempre
+    return Object.fromEntries([
+      ...Object.entries(siempre),
+      ...Object.keys(CAMPOS_DE_FICHA).map((campo) => [campo, SOLO_PLATAFORMA]),
+    ])
   })
-  const motivoDeBloqueados = computed(() =>
-    editorMode.value === "edit"
-      ? "Por ahora se guarda el contacto (nombre y teléfono). El estado, la ciudad y la región todavía no se guardan en la plataforma."
-      : "El estado, la ciudad y la región todavía no se guardan en la plataforma: la empresa nace activa.",
-  )
+  const motivoDeBloqueados = computed(() => {
+    if (editorMode.value !== "edit") return "La empresa nace activa; se suspende desde su ficha."
+    return esPlataforma.value
+      ? "El estado se cambia desde la ficha, con «Suspender empresa» o «Activar empresa»."
+      : "Podés editar el contacto. El nombre, el RUT, el correo, la región y la ciudad los edita la cuenta de plataforma."
+  })
 
   const openCreateCompanyModal = () => {
     errorDeEmpresa.value = ""
@@ -308,6 +321,8 @@ export function useCompanyManagement() {
       name: borrador.name.trim(),
       rut: borrador.rut.trim(),
       email: borrador.contactEmail?.trim() || null,
+      region: borrador.region?.trim() || null,
+      city: borrador.city?.trim() || null,
     })
     const nombre = draftCompany.value.contactName?.trim()
     const telefono = draftCompany.value.contactPhone?.trim()
@@ -317,14 +332,35 @@ export function useCompanyManagement() {
     if (creada?.id) selectedCompanyId.value = creada.id
   }
 
-  // Solo el contacto: es lo que la API guarda de la ficha.
+  // La ficha (solo plataforma) y el contacto, cada uno por su endpoint y
+  // solo si cambio: una edicion sin cambios no escribe nada.
   const updateCompany = async () => {
-    if (!draftCompany.value.id) return
+    const id = draftCompany.value.id
+    if (!id) return
+    const original = companies.value.find((company) => company.id === id) || {}
+    const limpio = (v) => String(v ?? "").trim()
 
-    await updateCompanyContact(draftCompany.value.id, {
-      contactName: draftCompany.value.contactName?.trim() || "",
-      contactPhone: draftCompany.value.contactPhone?.trim() || "",
-    })
+    if (esPlataforma.value) {
+      const errores = erroresDeEmpresa(
+        { ...draftCompany.value, email: draftCompany.value.contactEmail },
+        companies.value.filter((company) => company.id !== id),
+      )
+      const primero = Object.values(errores)[0]
+      if (primero) throw new Error(primero)
+      const cambios = Object.fromEntries(
+        Object.entries(CAMPOS_DE_FICHA)
+          .filter(([campo]) => limpio(draftCompany.value[campo]) !== limpio(original[campo]))
+          .map(([campo, api]) => [api, limpio(draftCompany.value[campo])]),
+      )
+      if (Object.keys(cambios).length) await updateDatabaseCompany(id, cambios)
+    }
+
+    const contacto = {
+      contactName: limpio(draftCompany.value.contactName),
+      contactPhone: limpio(draftCompany.value.contactPhone),
+    }
+    if (contacto.contactName !== limpio(original.contactName) || contacto.contactPhone !== limpio(original.contactPhone))
+      await updateCompanyContact(id, contacto)
   }
 
   const saveCompanyFromModal = async () => {
@@ -343,8 +379,11 @@ export function useCompanyManagement() {
     }
   }
 
-  // Sin endpoint todavia: el boton va deshabilitado con MOTIVO_SIN_ESTADO.
-  const toggleSelectedCompanyStatus = () => {}
+  // Suspender o reactivar la seleccionada; la vista confirma antes.
+  const setSuspendida = async (suspendida) => {
+    if (!selectedCompany.value) return
+    await setCompanySuspended(selectedCompany.value.id, suspendida)
+  }
 
   const getCompanyHealth = (company) => {
     return getCompanyOperationHealth(company)
@@ -396,7 +435,7 @@ export function useCompanyManagement() {
     openEditCompanyModal,
     closeEditorModal,
     saveCompanyFromModal,
-    toggleSelectedCompanyStatus,
+    setSuspendida,
     getCompanyHealth,
   }
 }

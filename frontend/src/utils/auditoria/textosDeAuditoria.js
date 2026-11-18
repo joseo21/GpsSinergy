@@ -64,6 +64,9 @@ const ACCIONES = {
   "users/permisos": { titulo: "Permisos actualizados", acceso: true, sensible: true },
 
   "companies/crear": { titulo: "Empresa creada" },
+  "companies/editar": { titulo: "Ficha de la empresa editada" },
+  "companies/suspender": { titulo: "Empresa suspendida", sensible: true },
+  "companies/reactivar": { titulo: "Empresa reactivada", sensible: true },
   "companies/contacto": { titulo: "Contacto de la empresa cambiado" },
 
   "assets/comando": { titulo: "Comando enviado al equipo", sensible: true },
@@ -292,6 +295,9 @@ const CAMPOS = {
   vence: "Vence",
   venciaAntes: "Vencía",
   renovadaEl: "Fecha de renovación",
+  region: "Región",
+  ciudad: "Ciudad",
+  suspendidaDesde: "Suspendida desde",
   diasAviso: "Días de aviso",
   clases: "Clases",
   telefono: "Teléfono",

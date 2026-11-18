@@ -14,7 +14,10 @@ export const getCompanyInitials = (name = "") => {
 export const getCompanyStatusLabel = (status) => {
   const labels = {
     active: "Activa",
-    pending: "Pendiente",
+    // Su «pending» es una empresa suspendida (vista previa de Empresas, 0068).
+    pending: "Suspendida",
+    // 0068: la API dice «suspended».
+    suspended: "Suspendida",
     inactive: "Inactiva",
     internal: "Interna",
   }
@@ -27,6 +30,7 @@ export const getCompanyStatusClass = (status) => {
   const classes = {
     active: "bg-emerald-50 text-emerald-700",
     pending: "bg-amber-50 text-amber-700",
+    suspended: "bg-amber-50 text-amber-700",
     inactive: "bg-slate-100 text-slate-500",
     internal: "bg-[#eef3ff] text-[#102372]",
   }
@@ -63,6 +67,8 @@ export const companyMatchesSearch = ({ company, term = "" }) => {
     company.direccion,
     company.email,
     company.contactName,
+    company.region,
+    company.city,
   ]
     .filter(Boolean)
     .join(" ")

@@ -10,8 +10,11 @@
     la AUDITORIA         la escribe la API; su registro local se saco
     los PERMISOS         «Nueva empresa» solo la cuenta de plataforma; «Editar
                          datos» con `companies-manage:edit` de ESA empresa
-    lo que no se guarda  deshabilitado con su motivo: suspender o activar, y
-                         en el editor el estado, la ciudad y la region
+    editar y suspender   la ficha entera y suspender o reactivar, solo la
+                         cuenta de plataforma (0068), con confirmacion; el
+                         contacto, quien tiene `companies-manage:edit`
+    «Reportes base»      no se muestra: en su diseño es una lista sin nada que
+                         configurar, y aca no hay ese dato
     la CAPA RESPONSIVA
 
   Solo el administrador de plataforma, hasta que el usuario la apruebe.
@@ -97,12 +100,66 @@
       :report-types="reportTypes"
       :get-company-health="getCompanyHealth"
       :can-edit="puedeEditarContacto"
-      :motivo-sin-estado="MOTIVO_SIN_ESTADO"
+      :motivo-sin-estado="motivoSinEstado"
       @close="showConfigPanel = false"
       @edit-company="openEditCompanyModal"
-      @toggle-company-status="toggleSelectedCompanyStatus"
+      @toggle-company-status="pedirSuspension"
       @enter-company="enterCompanyWorkspace"
     />
+
+    <!-- La confirmacion de suspender o reactivar (0068): con los colores de su
+         ficha. Dice que pasa, porque «suspender» se lee como un clic mas. -->
+    <div
+      v-if="confirmandoSuspension"
+      class="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="empresas-suspension-titulo"
+      @click.self="confirmandoSuspension = null"
+      @keydown.esc="confirmandoSuspension = null"
+    >
+      <section class="w-full max-w-[460px] overflow-hidden rounded-xl bg-white shadow-2xl" data-prueba="empresas-suspension">
+        <header class="bg-[#102372] px-4 py-3">
+          <h2 id="empresas-suspension-titulo" class="text-[14px] font-black text-white">
+            {{ confirmandoSuspension.suspender ? "Suspender" : "Reactivar" }} {{ confirmandoSuspension.empresa.name }}
+          </h2>
+        </header>
+        <div class="grid gap-2 px-4 py-4 text-[12px] font-semibold leading-relaxed text-[#102372]">
+          <template v-if="confirmandoSuspension.suspender">
+            <p>Sus usuarios no van a poder iniciar sesión: verán «Cuenta suspendida, contacte a Sinergy».</p>
+            <p>Se detienen sus alertas, sus informes programados y sus correos.</p>
+            <p class="text-slate-500">La telemetría de sus equipos sigue llegando y guardándose: al reactivarla todo vuelve sin pérdida.</p>
+          </template>
+          <template v-else>
+            <p>Sus usuarios vuelven a iniciar sesión, y se reanudan sus alertas, sus informes programados y sus correos.</p>
+          </template>
+          <p v-if="errorDeSuspension" class="font-bold text-rose-700" role="alert">{{ errorDeSuspension }}</p>
+        </div>
+        <footer class="flex justify-end gap-2 border-t border-[#d9d9d9] px-4 py-3">
+          <button
+            type="button"
+            class="h-10 rounded-md border border-[#102372] bg-white px-5 text-[13px] font-bold text-[#102372] hover:bg-[#f5f6f8]"
+            :disabled="suspendiendo"
+            @click="confirmandoSuspension = null"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="h-10 rounded-md bg-[#FF6600] px-5 text-[13px] font-bold text-white hover:bg-[#e65c00] disabled:opacity-50"
+            :disabled="suspendiendo"
+            @click="confirmarSuspension"
+          >
+            {{ suspendiendo ? "Guardando..." : confirmandoSuspension.suspender ? "Suspender empresa" : "Activar empresa" }}
+          </button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- Las sugerencias del campo «Región» del editor (0068). -->
+    <datalist id="empresas-regiones">
+      <option v-for="region in REGIONES" :key="region" :value="region" />
+    </datalist>
 
     <CompanyEditorModal
       v-if="showEditorModal"
@@ -131,11 +188,11 @@ import CompanySummaryStrip from "../components/empresas/CompanySummaryStrip.vue"
 import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
 import {
-  MOTIVO_SIN_ESTADO,
   useCompanyManagement,
 } from "../composables/empresas/useCompanyManagement.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { getCompanyWorkspacePath } from "../utils/companies/companyUtils.js"
+import { REGIONES } from "../utils/companies/regiones.js"
 
 const loadCompanyConfigPanel = () => import("../components/empresas/CompanyConfigPanel.vue")
 const loadCompanyEditorModal = () => import("../components/empresas/CompanyEditorModal.vue")
@@ -144,6 +201,8 @@ const CompanyConfigPanel = defineAsyncComponent(loadCompanyConfigPanel)
 const CompanyEditorModal = defineAsyncComponent(loadCompanyEditorModal)
 
 const router = useRouter()
+
+const { isPlatformAdmin } = useAuthSession()
 
 const {
   reportTypes,
@@ -186,18 +245,47 @@ const {
   openEditCompanyModal,
   closeEditorModal,
   saveCompanyFromModal,
-  toggleSelectedCompanyStatus,
+  setSuspendida,
   getCompanyHealth,
-} = useCompanyManagement()
+} = useCompanyManagement({ esPlataforma: computed(() => Boolean(isPlatformAdmin.value)) })
 
 // Crear una empresa es de la cuenta de plataforma (`crear_empresa` lo
 // exige asi); editar el contacto, de quien tiene `companies-manage:edit` en
 // ESA empresa.
-const { isPlatformAdmin } = useAuthSession()
 const permitidas = useAccionesPermitidas(computed(() => selectedCompany.value?.id || ""))
 const puedeEditarContacto = computed(() => Boolean(permitidas.value.empresaContactoEditar))
 
 const showConfigPanel = ref(false)
+
+// SUSPENDER O REACTIVAR (0068): solo la cuenta de plataforma, y con
+// confirmacion que dice lo que pasa. Una empresa inactiva no se suspende.
+const motivoSinEstado = computed(() => {
+  if (!isPlatformAdmin.value) return "Solo la cuenta de plataforma suspende o reactiva una empresa."
+  if (selectedCompany.value?.status === "inactive")
+    return "La empresa está inactiva: suspender se aplica a una empresa activa."
+  return ""
+})
+const confirmandoSuspension = ref(null)
+const errorDeSuspension = ref("")
+const suspendiendo = ref(false)
+const pedirSuspension = () => {
+  if (motivoSinEstado.value || !selectedCompany.value) return
+  errorDeSuspension.value = ""
+  confirmandoSuspension.value = { suspender: selectedCompany.value.status === "active", empresa: selectedCompany.value }
+}
+const confirmarSuspension = async () => {
+  if (!confirmandoSuspension.value || suspendiendo.value) return
+  suspendiendo.value = true
+  errorDeSuspension.value = ""
+  try {
+    await setSuspendida(confirmandoSuspension.value.suspender)
+    confirmandoSuspension.value = null
+  } catch (e) {
+    errorDeSuspension.value = e?.message || "No se pudo guardar."
+  } finally {
+    suspendiendo.value = false
+  }
+}
 // Por debajo de 1.400 px los filtros se pliegan en un boton (la capa
 // responsiva, regla para todas las pantallas copiadas).
 const filtrosAbiertos = ref(false)

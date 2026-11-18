@@ -186,6 +186,7 @@
               <label class="grid gap-1">
                 <span class="text-[9px] font-black uppercase text-[#FF6600]">Region</span>
                 <input
+                  list="empresas-regiones"
                   :disabled="!!bloqueados.region"
                   :title="bloqueados.region || undefined"
                   :value="draftCompany.region"

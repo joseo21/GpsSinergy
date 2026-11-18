@@ -138,6 +138,8 @@ export const createApiCompaniesAdapter = () => {
           direccion: empresa.direccion || null,
           telefono: empresa.telefono || null,
           email: empresa.email || null,
+          region: empresa.region || null,
+          city: empresa.city || null,
         }),
       })
     } catch (e) {
@@ -169,7 +171,27 @@ export const createApiCompaniesAdapter = () => {
     await recargarAcceso()
   }
 
-  const updateCompany = () => sinEndpoint("editar una empresa")
+  /*
+   * La ficha (0068): nombre, RUT, correo, region y ciudad. Solo la cuenta de
+   * plataforma. Espera, tira si falla y recarga el catalogo.
+   */
+  const updateCompany = async (companyId, cambios) => {
+    const respuesta = await pedirAutenticado(`/api/companies/${encodeURIComponent(companyId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(cambios),
+    })
+    await recargarAcceso()
+    return respuesta
+  }
+
+  /* Suspender o reactivar (0068): solo la cuenta de plataforma. */
+  const setCompanySuspended = async (companyId, suspendida) => {
+    await pedirAutenticado(`/api/companies/${encodeURIComponent(companyId)}/suspension`, {
+      method: "POST",
+      body: JSON.stringify({ suspendida: Boolean(suspendida) }),
+    })
+    await recargarAcceso()
+  }
   const updateAsset = () => sinEndpoint("editar un activo desde el modulo de empresas")
 
   return {
@@ -181,6 +203,7 @@ export const createApiCompaniesAdapter = () => {
     createCompany,
     updateCompany,
     updateCompanyContact,
+    setCompanySuspended,
     updateAsset,
   }
 }

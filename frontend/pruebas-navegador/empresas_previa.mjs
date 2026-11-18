@@ -6,11 +6,14 @@
  *
  *   la lista       las tres empresas de la API, con su tira y su filtro
  *   crear          un RUT mal escrito no pasa; el bueno manda POST con el
- *                  RUT y el correo, y el contacto por SU endpoint
- *   editar         solo el contacto: nombre, RUT y correo apagados; guardar
- *                  manda el PATCH del contacto y nada mas
- *   lo que no hay  suspender o activar, el estado, la ciudad y la region:
- *                  deshabilitados y con el motivo, y nada se escribe
+ *                  RUT, el correo, la region y la ciudad, y el contacto por
+ *                  SU endpoint
+ *   editar         la cuenta de plataforma edita la ficha (0068): manda SOLO
+ *                  lo que cambio, y el contacto por su endpoint
+ *   suspender      con confirmacion que dice lo que pasa; Cancelar no
+ *                  escribe; confirmar manda la suspension y la lista dice
+ *                  «Suspendida»; reactivar la vuelve
+ *   filtrar        por region
  *   anchos         1.920 a 1.024 y el zoom de Windows, sin desborde
  *
  *     GUARDAR=1 SPEC=empresas_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
@@ -45,7 +48,8 @@ await ctx.route("**/api/**", (r) => {
   if (q.method() === "POST" && ruta === "/api/companies") {
     const d = JSON.parse(q.postData())
     const nueva = { id: "company-004", tenantId: 4, name: d.name, rut: d.rut, email: d.email, status: "active",
-                    applicationId: "app-004", contactName: "", contactPhone: "" }
+                    applicationId: "app-004", contactName: "", contactPhone: "", region: d.region || "",
+                    city: d.city || "" }
     empresas.push(nueva)
     return json(nueva, 201)
   }
@@ -53,6 +57,16 @@ await ctx.route("**/api/**", (r) => {
   if (m && q.method() === "PATCH") {
     const d = JSON.parse(q.postData())
     Object.assign(empresas.find((e) => e.id === m[1]), d)
+    return json({ ok: true })
+  }
+  const f = ruta.match(/^\/api\/companies\/(company-\d+)$/)
+  if (f && q.method() === "PATCH") {
+    Object.assign(empresas.find((e) => e.id === f[1]), JSON.parse(q.postData()))
+    return json({ id: f[1], cambios: 1 })
+  }
+  const su = ruta.match(/^\/api\/companies\/(company-\d+)\/suspension$/)
+  if (su) {
+    empresas.find((e) => e.id === su[1]).status = JSON.parse(q.postData()).suspendida ? "suspended" : "active"
     return json({ ok: true })
   }
   if (ruta === "/api/catalog") return json(CATALOGO_ADMINISTRACION)
@@ -76,10 +90,10 @@ console.log("  la lista: las tres empresas de la API")
 await p.getByRole("button", { name: /Nueva empresa/ }).first().click()
 const editor = p.locator(".company-editor-dialog")
 await editor.waitFor({ timeout: 5000 })
-for (const apagado of ["Santiago", "Metropolitana"])
-  assert.ok(await editor.getByPlaceholder(apagado).isDisabled(), `«${apagado}» (ciudad/región) apagado: no se guarda`)
 assert.ok(await editor.locator("select").first().isDisabled(), "el estado apagado: nace activa")
-assert.match(await editor.innerText(), /todavía no se guardan/, "y dice por qué")
+assert.match(await editor.innerText(), /nace activa/, "y dice por qué")
+await editor.getByPlaceholder("Santiago").fill("Copiapó")
+await editor.getByPlaceholder("Metropolitana").fill("Atacama")
 const campos = editor.locator("input")
 await campos.nth(0).fill("Minera Norte")
 await campos.nth(1).fill("76000000-1")
@@ -94,39 +108,76 @@ await campos.nth(1).fill("76000000-0")
 await editor.getByRole("button", { name: "Crear empresa" }).click()
 await editor.waitFor({ state: "detached", timeout: 8000 })
 const alta = escrituras.find((e) => e.metodo === "POST" && e.ruta === "/api/companies")
-assert.ok(alta && alta.cuerpo.name === "Minera Norte" && /76\.000\.000-0/.test(alta.cuerpo.rut) && alta.cuerpo.email === "ana@minera.cl",
-  `el alta manda nombre, RUT y correo: ${JSON.stringify(alta?.cuerpo)}`)
+assert.ok(alta && alta.cuerpo.name === "Minera Norte" && /76\.000\.000-0/.test(alta.cuerpo.rut) && alta.cuerpo.email === "ana@minera.cl"
+  && alta.cuerpo.region === "Atacama" && alta.cuerpo.city === "Copiapó",
+  `el alta manda nombre, RUT, correo, región y ciudad: ${JSON.stringify(alta?.cuerpo)}`)
 const contactoAlta = escrituras.find((e) => e.ruta === "/api/companies/company-004/contacto")
 assert.ok(contactoAlta && contactoAlta.cuerpo.contactName === "Ana Pérez", "y el contacto por su endpoint")
 console.log("  crear: valida el RUT, manda POST y el contacto aparte")
 
-// ── editar: solo el contacto ───────────────────────────────────────────
+// ── editar la ficha (cuenta de plataforma) ─────────────────────────────
 const antes = escrituras.length
 await p.locator("tr", { hasText: "Transportes San Pedro" }).getByRole("button", { name: "Configurar empresa" }).click()
-const ficha = p.getByText("Resumen operativo")
-await ficha.waitFor({ timeout: 5000 })
-const suspender = p.getByRole("button", { name: /Suspender empresa|Activar empresa/ })
-if (await suspender.count()) {
-  assert.ok(await suspender.first().isDisabled(), "suspender o activar: deshabilitado")
-  assert.match(await p.innerText("body"), /todavía no se guarda en la plataforma/, "con su motivo")
-}
-assert.doesNotMatch(await p.innerText("body"), /Reportes base|habilitados/, "la ficha tampoco lo muestra")
+await p.getByText("Resumen operativo").waitFor({ timeout: 5000 })
+assert.doesNotMatch(await p.innerText("body"), /Reportes base|habilitados/, "la ficha tampoco muestra «Reportes base»")
 await p.screenshot({ path: `${SALIDA}/1440-ficha.png` })
 await p.getByRole("button", { name: "Editar datos" }).first().click()
 await editor.waitFor({ timeout: 5000 })
-assert.ok(await campos.nth(0).isDisabled() && await campos.nth(1).isDisabled(), "nombre y RUT apagados al editar")
-assert.ok(await editor.getByPlaceholder("contacto@empresa.cl").isDisabled(), "y el correo")
+assert.ok(!(await campos.nth(0).isDisabled()) && !(await campos.nth(1).isDisabled()), "nombre y RUT se editan")
+assert.ok(await editor.locator("select").first().isDisabled(), "el estado no: se suspende desde la ficha")
+await editor.getByPlaceholder("Metropolitana").fill("Metropolitana de Santiago")
+await editor.getByPlaceholder("Santiago").fill("Maipú")
 await editor.getByPlaceholder("+56 9 0000 0000").fill("+56 9 7777 8888")
 await p.screenshot({ path: `${SALIDA}/1440-editar.png` })
 await editor.getByRole("button", { name: "Guardar cambios" }).click()
 await editor.waitFor({ state: "detached", timeout: 8000 })
 const nuevas = escrituras.slice(antes)
-assert.deepEqual(nuevas.map((e) => `${e.metodo} ${e.ruta}`), ["PATCH /api/companies/company-002/contacto"],
-  `editar manda SOLO el contacto: ${JSON.stringify(nuevas)}`)
-assert.equal(nuevas[0].cuerpo.contactPhone, "+56 9 7777 8888")
-console.log("  editar: solo el contacto, por su endpoint; suspender apagado con su motivo")
+assert.deepEqual(nuevas.map((e) => `${e.metodo} ${e.ruta}`),
+  ["PATCH /api/companies/company-002", "PATCH /api/companies/company-002/contacto"],
+  `editar manda la ficha y el contacto: ${JSON.stringify(nuevas)}`)
+assert.deepEqual(nuevas[0].cuerpo, { region: "Metropolitana de Santiago", city: "Maipú" }, "la ficha manda SOLO lo que cambió")
+assert.equal(nuevas[1].cuerpo.contactPhone, "+56 9 7777 8888")
+console.log("  editar: la ficha manda solo lo que cambió, y el contacto por su endpoint")
+
+// ── suspender y reactivar, con confirmación ────────────────────────────
+const antesDeSuspender = escrituras.length
+await p.getByRole("button", { name: "Suspender empresa" }).click()
+const confirmacion = p.locator("[data-prueba='empresas-suspension']")
+await confirmacion.waitFor({ timeout: 5000 })
+assert.match(await confirmacion.innerText(), /Cuenta suspendida, contacte a Sinergy/, "la confirmación dice lo que ven sus usuarios")
+assert.match(await confirmacion.innerText(), /telemetría de sus equipos sigue llegando/, "y que la telemetría sigue")
+await p.screenshot({ path: `${SALIDA}/1440-suspender.png` })
+await confirmacion.getByRole("button", { name: "Cancelar" }).click()
+assert.equal(escrituras.length, antesDeSuspender, "Cancelar no escribe nada")
+await p.getByRole("button", { name: "Suspender empresa" }).click()
+await confirmacion.getByRole("button", { name: "Suspender empresa" }).click()
+await confirmacion.waitFor({ state: "detached", timeout: 8000 })
+const suspension = escrituras.slice(antesDeSuspender)
+assert.deepEqual(suspension.map((e) => [e.ruta, e.cuerpo.suspendida]), [["/api/companies/company-002/suspension", true]],
+  "confirmar manda la suspensión")
+await p.waitForTimeout(500)
+assert.ok(await p.getByRole("button", { name: "Activar empresa" }).count(), "la ficha ofrece reactivarla")
+await p.getByRole("button", { name: "Activar empresa" }).click()
+await confirmacion.getByRole("button", { name: "Activar empresa" }).click()
+await confirmacion.waitFor({ state: "detached", timeout: 8000 })
+assert.equal(escrituras.at(-1).cuerpo.suspendida, false, "reactivar manda suspendida: false")
+console.log("  suspender y reactivar: con confirmación; Cancelar no escribe")
 await p.keyboard.press("Escape")
 await p.getByRole("button", { name: "Cerrar" }).first().click().catch(() => {})
+
+// ── filtrar por región ─────────────────────────────────────────────────
+await p.waitForTimeout(400)
+const region = p.locator("select").filter({ hasText: "Todas las regiones" }).first()
+const regiones = await region.locator("option").allTextContents()
+assert.ok(regiones.some((r) => /Atacama/.test(r)) && regiones.some((r) => /Metropolitana/.test(r)),
+  `el filtro ofrece las regiones cargadas: ${regiones.join(" | ")}`)
+await region.selectOption({ label: "Atacama" })
+await p.waitForTimeout(400)
+const filtrada = await p.innerText("main table")
+assert.match(filtrada, /Minera Norte/)
+assert.doesNotMatch(filtrada, /Transportes San Pedro/, "filtrar por región acota")
+await region.selectOption({ index: 0 })
+console.log("  filtrar por región: acota")
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 
 // ── anchos ─────────────────────────────────────────────────────────────
