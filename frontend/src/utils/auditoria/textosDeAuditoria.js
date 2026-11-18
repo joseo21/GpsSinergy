@@ -284,6 +284,8 @@ const CAMPOS = {
   rut: "RUT",
   vence: "Vence",
   venciaAntes: "Vencía",
+  renovadaEl: "Fecha de renovación",
+  diasAviso: "Días de aviso",
   clases: "Clases",
   telefono: "Teléfono",
   notas: "Notas",
@@ -385,6 +387,7 @@ const CAMPOS_CAMBIADOS = {
   horario: "horario",
   duracion_minima_s: "duración mínima",
   silencio_s: "silencio",
+  diasAviso: "días de aviso",
 }
 
 const esFecha = (valor) => typeof valor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valor)

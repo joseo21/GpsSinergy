@@ -334,6 +334,10 @@
               <DriverLicenseNotificationsFields v-if="disponible.avisos" v-model="draft.notifications" :disabled="busy">
                 <label>Anticipacion del aviso<div class="driver-notice-days"><input v-model="draft.warningDays" type="number" min="0" max="3650" step="1" required /><span>dias antes</span></div></label>
               </DriverLicenseNotificationsFields>
+              <section v-else-if="disponible.diasDeAviso" class="driver-editor-section driver-notice-section">
+                <div class="driver-section-heading"><SvgIcon name="maintenance-calendar" /><div><h3>Aviso de vencimiento</h3><p>Desde cuantos dias antes la licencia cuenta como por vencer.</p></div></div>
+                <label>Anticipacion del aviso<div class="driver-notice-days"><input v-model="draft.warningDays" type="number" min="0" max="3650" step="1" required /><span>dias antes</span></div></label>
+              </section>
               <section class="driver-editor-section driver-document-section">
                 <div class="driver-section-heading">
                   <SvgIcon name="support-attachment" />
@@ -634,7 +638,10 @@ const canDelete = computed(
 )
 // LO QUE LA PLATAFORMA TODAVIA NO GUARDA no se muestra (decision del
 // usuario, 17-11-2026): ver `services/maintenance/driverLicenseStore.js`.
-const disponible = { seguimiento: false, avisos: false, fechaYNotas: false }
+// Desde la 0067 (18-11-2026) se guardan la fecha y las notas de la
+// renovacion y los dias de aviso; las notificaciones siguen fuera (van a
+// salir por el modulo de correo, a usuarios de la plataforma).
+const disponible = { seguimiento: false, avisos: false, fechaYNotas: true, diasDeAviso: true }
 const error = ref(""),
   dialogError = ref(""),
   today = ref(driverToday())
@@ -1986,6 +1993,9 @@ td small {
 }
 .driver-personal-fields > label:first-child { grid-column: 1 / -1; }
 .driver-notice-days { display: flex; align-items: center; gap: 16px; }
+/* El bloque de los dias de aviso (0067) va entre dos de sus secciones: el
+   mismo espacio que las separa. */
+.driver-notice-section { margin-top: 12px; }
 .driver-notice-days input { max-width: 220px; }
 .driver-notice-days span { color: #63748e; white-space: nowrap; font-weight: 400; }
 @media (max-width: 600px) {

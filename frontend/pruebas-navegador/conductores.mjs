@@ -74,7 +74,7 @@ const instalar = async (ctx, permisosDeConductores) => {
     if (ruta === "/api/conductores" && q.method() === "POST") {
       const d = q.postDataJSON()
       const c = { id: api.siguiente++, companyId: d.companyId, rut: d.rut, nombre: d.nombre, telefono: d.telefono,
-        email: null, notas: null, activo: true, creadoEn: new Date().toISOString(), actualizadoEn: new Date().toISOString(),
+        email: null, notas: null, activo: true, diasAviso: d.diasAviso ?? 30, creadoEn: new Date().toISOString(), actualizadoEn: new Date().toISOString(),
         estado: "vigente", diasParaVencer: 500, licencia: licenciaNueva(d.licencia.clases, d.licencia.vence, "alta"), historial: [] }
       api.conductores.push(c)
       return responder(r, c, 201)
@@ -113,7 +113,7 @@ const instalar = async (ctx, permisosDeConductores) => {
       const c = api.conductores.find((x) => x.id === Number(m[1]))
       const d = q.postDataJSON()
       c.historial = [{ ...c.licencia, vigente: false }, ...c.historial]
-      c.licencia = licenciaNueva(d.clases, d.vence, "renovacion")
+      c.licencia = { ...licenciaNueva(d.clases, d.vence, "renovacion"), renovadaEl: d.renovadaEl, notas: d.notas }
       return responder(r, c, 201)
     }
     if ((m = ruta.match(/^\/api\/conductores\/(\d+)\/correcciones$/))) {
@@ -170,7 +170,9 @@ await dialogo.getByRole("button", { name: "Cerrar", exact: true }).last().click(
 await p.getByRole("button", { name: "Agregar conductor" }).click()
 await dialogo.waitFor({ timeout: 5000 })
 const alta = await dialogo.innerText()
-assert.doesNotMatch(alta, /Anticipacion del aviso|WhatsApp|notificaci/i, "sin días de aviso ni notificaciones")
+assert.doesNotMatch(alta, /WhatsApp|notificaci/i, "sin notificaciones")
+assert.match(alta, /Anticipacion del aviso/, "con los días de aviso (0067)")
+await dialogo.locator(".driver-notice-days input").fill("45")
 await dialogo.getByPlaceholder("Ej: Juan Pérez González").fill("Marta Lillo")
 await dialogo.getByPlaceholder("Ej: 12.345.678-9").fill("12345678-5")
 await dialogo.getByPlaceholder("Ej: +56 9 1234 5678").fill("+56 9 1111 2222")
@@ -210,6 +212,7 @@ await p.getByPlaceholder("Buscar conductor o RUT...").fill("")
 const marta = api.conductores.find((c) => c.nombre === "Marta Lillo")
 assert.ok(marta, "el alta llegó a la API")
 assert.equal(marta.rut, "12.345.678-5")
+assert.equal(marta.diasAviso, 45, "manda los días de aviso")
 const subida = api.pedidos.find((x) => x.ruta.endsWith(`/licencias/${marta.licencia.id}/archivos`))
 assert.ok(subida && /tipo=frente/.test(subida.query) && subida.tipo === "image/jpeg",
   `la foto se sube a la licencia nueva, como frente: ${JSON.stringify(subida)}`)
@@ -232,13 +235,15 @@ await p.getByRole("button", { name: "Ver licencia de Beto Díaz" }).click()
 await dialogo.waitFor({ timeout: 5000 })
 await dialogo.getByRole("button", { name: "Renovar licencia" }).click()
 await p.waitForTimeout(300)
-assert.equal(await dialogo.getByText("Fecha de renovacion", { exact: false }).count(), 0, "sin la fecha de renovación")
+assert.ok(await dialogo.getByText("Fecha de renovacion", { exact: false }).count(), "con la fecha de renovación (0067)")
+const renovadaEl = (() => { const d = new Date(`${hoyChile()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 3); return d.toISOString().slice(0, 10) })()
+await dialogo.locator('input[type="date"]').first().fill(renovadaEl)
 const venceNueva = `${Number(hoyChile().slice(0, 4)) + 6}-11-20`
-await dialogo.locator('input[type="date"]').first().fill(venceNueva)
+await dialogo.locator('input[type="date"]').nth(1).fill(venceNueva)
 await dialogo.getByLabel("Fotografia de la nueva licencia: frente").setInputFiles({ name: "nueva-frente.jpg", mimeType: "image/jpeg", buffer: JPG })
 await dialogo.getByLabel("Fotografia de la nueva licencia: reverso").setInputFiles({ name: "nueva-reverso.jpg", mimeType: "image/jpeg", buffer: JPG })
 await dialogo.locator("details.driver-renewal-additional summary").click()
-assert.equal(await dialogo.getByText("Observaciones (opcional)").count(), 0, "sin notas de la renovación")
+await dialogo.getByPlaceholder("Ej: Renovacion realizada en Direccion de Transito...").fill("Renovada en la DT de Maipú")
 await dialogo.locator('.driver-renewal-receipt input[type="file"]').setInputFiles({ name: "boleta.pdf", mimeType: "application/pdf", buffer: PDF })
 await p.screenshot({ path: `${SALIDA}/1440-renovar.png` })
 await dialogo.locator('button[type="submit"].primary').click()
@@ -249,6 +254,8 @@ await p.waitForTimeout(1500)
 const beto = api.conductores.find((c) => c.nombre === "Beto Díaz")
 assert.equal(beto.licencia.vence, venceNueva, "la renovación llegó a la API")
 assert.equal(beto.historial.length, 1, "la anterior pasó al historial")
+assert.equal(beto.licencia.renovadaEl, renovadaEl, "manda la fecha de renovación")
+assert.equal(beto.licencia.notas, "Renovada en la DT de Maipú", "y sus notas")
 const tipos = api.pedidos.filter((x) => x.ruta.endsWith(`/licencias/${beto.licencia.id}/archivos`)).map((x) => new URLSearchParams(x.query).get("tipo")).sort()
 assert.deepEqual(tipos, ["comprobante", "frente", "reverso"], "fotos y comprobante a la licencia NUEVA")
 console.log("  renovar: la licencia nueva, sus dos fotos y el comprobante")
@@ -271,7 +278,11 @@ const [bajada] = await Promise.all([
   dialogo.locator(".driver-receipt-link").first().click(),
 ])
 assert.equal(bajada.suggestedFilename(), "boleta.pdf", "el comprobante baja con su nombre")
-console.log("  el comprobante de la renovación se descarga")
+const historialBeto = await dialogo.innerText()
+const [aa, mm, dd] = renovadaEl.split("-")
+assert.ok(historialBeto.includes(`${dd}-${mm}-${aa}`), `el historial dice la fecha DICHA, no la de carga: ${dd}-${mm}-${aa}`)
+assert.match(historialBeto, /Renovada en la DT de Maipú/, "y las notas de la renovación")
+console.log("  el comprobante de la renovación se descarga; el historial muestra la fecha y las notas (0067)")
 await dialogo.getByRole("button", { name: "Cerrar", exact: true }).last().click()
 await p.getByPlaceholder("Buscar conductor o RUT...").fill("Beto")
 await p.getByRole("button", { name: "Ver licencia de Beto Díaz" }).click()

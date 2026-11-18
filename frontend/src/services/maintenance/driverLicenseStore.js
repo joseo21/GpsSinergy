@@ -16,9 +16,9 @@
  *   photos                      frente y reverso (0066)
  *
  * LO QUE LA API TODAVIA NO GUARDA y la vista esconde (decision del usuario,
- * 17-11-2026): los días de aviso por conductor (son 30 para todos, los de
- * `conductores.POR_VENCER_DIAS`), las notificaciones, el seguimiento de la
- * renovacion y la fecha y las notas de una renovacion.
+ * 17-11-2026): las notificaciones y el seguimiento de la renovacion. Los
+ * dias de aviso por conductor y la fecha y las notas de una renovacion se
+ * guardan desde la 0067 (18-11-2026).
  *
  * Las validaciones de su `save` se repiten tal cual antes de llamar a la
  * API, con sus mensajes; la API vuelve a validar y manda.
@@ -53,6 +53,12 @@ import {
 } from "./maintenanceEvidenceStorage.js"
 
 export const DIAS_DE_AVISO = 30
+
+// La fecha de renovacion llega como dia («2026-11-13»). Su pantalla la pasa
+// por `driverToday(new Date(x))`, y un dia pelado se lee como medianoche UTC,
+// que en Chile es el dia ANTERIOR: se manda al mediodia de Chile (-03 o -04,
+// el mediodia cae el mismo dia con cualquiera de los dos).
+const mediodiaDeChile = (dia) => (dia ? `${dia}T12:00:00-04:00` : "")
 const NO_DISPONIBLE = "Esta función todavía no está disponible en la plataforma."
 
 const archivoDe = (licencia, tipo) => {
@@ -76,7 +82,7 @@ export const filaDeConductor = (c, companyId) => {
       classes: anterior.clases,
       expiresAt: anterior.vence,
       photos: fotosDe(anterior),
-      renewedAt: nueva.creadaEn,
+      renewedAt: mediodiaDeChile(nueva.renovadaEl) || nueva.creadaEn,
       renewedBy: nueva.creadaPor || "",
       registeredAt: nueva.creadaEn,
       newExpiresAt: nueva.vence,
@@ -87,7 +93,7 @@ export const filaDeConductor = (c, companyId) => {
         expiresAt: nueva.vence,
         photos: fotosDe(nueva),
       },
-      notes: "",
+      notes: nueva.notas || "",
       receipt: archivoDe(nueva, "comprobante"),
     })
   }
@@ -112,7 +118,7 @@ export const filaDeConductor = (c, companyId) => {
     phone: c.telefono || "",
     classes: vigente?.clases || [],
     expiresAt: vigente?.vence || "",
-    warningDays: DIAS_DE_AVISO,
+    warningDays: c.diasAviso ?? DIAS_DE_AVISO,
     notifications: normalizeDriverLicenseNotifications({}),
     licenseId: vigente ? String(vigente.id) : "",
     managements: [],
@@ -199,7 +205,7 @@ export const createDriverLicenseStore = ({
     requireAccess(true)
     const previous = id ? records.value.find((row) => row.id === id) : null
     if (id && !previous) throw new Error("El conductor ya no esta disponible.")
-    const normalized = normalizeDriverLicense({ ...data, warningDays: DIAS_DE_AVISO, notifications: {} })
+    const normalized = normalizeDriverLicense({ ...data, notifications: {} })
     // Las mismas reglas que su store, antes de pedir nada.
     if (previous && !renewal && normalized.expiresAt !== previous.expiresAt && !correction)
       throw new Error("Para cambiar el vencimiento debes usar Renovar licencia.")
@@ -221,12 +227,21 @@ export const createDriverLicenseStore = ({
         nombre: normalized.name,
         telefono: normalized.phone || null,
         licencia: { clases: normalized.classes, vence: normalized.expiresAt },
+        diasAviso: normalized.warningDays,
       })
     } else {
+      const cambios = {}
       if (normalized.name !== previous.name || normalized.phone !== previous.phone)
-        conductor = await editarConductor(previous.dbId, { nombre: normalized.name, telefono: normalized.phone })
+        Object.assign(cambios, { nombre: normalized.name, telefono: normalized.phone })
+      if (normalized.warningDays !== previous.warningDays) cambios.diasAviso = normalized.warningDays
+      if (Object.keys(cambios).length) conductor = await editarConductor(previous.dbId, cambios)
       if (renewal)
-        conductor = await renovarLicencia(previous.dbId, { clases: normalized.classes, vence: normalized.expiresAt })
+        conductor = await renovarLicencia(previous.dbId, {
+          clases: normalized.classes,
+          vence: normalized.expiresAt,
+          renovadaEl: renewalDetails.renewedOn || null,
+          notas: renewalDetails.notes || null,
+        })
       else if (correction)
         conductor = await corregirLicencia(previous.dbId, {
           motivo,

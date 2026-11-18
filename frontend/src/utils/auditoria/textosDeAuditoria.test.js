@@ -143,6 +143,8 @@ const DETALLES_REALES = [
   ["conductores", "editar", "conductor", "2", { nombre: "Juan Pérez", campos: ["telefono", "email"] }],
   ["conductores", "renovar_licencia", "conductor", "2", { nombre: "Juan Pérez", vence: "2032-11-17", clases: ["A2", "B"], venciaAntes: "2026-12-07" }],
   ["conductores", "archivo_subir", "conductor", "2", { nombre: "Juan Pérez", archivo: "frente", reemplaza: true }],
+  ["conductores", "renovar_licencia", "conductor", "2", { nombre: "Juan Pérez", vence: "2032-11-17", clases: ["B"], venciaAntes: "2026-12-07", renovadaEl: "2026-11-13" }],
+  ["conductores", "editar", "conductor", "2", { nombre: "Juan Pérez", campos: ["diasAviso"] }],
   ["conductores", "eliminar_definitivo", "conductor", "2", { licencias: 2, archivos: 4, registrosAnonimizados: 12 }],
   ["conductores", "renovar_licencia", "conductor", "2", { anonimizado: true }],
   ["conductores", "corregir_licencia", "conductor", "2", { nombre: "Juan Pérez", motivo: "Se cargó mal el año", diferencias: [{ campo: "vence", antes: "2026-12-07", despues: "2027-12-07" }, { campo: "clases", antes: ["B"], despues: ["A2", "B"] }] }],
