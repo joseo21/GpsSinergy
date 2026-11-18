@@ -32,6 +32,7 @@ const POR_RUTA = {
   AppAudit: "Auditoría",
   CompanyManagement: "Empresas",
   AppCompanyManagement: "Empresas",
+  AppEmpresasPrevia: "Empresas",
   UserManagement: "Usuarios",
   AppUserManagement: "Usuarios",
   AppConductores: "Conductores",

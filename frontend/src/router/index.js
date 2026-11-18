@@ -479,6 +479,18 @@ const routes = [
   // ==================
   // GESTION DE EMPRESAS EMPRESA
   // ==================
+  // LA VISTA PREVIA DE EMPRESAS CON LOS ARCHIVOS DE SEBASTIAN (18-11-2026):
+  // para compararla antes de reemplazar a la de abajo. Solo el
+  // administrador de plataforma.
+  {
+    path: "/app/:empresaId/empresas-previa",
+    name: "AppEmpresasPrevia",
+    component: () => import("../views/EmpresasPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
+
   {
     path: "/app/:empresaId/empresas",
     name: "AppCompanyManagement",

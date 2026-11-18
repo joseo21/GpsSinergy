@@ -22,6 +22,22 @@ export const getCompanyStatusLabel = (status) => {
   return labels[status] || "Sin estado"
 }
 
+// Las dos del diseño de Sebastián que usa su ficha de empresa (18-11-2026).
+export const getCompanyStatusClass = (status) => {
+  const classes = {
+    active: "bg-emerald-50 text-emerald-700",
+    pending: "bg-amber-50 text-amber-700",
+    inactive: "bg-slate-100 text-slate-500",
+    internal: "bg-[#eef3ff] text-[#102372]",
+  }
+
+  return classes[status] || "bg-slate-100 text-slate-500"
+}
+
+export const getEnabledCompanyReports = (company = {}) => {
+  return (company.reports || []).filter((reportAccess) => reportAccess.enabled)
+}
+
 export const getCompanyWorkspacePath = (company = {}) => {
   return company.workspacePath || `/app/${company.id}/activos`
 }
@@ -46,6 +62,7 @@ export const companyMatchesSearch = ({ company, term = "" }) => {
     company.giro,
     company.direccion,
     company.email,
+    company.contactName,
   ]
     .filter(Boolean)
     .join(" ")
