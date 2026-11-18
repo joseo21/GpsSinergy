@@ -1,5 +1,6 @@
 /*
- * USUARIOS CON LA LISTA DE SEBASTIÁN (vista previa, 18-11-2026).
+ * USUARIOS CON LA LISTA DE SEBASTIÁN (la pantalla desde el 18-11-2026;
+ * `/usuarios-previa` redirige).
  *
  * Su `UserListPanel` tal cual --orden, vista en grilla, columna Acciones y
  * páginas-- sobre nuestra pantalla, que ya guardaba contra la API. Lo que el
@@ -17,7 +18,7 @@
  *   anchos         1.920 a 1.024 y el zoom de Windows: sin barra de costado
  *                  y con Acciones dentro de la lista
  *
- *     SPEC=usuarios_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     SPEC=usuarios.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -26,8 +27,8 @@ import { firefox } from "playwright"
 import { CATALOGO_ADMINISTRACION, EMPRESAS, USUARIOS, para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const RUTA = `${BASE}/usuarios-previa`
-const SALIDA = "/salida/usuarios_previa"
+const RUTA = `${BASE}/usuarios-previa`  // la direccion vieja: tiene que llegar
+const SALIDA = "/salida/usuarios"
 mkdirSync(SALIDA, { recursive: true })
 
 // Doce personas mas de San Pedro, para que haya dos paginas.
@@ -67,6 +68,7 @@ await ir().catch(ir)
 const total = p.locator("[data-prueba='usuarios-total']")
 await total.waitFor({ timeout: 15000 })
 await p.waitForTimeout(500)
+assert.equal(new URL(p.url()).pathname, "/usuarios", "la vista previa redirige a Usuarios")
 
 // ── la lista ───────────────────────────────────────────────────────────
 assert.match(await total.innerText(), /15 usuarios/, "la lista dibuja a todos")
@@ -178,11 +180,11 @@ for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366"
 
 // ── con la empresa en la direccion, la lista es la de ESA empresa ──────
 await p.setViewportSize({ width: 1440, height: 900 })
-await p.goto(`${BASE}/app/company-002/usuarios-previa`, { waitUntil: "networkidle" })
+await p.goto(`${BASE}/app/company-002/usuarios`, { waitUntil: "networkidle" })
 await total.waitFor({ timeout: 15000 })
 await p.waitForTimeout(500)
 assert.match(await total.innerText(), /13 usuarios/, "en San Pedro, las trece personas de San Pedro")
 assert.equal(await fila("user-003").count(), 0, "y no la de Sinergy")
 console.log("  con empresa: la lista de esa empresa")
 await nav.close()
-console.log("OK usuarios_previa")
+console.log("OK usuarios")

@@ -82,7 +82,7 @@ assert.match(await a.p.innerText("[data-prueba='usuarios-total']"), /3 usuarios/
 const tabla = await a.p.innerText("main")
 assert.ok(tabla.includes("Administrador de plataforma"), "el admin de plataforma se nombra como tal")
 assert.ok(tabla.includes("Transportes San Pedro"), "la columna Empresa dice la empresa del acceso")
-assert.ok(tabla.includes("Nunca ingresó"), "y el último acceso sin ingreso se dice")
+assert.ok(tabla.includes("Sin acceso aún"), "y el último acceso sin ingreso se dice")
 await a.p.screenshot({ path: `${SALIDA}/usuarios.png` })
 
 // el alta: validar antes de mandar
@@ -141,7 +141,7 @@ await a.p.waitForTimeout(300)
 assert.equal(dialogos.length, 1, "vacío de nuevo, cerrar no pregunta")
 
 // suspender llega a la API
-await a.p.locator("[data-prueba='usuario-user-002']").click()
+await a.p.locator("[data-prueba='usuario-user-002']").getByRole("button", { name: "Ver detalle" }).click()
 await a.p.locator("[data-prueba='usuario-estado']").click()
 await a.p.waitForTimeout(400)
 const suspension = a.escrituras.find((e) => e.metodo === "PATCH")
@@ -181,7 +181,7 @@ await ir(b.p, "/app/company-002/usuarios")
 await b.p.locator("[data-prueba='usuarios-total']").waitFor({ timeout: 15000 })
 assert.equal(await b.p.locator("[data-prueba='usuarios-nuevo']").count(), 0, "sin users-create no hay Nuevo usuario")
 assert.equal(await b.p.locator("[data-prueba='usuarios-roles']").count(), 0, "sin users-permissions no hay Roles")
-await b.p.locator("[data-prueba='usuario-user-002']").click()
+await b.p.locator("[data-prueba='usuario-user-002']").getByRole("button", { name: "Ver detalle" }).click()
 await b.p.waitForTimeout(400)
 assert.equal(await b.p.getByRole("button", { name: "Editar", exact: true }).count(), 0, "ni Editar")
 assert.equal(await b.p.locator("[data-prueba='usuario-estado']").count(), 0, "ni Suspender")

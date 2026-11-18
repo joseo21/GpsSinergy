@@ -1,13 +1,41 @@
+<!--
+  USUARIOS CON LOS ARCHIVOS DE SEBASTIÁN (la pantalla desde el 18-11-2026; la
+  anterior lista se borró y `/usuarios-previa` redirige).
+
+  Nuestra `UserManagementView` YA ERA su forma (paquete 6): la barra de
+  filtros, el detalle en un cajón, el editor, y sus componentes de permisos y
+  alcance, cinco de ellos idénticos a los suyos. Lo que se había alejado es la
+  LISTA, y eso es lo que trajo la vista previa, tal cual: su
+  `UserListPanel` (en `components/usuarios/`) con el orden, la vista en
+  grilla, la columna Acciones --editar y ver detalle-- y sus páginas. El orden
+  es el de su composable (`utils/usuarios/ordenDeUsuarios.js`).
+
+  Lo que cambia sobre su lista, y nada más:
+    la FUENTE DE DATOS   el rol, la empresa y los accesos de nuestra API; un
+                         administrador de plataforma no tiene filas de acceso
+                         y se nombra («Todas las empresas», «Todos»)
+    la HORA en 24 h      el último ingreso que guarda la API
+    los PERMISOS         «Editar» por fila con `users-edit`, y a un
+                         administrador de plataforma solo lo edita otro (la
+                         regla de la API)
+    «Pendientes»         no se ofrece: la API no tiene ese estado
+    la CAPA RESPONSIVA   sin barra horizontal y con Acciones a la vista
+  Todo lo que guarda (alta, edición, suspender, permisos, roles, alcance por
+  objetos) es lo de la pantalla actual, contra la API.
+
+  La ven la cuenta de plataforma (`/usuarios`) y quien tiene `users-view` en
+  su empresa (`/app/<empresa>/usuarios`).
+-->
 <template>
   <section
-    class="users-management-readable h-full min-h-0 overflow-hidden bg-[#f3f6fa] text-slate-900"
+    class="usuarios-pantalla users-management-readable h-full min-h-0 overflow-hidden bg-[#f3f6fa] text-slate-900"
   >
     <!--
       PAQUETE 6 (11-11-2026): la forma del diseño de Sebastián -- una sola
       barra con los filtros y las acciones, y debajo la tabla con paginas.
       El titulo lo dice la cabecera de la aplicacion.
     -->
-    <div class="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden p-3 sm:p-4">
+    <div class="usuarios-grilla grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden p-3 sm:p-4">
       <UserFiltersBar
         :search-term="searchTerm"
         :selected-role="selectedRole"
@@ -50,15 +78,31 @@
       </UserFiltersBar>
 
       <UserListPanel
-        :users="filteredUsers"
+        :users="usuariosDeLaPagina"
+        :total-users="filteredUsers.length"
         :accesses="accesses"
         :companies="companies"
         :roles="roles"
         :selected-company="selectedCompany"
         :selected-user-id="selectedUserId"
-        :hay-filtro="hayFiltro"
+        :view-mode="userViewMode"
+        :sort-key="userSortKey"
+        :sort-direction="userSortDirection"
+        :current-page="currentPage"
+        :total-pages="totalPages"
+        :page-size="pageSize"
+        :can-edit-users="acciones.usuarioEditar"
+        :can-edit-platform-admins="isPlatformAdmin"
         @select-user="handleSelectUser"
+        @edit-user="handleEditUserFromCatalog"
         @clear-filters="clearFilters"
+        @update:view-mode="userViewMode = $event"
+        @update:sort-key="userSortKey = $event"
+        @update:sort-direction="userSortDirection = $event"
+        @previous-page="goToPage(currentPage - 1)"
+        @next-page="goToPage(currentPage + 1)"
+        @go-to-page="goToPage"
+        @update:page-size="handlePageSizeChange"
       />
     </div>
 
@@ -197,7 +241,7 @@ import { useRoute, useRouter } from "vue-router"
 
 import UserAccessDetail from "../components/users/UserAccessDetail.vue"
 import UserFiltersBar from "../components/users/UserFiltersBar.vue"
-import UserListPanel from "../components/users/UserListPanel.vue"
+import UserListPanel from "../components/usuarios/UserListPanel.vue"
 const RoleManagerModal = defineAsyncComponent(
   () => import("../components/users/RoleManagerModal.vue"),
 )
@@ -217,6 +261,13 @@ import { useReglasEvento } from "../composables/reports/useReglasEvento.js"
 import { createApiReportsAdapter } from "../services/reports/apiReportsAdapter.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useUserAccessManagement } from "../composables/users/useUserAccessManagement.js"
+import {
+  TAMANO_DE_PAGINA,
+  contextoDeOrden,
+  ordenarUsuarios,
+  paginaDe,
+  paginasDe,
+} from "../utils/usuarios/ordenDeUsuarios.js"
 
 const loadUserEditorModal = () => import("../components/users/UserEditorModal.vue")
 
@@ -493,16 +544,6 @@ const motivoSinEstado = computed(() => {
   return ""
 })
 
-const hayFiltro = computed(() => {
-  return Boolean(
-    searchTerm.value ||
-    selectedRole.value !== "all" ||
-    (!companyFilterLocked.value && selectedCompany.value !== "all") ||
-    selectedStatus.value !== "all" ||
-    selectedModule.value !== "all",
-  )
-})
-
 /*
  * EL ALTA NACE CON LA EMPRESA DE LA PANTALLA, o la unica que haya. El
  * rol no se presupone: elegirlo es justamente la decision del alta.
@@ -523,6 +564,48 @@ const handleOpenEditUserModal = () => {
 
   openEditUserModal()
 }
+
+// «Editar» desde la fila, como en su diseño: elige a la persona y abre el
+// editor, con la MISMA regla que el botón del detalle.
+const handleEditUserFromCatalog = (userId) => {
+  selectUser(userId)
+  handleOpenEditUserModal()
+}
+
+// EL ORDEN, LA VISTA Y LAS PAGINAS de su lista (`ordenDeUsuarios.js`).
+const userViewMode = ref("list")
+const userSortKey = ref("name")
+const userSortDirection = ref("asc")
+const currentPage = ref(1)
+const pageSize = ref(TAMANO_DE_PAGINA)
+
+const usuariosOrdenados = computed(() =>
+  ordenarUsuarios(filteredUsers.value, {
+    clave: userSortKey.value,
+    direccion: userSortDirection.value,
+    ...contextoDeOrden({ accesses: accesses.value, roles: roles.value, companies: companies.value }),
+  }),
+)
+const totalPages = computed(() => paginasDe(usuariosOrdenados.value.length, pageSize.value))
+const usuariosDeLaPagina = computed(() =>
+  paginaDe(usuariosOrdenados.value, currentPage.value, pageSize.value),
+)
+
+const goToPage = (pagina) => {
+  currentPage.value = Math.min(Math.max(Number(pagina) || 1, 1), totalPages.value)
+}
+
+const handlePageSizeChange = (tamano) => {
+  pageSize.value = Number(tamano) || TAMANO_DE_PAGINA
+  goToPage(1)
+}
+
+// Cambiar el filtro o el orden vuelve a la primera pagina, como en su diseño.
+// Mira los FILTROS y no la lista: recargar los datos despues de guardar no
+// tiene que sacar a nadie de la pagina en la que estaba.
+watch([searchTerm, selectedRole, selectedCompany, selectedStatus, selectedModule, userSortKey, userSortDirection], () => {
+  currentPage.value = 1
+})
 
 const handleSaveUserFromModal = async () => {
   if (editorMode.value === "create" && !canCreateUsersForRoute.value) return
@@ -704,6 +787,21 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+/*
+ * CON POCO ALTO SE DESPLAZA LA PAGINA (zoom de Windows al 150 %: 911 x 512):
+ * repartido el alto, la lista quedaba con fila y media. Igual que Auditoria.
+ */
+@media (max-height: 640px) {
+  .usuarios-pantalla {
+    overflow-y: auto;
+  }
+  .usuarios-pantalla > .usuarios-grilla {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto max(500px, 85vh);
+  }
+}
+
 .users-management-readable :deep(.text-\[8px\]) {
   font-size: 10px !important;
   line-height: 1rem !important;
