@@ -458,6 +458,26 @@ const routes = [
   // ==================
   // GESTION DE USUARIOS EMPRESA
   // ==================
+  // LA VISTA PREVIA DE USUARIOS CON LOS ARCHIVOS DE SEBASTIAN (18-11-2026):
+  // para compararla antes de reemplazar a la de abajo. Solo el
+  // administrador de plataforma.
+  {
+    path: "/usuarios-previa",
+    name: "UsuariosPrevia",
+    component: () => import("../views/UsuariosPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
+  {
+    path: "/app/:empresaId/usuarios-previa",
+    name: "AppUsuariosPrevia",
+    component: () => import("../views/UsuariosPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
+
   {
     path: "/app/:empresaId/usuarios",
     name: "AppUserManagement",
