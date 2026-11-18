@@ -30,7 +30,6 @@
           <option value="status">Estado</option>
           <option value="assets">Activos</option>
           <option value="users">Usuarios</option>
-          <option value="reports">Reportes base</option>
         </select>
 
         <button
@@ -166,11 +165,7 @@
               Usuarios
             </th>
 
-            <th
-              class="px-4 py-3.5 text-center text-[10px] font-black uppercase tracking-[0.08em] text-slate-400"
-            >
-              Reportes base
-            </th>
+            <!-- Sin «Reportes base» (decision del usuario, 18-11-2026): en su diseño es una lista informativa sin nada que configurar, y aca no hay ese dato por empresa. Lo que no funciona no aparece. -->
 
             <th
               class="w-[132px] px-4 py-3.5 text-center text-[10px] font-black uppercase tracking-[0.08em] text-slate-400"
@@ -266,10 +261,6 @@
               {{ company.usersCount || 0 }}
             </td>
 
-            <!-- REPORTES -->
-            <td class="px-4 py-4 text-center text-[12px] font-black text-[#102372]">
-              {{ getEnabledReportsCount(company) }}
-            </td>
 
             <!-- ACCIONES -->
             <td class="px-4 py-4">
@@ -358,12 +349,6 @@
             <p class="mt-0.5 text-[9px] font-bold text-slate-400">Usuarios</p>
           </div>
 
-          <div>
-            <p class="text-[14px] font-black text-[#102372]">
-              {{ getEnabledReportsCount(company) }}
-            </p>
-            <p class="mt-0.5 text-[9px] font-bold text-slate-400">Reportes</p>
-          </div>
         </div>
 
         <div class="mt-4 flex gap-2">
@@ -538,10 +523,6 @@ defineEmits([
   "next-page",
   "go-to-page",
 ])
-
-const getEnabledReportsCount = (company) => {
-  return (company?.reports || []).filter((report) => report.enabled !== false).length
-}
 
 const locationLabel = (company) => {
   return [company.city, company.region].filter(Boolean).join(", ") || "Sin ubicación"

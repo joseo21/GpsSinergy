@@ -69,6 +69,7 @@ for (const nombre of ["Sinergy Interno", "Transportes San Pedro", "Forestal Los 
   assert.ok(texto.includes(nombre), `lista «${nombre}»`)
 assert.match(await p.innerText("header"), /Empresas/, "la cabecera dice el módulo")
 await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
+assert.doesNotMatch(texto, /Reportes base/i, "sin «Reportes base»: no hay ese dato")
 console.log("  la lista: las tres empresas de la API")
 
 // ── crear ──────────────────────────────────────────────────────────────
@@ -109,6 +110,7 @@ if (await suspender.count()) {
   assert.ok(await suspender.first().isDisabled(), "suspender o activar: deshabilitado")
   assert.match(await p.innerText("body"), /todavía no se guarda en la plataforma/, "con su motivo")
 }
+assert.doesNotMatch(await p.innerText("body"), /Reportes base|habilitados/, "la ficha tampoco lo muestra")
 await p.screenshot({ path: `${SALIDA}/1440-ficha.png` })
 await p.getByRole("button", { name: "Editar datos" }).first().click()
 await editor.waitFor({ timeout: 5000 })

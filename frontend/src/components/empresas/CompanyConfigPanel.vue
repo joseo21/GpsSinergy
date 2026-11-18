@@ -202,11 +202,6 @@
             </div>
           </div>
 
-          <CompanyReportPanel
-            v-if="activeTab === 'reports'"
-            :company="company"
-            :report-types="reportTypes"
-          />
         </main>
       </div>
     </section>
@@ -216,12 +211,9 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
-import CompanyReportPanel from "./CompanyReportPanel.vue"
-
 import {
   getCompanyInitials,
   getCompanyStatusLabel,
-  getEnabledCompanyReports,
 } from "../../utils/companies/companyUtils.js"
 
 const props = defineProps({
@@ -263,11 +255,7 @@ const tabs = [
     label: "Resumen",
     icon: "M4 13h6V4H4v9Zm10 7h6v-9h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z",
   },
-  {
-    id: "reports",
-    label: "Reportes",
-    icon: "M6 20V10m6 10V4m6 16v-7",
-  },
+  // Sin «Reportes base» (decision del usuario, 18-11-2026): en su diseño es una lista informativa sin nada que configurar, y aca no hay ese dato por empresa. Lo que no funciona no aparece.
 ]
 
 const operationalMetrics = computed(() => [
@@ -319,10 +307,6 @@ const companyDetails = computed(() => [
   {
     label: "Cuenta",
     value: `${props.company?.usersCount || 0} usuarios - ${props.company?.assetsCount || 0} activos`,
-  },
-  {
-    label: "Reportes",
-    value: `${getEnabledCompanyReports(props.company).length} habilitados`,
   },
 ])
 

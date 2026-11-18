@@ -229,8 +229,8 @@ onMounted(() => {
  *   por debajo de 1.400 px los FILTROS se pliegan en el boton «Filtros» y
  *   se abren encima, a la izquierda;
  *   segun el ancho de la TABLA (no de la pantalla) se esconden primero las
- *   columnas sin dato nuestro todavia --Ubicacion y Reportes base--, despues
- *   Usuarios, y «Acciones» queda fija a la derecha: su tabla pide 920 px.
+ *   la Ubicacion, despues los Usuarios, y «Acciones» queda fija a la
+ *   derecha: su tabla pide 920 px.
  */
 .empresas-previa .empresas-boton-filtros,
 .empresas-previa .empresas-fondo {
@@ -286,9 +286,7 @@ onMounted(() => {
     min-width: 0;
   }
   .empresas-previa .empresas-catalogo th:nth-child(3),
-  .empresas-previa .empresas-catalogo td:nth-child(3),
-  .empresas-previa .empresas-catalogo th:nth-child(7),
-  .empresas-previa .empresas-catalogo td:nth-child(7) {
+  .empresas-previa .empresas-catalogo td:nth-child(3) {
     display: none;
   }
   .empresas-previa .empresas-catalogo th:last-child,
