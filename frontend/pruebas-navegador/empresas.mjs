@@ -1,5 +1,6 @@
 /*
- * EMPRESAS CON LOS ARCHIVOS DE SEBASTIÁN (vista previa, 18-11-2026).
+ * EMPRESAS CON LOS ARCHIVOS DE SEBASTIÁN (la pantalla desde el 18-11-2026;
+ * `/empresas-previa` redirige).
  *
  * Su `CompanyManagementView` y sus componentes tal cual, con nuestros datos.
  * Contra una API simulada que anota cada escritura:
@@ -16,7 +17,7 @@
  *   filtrar        por region
  *   anchos         1.920 a 1.024 y el zoom de Windows, sin desborde
  *
- *     GUARDAR=1 SPEC=empresas_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     GUARDAR=1 SPEC=empresas.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -25,8 +26,8 @@ import { firefox } from "playwright"
 import { CATALOGO_ADMINISTRACION, EMPRESAS, para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const RUTA = `${BASE}/app/company-001/empresas-previa`
-const SALIDA = "/salida/empresas_previa"
+const RUTA = `${BASE}/app/company-001/empresas`
+const SALIDA = "/salida/empresas"
 mkdirSync(SALIDA, { recursive: true })
 
 const nav = await firefox.launch()
@@ -72,10 +73,11 @@ await ctx.route("**/api/**", (r) => {
   if (ruta === "/api/catalog") return json(CATALOGO_ADMINISTRACION)
   return json(para(q.url(), q.postData()))
 })
-const ir = () => p.goto(RUTA, { waitUntil: "networkidle" })
+const ir = () => p.goto(`${BASE}/app/company-001/empresas-previa`, { waitUntil: "networkidle" })
 await ir().catch(ir)
 await p.locator("main").getByText("Transportes San Pedro").first().waitFor({ timeout: 15000 })
 await p.waitForTimeout(500)
+assert.equal(new URL(p.url()).pathname, "/app/company-001/empresas", "la vista previa redirige a Empresas")
 
 // ── la lista ───────────────────────────────────────────────────────────
 const texto = await p.innerText("main")
@@ -84,7 +86,15 @@ for (const nombre of ["Sinergy Interno", "Transportes San Pedro", "Forestal Los 
 assert.match(await p.innerText("header"), /Empresas/, "la cabecera dice el módulo")
 await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
 assert.doesNotMatch(texto, /Reportes base/i, "sin «Reportes base»: no hay ese dato")
-console.log("  la lista: las tres empresas de la API")
+// Los activos y los usuarios los cuenta el SERVIDOR (18-11-2026): la pantalla
+// los contaba sobre una lista que aca no se carga y decia 0 en todas.
+const celdas = async (nombre) =>
+  (await p.locator("main tr", { hasText: nombre }).first().locator("td").allInnerTexts()).map((t) => t.trim())
+const sinergy = await celdas("Sinergy Interno")
+assert.ok(sinergy.includes("104") && sinergy.includes("2"), `Sinergy Interno: 104 activos y 2 usuarios: ${sinergy}`)
+const sanPedro = await celdas("Transportes San Pedro")
+assert.ok(sanPedro.includes("1"), `San Pedro: 1 activo y 1 usuario: ${sanPedro}`)
+console.log("  la lista: las tres empresas de la API, con los activos y usuarios del servidor")
 
 // ── crear ──────────────────────────────────────────────────────────────
 await p.getByRole("button", { name: /Nueva empresa/ }).first().click()
@@ -199,4 +209,4 @@ for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366"
   assert.deepEqual(m.cortados, [], `${nombre}: ningún botón fuera de la pantalla`)
 }
 await nav.close()
-console.log("OK empresas_previa")
+console.log("OK empresas")

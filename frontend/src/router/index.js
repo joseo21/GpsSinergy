@@ -395,16 +395,11 @@ const routes = [
   // ==================
   // AUDITORIA EMPRESA
   // ==================
-  // LA VISTA PREVIA DE AUDITORIA CON LOS ARCHIVOS DE SEBASTIAN (18-11-2026):
-  // para compararla antes de reemplazar a la de abajo. Solo el
-  // administrador de plataforma.
+  // AUDITORIA ES LA PANTALLA DE SEBASTIAN DESDE EL 18-11-2026: la vista
+  // previa reemplazo a la anterior y su direccion redirige.
   {
     path: "/app/:empresaId/auditoria-previa",
-    name: "AppAuditoriaPrevia",
-    component: () => import("../views/AuditoriaPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => ({ name: "AppAudit", params: to.params }),
   },
 
   {
@@ -479,16 +474,11 @@ const routes = [
   // ==================
   // GESTION DE EMPRESAS EMPRESA
   // ==================
-  // LA VISTA PREVIA DE EMPRESAS CON LOS ARCHIVOS DE SEBASTIAN (18-11-2026):
-  // para compararla antes de reemplazar a la de abajo. Solo el
-  // administrador de plataforma.
+  // EMPRESAS ES LA PANTALLA DE SEBASTIAN DESDE EL 18-11-2026: la vista
+  // previa reemplazo a la anterior y su direccion redirige.
   {
     path: "/app/:empresaId/empresas-previa",
-    name: "AppEmpresasPrevia",
-    component: () => import("../views/EmpresasPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => ({ name: "AppCompanyManagement", params: to.params }),
   },
 
   {

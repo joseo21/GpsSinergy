@@ -1,5 +1,6 @@
 /*
- * AUDITORÍA CON LOS ARCHIVOS DE SEBASTIÁN (vista previa, 18-11-2026).
+ * AUDITORÍA CON LOS ARCHIVOS DE SEBASTIÁN (la pantalla desde el 18-11-2026;
+ * `/auditoria-previa` redirige).
  *
  * Su `AuditView` y sus tres componentes tal cual, con nuestros datos. Lo que
  * el cambio de fuente puede romper, contra la misma API simulada que usa
@@ -16,7 +17,7 @@
  *   anchos          1.920 a 1.024 y el zoom de Windows sin desborde, con
  *                   Exportar y la ficha a la vista
  *
- *     GUARDAR=1 SPEC=auditoria_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     GUARDAR=1 SPEC=auditoria.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -25,8 +26,8 @@ import { firefox } from "playwright"
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const RUTA = `${BASE}/app/company-001/auditoria-previa`
-const SALIDA = "/salida/auditoria_previa"
+const RUTA = `${BASE}/app/company-001/auditoria`
+const SALIDA = "/salida/auditoria"
 mkdirSync(SALIDA, { recursive: true })
 
 const instalar = async (ctx, sinExportar = false) => {
@@ -50,10 +51,11 @@ await instalar(ctx)
 const p = await ctx.newPage()
 p.on("pageerror", (e) => errores.push(String(e)))
 p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errores.push(m.text()) })
-const ir = () => p.goto(RUTA, { waitUntil: "networkidle" })
+const ir = () => p.goto(`${BASE}/app/company-001/auditoria-previa`, { waitUntil: "networkidle" })
 await ir().catch(ir)
 await p.getByText("Intento de ingreso fallido").first().waitFor({ timeout: 15000 })
 await p.waitForTimeout(500)
+assert.equal(new URL(p.url()).pathname, "/app/company-001/auditoria", "la vista previa redirige a Auditoría")
 
 // ── los textos ─────────────────────────────────────────────────────────
 const texto = await p.innerText("main")
@@ -177,4 +179,4 @@ const exportar = await v.getByRole("button", { name: "Exportar" }).count()
 console.log(`  sin «audit-view:export»: Exportar ${exportar ? "visible (sesión de plataforma)" : "no se muestra"}`)
 await ctx2.close()
 await nav.close()
-console.log("OK auditoria_previa")
+console.log("OK auditoria")

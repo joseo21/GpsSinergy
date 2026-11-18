@@ -93,6 +93,10 @@ const usuariosPorEmpresa = computed(() => {
   return agrupados
 })
 
+const CUENTAS_DEL_SERVIDOR = ["assetsCount", "activeAssetsCount", "movingAssetsCount", "usersCount", "lastTelemetryAt"]
+const cuentasDelServidor = (company) =>
+  Object.fromEntries(CUENTAS_DEL_SERVIDOR.filter((k) => company[k] !== undefined).map((k) => [k, company[k]]))
+
 const companyRecords = computed(() => {
   const { porEmpresa, estadisticas } = indicesDeActivos.value
 
@@ -108,6 +112,11 @@ const companyRecords = computed(() => {
       assets: porEmpresa.get(companyId) || [],
       ...(estadisticas.get(companyId) || ESTADISTICAS_VACIAS),
       usersCount: usuariosPorEmpresa.value.get(companyId)?.size || 0,
+      // LO QUE CUENTA EL SERVIDOR MANDA (18-11-2026): `/api/companies` trae
+      // los activos de cada empresa con lo mismo que sirve Flota, y los
+      // usuarios activos con acceso. Lo de arriba es el respaldo de lo que
+      // el navegador tenga cargado, que en Empresas no es nada: decia 0.
+      ...cuentasDelServidor(company),
     }
   })
 })

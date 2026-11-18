@@ -997,13 +997,18 @@ const RUTAS = [
 const EMPRESAS = [
   { id: "company-001", tenantId: 1, name: "Sinergy Interno", rut: "76.000.000-0",
     giro: "Telemetría", direccion: "Av. Apoquindo 4500, Las Condes", telefono: "+56 2 2900 0000",
-    email: "contacto@sinergy.cl", status: "active", applicationId: "app-001" },
+    email: "contacto@sinergy.cl", status: "active", applicationId: "app-001",
+    // Los cuenta el SERVIDOR desde el 18-11-2026, con los activos de Flota.
+    assetsCount: 104, activeAssetsCount: 61, movingAssetsCount: 12, usersCount: 2,
+    lastTelemetryAt: "2026-11-18T14:20:00+00:00" },
   { id: "company-002", tenantId: 2, name: "Transportes San Pedro", rut: "76.145.982-1",
     giro: "Transporte de carga", direccion: "Camino a Melipilla 1200, Maipú", telefono: null,
-    email: null, status: "active", applicationId: "app-002" },
+    email: null, status: "active", applicationId: "app-002",
+    assetsCount: 1, activeAssetsCount: 0, movingAssetsCount: 0, usersCount: 1, lastTelemetryAt: null },
   { id: "company-003", tenantId: 3, name: "Forestal Los Robles", rut: null,
     giro: null, direccion: null, telefono: null, email: null,
-    status: "inactive", applicationId: "app-003" },
+    status: "inactive", applicationId: "app-003",
+    assetsCount: 0, activeAssetsCount: 0, movingAssetsCount: 0, usersCount: 0, lastTelemetryAt: null },
 ]
 
 const ROLES = [

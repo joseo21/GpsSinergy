@@ -4,9 +4,10 @@
  * Su `composables/companies/useCompanyManagement.js` tal cual --filtros,
  * orden, paginas, el borrador--; lo que cambia es la FUENTE DE DATOS:
  *
- *   la lista      `/api/companies` (con sus activos y usuarios contados por el
- *                 adaptador); «Última señal» es el ultimo reporte de sus
- *                 equipos, que su repo inventaba como «Sin telemetria»
+ *   la lista      `/api/companies`, con sus activos, usuarios y «Última
+ *                 señal» CONTADOS POR EL SERVIDOR (18-11-2026): los mismos
+ *                 activos que sirve Flota. Contados aca, sobre una lista que
+ *                 en esta pantalla no se carga, daban 0 en todas
  *   crear         `POST /api/companies` (solo plataforma), con las reglas de
  *                 `utils/companies/borradorDeEmpresa.js`; el contacto va
  *                 despues por su endpoint
@@ -65,11 +66,9 @@ const companyMatchesStatusFilter = (company, statusFilter) => {
   return company.status === statusFilter
 }
 
-// La ultima señal de una empresa: el reporte mas nuevo de sus equipos.
-const ultimaSenal = (activos = []) => {
-  const ultimo = activos.reduce((max, a) => (a?.lastReport && a.lastReport > max ? a.lastReport : max), "")
-  return ultimo ? formatearFechaHoraCorta(ultimo) : "Sin telemetria"
-}
+// La ultima señal de una empresa: el reporte mas nuevo de sus equipos, que
+// desde el 18-11-2026 calcula el SERVIDOR junto con los activos.
+const ultimaSenal = (instante) => (instante ? formatearFechaHoraCorta(instante) : "Sin telemetria")
 
 const ESTADO_DESDE_LA_FICHA = "El estado se cambia desde la ficha: «Suspender empresa» o «Activar empresa»."
 const SOLO_PLATAFORMA = "Solo la cuenta de plataforma edita la ficha; vos podés editar el contacto."
@@ -97,7 +96,7 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
       contactEmail: company.email || "",
       city: company.city || "",
       region: company.region || "",
-      lastTelemetryAt: ultimaSenal(company.assets),
+      lastTelemetryAt: ultimaSenal(company.lastTelemetryAt),
     })),
   )
 

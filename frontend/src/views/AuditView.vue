@@ -1,7 +1,36 @@
+<!--
+  AUDITORÍA CON LOS ARCHIVOS DE SEBASTIÁN (pantalla desde el 18-11-2026; la
+  anterior se borró y `/auditoria-previa` redirige).
+
+  Su `views/AuditView.vue` y sus `components/audit/` (en
+  `components/auditoria/`) TAL CUAL, con lo único que el método permite
+  cambiar:
+
+    la FUENTE DE DATOS   `useAuditService` es el nuestro, contra `/api/audit`;
+                         cada registro se adapta a su forma: la acción es
+                         `modulo/accion` (una «crear» sola es de tres módulos)
+                         y el tipo, el nombre de la acción y del módulo salen
+                         de `utils/auditoria/textosDeAuditoria.js`, en
+                         castellano, sin códigos.
+    las CATEGORÍAS       las decide la misma tabla (`sensible`, `acceso`,
+                         `etiqueta`): su versión buscaba claves de su registro
+                         local («user:access») que la API no escribe.
+    la HORA en 24 h      `utils/formatoHora.js`.
+    lo que NO se puede   «Exportar» no se muestra sin `audit-view:export`.
+    el TOPE se dice      si la API llegó a su límite, una franja lo avisa: si
+                         no, una búsqueda vacía se lee como «no pasó».
+    la DESCARGA          `descargarArchivo`: la de su archivo (un enlace
+                         suelto) no baja nada en Firefox.
+
+  La ven el administrador de plataforma (`/auditoria`) y quien tiene
+  `audit-view` en su empresa (`/app/<empresa>/auditoria`).
+-->
 <template>
-  <section class="flex h-full min-h-0 flex-col bg-[#f7f9fc] text-slate-900 antialiased">
+  <section
+    class="audit-readable flex h-full min-h-0 flex-col bg-[#f7f9fc] text-slate-900 antialiased"
+  >
     <main class="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-5">
-      <!-- CABECERA + CONTROLES -->
+      <!-- CONTROLES -->
       <div class="shrink-0">
         <AuditFilters
           :can-export="canExportAudit"
@@ -32,16 +61,16 @@
 
       <!-- CONTENEDOR PRINCIPAL -->
       <section
-        class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-sm"
+        class="audit-tarjeta flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-sm"
       >
         <!-- CATEGORÍAS -->
         <div class="shrink-0 border-b border-[#e6ebf2] bg-white px-3 py-3">
-          <div class="flex min-w-0 gap-2 overflow-x-auto">
+          <div class="audit-categorias flex min-w-0 gap-2 overflow-x-auto">
             <button
               v-for="category in categoryOptions"
               :key="category.key"
               type="button"
-              class="flex h-11 min-w-[138px] flex-1 items-center justify-between gap-3 whitespace-nowrap rounded-lg border px-3 transition"
+              class="audit-categoria flex h-11 min-w-[138px] flex-1 items-center justify-between gap-3 whitespace-nowrap rounded-lg border px-3 transition"
               :class="
                 selectedCategory === category.key
                   ? 'border-[#102372] bg-[#f7f9ff] text-[#102372] shadow-sm'
@@ -54,57 +83,16 @@
                   class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md"
                   :class="getCategoryIconClass(category.key)"
                 >
-                  <!-- TODOS -->
-                  <svg
-                    v-if="category.key === 'all'"
-                    class="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+                  <span
+                    v-if="['all', 'alerts', 'failed', 'tags'].includes(category.key)"
+                    class="audit-category-shared-icon flex h-3.5 w-3.5 items-center justify-center overflow-hidden"
                   >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M5 5h14v14H5zM8 2v6M16 2v6M8 12h8M8 16h5"
-                    />
-                  </svg>
-
-                  <!-- ALERTAS -->
-                  <svg
-                    v-else-if="category.key === 'alerts'"
-                    class="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 9v4m0 4h.01M10.3 3.9L2.6 17.2A2 2 0 004.3 20h15.4a2 2 0 001.7-2.8L13.7 3.9a2 2 0 00-3.4 0z"
-                    />
-                  </svg>
-
-                  <!-- FALLIDOS -->
-                  <svg
-                    v-else-if="category.key === 'failed'"
-                    class="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M15 9l-6 6m0-6l6 6M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
+                    <SvgIcon :name="getCategoryIconName(category.key)" />
+                  </span>
 
                   <!-- ACCESOS -->
                   <svg
-                    v-else-if="category.key === 'access'"
+                    v-if="category.key === 'access'"
                     class="h-3.5 w-3.5"
                     fill="none"
                     stroke="currentColor"
@@ -118,25 +106,9 @@
                     />
                   </svg>
 
-                  <!-- ETIQUETAS -->
-                  <svg
-                    v-else-if="category.key === 'tags'"
-                    class="h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M20 13l-7 7-9-9V4h7l9 9zM8 8h.01"
-                    />
-                  </svg>
-
                   <!-- USUARIOS -->
                   <svg
-                    v-else
+                    v-if="category.key === 'users'"
                     class="h-3.5 w-3.5"
                     fill="none"
                     stroke="currentColor"
@@ -151,7 +123,7 @@
                   </svg>
                 </span>
 
-                <span class="truncate text-[11px] font-black">
+                <span class="audit-categoria-texto truncate text-[11px] font-black">
                   {{ category.label }}
                 </span>
               </span>
@@ -170,12 +142,6 @@
           </div>
         </div>
 
-        <!--
-          EL TOPE SE DICE. La API devuelve hasta LIMITE_DE_AUDITORIA
-          registros de los ultimos 90 dias y los filtros corren sobre esos:
-          si llego al tope, lo mas viejo no esta, y una busqueda vacia se
-          leeria como «no paso».
-        -->
         <p
           v-if="llegoAlTope"
           class="shrink-0 border-b border-[#e6ebf2] bg-[#fff7ed] px-4 py-2 text-[11px] font-bold text-[#9a3412]"
@@ -194,6 +160,7 @@
             <AuditActivityTable
               :filtered-count="filteredRecords.length"
               :format-time="formatTime"
+              :get-action-label="getActionLabel"
               :get-module-label="getModuleLabel"
               :get-record-company-name="getRecordCompanyName"
               :get-status-class="getStatusClass"
@@ -215,18 +182,22 @@
           </div>
 
           <!-- PANEL DERECHO -->
-          <!--
-            Debajo de `xl` el panel va DEBAJO de la lista, y vacio se comia
-            media pantalla del telefono: aparece solo con un evento elegido.
-          -->
+          <div
+            v-if="showDetailModal && selectedRecord"
+            class="audit-fondo"
+            aria-hidden="true"
+            @click="closeAuditDetailModal"
+          ></div>
           <aside
-            class="min-h-0 min-w-0 flex-col border-t border-[#e6ebf2] bg-white xl:flex xl:border-t-0"
-            :class="showDetailModal && selectedRecord ? 'flex' : 'hidden'"
+            class="audit-detalle flex min-h-0 min-w-0 flex-col border-t border-[#e6ebf2] bg-white xl:border-t-0"
+            :class="{ 'audit-detalle-abierto': showDetailModal && selectedRecord }"
+            @keydown.esc="closeAuditDetailModal"
           >
             <AuditDetailModal
               v-if="showDetailModal && selectedRecord"
               :detail-sections="selectedRecordDetailSections"
               :format-date-time="formatDateTime"
+              :get-action-label="getActionLabel"
               :get-module-label="getModuleLabel"
               :get-record-company-name="getRecordCompanyName"
               :get-severity-label="getSeverityLabel"
@@ -263,39 +234,63 @@
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
-import { descargarArchivo } from "../utils/descargarArchivo.js"
-import { formatearFechaHoraCorta, formatearFechaLarga, formatearHoraCorta } from "../utils/formatoHora.js"
 import { useRoute } from "vue-router"
 
-import AuditActivityTable from "../components/audit/AuditActivityTable.vue"
-import AuditFilters from "../components/audit/AuditFilters.vue"
+import AuditActivityTable from "../components/auditoria/AuditActivityTable.vue"
+import AuditFilters from "../components/auditoria/AuditFilters.vue"
+import SvgIcon from "../components/icons/SvgIcon.vue"
 import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useAccessService } from "../services/access/useAccessService.js"
-import { useAuditService } from "../services/audit/useAuditService.js"
 import { LIMITE_DE_AUDITORIA } from "../services/audit/apiAuditAdapter.js"
-import { nombreDeModulo } from "../utils/auditoria/textosDeAuditoria.js"
+import { useAuditService } from "../services/audit/useAuditService.js"
+import { nombreDeModulo, nombreDeTipoDeEntidad } from "../utils/auditoria/textosDeAuditoria.js"
+import { descargarArchivo } from "../utils/descargarArchivo.js"
+import { formatearFechaHoraCorta, formatearFechaLarga, formatearHoraCorta } from "../utils/formatoHora.js"
 
-const loadAuditDetailModal = () => import("../components/audit/AuditDetailModal.vue")
+const loadAuditDetailModal = () => import("../components/auditoria/AuditDetailModal.vue")
 
 const AuditDetailModal = defineAsyncComponent(loadAuditDetailModal)
 
 const route = useRoute()
 const { companies } = useAccessService()
-const { auditRecords, llegoAlTope, cargarAuditoria } = useAuditService()
+const { auditRecords: registrosDeLaApi, llegoAlTope, cargarAuditoria } = useAuditService()
+
+// LA FUENTE DE DATOS: los registros de `/api/audit` con la forma de su
+// registro local. La acción va como `modulo/accion` y su nombre sale de la
+// tabla de textos; el tipo, en castellano o nada.
+const auditRecords = computed(() =>
+  registrosDeLaApi.value.map((r) => ({
+    ...r,
+    action: `${r.module}/${r.action}`,
+    entityType: nombreDeTipoDeEntidad(r.entityType),
+    companyName: r.companyName || (r.companyId ? "" : "Toda la plataforma"),
+  })),
+)
+const titulosDeAcciones = computed(
+  () => new Map(auditRecords.value.map((r) => [r.action, r.title])),
+)
 
 const searchTerm = ref("")
 const selectedAction = ref("")
 const selectedModule = ref("")
 const selectedStatus = ref("")
-const selectedSeverity = ref("")
 const selectedCategory = ref("all")
 const selectedStartDate = ref("")
 const selectedEndDate = ref("")
 const selectedRecordId = ref("")
 const showDetailModal = ref(false)
 const currentPage = ref(1)
+watch(
+  () => [route.query.module, route.query.action],
+  ([module, action]) => {
+    selectedModule.value = typeof module === "string" ? module : ""
+    selectedAction.value = typeof action === "string" ? action : ""
+    currentPage.value = 1
+  },
+  { immediate: true },
+)
 
 const debouncedSearchTerm = useDebouncedValue(searchTerm, 180)
 
@@ -314,27 +309,19 @@ const severityLabels = {
 
 const currentCompanyId = computed(() => String(route.params.empresaId || ""))
 
-/**
- * La auditoria se pide al servidor al entrar y cada vez que cambia la
- * empresa del contexto: el endpoint acota por empresa contra los accesos
- * del usuario, asi que el conjunto cambia con la ruta.
- */
-watch(
-  currentCompanyId,
-  (companyId) => {
-    cargarAuditoria({ companyId })
-  },
-  { immediate: true },
-)
+// Se pide al entrar y al cambiar de empresa: la API acota por empresa.
+watch(currentCompanyId, (companyId) => cargarAuditoria({ companyId }), { immediate: true })
 
 const companiesById = computed(() => {
   return new Map(companies.value.map((company) => [String(company.id), company]))
 })
 
 const visibleRecords = computed(() => {
-  if (!currentCompanyId.value) return auditRecords.value
+  // Lo que cada uno puede ver lo acota el SERVIDOR.
+  const permittedRecords = auditRecords.value
+  if (!currentCompanyId.value) return permittedRecords
 
-  return auditRecords.value.filter((record) => {
+  return permittedRecords.filter((record) => {
     return !record.companyId || String(record.companyId) === currentCompanyId.value
   })
 })
@@ -342,8 +329,7 @@ const visibleRecords = computed(() => {
 const moduleOptions = computed(() => {
   return [
     ...new Set(
-      visibleRecords.value
-        .map((record) => record.module)
+      [...visibleRecords.value.map((record) => record.module), selectedModule.value]
         .filter(Boolean)
         .sort(),
     ),
@@ -364,10 +350,9 @@ const statusOptions = computed(() => {
 const actionOptions = computed(() => {
   return [
     ...new Set(
-      visibleRecords.value
-        .map((record) => record.title)
+      [...visibleRecords.value.map((record) => record.action), selectedAction.value]
         .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b, "es")),
+        .sort(),
     ),
   ]
 })
@@ -384,12 +369,12 @@ const categoryOptions = computed(() => {
     {
       key: "alerts",
       label: "Acciones sensibles",
-      value: records.filter((record) => recordMatchesCategory(record, "alerts")).length,
+      value: records.filter((record) => record.severity === "warning").length,
     },
     {
       key: "failed",
       label: "Fallidos",
-      value: records.filter((record) => recordMatchesCategory(record, "failed")).length,
+      value: records.filter((record) => record.status === "failed").length,
     },
     {
       key: "access",
@@ -415,7 +400,6 @@ const hasActiveFilters = computed(() => {
     selectedAction.value ||
     selectedModule.value ||
     selectedStatus.value ||
-    selectedSeverity.value ||
     selectedCategory.value !== "all" ||
     selectedStartDate.value ||
     selectedEndDate.value,
@@ -431,11 +415,9 @@ const filteredRecords = computed(() => {
 
   return visibleRecords.value.filter((record) => {
     if (!recordMatchesCategory(record, selectedCategory.value)) return false
-    if (selectedAction.value && record.title !== selectedAction.value) return false
+    if (selectedAction.value && record.action !== selectedAction.value) return false
     if (selectedModule.value && record.module !== selectedModule.value) return false
     if (selectedStatus.value && record.status !== selectedStatus.value) return false
-    if (selectedSeverity.value && record.severity !== selectedSeverity.value) return false
-
     if (startTime !== null || endTime !== null) {
       const recordTime = new Date(record.timestamp).getTime()
 
@@ -448,8 +430,7 @@ const filteredRecords = computed(() => {
 
     return [
       record.actorName,
-      record.title,
-      record.moduleLabel,
+      record.action,
       getRecordCompanyName(record),
       record.description,
       record.entityName,
@@ -521,8 +502,8 @@ const selectedRecordDetailSections = computed(() => {
           label: "Tipo",
           value: record.entityType,
         },
-        // Sin «ID»: era la clave que arma el adaptador para la lista
-        // (`audit-<fecha>-<n>`), no un dato del registro (17-11-2026).
+        // Sin «ID»: es la clave que arma el adaptador para la lista, no un
+        // dato del registro (pedido del usuario, 17-11-2026).
       ],
     },
   ]
@@ -536,7 +517,6 @@ const clearFilters = () => {
   selectedAction.value = ""
   selectedModule.value = ""
   selectedStatus.value = ""
-  selectedSeverity.value = ""
   selectedCategory.value = "all"
   selectedStartDate.value = ""
   selectedEndDate.value = ""
@@ -545,7 +525,6 @@ const clearFilters = () => {
 
 const updateSelectedStatus = (status) => {
   selectedStatus.value = status
-  selectedSeverity.value = ""
   currentPage.value = 1
 }
 
@@ -566,9 +545,7 @@ const goToNextAuditPage = () => {
 
 const getModuleLabel = (module) => nombreDeModulo(module)
 
-// Las opciones del filtro de accion SON los titulos: «crear» solo no
-// dice nada (es de geocercas, de usuarios y de empresas).
-const getActionLabel = (titulo) => titulo
+const getActionLabel = (action) => titulosDeAcciones.value.get(action) || "Acción sin nombre"
 
 const getStatusLabel = (status) => {
   return statusLabels[status] || status || "Sin estado"
@@ -605,9 +582,17 @@ const getCategoryIconClass = (categoryKey) => {
   if (categoryKey === "failed") return "bg-rose-50 text-rose-500"
   if (categoryKey === "access") return "bg-slate-100 text-slate-500"
   if (categoryKey === "tags") return "bg-violet-50 text-violet-500"
-  if (categoryKey === "users") return "bg-sky-50 text-sky-500"
+  if (categoryKey === "users") return "bg-sky-100 text-sky-700"
 
   return "bg-[#eef1ff] text-[#102372]"
+}
+
+const getCategoryIconName = (categoryKey) => {
+  if (categoryKey === "all") return "menu"
+  if (categoryKey === "alerts") return "audit-shield-alert"
+  if (categoryKey === "failed") return "audit-circle-x"
+
+  return "fleet-tags"
 }
 
 const selectRecord = (recordId) => {
@@ -620,19 +605,18 @@ const closeAuditDetailModal = () => {
   selectedRecordId.value = ""
 }
 
-/*
- * LAS CATEGORIAS LAS DECIDE LA TABLA DE TEXTOS (`sensible`, `acceso`,
- * `etiqueta`), no un `includes` sobre la clave: buscaban «user:access» y
- * «permission», formas del registro local de antes que el servidor no
- * escribe, y las cinco solapas contaban casi siempre cero.
- */
 function recordMatchesCategory(record, categoryKey) {
   if (!categoryKey || categoryKey === "all") return true
+
+  const module = String(record?.module || "").toLowerCase()
+
+  // Las decide la tabla de textos (`sensible`, `acceso`, `etiqueta`): su
+  // version buscaba claves de su registro local que la API no escribe.
   if (categoryKey === "alerts") return Boolean(record?.sensible)
   if (categoryKey === "failed") return record?.status === "failed"
   if (categoryKey === "access") return Boolean(record?.acceso)
   if (categoryKey === "tags") return Boolean(record?.etiqueta)
-  if (categoryKey === "users") return record?.module === "users"
+  if (categoryKey === "users") return module === "users"
 
   return true
 }
@@ -655,28 +639,17 @@ function groupAuditRecordsByDate(records = []) {
   return Array.from(groupsByDate.values())
 }
 
+// La hora en 24 h y las fechas como el resto de la plataforma.
 function formatDateTime(value) {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return "-"
-
-  return formatearFechaHoraCorta(date)
+  return formatearFechaHoraCorta(value)
 }
 
 function formatTime(value) {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return "-"
-
-  return formatearHoraCorta(date)
+  return formatearHoraCorta(value, "-")
 }
 
 function formatDateGroup(value) {
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return "Sin fecha"
-
-  return formatearFechaLarga(date)
+  return formatearFechaLarga(value, "Sin fecha")
 }
 
 function getDateKey(value) {
@@ -749,7 +722,7 @@ const exportAuditCsv = () => {
     record.actorName,
     getRecordCompanyName(record),
     getModuleLabel(record.module),
-    record.title,
+    getActionLabel(record.action),
     record.entityName,
     getStatusLabel(record.status),
     record.description,
@@ -761,7 +734,7 @@ const exportAuditCsv = () => {
     type: "text/csv;charset=utf-8",
   })
 
-  descargarArchivo(blob, "auditoria-sinergy.csv")
+  descargarArchivo(blob, "auditoria-sinergy.csv", "text/csv;charset=utf-8")
 }
 
 watch(
@@ -770,7 +743,6 @@ watch(
     selectedAction,
     selectedModule,
     selectedStatus,
-    selectedSeverity,
     selectedCategory,
     selectedStartDate,
     selectedEndDate,
@@ -800,3 +772,98 @@ onMounted(() => {
   preloadWhenIdle([loadAuditDetailModal])
 })
 </script>
+
+<style>
+.audit-readable .audit-date-input,
+.audit-readable .filter-select,
+.audit-readable .detail-value {
+  font-size: 13px !important;
+}
+
+.audit-readable .filter-label,
+.audit-readable .detail-label,
+.audit-readable .change-value {
+  font-size: 12px !important;
+}
+
+.audit-readable .change-label {
+  font-size: 11px !important;
+}
+
+/*
+ * LA CAPA RESPONSIVA (18-11-2026, regla para todas las pantallas copiadas).
+ * A 1.920 no cambia nada. Mas angosto:
+ *   las CATEGORIAS toman el ancho de su texto y bajan de fila si no entran,
+ *   en vez de cortarse en «Acciones sensibl…» o «To…»;
+ *   por debajo de `xl` (1.280) la FICHA se abre ENCIMA, como panel lateral:
+ *   en su diseño cae debajo de la lista y la deja en una fila con el zoom de
+ *   Windows. El aviso vacio («Selecciona un evento») no ocupa lugar ahi.
+ */
+.audit-fondo {
+  display: none;
+}
+
+@media (max-width: 1599.98px) {
+  .audit-readable .audit-categorias {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .audit-readable .audit-categoria {
+    flex: 1 1 auto;
+    min-width: max-content;
+  }
+  .audit-readable .audit-categoria-texto {
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+@media (max-width: 1279.98px) {
+  .audit-readable .audit-detalle:not(.audit-detalle-abierto) {
+    display: none;
+  }
+  .audit-readable .audit-detalle-abierto {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2500;
+    width: min(440px, 100vw);
+    overflow-y: auto;
+    border-left: 1px solid #d8dee8;
+    box-shadow: -18px 0 45px rgba(15, 23, 42, 0.18);
+  }
+  .audit-readable .audit-fondo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 2400;
+    background: rgba(15, 23, 42, 0.35);
+  }
+}
+
+/* Con poco ALTO (el zoom de Windows en un notebook), la pagina se desplaza
+   y la tarjeta conserva un alto util: si no, filtros y categorias en dos
+   filas dejan la lista en dos eventos. Lo mismo que Sin reporte. */
+@media (max-height: 640px) {
+  .audit-readable {
+    overflow-y: auto;
+  }
+  .audit-readable > main {
+    height: auto;
+    min-height: 100%;
+  }
+  .audit-readable .audit-tarjeta {
+    flex: none;
+    height: max(420px, 80vh);
+  }
+}
+
+.audit-category-shared-icon svg {
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  max-width: 0.875rem;
+  max-height: 0.875rem;
+}
+</style>

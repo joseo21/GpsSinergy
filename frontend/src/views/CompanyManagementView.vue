@@ -1,104 +1,98 @@
+<!--
+  EMPRESAS CON LOS ARCHIVOS DE SEBASTIÁN (pantalla desde el 18-11-2026; la
+  anterior se borró y `/empresas-previa` redirige).
+
+  Su `views/CompanyManagementView.vue`, sus `components/companies/` (en
+  `components/empresas/`) y su `useCompanyManagement` TAL CUAL. Lo que
+  cambia, y nada mas:
+
+    la FUENTE DE DATOS   la API (ver `composables/empresas/useCompanyManagement.js`)
+    la AUDITORIA         la escribe la API; su registro local se saco
+    los PERMISOS         «Nueva empresa» solo la cuenta de plataforma; «Editar
+                         datos» con `companies-manage:edit` de ESA empresa
+    editar y suspender   la ficha entera y suspender o reactivar, solo la
+                         cuenta de plataforma (0068), con confirmacion; el
+                         contacto, quien tiene `companies-manage:edit`
+    «Reportes base»      no se muestra: en su diseño es una lista sin nada que
+                         configurar, y aca no hay ese dato
+    los NUMEROS          activos, usuarios y última señal los cuenta el
+                         servidor, con los activos de Flota
+    la CAPA RESPONSIVA
+
+  Solo el administrador de plataforma.
+-->
 <template>
-  <!--
-    EMPRESAS (paquete 6, 11-11-2026): la forma del diseño de Sebastián --
-    filtros a la izquierda, una tira de numeros y la tabla--. Debajo de
-    `lg` los filtros pasan arriba y se desplaza la PAGINA.
-  -->
-  <section class="h-full min-h-0 overflow-y-auto bg-[#f3f6fa] lg:overflow-hidden">
-    <div class="grid min-h-full gap-3 p-3 sm:p-4 lg:h-full lg:grid-cols-[250px_minmax(0,1fr)]">
-      <!-- FILTROS -->
-      <aside
-        class="flex min-h-0 flex-col rounded-xl border border-[#d8dee8] bg-white shadow-sm"
-        data-prueba="empresas-filtros"
-      >
-        <header class="hidden border-b border-[#edf1f5] px-4 py-3 lg:block">
-          <h2 class="text-[13px] font-black text-[#102372]">Filtros</h2>
-          <p class="mt-0.5 text-[11px] font-semibold text-slate-400">Acotá el listado de empresas.</p>
-        </header>
+  <section class="empresas-pantalla h-full min-h-0 bg-[#f6f8fb]">
+    <div class="h-full min-h-0">
+      <main class="h-full min-h-0 overflow-y-auto px-3 pb-4 pt-3 sm:px-4">
+        <div class="empresas-grilla grid min-h-full items-stretch gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <div
+            v-if="filtrosAbiertos"
+            class="empresas-fondo"
+            aria-hidden="true"
+            @click="filtrosAbiertos = false"
+          ></div>
+          <CompanyFiltersPanel
+            class="empresas-filtros"
+            :class="{ abiertos: filtrosAbiertos }"
+            :search-term="searchTerm"
+            :selected-status="selectedStatus"
+            :selected-region="selectedRegion"
+            :selected-city="selectedCity"
+            :region-options="regionOptions"
+            :city-options="cityOptions"
+            :summary-items="summaryItems"
+            @update:search-term="searchTerm = $event"
+            @update:selected-status="selectedStatus = $event"
+            @update:selected-region="selectedRegion = $event"
+            @update:selected-city="selectedCity = $event"
+            @clear-filters="clearFilters"
+            @keydown.esc="filtrosAbiertos = false"
+          />
 
-        <div class="grid gap-4 p-3 lg:p-4">
-          <label class="block">
-            <span class="rotulo">Buscar</span>
-            <span class="relative mt-1.5 block">
-              <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" aria-hidden="true">
-                <path d="m20 20-4.35-4.35M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-              </svg>
-              <input
-                v-model="searchTerm"
-                type="search"
-                placeholder="Nombre, RUT o dirección"
-                class="h-10 w-full rounded-lg border border-[#d8dee8] bg-white pl-9 pr-3 text-[12px] font-semibold text-[#172033] outline-none focus:border-[#102372] focus:ring-2 focus:ring-[#102372]/10"
-                data-prueba="empresas-buscar"
-              />
-            </span>
-          </label>
-
-          <fieldset>
-            <legend class="rotulo">Estado</legend>
-            <div class="mt-1.5 flex gap-1.5 lg:grid">
+          <section class="flex min-h-0 min-w-0 flex-col gap-3">
+            <div class="flex min-w-0 items-stretch gap-3">
               <button
-                v-for="estado in ESTADOS"
-                :key="estado.clave"
                 type="button"
-                class="flex h-10 flex-1 items-center justify-between gap-2 rounded-lg px-3 text-[12px] font-bold transition"
-                :class="
-                  selectedStatus === estado.clave
-                    ? 'bg-[#eef3ff] text-[#102372] ring-1 ring-[#102372]/20'
-                    : 'text-slate-600 hover:bg-[#f6f8fb]'
-                "
-                :aria-pressed="selectedStatus === estado.clave"
-                :data-prueba="`empresas-estado-${estado.clave}`"
-                @click="selectedStatus = estado.clave"
+                class="empresas-boton-filtros"
+                :aria-expanded="filtrosAbiertos"
+                @click="filtrosAbiertos = true"
               >
-                <span>{{ estado.rotulo }}</span>
-                <span class="rounded-md bg-white px-1.5 text-[10px] font-black text-slate-500 ring-1 ring-[#e3e9f2]">
-                  {{ statusCounts[estado.clave] }}
-                </span>
+                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" aria-hidden="true">
+                  <path d="M3 4h18l-7 8v6l-4 2v-8L3 4z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                Filtros
               </button>
+              <CompanySummaryStrip class="min-w-0 flex-1" :summary-items="summaryItems" />
             </div>
-          </fieldset>
-        </div>
 
-        <div class="mt-auto hidden p-4 lg:block">
-          <button
-            type="button"
-            class="h-10 w-full rounded-lg border border-[#d8dee8] bg-white text-[12px] font-bold text-[#102372] transition hover:border-[#102372] disabled:cursor-not-allowed disabled:text-slate-300"
-            :disabled="!hayFiltro"
-            @click="clearFilters"
-          >
-            Limpiar filtros
-          </button>
+            <CompanyCatalog
+              class="empresas-catalogo min-h-0 flex-1"
+              :can-create="isPlatformAdmin"
+              :companies="paginatedCompanies"
+              :total-companies="filteredCompanies.length"
+              :selected-company-id="selectedCompanyId || ''"
+              :sort-key="sortKey"
+              :sort-direction="sortDirection"
+              :view-mode="viewMode"
+              :current-page="currentPage"
+              :total-pages="totalPages"
+              :page-size="pageSize"
+              @create-company="openCreateCompanyModal"
+              @configure-company="openCompanyConfigPanel"
+              @enter-company="enterCompanyWorkspace"
+              @clear-filters="clearFilters"
+              @select-company="selectCompany"
+              @update:sort-key="sortKey = $event"
+              @update:sort-direction="sortDirection = $event"
+              @update:view-mode="viewMode = $event"
+              @previous-page="goToPreviousPage"
+              @next-page="goToNextPage"
+              @go-to-page="goToPage"
+            />
+          </section>
         </div>
-      </aside>
-
-      <div class="grid min-h-0 gap-3 lg:grid-rows-[auto_minmax(0,1fr)]">
-        <!-- LA TIRA -->
-        <div
-          class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[#d8dee8] bg-[#edf1f5] shadow-sm sm:grid-cols-4"
-          data-prueba="empresas-tira"
-        >
-          <div v-for="dato in tira" :key="dato.rotulo" class="bg-white px-4 py-3">
-            <p class="text-[22px] font-black leading-none text-[#102372]">{{ dato.valor }}</p>
-            <p class="mt-1.5 text-[12px] font-bold text-[#102372]">{{ dato.rotulo }}</p>
-            <p class="mt-0.5 text-[11px] font-semibold text-slate-400">{{ dato.nota }}</p>
-          </div>
-        </div>
-
-        <CompanyCatalog
-          :companies="filteredCompanies"
-          :selected-company-id="selectedCompanyId || ''"
-          :sort-key="sortKey"
-          :sort-direction="sortDirection"
-          :can-create="isPlatformAdmin"
-          :hay-filtro="hayFiltro"
-          @configure-company="openCompanyConfigPanel"
-          @enter-company="enterCompanyWorkspace"
-          @create-company="openCreateCompanyModal"
-          @clear-filters="clearFilters"
-          @update:sort-key="sortKey = $event"
-          @update:sort-direction="sortDirection = $event"
-        />
-      </div>
+      </main>
     </div>
 
     <CompanyConfigPanel
@@ -107,18 +101,78 @@
       :company="selectedCompany"
       :report-types="reportTypes"
       :get-company-health="getCompanyHealth"
+      :can-edit="puedeEditarContacto"
+      :motivo-sin-estado="motivoSinEstado"
       @close="showConfigPanel = false"
+      @edit-company="openEditCompanyModal"
+      @toggle-company-status="pedirSuspension"
       @enter-company="enterCompanyWorkspace"
     />
+
+    <!-- La confirmacion de suspender o reactivar (0068): con los colores de su
+         ficha. Dice que pasa, porque «suspender» se lee como un clic mas. -->
+    <div
+      v-if="confirmandoSuspension"
+      class="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="empresas-suspension-titulo"
+      @click.self="confirmandoSuspension = null"
+      @keydown.esc="confirmandoSuspension = null"
+    >
+      <section class="w-full max-w-[460px] overflow-hidden rounded-xl bg-white shadow-2xl" data-prueba="empresas-suspension">
+        <header class="bg-[#102372] px-4 py-3">
+          <h2 id="empresas-suspension-titulo" class="text-[14px] font-black text-white">
+            {{ confirmandoSuspension.suspender ? "Suspender" : "Reactivar" }} {{ confirmandoSuspension.empresa.name }}
+          </h2>
+        </header>
+        <div class="grid gap-2 px-4 py-4 text-[12px] font-semibold leading-relaxed text-[#102372]">
+          <template v-if="confirmandoSuspension.suspender">
+            <p>Sus usuarios no van a poder iniciar sesión: verán «Cuenta suspendida, contacte a Sinergy».</p>
+            <p>Se detienen sus alertas, sus informes programados y sus correos.</p>
+            <p class="text-slate-500">La telemetría de sus equipos sigue llegando y guardándose: al reactivarla todo vuelve sin pérdida.</p>
+          </template>
+          <template v-else>
+            <p>Sus usuarios vuelven a iniciar sesión, y se reanudan sus alertas, sus informes programados y sus correos.</p>
+          </template>
+          <p v-if="errorDeSuspension" class="font-bold text-rose-700" role="alert">{{ errorDeSuspension }}</p>
+        </div>
+        <footer class="flex justify-end gap-2 border-t border-[#d9d9d9] px-4 py-3">
+          <button
+            type="button"
+            class="h-10 rounded-md border border-[#102372] bg-white px-5 text-[13px] font-bold text-[#102372] hover:bg-[#f5f6f8]"
+            :disabled="suspendiendo"
+            @click="confirmandoSuspension = null"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="h-10 rounded-md bg-[#FF6600] px-5 text-[13px] font-bold text-white hover:bg-[#e65c00] disabled:opacity-50"
+            :disabled="suspendiendo"
+            @click="confirmarSuspension"
+          >
+            {{ suspendiendo ? "Guardando..." : confirmandoSuspension.suspender ? "Suspender empresa" : "Activar empresa" }}
+          </button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- Las sugerencias del campo «Región» del editor (0068). -->
+    <datalist id="empresas-regiones">
+      <option v-for="region in REGIONES" :key="region" :value="region" />
+    </datalist>
 
     <CompanyEditorModal
       v-if="showEditorModal"
       :model-value="showEditorModal"
+      :mode="editorMode"
       :draft-company="draftCompany"
-      :companies="companies"
-      :guardando="guardandoEmpresa"
+      :bloqueados="bloqueados"
+      :motivo-de-bloqueados="motivoDeBloqueados"
       :error="errorDeEmpresa"
-      @update:draft-company="draftCompany = $event"
+      :guardando="guardando"
+      @update:draft-company="updateDraftCompany"
       @close="closeEditorModal"
       @save="saveCompanyFromModal"
     />
@@ -129,71 +183,114 @@
 import { computed, defineAsyncComponent, onMounted, ref } from "vue"
 import { useRouter } from "vue-router"
 
-import CompanyCatalog from "../components/companies/CompanyCatalog.vue"
+import CompanyCatalog from "../components/empresas/CompanyCatalog.vue"
+import CompanyFiltersPanel from "../components/empresas/CompanyFiltersPanel.vue"
+import CompanySummaryStrip from "../components/empresas/CompanySummaryStrip.vue"
 
+import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
-import { useCompanyManagement } from "../composables/companies/useCompanyManagement.js"
+import {
+  useCompanyManagement,
+} from "../composables/empresas/useCompanyManagement.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { getCompanyWorkspacePath } from "../utils/companies/companyUtils.js"
+import { REGIONES } from "../utils/companies/regiones.js"
 
-const loadCompanyConfigPanel = () => import("../components/companies/CompanyConfigPanel.vue")
-const loadCompanyEditorModal = () => import("../components/companies/CompanyEditorModal.vue")
+const loadCompanyConfigPanel = () => import("../components/empresas/CompanyConfigPanel.vue")
+const loadCompanyEditorModal = () => import("../components/empresas/CompanyEditorModal.vue")
 
 const CompanyConfigPanel = defineAsyncComponent(loadCompanyConfigPanel)
 const CompanyEditorModal = defineAsyncComponent(loadCompanyEditorModal)
 
 const router = useRouter()
 
-// Crear una empresa es de la cuenta de plataforma (`crear_empresa` lo
-// exige asi): no es un permiso que se conceda.
 const { isPlatformAdmin } = useAuthSession()
 
 const {
-  companies,
   reportTypes,
+
   searchTerm,
   selectedStatus,
+  selectedRegion,
+  selectedCity,
+  regionOptions,
+  cityOptions,
+
   sortKey,
   sortDirection,
+  viewMode,
+
+  currentPage,
+  pageSize,
+  totalPages,
+
   selectedCompanyId,
   selectedCompany,
   filteredCompanies,
-  statusCounts,
-  totalAssets,
+  paginatedCompanies,
+  summaryItems,
+
   showEditorModal,
+  editorMode,
   draftCompany,
-  guardandoEmpresa,
+  bloqueados,
+  motivoDeBloqueados,
+  guardando,
   errorDeEmpresa,
+
   selectCompany,
   clearFilters,
+  goToPage,
+  goToNextPage,
+  goToPreviousPage,
   openCreateCompanyModal,
+  openEditCompanyModal,
   closeEditorModal,
   saveCompanyFromModal,
+  setSuspendida,
   getCompanyHealth,
-} = useCompanyManagement()
+} = useCompanyManagement({ esPlataforma: computed(() => Boolean(isPlatformAdmin.value)) })
 
-const ESTADOS = [
-  { clave: "all", rotulo: "Todas" },
-  { clave: "active", rotulo: "Activas" },
-  { clave: "inactive", rotulo: "Inactivas" },
-]
-
-const hayFiltro = computed(() => Boolean(searchTerm.value || selectedStatus.value !== "all"))
-
-const porcentaje = (n) => {
-  const total = statusCounts.value.all
-
-  return total ? `${Math.round((n / total) * 100)} % del total` : "—"
-}
-
-const tira = computed(() => [
-  { rotulo: "Empresas", valor: statusCounts.value.all, nota: "Registradas" },
-  { rotulo: "Activas", valor: statusCounts.value.active, nota: porcentaje(statusCounts.value.active) },
-  { rotulo: "Inactivas", valor: statusCounts.value.inactive, nota: porcentaje(statusCounts.value.inactive) },
-  { rotulo: "Activos", valor: totalAssets.value, nota: "Entre todas" },
-])
+// Crear una empresa es de la cuenta de plataforma (`crear_empresa` lo
+// exige asi); editar el contacto, de quien tiene `companies-manage:edit` en
+// ESA empresa.
+const permitidas = useAccionesPermitidas(computed(() => selectedCompany.value?.id || ""))
+const puedeEditarContacto = computed(() => Boolean(permitidas.value.empresaContactoEditar))
 
 const showConfigPanel = ref(false)
+
+// SUSPENDER O REACTIVAR (0068): solo la cuenta de plataforma, y con
+// confirmacion que dice lo que pasa. Una empresa inactiva no se suspende.
+const motivoSinEstado = computed(() => {
+  if (!isPlatformAdmin.value) return "Solo la cuenta de plataforma suspende o reactiva una empresa."
+  if (selectedCompany.value?.status === "inactive")
+    return "La empresa está inactiva: suspender se aplica a una empresa activa."
+  return ""
+})
+const confirmandoSuspension = ref(null)
+const errorDeSuspension = ref("")
+const suspendiendo = ref(false)
+const pedirSuspension = () => {
+  if (motivoSinEstado.value || !selectedCompany.value) return
+  errorDeSuspension.value = ""
+  confirmandoSuspension.value = { suspender: selectedCompany.value.status === "active", empresa: selectedCompany.value }
+}
+const confirmarSuspension = async () => {
+  if (!confirmandoSuspension.value || suspendiendo.value) return
+  suspendiendo.value = true
+  errorDeSuspension.value = ""
+  try {
+    await setSuspendida(confirmandoSuspension.value.suspender)
+    confirmandoSuspension.value = null
+  } catch (e) {
+    errorDeSuspension.value = e?.message || "No se pudo guardar."
+  } finally {
+    suspendiendo.value = false
+  }
+}
+// Por debajo de 1.400 px los filtros se pliegan en un boton (la capa
+// responsiva, regla para todas las pantallas copiadas).
+const filtrosAbiertos = ref(false)
 
 const openCompanyConfigPanel = (companyId) => {
   selectCompany(companyId)
@@ -206,17 +303,96 @@ const enterCompanyWorkspace = (company) => {
   router.push(getCompanyWorkspacePath(company))
 }
 
+const updateDraftCompany = (nextDraftCompany) => {
+  draftCompany.value = nextDraftCompany
+}
+
 onMounted(() => {
   preloadWhenIdle([loadCompanyConfigPanel, loadCompanyEditorModal])
 })
 </script>
 
-<style scoped>
-.rotulo {
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #94a3b8;
+<style>
+/*
+ * LA CAPA RESPONSIVA (18-11-2026, regla para todas las pantallas copiadas).
+ * A 1.920 no cambia nada. Mas angosto:
+ *   por debajo de 1.400 px los FILTROS se pliegan en el boton «Filtros» y
+ *   se abren encima, a la izquierda;
+ *   segun el ancho de la TABLA (no de la pantalla) se esconden primero las
+ *   la Ubicacion, despues los Usuarios, y «Acciones» queda fija a la
+ *   derecha: su tabla pide 920 px.
+ */
+.empresas-pantalla .empresas-boton-filtros,
+.empresas-pantalla .empresas-fondo {
+  display: none;
+}
+
+.empresas-pantalla .empresas-catalogo {
+  container: catalogo-empresas / inline-size;
+}
+
+@media (max-width: 1399.98px) {
+  .empresas-pantalla .empresas-grilla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .empresas-pantalla .empresas-filtros:not(.abiertos) {
+    display: none;
+  }
+  .empresas-pantalla .empresas-filtros.abiertos {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2500;
+    width: min(300px, 100vw);
+    border-radius: 0;
+    overflow-y: auto;
+    box-shadow: 18px 0 45px rgba(15, 23, 42, 0.18);
+  }
+  .empresas-pantalla .empresas-fondo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 2400;
+    background: rgba(15, 23, 42, 0.35);
+  }
+  .empresas-pantalla .empresas-boton-filtros {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #dfe5ed;
+    border-radius: 12px;
+    background: #fff;
+    padding: 0 16px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #102372;
+  }
+}
+
+@container catalogo-empresas (max-width: 1099px) {
+  .empresas-pantalla .empresas-catalogo table {
+    min-width: 0;
+  }
+  .empresas-pantalla .empresas-catalogo th:nth-child(3),
+  .empresas-pantalla .empresas-catalogo td:nth-child(3) {
+    display: none;
+  }
+  .empresas-pantalla .empresas-catalogo th:last-child,
+  .empresas-pantalla .empresas-catalogo td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: -10px 0 12px -12px rgba(15, 23, 42, 0.35);
+  }
+}
+
+@container catalogo-empresas (max-width: 759px) {
+  .empresas-pantalla .empresas-catalogo th:nth-child(6),
+  .empresas-pantalla .empresas-catalogo td:nth-child(6) {
+    display: none;
+  }
 }
 </style>

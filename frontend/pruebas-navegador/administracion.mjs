@@ -9,10 +9,8 @@
  *              (un 409 deja el editor abierto con el motivo) y cerrar
  *              con cambios pregunta. Suspender LLEGA a la API. Lo que no
  *              tiene endpoint se muestra con su motivo y sin boton.
- *   Empresas   tabla con filtro por estado; el alta valida el RUT y lo
- *              guarda en una forma; editar y suspender dicen por que no.
- *   Auditoria  nada de claves crudas, «Fallidos» cuenta los fallidos,
- *              sin la tira de numeros repetida.
+ *   Empresas   y Auditoria: desde el 18-11-2026 son las pantallas de
+ *   Auditoria  Sebastian y van en `empresas.mjs` y `auditoria.mjs`.
  *   Permisos   una persona con solo `users-view` no ve Nuevo usuario,
  *              Roles ni Editar.
  *
@@ -155,62 +153,9 @@ assert.ok(await a.p.locator("[data-prueba='usuario-accesos-motivo']").isVisible(
 assert.equal(await a.p.getByRole("button", { name: "Agregar", exact: true }).count(), 0, "y no ofrece el botón")
 await a.p.screenshot({ path: `${SALIDA}/usuario-accesos.png` })
 
-// ── EMPRESAS ──────────────────────────────────────────────────────────
-await ir(a.p, "/empresas")
-await a.p.locator("[data-prueba='empresas-total']").waitFor({ timeout: 15000 })
-assert.match(await a.p.innerText("[data-prueba='empresas-total']"), /3 empresas/)
-await a.p.locator("[data-prueba='empresas-estado-inactive']").click()
-await a.p.waitForTimeout(300)
-assert.match(await a.p.innerText("[data-prueba='empresas-total']"), /1 empresa\b/, "el filtro de estado acota")
-await a.p.locator("[data-prueba='empresas-estado-all']").click()
-await a.p.screenshot({ path: `${SALIDA}/empresas.png` })
-
-const antes = a.escrituras.length
-await a.p.locator("[data-prueba='empresas-nueva']").click()
-await a.p.locator("[data-prueba='empresa-nombre']").fill("Minera Norte")
-await a.p.locator("[data-prueba='empresa-rut']").fill("76000000-1")
-await a.p.locator("[data-prueba='empresa-guardar']").click()
-assert.match(await a.p.innerText("[data-prueba='empresa-editor']"), /dígito verificador/, "un RUT mal escrito no pasa")
-assert.equal(a.escrituras.length, antes, "y no se manda")
-await a.p.locator("[data-prueba='empresa-rut']").fill("760000000")
-await a.p.locator("[data-prueba='empresa-nombre']").click()
-assert.equal(await a.p.locator("[data-prueba='empresa-rut']").inputValue(), "76.000.000-0", "el RUT queda en una forma")
-await a.p.locator("[data-prueba='empresa-guardar']").click()
-await a.p.locator("[data-prueba='empresa-editor']").waitFor({ state: "detached", timeout: 5000 })
-const empresa = a.escrituras.find((e) => e.ruta === "/api/companies")
-assert.equal(empresa?.cuerpo.rut, "76.000.000-0", "y así se guarda")
-
-await a.p.locator("[data-prueba='empresa-company-002']").click()
-await a.p.locator("[data-prueba='empresa-sin-edicion']").waitFor({ timeout: 5000 })
-assert.equal(await a.p.getByRole("button", { name: "Editar datos" }).count(), 0, "editar no se ofrece sin endpoint")
-
-// ── AUDITORIA ─────────────────────────────────────────────────────────
-await ir(a.p, "/auditoria")
-await a.p.getByText("Intento de ingreso fallido").first().waitFor({ timeout: 15000 })
-const auditoria = await a.p.innerText("main")
-for (const crudo of ["login_fallido", "alerta_atender_masiva", "workspaces", "geofences",
-                     "limite_velocidad", "tipo_vehiculo", "margenVueltaC", "company-001", '"cambios"']) {
-  assert.ok(!auditoria.includes(crudo), `la clave «${crudo}» no sale cruda`)
-}
-for (const dicho of ["Alertas atendidas en conjunto", "Geocerca creada", "Bodega Maipú", "Sesión",
-                     // Los guardados de Configuración (12-11-2026): quién, antes y después.
-                     "Límite de velocidad cambiado", "Camion",
-                     "Límite de velocidad: 90 km/h (de fábrica) → 80 km/h",
-                     "Temperatura: margen de vuelta: 0,5 °C (de fábrica) → 0,8 °C"]) {
-  assert.ok(auditoria.includes(dicho), `dice «${dicho}»`)
-}
-const fallidos = await a.p.getByRole("button", { name: /Fallidos/ }).innerText()
-assert.match(fallidos, /1/, "«Fallidos» cuenta el ingreso fallido")
-assert.ok(!/\d+\s+eventos\s+\d+\s+alerta/i.test(auditoria), "sin la tira de números repetida")
-// La ficha de un guardado de Configuración, con su antes y su después.
-await a.p.getByText("Límite de velocidad cambiado").first().click()
-await a.p.waitForTimeout(400)
-const ficha = await a.p.innerText("body")
-assert.match(ficha, /90 km\/h \(de fábrica\)/, "la ficha dice el antes")
-assert.ok(!ficha.includes('"campo"'), "y no muestra el detalle crudo")
-await a.p.screenshot({ path: `${SALIDA}/auditoria-ficha.png` })
-assert.ok(await a.p.locator("[data-prueba='auditoria-exportar']").isVisible(), "con permiso de exportar, exporta")
-await a.p.screenshot({ path: `${SALIDA}/auditoria.png` })
+// Empresas y Auditoría son las pantallas de Sebastián desde el 18-11-2026 y
+// tienen su propia prueba: `empresas.mjs` (el RUT, editar, suspender) y
+// `auditoria.mjs` (los textos sin claves crudas, «Fallidos», la ficha).
 assert.deepEqual(a.errores, [], `sin errores: ${a.errores.join(" | ")}`)
 await a.ctx.close()
 
@@ -244,4 +189,4 @@ assert.deepEqual(b.errores, [], `sin errores: ${b.errores.join(" | ")}`)
 await b.ctx.close()
 
 await nav.close()
-console.log("\n  OK: Usuarios dibuja y guarda de verdad; Empresas valida el RUT; Auditoría en castellano; sin permiso no hay botones")
+console.log("\n  OK: Usuarios dibuja y guarda de verdad; sin permiso no hay botones")
