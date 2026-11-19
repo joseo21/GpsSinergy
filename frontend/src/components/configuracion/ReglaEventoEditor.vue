@@ -4084,4 +4084,49 @@ defineExpose({ haySinGuardar })
     margin-bottom: 6px;
   }
 }
+/*
+ * SU TAMAÑO DE LETRA ADENTRO DEL ASISTENTE (19-11-2026, pedido del usuario).
+ * Los campos de cada paso son los nuestros --los mismos de Configuración--
+ * y venían en nuestra escala chica (rótulos de 9 px en mayúsculas, entradas
+ * de 11 px y 32 de alto). En el asistente usan la de su `.wizard-field`:
+ * rótulo 13 px en negrita, entrada 14 px y 42 de alto, y el texto corrido
+ * sube un escalón. Solo dibujo: ningún campo cambia lo que guarda. Alcanza
+ * también a los selectores de señal, de geocercas y al correo, que viven
+ * adentro; la ventana de señales se abre en el `body` y queda como está.
+ */
+.alarm-rule-wizard :deep(.sg-lbl) {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #102372;
+}
+.alarm-rule-wizard :deep(.sg-in) {
+  height: 42px;
+  border-color: #cfd8e6;
+  border-radius: 6px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.alarm-rule-wizard :deep(textarea.sg-in) {
+  height: auto;
+  padding: 10px 12px;
+}
+.alarm-rule-wizard :deep(.text-\[9px\]) {
+  font-size: 11px;
+}
+.alarm-rule-wizard :deep(.text-\[10px\]) {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.alarm-rule-wizard :deep(.text-\[11px\]),
+.alarm-rule-wizard :deep(.text-\[12px\]) {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.alarm-rule-wizard :deep(.h-8) {
+  height: 36px;
+}
 </style>
