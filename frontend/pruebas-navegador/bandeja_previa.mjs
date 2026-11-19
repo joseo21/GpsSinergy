@@ -171,7 +171,13 @@ const enPagina = await filas.count()
 assert.ok(enPagina >= 1 && enPagina <= 4, `la página automática entra en la lista (${enPagina})`)
 assert.equal(Number(ultimo().limite), enPagina, "y es lo que se le pidió al servidor")
 assert.equal(await p.getByText("Reabrir").count(), 0, "sin «Reabrir»: la API no lo tiene")
-assert.equal(await p.locator("select").filter({ hasText: "Todas" }).filter({ hasNotText: "Hoy" }).count(), 0,
+// «Hoy» eran dos cosas (19-11-2026): la tira cuenta las EMITIDAS en 24 h y
+// el filtro las que OCURRIERON hoy. Cada rotulo dice la suya.
+assert.match(await p.innerText("main"), /Últimas 24 h/i, "la tira dice que cuenta las últimas 24 h")
+assert.doesNotMatch(await p.innerText(".inbox-metrics"), /^Hoy$/m, "y no «Hoy» a secas")
+const fechas = await p.locator("[data-prueba='bandeja-fecha'] option").allTextContents()
+assert.ok(fechas.includes("Ocurridas hoy") && fechas.includes("Ocurridas ayer"), `el filtro dice «ocurridas»: ${fechas}`)
+assert.equal(await p.locator("select").filter({ hasText: "Todas" }).filter({ hasNotText: "Ocurridas hoy" }).count(), 0,
   "sin selector de Empresa")
 await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
 console.log("  la tira y la lista: del servidor, paginada en el servidor")

@@ -2,6 +2,7 @@ import { ref, shallowRef } from "vue"
 
 import { recargarAcceso } from "../access/apiAccessAdapter.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { empresaActiva } from "../reports/empresaActiva.js"
 import { aplanarVariablesDeEquipo } from "../../data/apiTelemetryStream.js"
 
 /**
@@ -52,19 +53,47 @@ const conVariables = (lista = []) => {
   }))
 }
 
-const recargar = async () => {
+/*
+ * LA FLOTA ES LA DE LA EMPRESA DE LA DIRECCION (19-11-2026).
+ *
+ * Se pedia `/api/assets` SIN empresa, una sola vez por sesion. La API,
+ * sin `companyId`, toma el PRIMER acceso del usuario, y para la cuenta de
+ * plataforma los accesos van por nombre: desde el 18-11-2026 el primero es
+ * «Empresa de prueba Sinergy», sin vehiculos, y Flota de Sinergy Interno
+ * salia vacia al entrar desde Empresas. Antes el primero era Sinergy
+ * Interno y el defecto no se veia. Es la misma familia que la regla de los
+ * ids: un pedido que no dice lo que pide.
+ *
+ * Ahora se pide con la empresa de la ruta y se vuelve a pedir cuando la
+ * ruta cambia de empresa. El numero de pedido descarta una respuesta que
+ * llega tarde de la empresa anterior.
+ */
+let empresaCargada = null
+let pedidoVigente = 0
+
+const rutaDeActivos = (empresa) =>
+  empresa ? `/api/assets?companyId=${encodeURIComponent(empresa)}` : "/api/assets"
+
+const recargar = async (empresa = empresaActiva()) => {
+  const este = ++pedidoVigente
+  empresaCargada = empresa
   cargando.value = true
   error.value = null
   try {
-    activos.value = conVariables(await pedir("/api/assets"))
+    const lista = conVariables(await pedir(rutaDeActivos(empresa)))
+    if (este === pedidoVigente) activos.value = lista
   } catch (e) {
-    error.value = e.message
+    if (este === pedidoVigente) error.value = e.message
     console.error("[activos] no se pudieron cargar:", e)
   } finally {
-    cargando.value = false
+    if (este === pedidoVigente) cargando.value = false
   }
   return activos.value
 }
+
+/** Recarga solo si la empresa pedida no es la que ya esta cargada. */
+export const asegurarFlotaDe = (empresa = empresaActiva()) =>
+  empresa && empresa !== empresaCargada ? recargar(empresa) : Promise.resolve(activos.value)
 
 /** Reemplaza el activo en la lista sin recargarla entera. */
 const reemplazar = (crudo) => {
@@ -76,8 +105,10 @@ const reemplazar = (crudo) => {
 }
 
 export const createApiActivosAdapter = () => {
-  // Una sola carga inicial aunque varios componentes pidan el adaptador.
+  // Una sola carga inicial aunque varios componentes pidan el adaptador; y
+  // si la ruta ya es de otra empresa, la lista se vuelve a pedir.
   if (!cargaInicial) cargaInicial = recargar()
+  else asegurarFlotaDe()
 
   const createActivo = async ({ activo, companyId }) => {
     const creado = await pedir("/api/assets", {

@@ -1,6 +1,7 @@
 import { ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { empresaActiva } from "../reports/empresaActiva.js"
 
 /**
  * Adaptador de acceso contra la API.
@@ -51,14 +52,51 @@ const pedir = (ruta) => pedirAutenticado(ruta)
  * que fallan dejan el valor anterior en pie: un fallo transitorio no
  * borra lo que ya estaba en pantalla.
  */
+/*
+ * LOS ACTIVOS SON LOS DE LA EMPRESA DE LA DIRECCION (19-11-2026). Es la
+ * lista de la que sale Flota (`visibleAssets`, filtrada por empresa). Se
+ * pedia SIN empresa y la API, sin `companyId`, toma el primer acceso del
+ * usuario: para la cuenta de plataforma, la primera empresa por nombre
+ * --desde el 18-11-2026 «Empresa de prueba Sinergy», sin vehiculos--, y
+ * Flota de Sinergy Interno salia vacia al entrar desde Empresas. Ahora se
+ * pide con la empresa y `asegurarActivosDe` la vuelve a pedir cuando la
+ * ruta cambia de empresa.
+ */
+let empresaDeActivos = null
+let pedidoDeActivos = 0
+
+const pedirActivos = (empresa) => {
+  empresaDeActivos = empresa || null
+  pedidoDeActivos += 1
+  return pedir(empresa ? `/api/assets?companyId=${encodeURIComponent(empresa)}` : "/api/assets")
+}
+
+/** Vuelve a pedir los activos si la empresa no es la que ya esta cargada. */
+export const asegurarActivosDe = async (empresa) => {
+  if (!empresa || empresa === empresaDeActivos) return assets.value
+  const este = pedidoDeActivos + 1
+  try {
+    const lista = await pedirActivos(empresa)
+    if (este === pedidoDeActivos) assets.value = lista || []
+  } catch (e) {
+    console.error("[acceso] no se pudieron cargar los activos:", e)
+  }
+  return assets.value
+}
+
 export const recargarAcceso = async () => {
   cargando.value = true
   error.value = null
 
+  // El numero del pedido de activos: si otra empresa se pide mientras esta
+  // carga, la respuesta que llega tarde no pisa a la vigente.
+  const promesaDeActivos = pedirActivos(empresaActiva())
+  const esteDeActivos = pedidoDeActivos
+
   const [catalogo, listaEmpresas, listaActivos] = await Promise.allSettled([
     pedir("/api/catalog"),
     pedir("/api/companies"),
-    pedir("/api/assets"),
+    promesaDeActivos,
   ])
 
   const fallos = []
@@ -80,7 +118,7 @@ export const recargarAcceso = async () => {
   }
 
   if (listaActivos.status === "fulfilled") {
-    assets.value = listaActivos.value || []
+    if (esteDeActivos === pedidoDeActivos) assets.value = listaActivos.value || []
   } else {
     fallos.push(`/api/assets: ${listaActivos.reason?.message || listaActivos.reason}`)
   }

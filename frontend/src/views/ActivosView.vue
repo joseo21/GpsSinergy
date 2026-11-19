@@ -210,6 +210,8 @@ import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession } from "../composables/auth/useAuthSession.js"
 import { createApiAssetTagsAdapter } from "../services/activos/apiAssetTagsAdapter.js"
 import { useActivosService } from "../services/activos/useActivosService.js"
+import { asegurarFlotaDe } from "../services/activos/apiActivosAdapter.js"
+import { asegurarActivosDe } from "../services/access/apiAccessAdapter.js"
 
 import { useActivosCrud } from "../composables/activos/view/useActivosCrud.js"
 import { useActivosDeviceActions } from "../composables/activos/view/useActivosDeviceActions.js"
@@ -275,6 +277,17 @@ const {
 } = useActivosService()
 
 const activeCompanyId = computed(() => String(route.params.empresaId || ""))
+
+// La flota es la de la empresa de la direccion: si la pantalla se reusa para
+// otra empresa (o se llega desde Empresas), se vuelve a pedir.
+watch(
+  activeCompanyId,
+  (empresa) => {
+    asegurarActivosDe(empresa)
+    asegurarFlotaDe(empresa)
+  },
+  { immediate: true },
+)
 
 const activeAssetTags = computed(() => {
   if (!activeCompanyId.value) return []

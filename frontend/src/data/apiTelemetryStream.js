@@ -248,13 +248,25 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
 /** El stream en vivo si recibe `online` del backend. */
 const mapearUpdate = (pos, activoId) => mapearPosicion(pos, activoId)
 
+// «company-001» -> 1; sin empresa en la ruta, nada (la API usa la primera).
+const tenantDeLaRuta = () => {
+  if (typeof window === "undefined") return null
+  const partes = String(window.location?.pathname || "").split("/")
+  const i = partes.indexOf("app")
+  const n = i >= 0 ? Number(String(partes[i + 1] || "").replace(/\D/g, "")) : NaN
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
 export const createApiTelemetryStream = ({
   activos = [],
   intervalMs = DEFAULT_INTERVAL_MS,
   batchSize = DEFAULT_BATCH_SIZE,
   getPriorityIds = null,
   onBatch = () => {},
-  tenantId = 1,
+  // La empresa de la DIRECCION (19-11-2026): estaba fija en 1, asi que la
+  // Flota de cualquier otra empresa pedia el vivo de Sinergy Interno, y un
+  // usuario sin acceso a ella recibia 403.
+  tenantId = tenantDeLaRuta(),
 } = {}) => {
   const telemetryState = new Map() // id de activo -> ultimo update
   const indiceEquipos = new Map() // imei o patente -> id de activo
@@ -363,7 +375,7 @@ export const createApiTelemetryStream = ({
   const cargaInicial = async () => {
     try {
       const { pedirAutenticado } = await import("../services/auth/apiAuthAdapter.js")
-      const lista = (await pedirAutenticado(`/api/live?tenant_id=${tenantId}`)) || []
+      const lista = (await pedirAutenticado(tenantId ? `/api/live?tenant_id=${tenantId}` : "/api/live")) || []
 
       lista.forEach(registrar)
       // La primera carga se entrega completa, sin recortar por batchSize:

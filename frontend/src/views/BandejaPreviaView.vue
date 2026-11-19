@@ -62,9 +62,15 @@
             <dt>En curso</dt>
             <dd>{{ inboxSummary.inProgress }}</dd>
           </div>
-          <div>
-            <dt>Hoy</dt>
-            <dd>{{ inboxSummary.today }}</dd>
+          <!--
+            NO ES «HOY» (19-11-2026): el servidor cuenta las EMITIDAS en las
+            ultimas 24 horas, de cualquier estado. El filtro de fecha, en
+            cambio, es por el dia de Chile en que OCURRIERON. Son dos
+            preguntas, y cada rotulo dice la suya.
+          -->
+          <div title="Alertas emitidas en las últimas 24 horas, de cualquier estado">
+            <dt>Últimas 24 h</dt>
+            <dd data-prueba="tira-24h">{{ inboxSummary.today }}</dd>
           </div>
           <div class="inbox-oldest">
             <dt>Mas antigua</dt>
@@ -306,8 +312,10 @@ const statusFilterOptions = []
 const companyOptions = []
 const dateRangeOptions = [
   { id: "all", label: "Todas" },
-  { id: "hoy", label: "Hoy" },
-  { id: "ayer", label: "Ayer" },
+  // Por el dia de Chile en que OCURRIERON (no cuando se emitieron): asi lo
+  // dice el rotulo, para que no se confunda con «Últimas 24 h» de la tira.
+  { id: "hoy", label: "Ocurridas hoy" },
+  { id: "ayer", label: "Ocurridas ayer" },
   { id: "7dias", label: "Ultimos 7 dias" },
 ]
 const debouncedSearchTerm = useDebouncedValue(searchTerm, 250)
