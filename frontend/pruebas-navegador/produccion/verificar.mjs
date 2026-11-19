@@ -366,12 +366,20 @@ const medirMapa = (p) =>
   // solapas, y a cada sección se llega por el MENÚ. Al Visualizador el menú
   // le ofrece Etiquetas (para mirar) y ninguna de las otras cuatro.
   await ir(p, "activos")
+  // POR LA DIRECCION y no por el gancho: «menu-alertas» es también la
+  // Bandeja de Operación.
   const seccionesOfrecidas = await p.evaluate(() =>
     ["limites", "etiquetas", "alertas", "variables", "avanzado"].filter((c) =>
-      document.querySelector(`[data-prueba='riel-${c}'], [data-prueba='menu-${c}']`)))
+      document.querySelector(`a[href$='/configuracion/${c}']`)))
   anota(`configuracion · el menú ofrece: ${seccionesOfrecidas.join(", ") || "nada"}`)
   assert.deepEqual(seccionesOfrecidas, ["etiquetas"], "al Visualizador el menú le ofrece solo Etiquetas")
-  await p.locator("[data-prueba='riel-etiquetas']").first().click()
+  // Las secciones de Configuración están en el MENÚ abierto (no en el riel).
+  await p.click("button[aria-label='Abrir menú']").catch(() => {})
+  await p.waitForTimeout(800)
+  // y el grupo «Configuración» viene plegado: se abre como lo haría una persona.
+  await p.locator("button[aria-controls='menu-configuracion']").click().catch(() => {})
+  await p.waitForTimeout(500)
+  await p.locator("section[aria-label='Navegación principal'] a[href$='/configuracion/etiquetas']").first().click()
   await p.waitForURL(/\/configuracion\/etiquetas/, { timeout: 20000 })
   await p.locator(".configuration-tags").first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(1500)
