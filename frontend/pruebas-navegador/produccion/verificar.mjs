@@ -28,7 +28,11 @@ const SALIDA = "/salida"
 mkdirSync(SALIDA, { recursive: true })
 assert.ok(USUARIO && CLAVE, "faltan las credenciales del verificador")
 
-const PERMITIDAS = /\/api\/auth\/(login|refresh|logout)/
+// `/api/geocode/lookup` es la CONSULTA de direcciones de toda la
+// plataforma (19-11-2026, desde que la bandeja muestra la ubicacion): es un
+// POST por el tamaño del lote y solo toca el CACHE --marca el uso de lo que
+// encuentra y encola lo que falta--, nunca un dato del usuario.
+const PERMITIDAS = /\/api\/auth\/(login|refresh|logout)|\/api\/geocode\/lookup$/
 const nav = await firefox.launch()
 const errores = []
 const bloqueadas = []
@@ -185,13 +189,33 @@ const medirMapa = (p) =>
   assert.ok(t.tarjetas > 0 && !t.eventos, "escritorio: informes sin el rotulo vacio")
   // La bandeja de alertas (paquete 4): se mira, no se atiende -- atender
   // es un POST y el recorrido lo aborta.
-  await ir(p, "alertas")
-  const b = await p.evaluate(() => ({
-    filas: document.querySelectorAll("[data-prueba^='grupo-'], [data-prueba^='alerta-']").length,
-    cuenta: document.querySelector("[data-prueba='cuenta-bandeja']")?.innerText.trim(),
-  }))
+  // LA BANDEJA DE SEBASTIAN DESDE EL 19-11-2026, y se entra POR EL MENU
+  // (el riel): 20 por pagina por defecto, la lista se desplaza en su panel
+  // y a 1.440 se ven al menos 5 grupos sin desplazar.
+  await ir(p, "activos")
+  const menuAl = p.locator("[data-prueba='riel-alertas']").first()
+  const destinoAl = await menuAl.getAttribute("href")
+  await menuAl.click()
+  await p.waitForURL(/\/alertas/, { timeout: 20000 })
+  await p.locator("[data-prueba='cuenta-bandeja']").waitFor({ timeout: 20000 })
+  await p.locator("[data-prueba='pestana-all']").click()
+  await p.waitForTimeout(2500)
+  const b = await p.evaluate(() => {
+    const caja = document.querySelector("[data-prueba='lista-de-alertas']")?.getBoundingClientRect()
+    const filas = [...document.querySelectorAll("[data-prueba^='fila-']")]
+    return {
+      filas: filas.length,
+      aLaVista: filas.filter((f) => { const r = f.getBoundingClientRect(); return caja && r.top >= caja.top - 1 && r.bottom <= caja.bottom + 1 }).length,
+      porPagina: document.querySelector("select[aria-label='Grupos por pagina']")?.value,
+      cuenta: document.querySelector("[data-prueba='cuenta-bandeja']")?.innerText.replace(/\s+/g, " ").trim(),
+      previa: !!document.querySelector(".bandeja-previa"),
+    }
+  })
   await p.screenshot({ path: `${SALIDA}/escritorio-alertas.png` })
-  anota(`escritorio · Alertas: ${b.cuenta || "sin cuenta"}`)
+  anota(`escritorio · Alertas desde el menu: ${destinoAl} -> ${new URL(p.url()).pathname}; «${b.cuenta}», ${b.filas} en la pagina (por pagina ${b.porPagina}), ${b.aLaVista} a la vista`)
+  assert.ok(b.previa, "escritorio: el menu abre la bandeja de Sebastian")
+  assert.equal(b.porPagina, "20", "escritorio: la bandeja arranca en 20 por pagina")
+  assert.ok(b.aLaVista >= 5 || b.filas < 5, `escritorio: al menos 5 grupos a la vista (${b.aLaVista})`)
 
   // Sin reporte: la pantalla de Sebastian con nuestros datos (17-11-2026).
   // Muestra los equipos callados MAS que su umbral (6 h por defecto, el de
@@ -425,13 +449,14 @@ const medirMapa = (p) =>
 
   // 4 · desplegar un grupo de alertas
   await ir(p, "alertas")
-  const ver = p.locator("main button", { hasText: /^Ver \d+$/i }).first()
-  const antes = await p.locator("main").innerText()
-  await ver.click()
-  await p.waitForTimeout(2000)
-  const despues = await p.locator("main").innerText()
-  anota(`puede · desplegar un grupo de alertas: ${despues.length > antes.length ? "se despliega" : "NO cambio nada"}`)
-  assert.ok(despues.length > antes.length, "el verificador puede desplegar un grupo de alertas")
+  await p.locator("[data-prueba='pestana-all']").click()
+  await p.waitForTimeout(2500)
+  const grupo = p.locator("[data-prueba^='fila-']", { hasText: /\d+ episodios/i }).first()
+  await grupo.locator("button").first().click()
+  await p.waitForTimeout(2500)
+  const episodios = await p.locator("[data-prueba='episodios-del-grupo'] li").count()
+  anota(`puede · abrir un grupo de alertas: ${episodios} episodios en el detalle`)
+  assert.ok(episodios > 1, "el verificador puede abrir un grupo de alertas y ver sus episodios")
   await ctx.close()
 }
 
@@ -469,7 +494,7 @@ const medirMapa = (p) =>
   // La tira de numeros de la bandeja: en una fila de cinco «Con atraso»
   // quedaba fuera de la pantalla (11-11-2026). Ahora 3 + 2.
   const tira = await p.evaluate(() =>
-    [...document.querySelectorAll(".tira-celda")].map((c) => {
+    [...document.querySelectorAll(".tira-celda, .inbox-metrics > div")].map((c) => {
       const r = c.getBoundingClientRect()
       return { texto: c.innerText.replace(/\s+/g, " ").trim(), d: r.right }
     }))
