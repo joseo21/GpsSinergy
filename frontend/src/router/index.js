@@ -550,6 +550,15 @@ const routes = [
       },
     },
   },
+  // VISTA PREVIA de Etiquetas con la pantalla de Sebastian (19-11-2026).
+  {
+    path: "/app/:empresaId/configuracion/etiquetas-previa",
+    name: "AppEtiquetasPrevia",
+    component: () => import("../views/EtiquetasPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
   // VISTA PREVIA de Limites con la pantalla de Sebastian (19-11-2026).
   {
     path: "/app/:empresaId/configuracion/limites-previa",
