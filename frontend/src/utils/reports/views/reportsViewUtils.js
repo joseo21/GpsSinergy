@@ -194,6 +194,13 @@ export const filterReportsViewRows = ({
   selectedReportType = "all",
   selectedCategory = "all",
   selectedSort = "alphabetical-asc",
+  /*
+   * EL ORDEN «PERFIL» (19-11-2026, al unificar la biblioteca de Informes con
+   * la de Flota): los informes recomendados para el perfil operacional de
+   * los activos van primero. `prioridad(template)` lo decide (menor = antes);
+   * sin ella, «perfil» ordena por nombre.
+   */
+  prioridad = null,
 }) => {
   const term = normalizeReportsViewSearch(reportSearch)
 
@@ -207,6 +214,12 @@ export const filterReportsViewRows = ({
   })
 
   return filteredRows.sort((firstReport, secondReport) => {
+    if (selectedSort === "perfil" && prioridad) {
+      const a = prioridad(firstReport.template)
+      const b = prioridad(secondReport.template)
+      if (a !== b) return a - b
+    }
+
     if (selectedSort === "alphabetical-desc") {
       return secondReport.name.localeCompare(firstReport.name, "es")
     }

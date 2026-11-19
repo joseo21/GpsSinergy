@@ -37,12 +37,16 @@
     v-else-if="activeSection === 'reportes' && allowedSections.includes('reportes')"
     class="min-h-0 flex-1 overflow-hidden bg-[#eef2f7]"
   >
-    <FleetReportsPanel
-      :activos="activos"
-      :all-activos="allActivos"
+    <!--
+      LA MISMA BIBLIOTECA QUE LA PANTALLA INFORMES (19-11-2026): con los
+      activos que Flota tiene filtrados --o todos si no hay filtro, como
+      hacía su panel--, sus geocercas y el buscador de su cabecera.
+    -->
+    <BibliotecaDeInformes
+      :activos="allActivos.length ? allActivos : activos"
       :company-id="companyId"
       :geofences="geofences"
-      :search="search"
+      :busqueda="search || ''"
       class="h-full min-h-0"
     />
   </div>
@@ -111,7 +115,7 @@ const FleetSectionLoading = {
 
 const loadItineraryPanel = () => import("../itinerarios/ItineraryPanel.vue")
 const loadFleetGeofencePanel = () => import("./FleetGeofencePanel.vue")
-const loadFleetReportsPanel = () => import("./FleetReportsPanel.vue")
+const loadFleetReportsPanel = () => import("../../reports/BibliotecaDeInformes.vue")
 
 const createAsyncFleetSection = (loader) =>
   defineAsyncComponent({
@@ -123,7 +127,7 @@ const createAsyncFleetSection = (loader) =>
 
 const ItineraryPanel = createAsyncFleetSection(loadItineraryPanel)
 const FleetGeofencePanel = createAsyncFleetSection(loadFleetGeofencePanel)
-const FleetReportsPanel = createAsyncFleetSection(loadFleetReportsPanel)
+const BibliotecaDeInformes = createAsyncFleetSection(loadFleetReportsPanel)
 
 const sectionLoaders = {
   reportes: loadFleetReportsPanel,
