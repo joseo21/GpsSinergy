@@ -361,9 +361,30 @@ const medirMapa = (p) =>
   await p.waitForTimeout(2500)
   const destinoConfig = new URL(p.url()).pathname
   anota(`configuracion · el verificador cae en ${destinoConfig}`)
-  await prohibidas("Configuración · Etiquetas", [/Nueva etiqueta/i, /Crear primera etiqueta/i, /^Editar$/, /^Eliminar$/])
-  const ofreceLimites = await p.locator("[data-prueba='configuracion-limites']").count()
-  anota(`configuracion · ofrece Límites: ${ofreceLimites ? "SI" : "no"}`)
+  await prohibidas("Configuración · Etiquetas", [/Nueva etiqueta/i, /Crear primera etiqueta/i, /^Editar$/, /^Eliminar$/, /Quitar de etiqueta/i])
+  // LAS PANTALLAS DE SEBASTIAN DESDE EL 19-11-2026: sin la barra de
+  // solapas, y a cada sección se llega por el MENÚ. Al Visualizador el menú
+  // le ofrece Etiquetas (para mirar) y ninguna de las otras cuatro.
+  await ir(p, "activos")
+  const seccionesOfrecidas = await p.evaluate(() =>
+    ["limites", "etiquetas", "alertas", "variables", "avanzado"].filter((c) =>
+      document.querySelector(`[data-prueba='riel-${c}'], [data-prueba='menu-${c}']`)))
+  anota(`configuracion · el menú ofrece: ${seccionesOfrecidas.join(", ") || "nada"}`)
+  assert.deepEqual(seccionesOfrecidas, ["etiquetas"], "al Visualizador el menú le ofrece solo Etiquetas")
+  await p.locator("[data-prueba='riel-etiquetas']").first().click()
+  await p.waitForURL(/\/configuracion\/etiquetas/, { timeout: 20000 })
+  await p.locator(".configuration-tags").first().waitFor({ timeout: 20000 })
+  await p.waitForTimeout(1500)
+  const et = await p.evaluate(() => ({
+    barra: document.querySelectorAll("[data-prueba^='configuracion-']").length,
+    etiquetas: document.querySelectorAll(".tag-option").length,
+    detalle: !!document.querySelector("[data-prueba='etiqueta-detalle']"),
+  }))
+  await p.screenshot({ path: `${SALIDA}/escritorio-etiquetas.png` })
+  anota(`configuracion · Etiquetas desde el menú: ${et.etiquetas} etiquetas, detalle ${et.detalle ? "sí" : "no"}, barra de solapas ${et.barra ? "SÍ" : "no"}`)
+  assert.equal(et.barra, 0, "Configuración ya no tiene la barra de solapas")
+  assert.ok(et.detalle, "Etiquetas dibuja su lista y su detalle")
+  await prohibidas("Configuración · Etiquetas (menú)", [/Nueva etiqueta/i, /^Editar$/, /^Eliminar$/, /Quitar de etiqueta/i])
 
   // Administracion (paquete 6): el Visualizador no tiene `users-view`
   // ni `audit-view`, y Empresas es de la cuenta de plataforma. No se le

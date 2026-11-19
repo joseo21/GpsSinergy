@@ -550,51 +550,36 @@ const routes = [
       },
     },
   },
-  // VISTA PREVIA de Variables con la pantalla de Sebastian (19-11-2026).
+  // La vista previa es la pantalla desde el 19-11-2026: la direccion vieja
+  // lleva a la definitiva.
   {
     path: "/app/:empresaId/configuracion/variables-previa",
-    name: "AppVariablesPrevia",
-    component: () => import("../views/VariablesPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => `/app/${to.params.empresaId}/configuracion/variables`,
   },
-  // VISTA PREVIA de Etiquetas con la pantalla de Sebastian (19-11-2026).
+  // La vista previa es la pantalla desde el 19-11-2026: la direccion vieja
+  // lleva a la definitiva.
   {
     path: "/app/:empresaId/configuracion/etiquetas-previa",
-    name: "AppEtiquetasPrevia",
-    component: () => import("../views/EtiquetasPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => `/app/${to.params.empresaId}/configuracion/etiquetas`,
   },
-  // VISTA PREVIA de Limites con la pantalla de Sebastian (19-11-2026).
+  // La vista previa es la pantalla desde el 19-11-2026: la direccion vieja
+  // lleva a la definitiva.
   {
     path: "/app/:empresaId/configuracion/limites-previa",
-    name: "AppLimitesPrevia",
-    component: () => import("../views/LimitesPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => `/app/${to.params.empresaId}/configuracion/limites`,
   },
-  // VISTA PREVIA de Avanzado con la pantalla de Sebastian (19-11-2026).
+  // La vista previa es la pantalla desde el 19-11-2026: la direccion vieja
+  // lleva a la definitiva.
   {
     path: "/app/:empresaId/configuracion/avanzado-previa",
-    name: "AppAvanzadoPrevia",
-    component: () => import("../views/AvanzadoPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => `/app/${to.params.empresaId}/configuracion/avanzado`,
   },
   // VISTA PREVIA de las reglas con el asistente de Sebastian (19-11-2026):
-  // solo plataforma hasta que se apruebe. Va ANTES de la de alertas.
+  // La vista previa es la pantalla desde el 19-11-2026: la direccion vieja
+  // lleva a la definitiva.
   {
     path: "/app/:empresaId/configuracion/alertas-previa",
-    name: "AppReglasPrevia",
-    component: () => import("../views/ReglasAlertasPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => `/app/${to.params.empresaId}/configuracion/alertas`,
   },
   {
     path: "/app/:empresaId/configuracion/alertas",

@@ -78,6 +78,14 @@ const escribirConTeclado = async (texto) => {
   await p.keyboard.type(texto, { delay: 40 })
   await p.waitForTimeout(200)
 }
+// VOLVER A LA PLATAFORMA ES VACIAR EL CAMPO (pantalla de Sebastián desde el
+// 19-11-2026: no tiene el botón «usar el de la plataforma»; el campo vacío
+// muestra el de la plataforma y al guardar viaja `limite_kmh: null`).
+const aLaPlataforma = async () => {
+  await campo.click({ clickCount: 3 })
+  await p.keyboard.press("Backspace")
+}
+const guardadoEnElDetalle = async () => (await p.innerText("[data-prueba='limite-detalle']")).replace(/\s+/g, " ")
 const estadoDelBoton = async () => `«${(await guardar.innerText()).trim()}» ${(await guardar.isDisabled()) ? "deshabilitado" : "habilitado"}`
 
 await p.locator("[data-prueba='limite-tipo-truck']").click()
@@ -85,7 +93,7 @@ assert.equal(await campo.inputValue(), "", "Camión arranca con el de la platafo
 
 // ── 0 · 90 -> 85 -> plataforma SIN guardar: no hay nada que guardar ──
 await escribirConTeclado("85")
-await p.locator("[data-prueba='limite-a-plataforma']").click()
+await aLaPlataforma()
 await p.waitForTimeout(200)
 console.log(`0 · 85 y de vuelta sin guardar: ${await estadoDelBoton()}`)
 assert.ok(await guardar.isDisabled(), "volver al valor guardado no deja nada que guardar")
@@ -101,11 +109,11 @@ assert.equal(escrituras.length, 1, "Guardar manda UN pedido")
 assert.equal(escrituras[0].ruta, "/api/limites-velocidad/truck", "al tipo elegido")
 assert.deepEqual(JSON.parse(escrituras[0].cuerpo), { limite_kmh: 85 }, "con 85")
 assert.match(await pie.innerText(), /1 cambio guardado/, "y el pie lo dice")
-assert.match(await p.innerText("[data-prueba='limite-tipo-truck']"), /valor de la empresa/, "la fila queda como valor de la empresa")
+assert.match(await guardadoEnElDetalle(), /Límite guardado 85 km\/h/, "el detalle dice que quedó guardado 85")
 await p.screenshot({ path: `${SALIDA}/1-guardado-85.png` })
 
 // ── 2 · usar el de la plataforma y Guardar ──────────────────────────
-await p.locator("[data-prueba='limite-a-plataforma']").click()
+await aLaPlataforma()
 await p.waitForTimeout(200)
 console.log(`2 · volver a la plataforma: ${await estadoDelBoton()}`)
 assert.ok(!(await guardar.isDisabled()), "volver a la plataforma es un cambio guardable")
@@ -114,7 +122,7 @@ await p.waitForTimeout(1500)
 console.log(`  después de Guardar · pie: «${(await pie.innerText()).trim()}» · escrituras: ${JSON.stringify(escrituras.slice(1))}`)
 assert.equal(escrituras.length, 2, "el segundo Guardar manda otro pedido")
 assert.deepEqual(JSON.parse(escrituras[1].cuerpo), { limite_kmh: null }, "con null, que es «el de la plataforma»")
-assert.match(await p.innerText("[data-prueba='limite-tipo-truck']"), /valor de la plataforma/, "y la fila vuelve a la plataforma")
+assert.equal(await campo.inputValue(), "", "y el campo vuelve a vacío: rige el de la plataforma")
 await p.screenshot({ path: `${SALIDA}/2-vuelta-plataforma.png` })
 
 console.log(`query de los PUT: ${escrituras.map((e) => e.query).join(" · ")}`)

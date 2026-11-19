@@ -46,7 +46,7 @@
 
         <label class="alarm-config-filter">
           <span>Tipo</span>
-          <select v-model="localSelectedType">
+          <select v-model="localSelectedType" data-prueba="filtro-tipo-regla">
             <option value="all">Todos</option>
             <option v-for="option in typeOptions" :key="option.id" :value="option.id">
               {{ option.label }}
@@ -66,7 +66,7 @@
 
         <label class="alarm-config-filter">
           <span>Estado</span>
-          <select v-model="localSelectedStatus">
+          <select v-model="localSelectedStatus" data-prueba="filtro-estado-regla">
             <option value="all">Todos</option>
             <option value="enabled">Activas</option>
             <option value="disabled">Desactivadas</option>

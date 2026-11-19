@@ -1,21 +1,16 @@
 /*
- * ETIQUETAS: LA PANTALLA DE SEBASTIAN GUARDA EXACTAMENTE LO MISMO QUE LA
- * ACTUAL (vista previa, 19-11-2026).
+ * ETIQUETAS: LA PANTALLA DE SEBASTIAN (definitiva desde el 19-11-2026; fue
+ * `etiquetas_previa.mjs` mientras convivió con la anterior, y ahí se midió
+ * que las dos escribían EXACTAMENTE lo mismo).
  *
- * El mismo recorrido en las dos pantallas y se comparan TODAS las escrituras
- * (POST/PATCH/DELETE a `/api/asset-tags` y `/api/assets`): orden, ruta y
- * cuerpo. Cuatro casos:
+ *   crear     POST de la etiqueta y la asignación de cada activo elegido
+ *   editar    PATCH del nombre y la asignación nueva
+ *   quitar    su menú «…» -> «Quitar de etiqueta»: el activo se queda sin ella
+ *   eliminar  DELETE
+ *   su diseño sin barra de solapas, su tabla, «Ver en Flota»
+ *   anchos    1.920 a teléfono, con el modal
  *
- *   1  crear una etiqueta con un activo
- *   2  editarla: otro nombre y un activo más
- *   3  quitar un activo: en la actual, editar y desmarcarlo; en la previa,
- *      su menú «…» -> «Quitar de etiqueta». Tiene que ser lo mismo
- *   4  eliminar una etiqueta
- *
- * Y su diseño (sin la barra de solapas, su tabla ordenable, «Ver en Flota»
- * y no «Ir a ficha») y los anchos.
- *
- *     SPEC=etiquetas_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     SPEC=etiquetas.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -24,7 +19,7 @@ import { firefox } from "playwright"
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const SALIDA = "/salida/etiquetas_previa"
+const SALIDA = "/salida/etiquetas"
 mkdirSync(SALIDA, { recursive: true })
 
 const nav = await firefox.launch()
@@ -54,10 +49,7 @@ await ctx.route("**/api/**", async (r) => {
   return json(para(q.url(), q.postData()))
 })
 
-const RUTAS = {
-  actual: `${BASE}/app/company-001/configuracion/etiquetas`,
-  previa: `${BASE}/app/company-001/configuracion/etiquetas-previa`,
-}
+const RUTA = `${BASE}/app/company-001/configuracion/etiquetas`
 const ir = async (url) => {
   const go = () => p.goto(url, { waitUntil: "networkidle" })
   await go().catch(go)
@@ -78,30 +70,30 @@ const guardar = async () => {
   else await modal().getByRole("button", { name: /Crear etiqueta|Guardar cambios/ }).click()
   await p.waitForTimeout(1500)
 }
-const enEsta = async (donde, recorrido) => {
-  await ir(RUTAS[donde])
+const enLaPantalla = async (recorrido) => {
+  await ir(RUTA)
   const desde = escrituras.length
-  await recorrido(donde)
+  await recorrido()
   return escrituras.slice(desde)
 }
-const igual = (a, b, que) => {
-  assert.ok(a.length > 0, `${que}: la pantalla actual escribe algo`)
-  assert.deepEqual(b, a, `${que}: las MISMAS escrituras\n  actual ${JSON.stringify(a)}\n  previa ${JSON.stringify(b)}`)
-  console.log(`  ${que}: ${a.length} escrituras idénticas (${a.map((x) => `${x.metodo} ${x.ruta.split("?")[0]}`).join(", ")})`)
-}
+const que = (ws) => ws.map((x) => `${x.metodo} ${x.ruta.split("?")[0]}`)
 
 // ── 1 · crear ───────────────────────────────────────────────────────
-const crear = async () => {
+const c = await enLaPantalla(async () => {
   await p.getByRole("button", { name: "Nueva etiqueta" }).first().click()
   await p.waitForTimeout(400)
   await nombre("Faena Sur")
   await marcar("Camión 2")
   await guardar()
-}
-igual(await enEsta("actual", crear), await enEsta("previa", crear), "crear con un activo")
+})
+assert.deepEqual(que(c), ["POST /api/asset-tags", "PATCH /api/assets/2"], `crear: ${que(c)}`)
+assert.equal(c[0].cuerpo.name, "Faena Sur", "con su nombre")
+assert.equal(c[0].cuerpo.companyId, "company-001", "y la empresa de la dirección")
+assert.ok(JSON.stringify(c[1].cuerpo).includes('"9"'), `el activo queda con la etiqueta nueva: ${JSON.stringify(c[1].cuerpo)}`)
+console.log("  crear: la etiqueta y la asignación del activo elegido")
 
 // ── 2 · editar ──────────────────────────────────────────────────────
-const editar = async () => {
+const e = await enLaPantalla(async () => {
   await p.locator("[data-prueba='etiqueta-1']").click()
   await p.waitForTimeout(300)
   await p.locator("[data-prueba='etiqueta-editar']").click()
@@ -109,37 +101,36 @@ const editar = async () => {
   await nombre("Flota norte y sur")
   await marcar("Camión 2")
   await guardar()
-}
-igual(await enEsta("actual", editar), await enEsta("previa", editar), "editar nombre y activos")
+})
+assert.deepEqual(que(e), ["PATCH /api/asset-tags/1", "PATCH /api/assets/2"], `editar: ${que(e)}`)
+assert.equal(e[0].cuerpo.name, "Flota norte y sur", "el nombre nuevo")
+assert.ok(JSON.stringify(e[1].cuerpo).includes('"1"'), "y el activo agregado queda con la etiqueta")
+console.log("  editar: el nombre y el activo agregado")
 
 // ── 3 · quitar un activo ────────────────────────────────────────────
-const quitarActual = async () => {
-  await p.locator("[data-prueba='etiqueta-1']").click()
-  await p.locator("[data-prueba='etiqueta-editar']").click()
-  await p.waitForTimeout(400)
-  await marcar("Camión 1")
-  await guardar()
-}
-const quitarPrevia = async () => {
+const q = await enLaPantalla(async () => {
   await p.locator("[data-prueba='etiqueta-1']").click()
   await p.waitForTimeout(300)
   await p.locator("[data-prueba='acciones-1']").click()
   await p.locator("[data-prueba='quitar-1']").click()
   await p.waitForTimeout(1500)
-}
-igual(await enEsta("actual", quitarActual), await enEsta("previa", quitarPrevia), "quitar un activo")
+})
+assert.deepEqual(que(q), ["PATCH /api/asset-tags/1", "PATCH /api/assets/1"], `quitar: ${que(q)}`)
+assert.ok(!JSON.stringify(q[1].cuerpo.assetTagIds || []).includes('"1"'), `el activo queda SIN la etiqueta: ${JSON.stringify(q[1].cuerpo)}`)
+console.log("  quitar: el activo queda sin la etiqueta")
 
 // ── 4 · eliminar ────────────────────────────────────────────────────
-const eliminar = async () => {
+const d = await enLaPantalla(async () => {
   await p.locator("[data-prueba='etiqueta-2']").click()
   await p.waitForTimeout(300)
   await p.locator("[data-prueba='etiqueta-eliminar']").click()
   await p.waitForTimeout(1500)
-}
-igual(await enEsta("actual", eliminar), await enEsta("previa", eliminar), "eliminar")
+})
+assert.deepEqual(que(d), ["DELETE /api/asset-tags/2"], `eliminar: ${que(d)}`)
+console.log("  eliminar: DELETE")
 
 // ── 5 · su diseño ───────────────────────────────────────────────────
-await ir(RUTAS.previa)
+await ir(RUTA)
 assert.equal(await p.locator("[data-prueba^='configuracion-']").count(), 0, "sin la barra de solapas de Configuración")
 await p.locator("[data-prueba='etiqueta-1']").click()
 const tabla = await p.innerText(".tags-assets-table")
@@ -157,7 +148,7 @@ console.log("  su diseño: sin solapas, su tabla, «Ver en Flota»")
 for (const [n, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
                          ["1024", 1024, 768], ["1366-zoom125", 1093, 614], ["1366-zoom150", 911, 512], ["telefono", 390, 844]]) {
   await p.setViewportSize({ width: w, height: h })
-  await ir(RUTAS.previa)
+  await ir(RUTA)
   const m = await p.evaluate(() => {
     const ancho = document.documentElement.clientWidth
     const fuera = [...document.querySelectorAll("main button, main input, main summary")].filter((b) => {
@@ -187,4 +178,4 @@ for (const [n, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 136
 
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 await nav.close()
-console.log("OK etiquetas_previa")
+console.log("OK etiquetas")

@@ -1,5 +1,5 @@
 <!--
-  VISTA PREVIA DE ETIQUETAS CON LA PANTALLA DE SEBASTIÁN (19-11-2026). Su
+  ETIQUETAS CON LA PANTALLA DE SEBASTIÁN (19-11-2026). Su
   `ConfigurationTagsView.vue` tal cual; ver el script. Sin la barra de
   solapas de Configuración: se llega por el menú lateral.
 -->
@@ -249,13 +249,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
-import EtiquetaModal from "../components/etiquetas/EtiquetaModal.vue"
-import SvgIcon from "../components/icons/SvgIcon.vue"
-import { useAssetTagsAdmin } from "../composables/activos/etiquetas/useAssetTagsAdmin.js"
-import { useActivosPermissions } from "../composables/activos/view/useActivosPermissions.js"
-import { useAccessControl } from "../composables/auth/useAccessControl.js"
-import { normalizeFleetAssetTagIds } from "../utils/activos/fleetAssetFormUtils.js"
-import { matchesTagAssetSearch } from "../utils/layout/tagSearch.js"
+import EtiquetaModal from "../../components/etiquetas/EtiquetaModal.vue"
+import SvgIcon from "../../components/icons/SvgIcon.vue"
+import { useAssetTagsAdmin } from "../../composables/activos/etiquetas/useAssetTagsAdmin.js"
+import { useActivosPermissions } from "../../composables/activos/view/useActivosPermissions.js"
+import { useAccessControl } from "../../composables/auth/useAccessControl.js"
+import { normalizeFleetAssetTagIds } from "../../utils/activos/fleetAssetFormUtils.js"
+import { matchesTagAssetSearch } from "../../utils/layout/tagSearch.js"
 
 const route = useRoute()
 const tagsRoot = ref(null)

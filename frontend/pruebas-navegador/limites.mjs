@@ -1,210 +1,164 @@
 /*
- * LÍMITES Y AVANZADO: que cada cosa esté donde le toca.
+ * LIMITES: LA PANTALLA DE SEBASTIAN (definitiva desde el 19-11-2026; fue
+ * `limites_previa.mjs` mientras convivió con la anterior, y ahí se midió que
+ * las dos guardaban EXACTAMENTE lo mismo).
  *
- * Hasta el 15-10-2026 «Límites» tenía ONCE campos y sólo dos eran
- * decisiones del cliente: la velocidad máxima por tipo y los litros por
- * hora con el motor detenido. Los otros nueve --el margen con que se
- * cierra una excursión, los cuatro de cargas y caídas, los dos de falla
- * de ignición-- salieron de medir esta flota, y un cliente que los mueve
- * no configura su operación: cambia lo que dice un informe de cadena de
- * frío.
+ *   guardar          dos límites y un consumo: tres PUT, cada uno con lo suyo
+ *   restablecer      en velocidad, el tipo con límite propio vuelve al de la
+ *                    plataforma (`limite_kmh: null`); en consumo no hay vuelta
+ *   fuera de rango   no deja guardar
+ *   lo del cliente   Límites no muestra los ajustes de Avanzado, y los sin
+ *                    tipo se pueden ver uno por uno
+ *   su diseño        los dibujos, los cortes REALES, el precio usado
+ *   anchos           1.920 a teléfono, sin derrames
  *
- * Por eso la prueba mira las DOS pantallas y, sobre todo, mira que los
- * ajustes avanzados NO estén en la del cliente. Una prueba que sólo
- * mirara que Avanzado dibuja pasaría igual si los campos quedaran
- * duplicados en Límites.
+ *     SPEC=limites.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
 import { firefox } from "playwright"
+
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
+const SALIDA = "/salida/limites"
+mkdirSync(SALIDA, { recursive: true })
+
 const nav = await firefox.launch()
-const ctx = await nav.newContext({ viewport: { width: 1440, height: 1100 } })
+const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
 const errores = []
 p.on("pageerror", (e) => errores.push(String(e)))
+p.on("dialog", (d) => d.accept().catch(() => {}))
+const puts = []
+await ctx.route("**/*", async (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
+await ctx.route("**/api/**", async (r) => {
+  const q = r.request()
+  const u = new URL(q.url())
+  if (q.method() === "PUT") puts.push({ ruta: u.pathname + u.search, cuerpo: JSON.parse(q.postData() || "{}") })
+  return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(para(q.url(), q.postData())) })
+})
 
-await ctx.route("**/*", async (r) =>
-  r.request().url().startsWith(BASE) ? r.continue() : r.abort())
-await ctx.route("**/api/**", async (r) =>
-  r.fulfill({ status: 200, contentType: "application/json",
-              body: JSON.stringify(para(r.request().url())) }))
+const RUTA = `${BASE}/app/company-001/configuracion/limites`
+const ir = async (url) => {
+  const go = () => p.goto(url, { waitUntil: "networkidle" })
+  await go().catch(go)
+  await p.locator("[data-prueba='limite-tipo-truck']").waitFor({ timeout: 15000 })
+  await p.waitForTimeout(500)
+}
+const clic = async (prueba) => {
+  await p.locator(`[data-prueba='${prueba}']`).first().click()
+  await p.waitForTimeout(250)
+}
+const escribir = async (valor) => {
+  await p.locator("[data-prueba='limite-campo']").fill(valor)
+  await p.waitForTimeout(150)
+}
+const guardar = async () => {
+  await clic("limites-guardar")
+  await p.waitForTimeout(1200)
+}
+const enLaPantalla = async (recorrido) => {
+  await ir(RUTA)
+  const desde = puts.length
+  await recorrido()
+  return puts.slice(desde)
+}
+const sinEmpresa = (x) => ({ ...x, ruta: x.ruta.split("?")[0] })
 
-mkdirSync("/salida/limites", { recursive: true })
+// ── 1 · dos límites y un consumo ────────────────────────────────────
+const g1 = await enLaPantalla(async () => {
+  await clic("limite-tipo-truck"); await escribir("85")
+  await clic("limite-tipo-bus"); await escribir("95")
+  await clic("limites-pestana-consumo")
+  await clic("limite-tipo-truck"); await escribir("4.2")
+  await guardar()
+})
+assert.deepEqual(g1.map(sinEmpresa), [
+  { ruta: "/api/limites-velocidad/truck", cuerpo: { limite_kmh: 85 } },
+  { ruta: "/api/limites-velocidad/bus", cuerpo: { limite_kmh: 95 } },
+  { ruta: "/api/combustible/truck", cuerpo: { litrosHora: 4.2 } },
+], `tres PUT, cada uno con lo suyo: ${JSON.stringify(g1)}`)
+assert.ok(g1.every((x) => x.ruta.includes("empresa=company-001")), "y con la empresa de la dirección")
+console.log("  dos límites y un consumo: tres PUT, cada uno con lo suyo")
 
-/*
- * LAS DOS PANTALLAS TIENEN DIRECCION PROPIA desde el 20-10-2026: eran
- * solapas del panel de flota y se mudaron al menu principal. Se entra
- * por la URL -- si el guard de la ruta o la lista de secciones se
- * rompen, esto no carga -- y la primera vez se entra por la BARRA DE
- * SECCIONES, que es como se mueve alguien que ya esta en Configuracion.
- */
-const abrir = async (seccion, encabezado) => {
-  await p.goto(`${BASE}/app/company-001/configuracion/${seccion}`, {
-    waitUntil: "networkidle",
+// ── 2 · volver al valor de la plataforma ────────────────────────────
+const g2 = await enLaPantalla(async () => {
+  await clic("limites-restablecer")
+  await guardar()
+})
+assert.deepEqual(g2.map(sinEmpresa), [{ ruta: "/api/limites-velocidad/bus", cuerpo: { limite_kmh: null } }],
+  "«Restablecer valores» vuelve el bus (el único con límite propio) al de la plataforma")
+console.log("  restablecer: `limite_kmh: null` en el que tenía límite propio")
+
+// ── 3 · fuera de rango no se guarda ─────────────────────────────────
+await ir(RUTA)
+await clic("limite-tipo-car"); await escribir("500")
+assert.ok(await p.locator("[data-prueba='limites-guardar']").isDisabled(), "500 km/h no deja guardar")
+console.log("  fuera de rango: no deja guardar")
+
+// ── 3b · lo del cliente: sin los ajustes de Avanzado, y los sin tipo ──
+await ir(RUTA)
+const texto = await p.innerText("main")
+for (const deAvanzado of ["Vuelve adentro", "El nivel sube", "Ignición mal conectada", "margen"]) {
+  assert.ok(!texto.includes(deAvanzado), `Límites no muestra «${deAvanzado}»: es de Avanzado`)
+}
+await p.locator("[data-prueba='limites-sin-tipo'] button").click()
+await p.waitForTimeout(200)
+const sinTipo = await p.innerText("[data-prueba='limites-sin-tipo']")
+assert.match(sinTipo, /Rampla sin tipo · PQRS11/, "«ver cuáles son» los nombra, con su patente")
+assert.match(sinTipo, /Zorra 2/, "y también al que no tiene patente")
+console.log("  lo del cliente: sin Avanzado; los sin tipo, con nombre")
+
+// ── 4 · su diseño ───────────────────────────────────────────────────
+await ir(RUTA)
+assert.equal(await p.locator("[data-prueba^='configuracion-']").count(), 0, "sin la barra de solapas de Configuración")
+assert.ok((await p.locator(".limits-type-option img").count()) >= 3, "el dibujo de cada tipo")
+await clic("limite-tipo-truck")
+const bandas = await p.innerText("[data-prueba='limite-bandas']")
+assert.match(bandas, /90[\s\S]*100[\s\S]*110/, "los cortes de verdad: 90, +10 y +20")
+assert.match(bandas, /baja de 85/, "y dónde se cierra el exceso (límite - 5)")
+assert.ok(!/Dentro del límite|Exceso de 10/.test(bandas), "no su ejemplo ilustrativo")
+assert.match(await p.innerText("[data-prueba='limites-sin-tipo']"), /2 vehículos no tienen tipo/, "el aviso de los sin tipo")
+await clic("limites-pestana-consumo")
+assert.match(await p.innerText("[data-prueba='limites-precio']"), /1\.180/, "el último precio usado, del servidor")
+assert.ok(await p.locator("[data-prueba='limites-restablecer']").isDisabled(), "en consumo «Restablecer» va deshabilitado")
+assert.match(await p.locator("[data-prueba='limites-restablecer']").getAttribute("title"), /no tiene un valor de fábrica/, "con el motivo")
+await clic("limites-pestana-velocidad")
+await p.screenshot({ path: `${SALIDA}/1440.png` })
+console.log("  su diseño: los dibujos, los cortes reales, el precio, los sin tipo")
+
+// ── 5 · anchos ──────────────────────────────────────────────────────
+for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
+                              ["1024", 1024, 768], ["1366-zoom125", 1093, 614], ["1366-zoom150", 911, 512], ["telefono", 390, 844]]) {
+  await p.setViewportSize({ width: w, height: h })
+  await ir(RUTA)
+  const m = await p.evaluate(() => {
+    const ancho = document.documentElement.clientWidth
+    const fuera = [...document.querySelectorAll("main button, main input")].filter((b) => {
+      const r = b.getBoundingClientRect()
+      return r.width && (r.right > ancho + 1 || r.left < -1)
+    }).length
+    const g = document.querySelector("[data-prueba='limites-guardar']")
+    g?.scrollIntoView({ block: "nearest" })
+    const r = g?.getBoundingClientRect()
+    // NADA SE DERRAMA: una caja cuyo contenido no entra tiene que poder
+    // desplazarse; si no, el texto queda montado sobre lo de abajo (pasó a
+    // 1.366 x 768 con el detalle).
+    const derramadas = [...document.querySelectorAll(".limits-detail, .limits-type-list")].filter(
+      (c) => c.scrollHeight > c.clientHeight + 2 && getComputedStyle(c).overflowY === "visible",
+    ).map((c) => c.className || c.id)
+    return { desborde: document.documentElement.scrollWidth - ancho, fuera, derramadas,
+      guardar: !!r && r.bottom <= innerHeight + 1 && r.right <= ancho + 1 }
   })
-  await p.getByText(encabezado, { exact: true }).first().waitFor({ timeout: 20000 })
-  await p.waitForTimeout(800)
+  await p.screenshot({ path: `${SALIDA}/${nombre}.png` })
+  console.log(`  ${nombre}: desborde ${m.desborde} px, controles fuera ${m.fuera}, «Guardar cambios» ${m.guardar ? "alcanzable" : "NO"}`)
+  assert.ok(m.desborde <= 0, `${nombre}: sin desborde`)
+  assert.equal(m.fuera, 0, `${nombre}: ningún control fuera`)
+  assert.ok(m.guardar, `${nombre}: «Guardar cambios» alcanzable`)
+  assert.deepEqual(m.derramadas, [], `${nombre}: ningún contenido se derrama fuera de su caja`)
 }
 
-/* ── 1. LÍMITES: lo que el cliente decide, y nada más ─────────────── */
-await abrir("limites", "Límites de velocidad")
-await p.screenshot({ path: "/salida/limites/limites.png", fullPage: true })
-
-let texto = await p.innerText("body")
-const tiene = (t) => texto.includes(t)
-
-console.log(`  "Límites de velocidad"            : ${tiene("Límites de velocidad")}`)
-console.log(`  "Consumo con el motor detenido"   : ${tiene("Consumo con el motor detenido")}`)
-console.log(`  último precio visible             : ${tiene("1180") || tiene("1.180")}`)
-/* Los valores de un input NO estan en innerText: se leen del campo. */
-const valores = await p.$$eval("input[type=number]", (els) => els.map((e) => e.value))
-console.log(`  valores en los campos            : ${JSON.stringify(valores)}`)
-console.log(`  consumo propio (Auto)            : ${tiene("valor de la empresa")}`)
-
-assert.ok(tiene("Límites de velocidad"), "el bloque de límites está")
-assert.ok(
-  tiene("Consumo con el motor detenido"),
-  "el bloque de consumo está, con el nombre en lenguaje llano",
-)
-/*
- * DESDE EL 11-11-2026 ES LISTA Y DETALLE (paquete 5): los valores se leen
- * en la LISTA de tipos y un solo campo edita el elegido. Lo que se exige
- * es lo mismo: que se vean el limite propio del bus y los consumos.
- */
-texto = await p.innerText("body")
-assert.ok(/\b100\b/.test(texto), "el límite propio del bus se muestra en la lista")
-await p.locator("[data-prueba='limites-pestana-consumo']").click()
-await p.waitForTimeout(300)
-texto = await p.innerText("body")
-assert.ok(texto.includes("3.49") && texto.includes("1.2"), "y los consumos por tipo, en su pestaña")
-assert.ok(tiene("1180") || texto.includes("1180"), "con el último precio usado")
-await p.locator("[data-prueba='limites-pestana-velocidad']").click()
-await p.waitForTimeout(300)
-
-/*
- * GUARDAR ES UN ACTO: escribir no guarda, marca «sin guardar» y habilita
- * Guardar y Descartar; Descartar vuelve a lo guardado.
- */
-const guardar = p.locator("[data-prueba='limites-guardar']")
-assert.ok(await guardar.isDisabled(), "sin cambios, Guardar está apagado")
-await p.locator("[data-prueba='limite-campo']").fill("77")
-await p.waitForTimeout(200)
-texto = await p.innerText("body")
-assert.ok(texto.includes("sin guardar"), "escribir marca el tipo como «sin guardar»")
-assert.ok(!(await guardar.isDisabled()), "y habilita Guardar")
-assert.ok(/Guardar 1 cambio/.test(await guardar.innerText()), "que dice cuántos cambios va a guardar")
-await p.locator("[data-prueba='limite-campo']").fill("5")
-await p.waitForTimeout(200)
-assert.ok(await guardar.isDisabled(), "un valor fuera de rango (5 km/h) no se deja guardar")
-assert.ok((await p.innerText("body")).includes("entre 10 y 200"), "y dice por qué")
-await p.locator("[data-prueba='limites-descartar']").click()
-await p.waitForTimeout(200)
-texto = await p.innerText("body")
-assert.ok(!texto.includes("sin guardar") && (await guardar.isDisabled()), "Descartar vuelve a lo guardado")
-await p.screenshot({ path: "/salida/limites/limites-detalle.png", fullPage: true })
-
-/*
- * LO QUE YA NO PUEDE ESTAR ACÁ. Son los nueve que se fueron a Avanzado,
- * buscados por el texto con que se mostraban.
- */
-for (const prohibido of [
-  "Equipos a revisar técnicamente",
-  "Cargas de combustible y caídas de nivel",
-  "Excursiones de temperatura",
-  "puntos por minuto",
-  "% de ralentí",
-]) {
-  assert.ok(
-    !tiene(prohibido),
-    `«${prohibido}» es un ajuste avanzado y no puede aparecer en la pantalla ` +
-    "del cliente: lo mide la plataforma, no lo decide la flota",
-  )
-}
-
-/* Y NINGÚN NOMBRE TÉCNICO, en ninguna de las dos pantallas. */
-const TECNICOS = ["margen_vuelta_c", "falla_ralenti_pct", "caida_pts_min",
-                  "dallas_temp_", "digital_input_"]
-for (const t of TECNICOS) {
-  assert.ok(!tiene(t), `«${t}» es un nombre técnico y no va a la vista del cliente`)
-}
-
-/* ── 2. EL AVISO DE LOS SIN TIPO deja de ser un callejón ──────────── */
-assert.ok(tiene("tipo asignado"), "el aviso de vehículos sin tipo está")
-await p.getByRole("button", { name: "ver cuáles son" }).click()
-await p.waitForTimeout(300)
-texto = await p.innerText("body")
-console.log(`  lista de sin tipo                : ${tiene("Rampla sin tipo")}`)
-assert.ok(
-  tiene("Rampla sin tipo") && tiene("PQRS11"),
-  "«ver cuáles son» tiene que nombrarlos: el aviso decía el problema y no " +
-  "dejaba arreglarlo, y el tipo es la llave del único parámetro del cliente",
-)
-
-/* ── 3. AVANZADO: con su medición al lado ─────────────────────────── */
-await abrir("avanzado", "Ajustes avanzados")
-await p.screenshot({ path: "/salida/limites/avanzado.png", fullPage: true })
-
-texto = await p.innerText("body")
-const avanzados = await p.$$eval("input[type=number]", (els) => els.map((e) => e.value))
-console.log(`  campos en Avanzado               : ${JSON.stringify(avanzados)}`)
-console.log(`  dice de dónde salió el número    : ${tiene("303 excursiones")}`)
-console.log(`  errores de página                : ${errores.length ? errores : "ninguno"}`)
-
-assert.equal(
-  avanzados.length, 7,
-  `Avanzado tiene que mostrar los SIETE umbrales y muestra ${avanzados.length}. ` +
-  "El PUT hace un UPSERT de la fila entera: uno que falte se guarda con el " +
-  "valor por defecto de la columna sin que nadie se entere",
-)
-assert.ok(avanzados.includes("0.5"), "el margen de vuelta se muestra")
-assert.ok(
-  tiene("303 excursiones") && tiene("90 % a 42 % en un minuto"),
-  "cada ajuste dice de qué medición salió su valor de fábrica: el que lo va " +
-  "a mover tiene que ver contra qué discute",
-)
-assert.ok(
-  tiene("Los siete en valor de fábrica"),
-  "y dice si esta empresa lo cambió o usa el valor de fábrica",
-)
-for (const t of TECNICOS) {
-  assert.ok(!tiene(t), `«${t}» tampoco acá: ni para la plataforma`)
-}
-
-/* ── 3. ETIQUETAS DIBUJA, Y TRAE SU PROPIO BUSCADOR ──────────────── */
-//
-// Es la unica de las cuatro pantallas mudadas que recibe datos de
-// afuera --los activos de la empresa, las etiquetas y el permiso-- asi
-// que es la unica donde la mudanza podia dejar una prop sin cablear. Y
-// su buscador vivia en la cabecera del panel de flota, que no vino con
-// ella: si no se hubiera repuesto, el campo no existiria y el panel
-// filtraria siempre por "".
-await abrir("etiquetas", "Etiquetas")
-await p.screenshot({ path: "/salida/limites/etiquetas.png", fullPage: true })
-
-const buscador = p.locator('[data-prueba="buscar-etiqueta"]')
-console.log(`  buscador de etiquetas            : ${await buscador.count()}`)
-assert.equal(await buscador.count(), 1, "la pantalla trae su propio buscador")
-
-await buscador.fill("flota norte")
-await p.waitForTimeout(300)
-assert.equal(await buscador.inputValue(), "flota norte", "y escribe de verdad")
-
-/* ── 4. LA BARRA DE SECCIONES LLEVA DE UNA A OTRA ────────────────── */
-//
-// Con cuatro pantallas de configuracion, moverse entre ellas no puede
-// exigir volver a abrir el menu. Son enlaces de verdad, asi que esto
-// prueba tambien que la ruta del enlace existe.
-await p.locator('[data-prueba="configuracion-limites"]').click()
-await p.getByText("Límites de velocidad", { exact: true }).first().waitFor({ timeout: 15000 })
-console.log(`  volver a Límites por la barra     : ${p.url().endsWith("/configuracion/limites")}`)
-assert.ok(
-  p.url().endsWith("/configuracion/limites"),
-  "la barra de secciones lleva de Avanzado a Límites sin pasar por el menú",
-)
-
+assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 await nav.close()
-assert.deepEqual(errores, [], "las dos pantallas dibujan sin errores")
-console.log("\n  OK: Límites lleva lo del cliente y Avanzado lo medido, cada uno en su lugar")
+console.log("OK limites")

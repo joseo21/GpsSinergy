@@ -178,10 +178,11 @@ const revisar = (g, nombre) => {
 const capturar = (nombre, ancho) =>
   p.screenshot({ path: `/salida/solapas/${nombre}.png`, clip: { x: 0, y: 0, width: ancho, height: 230 } })
 
-/** Las tres pantallas que comparten la barra. */
+/** Las pantallas que comparten la barra (Flota y Mantenciones desde el 19-11-2026). */
 const PANTALLAS = [
   { nombre: "flota", url: "/app/company-001/activos", recorte: 1060 },
-  { nombre: "configuracion", url: "/app/company-001/configuracion/limites", recorte: 1280 },
+  // Configuración ya no tiene la barra desde el 19-11-2026: la pantalla de
+  // Sebastián se navega por el menú lateral.
   { nombre: "mantenciones", url: "/app/company-001/mantenciones", recorte: 1280 },
 ]
 
@@ -283,6 +284,6 @@ for (const pantalla of PANTALLAS.slice(1)) {
 }
 
 await nav.close()
-assert.deepEqual(errores, [], "y ninguna de las tres deja un error de página")
-console.log("\n  OK: la misma barra en Flota, Configuración y Mantenciones, repartida en")
+assert.deepEqual(errores, [], "y ninguna deja un error de página")
+console.log("\n  OK: la misma barra en Flota y Mantenciones, repartida en")
 console.log("      partes iguales, con 4 px de margen y radio 8, a 380, 1.280 y 1.920 px")

@@ -40,15 +40,15 @@ await p.waitForTimeout(2000)
 
 mkdirSync("/salida/variables", { recursive: true })
 
-await p.getByText("Variables calculadas", { exact: true }).first().waitFor({ timeout: 20000 })
+await p.locator(".variables-toolbar h1").first().waitFor({ timeout: 20000 })
 await p.waitForTimeout(600)
 
-/* Y la barra de secciones ofrece las otras tres, sin volver al menu. */
-for (const otra of ["limites", "etiquetas", "avanzado"]) {
-  const enlace = p.locator(`[data-prueba="configuracion-${otra}"]`)
-  assert.equal(await enlace.count(), 1, `la barra ofrece «${otra}»`)
-}
-console.log("  barra de secciones     : las cuatro pantallas de configuración")
+/*
+ * SIN LA BARRA DE SECCIONES desde el 19-11-2026 (la pantalla de Sebastián):
+ * a las otras se llega por el menú lateral.
+ */
+assert.equal(await p.locator('[data-prueba^="configuracion-"]').count(), 0, "sin la barra de secciones")
+console.log("  barra de secciones     : no está, se llega por el menú")
 
 /*
  * `innerText` devuelve el texto YA TRANSFORMADO POR EL CSS, asi que un
@@ -63,7 +63,7 @@ const contiene = (texto, t) => texto.toLowerCase().includes(t.toLowerCase())
 let texto = await p.innerText("body")
 console.log(`  indicadores            : ${contiene(texto, "Definiciones")}`)
 assert.ok(
-  contiene(texto, "Todavía no hay ninguna variable"),
+  contiene(texto, "No hay variables definidas"),
   "sin definiciones, la lista lo dice en vez de mostrar una tabla vacía",
 )
 assert.ok(contiene(texto, "Definiciones") && contiene(texto, "Leen la ficha"),

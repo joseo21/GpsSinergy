@@ -24,7 +24,8 @@
   le hablaba. Ahora cada expresión tiene su propio selector y emite lo que
   eligió; el foco no existe.
 
-  LA VENTANA VA POR `Teleport` AL `body`, y no es decoración: el editor
+  LA VENTANA VA POR `Teleport` AL `body` (o al MODAL abierto que la
+  contenga, ver `destino`), y no es decoración: el editor
   vive dentro de `@container/panel`, o sea `container-type: inline-size`,
   que implica `contain: layout` y **crea un bloque contenedor para los
   descendientes fijos**. Un `fixed inset-0` adentro se recortaría al ancho
@@ -32,7 +33,7 @@
   pantalla completa se teletransporta.
 -->
 <template>
-  <div>
+  <div ref="raiz">
     <!-- ── LA ELEGIDA, con su «Cambiar» ─────────────────────────── -->
     <div
       v-if="elegida && !compacto"
@@ -136,7 +137,7 @@
     </button>
 
     <!-- ══ LA VENTANA ═══════════════════════════════════════════ -->
-    <Teleport to="body">
+    <Teleport :to="destino">
       <div
         v-if="abierta"
         class="fixed inset-0 z-[90] flex items-stretch justify-center bg-[#0f172a]/45 sm:items-center sm:p-6"
@@ -332,6 +333,16 @@ const props = defineProps({
 const emit = defineEmits(["elegir", "equipo"])
 
 const abierta = ref(false)
+/*
+ * DENTRO DE UN MODAL, LA VENTANA VA AL MODAL (19-11-2026). El asistente de
+ * reglas abre el editor en un `<dialog>` modal, que el navegador pone en la
+ * CAPA SUPERIOR: una ventana teletransportada al `body` quedaba DEBAJO y no
+ * se podía apretar nada (lo encontró el arnés contra la API real). Si el
+ * selector está dentro de un diálogo abierto, la ventana se monta en él; si
+ * no, en el `body` como siempre.
+ */
+const raiz = ref(null)
+const destino = ref("body")
 const busqueda = ref("")
 const categoria = ref("")
 const buscador = ref(null)
@@ -377,6 +388,7 @@ const porEsc = (e) => {
 }
 
 const abrir = async () => {
+  destino.value = raiz.value?.closest("dialog[open]") || "body"
   abierta.value = true
   busqueda.value = ""
   window.addEventListener("keydown", porEsc)

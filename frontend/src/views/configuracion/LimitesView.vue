@@ -1,5 +1,5 @@
 <!--
-  VISTA PREVIA DE LÍMITES CON LA PANTALLA DE SEBASTIÁN (19-11-2026).
+  LÍMITES CON LA PANTALLA DE SEBASTIÁN (19-11-2026).
 
   Su `ConfigurationLimitsView.vue`: sus dos solapas, su lista de tipos con el
   dibujo de cada uno, su detalle y su pie. Los datos y el guardado son los de
@@ -206,10 +206,10 @@
 import { computed, onBeforeUnmount, onMounted } from "vue"
 import { onBeforeRouteLeave } from "vue-router"
 
-import SvgIcon from "../components/icons/SvgIcon.vue"
-import { getAssetImageMarkerVariant } from "../composables/activos/map/assetMarkers/assetMarkerIcons.js"
-import { useLimitesDeEmpresa } from "../composables/configuracion/useLimitesDeEmpresa.js"
-import { formatearDia } from "../utils/formatoHora.js"
+import SvgIcon from "../../components/icons/SvgIcon.vue"
+import { getAssetImageMarkerVariant } from "../../composables/activos/map/assetMarkers/assetMarkerIcons.js"
+import { useLimitesDeEmpresa } from "../../composables/configuracion/useLimitesDeEmpresa.js"
+import { formatearDia } from "../../utils/formatoHora.js"
 
 const {
   PESTANAS,

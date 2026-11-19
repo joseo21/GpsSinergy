@@ -1,5 +1,5 @@
 <!--
-  VISTA PREVIA DE VARIABLES CALCULADAS CON LA PANTALLA DE SEBASTIÁN
+  VARIABLES CALCULADAS CON LA PANTALLA DE SEBASTIÁN
   (19-11-2026).
 
   Es el MISMO `FleetVariablesPanel` de Configuración en su variante
@@ -21,5 +21,5 @@
 </template>
 
 <script setup>
-import FleetVariablesPanel from "../components/activos/fleet/FleetVariablesPanel.vue"
+import FleetVariablesPanel from "../../components/activos/fleet/FleetVariablesPanel.vue"
 </script>

@@ -1,23 +1,19 @@
 /*
- * VARIABLES CALCULADAS: LA PANTALLA DE SEBASTIAN GUARDA EXACTAMENTE LO
- * MISMO QUE LA ACTUAL (vista previa, 19-11-2026).
+ * VARIABLES CALCULADAS: LA LISTA DE SEBASTIAN (definitiva desde el
+ * 19-11-2026; fue `variables_previa.mjs` mientras convivió con la anterior, y
+ * ahí se midió que las dos escribían EXACTAMENTE lo mismo). El editor tiene
+ * su propia prueba, `variables.mjs`.
  *
- * La previa es el MISMO panel en su variante «sebastian», así que las
- * escrituras salen de las mismas funciones; esto lo mide igual, porque es
- * la regla: el mismo recorrido en las dos pantallas y se comparan TODAS las
- * escrituras a `/api/variables-calculadas` (ruta y cuerpo). Cuatro casos:
+ *   crear     POST con la clave, el nombre para el cliente, el script y los
+ *             vehículos elegidos
+ *   editar    PUT de la existente
+ *   pausar    POST .../activar con `activa: false`
+ *   borrar    DELETE
+ *   su diseño «Resumen global», «Pendientes de activar», «Probar» abre el
+ *             editor, el editor a dos columnas a 1.600 px
+ *   anchos    1.920 a teléfono, sin derrames ni superposiciones
  *
- *   1  crear: nombre, cómo se llama para el cliente, script, probar,
- *      alcance (los compatibles) y guardar
- *   2  editar una existente: otro nombre para el cliente, probar, guardar
- *   3  pausar la activa
- *   4  borrar
- *
- * Y su diseño: «Resumen global», «Pendientes de activar» con las inactivas
- * y su «Probar» que abre el paso 2, el editor con sus 16 clases de
- * contenedor funcionando, y los anchos.
- *
- *     SPEC=variables_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     SPEC=variables_lista.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -26,7 +22,7 @@ import { firefox } from "playwright"
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const SALIDA = "/salida/variables_previa"
+const SALIDA = "/salida/variables_lista"
 mkdirSync(SALIDA, { recursive: true })
 
 // Dos variables de la empresa: una activa y una inactiva (la API simulada no trae ninguna).
@@ -64,27 +60,20 @@ await ctx.route("**/api/**", async (r) => {
   return json(base)
 })
 
-const RUTAS = {
-  actual: `${BASE}/app/company-001/configuracion/variables`,
-  previa: `${BASE}/app/company-001/configuracion/variables-previa`,
-}
+const RUTA = `${BASE}/app/company-001/configuracion/variables`
 const ir = async (url) => {
   const go = () => p.goto(url, { waitUntil: "networkidle" })
   await go().catch(go)
   await p.locator("article", { hasText: "estado_vehiculo" }).first().waitFor({ timeout: 20000 })
   await p.waitForTimeout(600)
 }
-const enEsta = async (donde, recorrido) => {
-  await ir(RUTAS[donde])
+const enLaPantalla = async (recorrido) => {
+  await ir(RUTA)
   const desde = escrituras.length
-  await recorrido(donde)
+  await recorrido()
   return escrituras.slice(desde)
 }
-const igual = (a, b, que) => {
-  assert.ok(a.length > 0, `${que}: la pantalla actual escribe algo`)
-  assert.deepEqual(b, a, `${que}: las MISMAS escrituras\n  actual ${JSON.stringify(a)}\n  previa ${JSON.stringify(b)}`)
-  console.log(`  ${que}: ${a.length} escrituras idénticas (${a.map((x) => `${x.metodo} ${x.ruta}`).join(", ")})`)
-}
+const que = (ws) => ws.map((x) => `${x.metodo} ${x.ruta}`)
 const probarYGuardar = async () => {
   await p.locator('[data-prueba="pie-probar"]').click()
   await p.waitForTimeout(1500)
@@ -95,7 +84,7 @@ const probarYGuardar = async () => {
 }
 
 // ── 1 · crear ───────────────────────────────────────────────────────
-const crear = async () => {
+const c = await enLaPantalla(async () => {
   await p.getByRole("button", { name: "Nueva variable" }).first().click()
   await p.waitForTimeout(600)
   await p.locator('input[placeholder="litros_estanque"]').fill("litros_viaje")
@@ -107,48 +96,44 @@ const crear = async () => {
   await p.getByRole("button", { name: /^Elegir los 2 compatibles/ }).click()
   await p.waitForTimeout(300)
   await probarYGuardar()
-}
-igual(await enEsta("actual", crear), await enEsta("previa", crear), "crear")
+})
+assert.deepEqual(que(c), ["POST /api/variables-calculadas"], `crear: ${que(c)}`)
+assert.equal(c[0].cuerpo.clave, "litros_viaje")
+assert.equal(c[0].cuerpo.etiqueta, "Litros del viaje")
+assert.match(c[0].cuerpo.formula, /out\["litros_viaje"\]/)
+assert.deepEqual([...(c[0].cuerpo.equipos || [])].sort(), [85, 86], `los dos compatibles: ${JSON.stringify(c[0].cuerpo.equipos)}`)
+console.log("  crear: clave, nombre para el cliente, script y los dos compatibles")
 
 // ── 2 · editar ──────────────────────────────────────────────────────
-const editarActual = async () => {
-  await p.locator("article", { hasText: "litros_usados" }).getByRole("button", { name: "Editar" }).click()
-}
-const editarPrevia = async () => {
+const e = await enLaPantalla(async () => {
   await p.getByRole("button", { name: "Editar litros_usados" }).click()
-}
-const editar = (abrir) => async () => {
-  await abrir()
   await p.waitForTimeout(800)
   await p.locator('[data-prueba="campo-etiqueta"]').fill("Litros usados en el viaje")
   await probarYGuardar()
-}
-igual(await enEsta("actual", editar(editarActual)), await enEsta("previa", editar(editarPrevia)), "editar")
+})
+assert.deepEqual(que(e), ["PUT /api/variables-calculadas/2"], `editar: ${que(e)}`)
+assert.equal(e[0].cuerpo.etiqueta, "Litros usados en el viaje")
+console.log("  editar: PUT con el nombre nuevo")
 
 // ── 3 · pausar ──────────────────────────────────────────────────────
-const pausarActual = async () => {
-  await p.locator("article", { hasText: "estado_vehiculo" }).getByRole("button", { name: "Desactivar" }).click()
-  await p.waitForTimeout(1000)
-}
-const pausarPrevia = async () => {
+const pa = await enLaPantalla(async () => {
   await p.locator('[data-prueba="pausar-estado_vehiculo"]').click()
   await p.waitForTimeout(1000)
-}
-igual(await enEsta("actual", pausarActual), await enEsta("previa", pausarPrevia), "pausar")
+})
+assert.deepEqual(que(pa), ["POST /api/variables-calculadas/1/activar"], `pausar: ${que(pa)}`)
+assert.equal(pa[0].cuerpo.activa, false, "con `activa: false`")
+console.log("  pausar: POST .../activar con activa false")
 
 // ── 4 · borrar ──────────────────────────────────────────────────────
-const borrarActual = async () => {
-  await p.locator("article", { hasText: "litros_usados" }).getByRole("button", { name: "Borrar" }).click()
-  await p.waitForTimeout(1000)
-}
-const borrarPrevia = async () => {
+const b = await enLaPantalla(async () => {
   await p.locator('[data-prueba="borrar-litros_usados"]').click()
   await p.waitForTimeout(1000)
-}
-igual(await enEsta("actual", borrarActual), await enEsta("previa", borrarPrevia), "borrar")
+})
+assert.deepEqual(que(b), ["DELETE /api/variables-calculadas/2"], `borrar: ${que(b)}`)
+console.log("  borrar: DELETE")
 
 // ── 5 · su diseño ───────────────────────────────────────────────────
-await ir(RUTAS.previa)
+await ir(RUTA)
 assert.equal(await p.locator("[data-prueba^='configuracion-']").count(), 0, "sin la barra de solapas de Configuración")
 const resumen = await p.innerText(".variables-global-summary")
 assert.match(resumen, /Resumen global[\s\S]*DEFINICIONES[\s\S]*2[\s\S]*ACTIVAS[\s\S]*1/, "el «Resumen global» con nuestros indicadores")
@@ -182,7 +167,7 @@ console.log("  su diseño: resumen, pendientes de activar, Probar abre el editor
 for (const [n, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
                          ["1024", 1024, 768], ["1366-zoom125", 1093, 614], ["1366-zoom150", 911, 512], ["telefono", 390, 844]]) {
   await p.setViewportSize({ width: w, height: h })
-  await ir(RUTAS.previa)
+  await ir(RUTA)
   const m = await p.evaluate(() => {
     const ancho = document.documentElement.clientWidth
     const fuera = [...document.querySelectorAll("main button, main input, main select")].filter((b) => {
@@ -229,4 +214,4 @@ for (const [n, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 136
 
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 await nav.close()
-console.log("OK variables_previa")
+console.log("OK variables_lista")

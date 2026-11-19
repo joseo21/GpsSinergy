@@ -1,5 +1,5 @@
 <!--
-  VISTA PREVIA DE LAS REGLAS DE ALERTA CON EL ASISTENTE DE SEBASTIÁN
+  LAS REGLAS DE ALERTA CON EL ASISTENTE DE SEBASTIÁN
   (19-11-2026).
 
   Su lista (`AlarmConfigPanel.vue`, presentación «configuration») y su
@@ -67,7 +67,11 @@
                 </p>
                 <div class="configuration-rule-channels">
                   <span v-if="regla.avisaPlataforma">En plataforma</span
-                  ><span v-if="rotuloDeCorreo(correos[String(regla.id)])" class="muted">{{
+                  ><span
+                    v-if="rotuloDeCorreo(correos[String(regla.id)])"
+                    class="muted"
+                    :data-prueba="`correo-regla-${regla.id}`"
+                    >{{
                     rotuloDeCorreo(correos[String(regla.id)])
                   }}</span>
                 </div>
@@ -113,7 +117,11 @@
               </div>
             </div>
           </article>
-          <p v-if="!cargando && !reglasVisibles.length" class="configuration-rule-empty" data-prueba="sin-reglas">
+          <p
+            v-if="!cargando && !reglasVisibles.length"
+            class="configuration-rule-empty"
+            :data-prueba="hayFiltro ? 'reglas-sin-coincidencias' : 'sin-reglas'"
+          >
             {{ hayFiltro ? "No se encontraron reglas." : "No hay reglas configuradas." }}
           </p>
         </div>
@@ -174,13 +182,13 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
-import ReglaEventoEditor from "../components/configuracion/ReglaEventoEditor.vue"
-import AlarmRuleFilters from "../components/reglas/AlarmRuleFilters.vue"
-import SvgIcon from "../components/icons/SvgIcon.vue"
-import { useAssetTagsAdmin } from "../composables/activos/etiquetas/useAssetTagsAdmin.js"
-import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
-import { useReglasEvento } from "../composables/reports/useReglasEvento.js"
-import { traerResumenDeCorreo } from "../services/correo/correoService.js"
+import ReglaEventoEditor from "../../components/configuracion/ReglaEventoEditor.vue"
+import AlarmRuleFilters from "../../components/reglas/AlarmRuleFilters.vue"
+import SvgIcon from "../../components/icons/SvgIcon.vue"
+import { useAssetTagsAdmin } from "../../composables/activos/etiquetas/useAssetTagsAdmin.js"
+import { useAccionesPermitidas } from "../../composables/auth/useAccionesPermitidas.js"
+import { useReglasEvento } from "../../composables/reports/useReglasEvento.js"
+import { traerResumenDeCorreo } from "../../services/correo/correoService.js"
 import {
   alcance,
   duracion,
@@ -190,8 +198,8 @@ import {
   reglaParaEditar,
   sinTildes,
   vigencia,
-} from "../utils/alertas/reglaEnLaLista.js"
-import { rotuloDeCorreo } from "../utils/correo/correoTextos.js"
+} from "../../utils/alertas/reglaEnLaLista.js"
+import { rotuloDeCorreo } from "../../utils/correo/correoTextos.js"
 
 const route = useRoute()
 const activeCompanyId = computed(() => String(route.params.empresaId || ""))

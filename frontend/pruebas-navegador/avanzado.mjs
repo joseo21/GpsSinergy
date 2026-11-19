@@ -1,19 +1,17 @@
 /*
- * AJUSTES AVANZADOS: LA PANTALLA DE SEBASTIAN GUARDA EXACTAMENTE LO MISMO
- * QUE LA ACTUAL (vista previa, 19-11-2026).
+ * AJUSTES AVANZADOS: LA PANTALLA DE SEBASTIAN (definitiva desde el
+ * 19-11-2026; fue `avanzado_previa.mjs` mientras convivió con la anterior y
+ * ahí se midió que guardaban EXACTAMENTE lo mismo).
  *
- * Regla del usuario para cada pantalla de Configuracion que se copia: lo
- * que llega a la API desde la vista previa tiene que ser IDENTICO a lo que
- * manda la pantalla actual. Se hace el mismo cambio en las dos --dos campos,
- * revisar, confirmar-- y se comparan los cuerpos del PUT a
- * `/api/umbrales-informe`. Y despues: restablecer a fabrica en las dos, otra
- * vez el mismo cuerpo.
+ *   guardar        la fila ENTERA (los siete), con los valores escritos
+ *   restablecer    vuelve a los de fábrica del SERVIDOR
+ *   revisar        «Revisar cambios» antes de escribir; «Volver a editar»
+ *                  no escribe
+ *   salir          con cambios pregunta; sin cambios no
+ *   su diseño      sin barra de solapas, la medición plegada
+ *   anchos         1.920 a teléfono
  *
- * Ademas, lo de su diseño que tiene que estar: sin la barra de solapas de
- * Configuracion, su «Revisar cambios» antes de guardar, la medicion en su
- * desplegable, y los anchos (1.920 a 1.024, zoom 125/150 % y telefono).
- *
- *     SPEC=avanzado_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     SPEC=avanzado.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -22,7 +20,7 @@ import { firefox } from "playwright"
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const SALIDA = "/salida/avanzado_previa"
+const SALIDA = "/salida/avanzado"
 mkdirSync(SALIDA, { recursive: true })
 
 const nav = await firefox.launch()
@@ -30,7 +28,12 @@ const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
 const errores = []
 p.on("pageerror", (e) => errores.push(String(e)))
-p.on("dialog", (d) => d.accept().catch(() => {}))
+const dialogos = []
+let aceptar = true
+p.on("dialog", (d) => {
+  dialogos.push(d.message())
+  ;(aceptar ? d.accept() : d.dismiss()).catch(() => {})
+})
 const puts = []
 await ctx.route("**/*", async (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 await ctx.route("**/api/**", async (r) => {
@@ -42,10 +45,7 @@ await ctx.route("**/api/**", async (r) => {
   return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(para(q.url(), q.postData())) })
 })
 
-const RUTAS = {
-  actual: `${BASE}/app/company-001/configuracion/avanzado`,
-  previa: `${BASE}/app/company-001/configuracion/avanzado-previa`,
-}
+const RUTA = `${BASE}/app/company-001/configuracion/avanzado`
 const ir = async (url) => {
   const go = () => p.goto(url, { waitUntil: "networkidle" })
   await go().catch(go)
@@ -59,42 +59,51 @@ const guardar = async () => {
   await p.waitForTimeout(1000)
 }
 
-// ── 1 · el mismo cambio en las dos pantallas ─────────────────────────
-const cambiar = async (donde) => {
-  await ir(RUTAS[donde])
-  await p.locator("[data-prueba='campo-margenVueltaC']").fill("1.5")
-  await p.locator("[data-prueba='campo-caidaPtsMin']").fill("8")
-  await p.locator("[data-prueba='campo-fallaMarchaMin']").fill("45")
-  await guardar()
-  return puts.at(-1)
-}
-const a1 = await cambiar("actual")
-const p1 = await cambiar("previa")
-assert.ok(a1 && p1, "las dos pantallas mandan el PUT")
-assert.deepEqual(p1, a1, `el MISMO cuerpo\n  actual ${JSON.stringify(a1?.cuerpo)}\n  previa ${JSON.stringify(p1?.cuerpo)}`)
-assert.equal(p1.cuerpo.margenVueltaC, 1.5)
-assert.equal(Object.keys(p1.cuerpo).length, 7, "la fila entera, los siete: el UPSERT pisa lo que falte")
-console.log(`  cambiar tres campos: el mismo cuerpo (${JSON.stringify(p1.cuerpo)})`)
+// ── 1 · guardar: la fila entera ─────────────────────────────────────
+await ir(RUTA)
+await p.locator("[data-prueba='campo-margenVueltaC']").fill("1.5")
+await p.locator("[data-prueba='campo-caidaPtsMin']").fill("8")
+await p.locator("[data-prueba='campo-fallaMarchaMin']").fill("45")
+await guardar()
+assert.deepEqual(puts.at(-1)?.cuerpo, {
+  fallaRalentiPct: 90, fallaMarchaMin: 45, cargaMinPts: 10, cargaVentanaMin: 30,
+  caidaMinPts: 10, caidaPtsMin: 8, margenVueltaC: 1.5,
+}, `el PUT lleva los siete, con los tres cambiados: ${JSON.stringify(puts.at(-1)?.cuerpo)}`)
+console.log("  guardar: la fila entera, con lo escrito")
 
-// ── 2 · restablecer a fábrica en las dos ────────────────────────────
-// La API simulada contesta siempre los de fábrica, así que primero se
-// cambia uno (si no, no hay nada que restablecer) y después «Restablecer».
-const restablecer = async (donde) => {
-  await ir(RUTAS[donde])
-  await p.locator("[data-prueba='campo-cargaMinPts']").fill("12")
-  await p.locator("[data-prueba='avanzado-restablecer']").click()
-  await p.waitForTimeout(300)
-  await p.locator("[data-prueba='campo-cargaVentanaMin']").fill("40")
-  await guardar()
-  return puts.at(-1)
-}
-const a2 = await restablecer("actual")
-const p2 = await restablecer("previa")
-assert.deepEqual(p2, a2, `restablecer y cambiar: el MISMO cuerpo\n  actual ${JSON.stringify(a2?.cuerpo)}\n  previa ${JSON.stringify(p2?.cuerpo)}`)
-console.log("  restablecer a fábrica y cambiar uno: el mismo cuerpo")
+// ── 2 · restablecer: los de fábrica del servidor ────────────────────
+await ir(RUTA)
+await p.locator("[data-prueba='campo-cargaMinPts']").fill("12")
+await p.locator("[data-prueba='avanzado-restablecer']").click()
+await p.waitForTimeout(300)
+await p.locator("[data-prueba='campo-cargaVentanaMin']").fill("40")
+await guardar()
+assert.deepEqual(puts.at(-1)?.cuerpo, {
+  fallaRalentiPct: 90, fallaMarchaMin: 30, cargaMinPts: 10, cargaVentanaMin: 40,
+  caidaMinPts: 10, caidaPtsMin: 10, margenVueltaC: 0.5,
+}, "restablecer vuelve a fábrica y se guarda con el cambio de después")
+console.log("  restablecer: vuelve a los de fábrica")
+
+// ── 2b · salir con cambios pregunta, sin cambios no ─────────────────
+await ir(RUTA)
+dialogos.length = 0
+await p.goto(`${BASE}/app/company-001/activos`, { waitUntil: "networkidle" }).catch(() => {})
+await p.waitForTimeout(500)
+assert.equal(dialogos.length, 0, "sin cambios, salir no pregunta")
+await ir(RUTA)
+await p.locator("[data-prueba='campo-margenVueltaC']").fill("3")
+aceptar = false
+// Se navega con el router de la aplicación (lo mismo que apretar el menú):
+// es lo que dispara la protección al salir.
+await p.evaluate(() => document.querySelector("#app").__vue_app__.config.globalProperties.$router.push("/app/company-001/activos")).catch(() => {})
+await p.waitForTimeout(800)
+aceptar = true
+assert.ok(dialogos.some((m) => /sin guardar/i.test(m)), `con cambios, salir pregunta: ${dialogos.join(" | ")}`)
+assert.ok(new URL(p.url()).pathname.endsWith("/avanzado"), "y si no se acepta, se queda")
+console.log("  salir: con cambios pregunta, sin cambios no")
 
 // ── 3 · su diseño ───────────────────────────────────────────────────
-await ir(RUTAS.previa)
+await ir(RUTA)
 assert.equal(await p.locator("[data-prueba^='configuracion-']").count(), 0, "sin la barra de solapas de Configuración")
 assert.ok(!/CONFIGURACI[ÓO]N\s*·/i.test(await p.innerText("main")), "ni la volanta")
 assert.equal(await p.locator("details.advanced-measurement").count(), 4, "la medición de cada grupo, en su desplegable")
@@ -117,7 +126,7 @@ console.log("  su diseño: sin solapas, la medición plegada, revisar antes de g
 for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
                               ["1024", 1024, 768], ["1366-zoom125", 1093, 614], ["1366-zoom150", 911, 512], ["telefono", 390, 844]]) {
   await p.setViewportSize({ width: w, height: h })
-  await ir(RUTAS.previa)
+  await ir(RUTA)
   const m = await p.evaluate(() => {
     const ancho = document.documentElement.clientWidth
     const fuera = [...document.querySelectorAll("main button, main input")].filter((b) => {
@@ -137,4 +146,4 @@ for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366"
 
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 await nav.close()
-console.log("OK avanzado_previa")
+console.log("OK avanzado")

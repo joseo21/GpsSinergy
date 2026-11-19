@@ -1,5 +1,5 @@
 <!--
-  VISTA PREVIA DE AJUSTES AVANZADOS CON LA PANTALLA DE SEBASTIÁN (19-11-2026).
+  AJUSTES AVANZADOS CON LA PANTALLA DE SEBASTIÁN (19-11-2026).
   Su `ConfigurationAdvancedView.vue` tal cual; cambia la fuente de los datos
   (ver el script). Sin la barra de solapas de Configuración: la navegación
   queda en el menú lateral, como en su diseño (decisión del 19-11-2026).
@@ -308,16 +308,16 @@
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import { onBeforeRouteLeave, useRoute } from "vue-router"
 
-import SvgIcon from "../components/icons/SvgIcon.vue"
-import { useAuthSession } from "../composables/auth/useAuthSession.js"
-import { guardarAjustes, traerAjustes } from "../services/activos/ajustesAvanzadosService.js"
+import SvgIcon from "../../components/icons/SvgIcon.vue"
+import { useAuthSession } from "../../composables/auth/useAuthSession.js"
+import { guardarAjustes, traerAjustes } from "../../services/activos/ajustesAvanzadosService.js"
 import {
   ADVANCED_FIELDS,
   ADVANCED_GROUPS,
   advancedChanges,
   sameAdvancedConfiguration,
   validateAdvancedConfiguration,
-} from "../utils/configuracion/ajustesAvanzados.js"
+} from "../../utils/configuracion/ajustesAvanzados.js"
 
 const route = useRoute()
 const { isPlatformAdmin } = useAuthSession()
