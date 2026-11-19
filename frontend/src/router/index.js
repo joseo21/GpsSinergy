@@ -598,13 +598,11 @@ const routes = [
   // LA VISTA PREVIA DE LA BANDEJA CON LOS ARCHIVOS DE SEBASTIAN
   // (18-11-2026): para compararla antes de reemplazar a la de abajo. Solo
   // el administrador de plataforma.
+  // La vista previa de la bandeja es LA bandeja desde el 19-11-2026: la
+  // direccion vieja lleva a la de siempre, con lo que traiga en el query.
   {
     path: "/app/:empresaId/alertas-previa",
-    name: "AppAlertasPrevia",
-    component: () => import("../views/BandejaPreviaView.vue"),
-    meta: {
-      requiresPlatformAdmin: true,
-    },
+    redirect: (to) => ({ path: `/app/${to.params.empresaId}/alertas`, query: to.query }),
   },
 
   {

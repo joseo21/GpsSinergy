@@ -1,5 +1,6 @@
 /*
- * LA BANDEJA CON LOS ARCHIVOS DE SEBASTIÁN (vista previa, 18-11-2026).
+ * LA BANDEJA CON LOS ARCHIVOS DE SEBASTIÁN (vista previa el 18-11-2026; LA
+ * bandeja desde el 19-11-2026, y `/alertas-previa` redirige).
  *
  * Su vista, su lista, su detalle, sus filtros y su formulario de atención
  * sobre NUESTROS grupos del servidor. Contra una API simulada que agrupa como
@@ -14,9 +15,12 @@
  *   la selección    las PENDIENTES de los grupos marcados, con confirmación
  *   todas           «todas las del filtro» con el MISMO filtro que la lista
  *   lo que no hay   ni «Reabrir», ni Empresa, ni casillas donde no se atiende
- *   anchos          1.920 a 1.024 y el zoom de Windows, sin desborde
+ *   un vehículo     `?equipo=` (la marca del mapa), desnudo a la API
+ *   por página      10/20/50/100, 20 por defecto, recordado en el navegador
+ *   anchos          1.920 a 1.024 y el zoom: la lista se desplaza en su
+ *                   panel, encabezado fijo, 5 grupos a la vista a 1.440
  *
- *     SPEC=bandeja_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
+ *     SPEC=bandeja.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
 import { strict as assert } from "node:assert"
 import { mkdirSync } from "node:fs"
@@ -25,8 +29,8 @@ import { firefox } from "playwright"
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const RUTA = `${BASE}/app/company-001/alertas-previa`
-const SALIDA = "/salida/bandeja_previa"
+const RUTA = `${BASE}/app/company-001/alertas`
+const SALIDA = "/salida/bandeja"
 mkdirSync(SALIDA, { recursive: true })
 
 // ── la API simulada ────────────────────────────────────────────────────
@@ -57,6 +61,9 @@ const ALERTAS = [
   alerta(7, 2, 70, { estado: "en_curso", atenciones: [{ accion: "vista", nota: "Llamando", cuando: hace(20), autor: "Marta Rojas" }] }),
   alerta(8, 2, 9000, { historica: true }),
   ...[1, 2, 3, 4, 5, 6].map((i) => alerta(9, 1, 6000 + i * 1440)),
+  // Treinta grupos ya atendidos, un dia cada uno: para que «Todas» tenga
+  // mas de una pagina de 20 y la lista se tenga que desplazar.
+  ...Array.from({ length: 30 }, (_, i) => alerta(8, 2, (20 + i) * 1440, { estado: "cerrada" })),
 ]
 const pedidos = []
 const atenciones = []
@@ -68,6 +75,7 @@ const pasa = (a, q) => {
   if (["sin_atender", "en_curso", "cerrada"].includes(estado) && a.estado !== estado) return false
   const buscar = (q.get("buscar") || "").toLowerCase()
   if (buscar && ![a.reglaNombre, a.patente, a.equipo, "Sinergy Interno"].some((t) => t.toLowerCase().includes(buscar))) return false
+  if (q.get("equipo") && String(a.equipoId) !== q.get("equipo")) return false
   const periodo = q.get("periodo")
   const dias = (Date.parse(HOY) - Date.parse(diaDeChile(a.inicio))) / 86400000
   if (periodo === "hoy" && dias !== 0) return false
@@ -149,6 +157,13 @@ await ctx.route("**/api/**", (r) => {
 })
 
 const ir = () => p.goto(RUTA, { waitUntil: "networkidle" })
+// La direccion de la vista previa lleva a la bandeja, con su query.
+{
+  const previa = () => p.goto(`${BASE}/app/company-001/alertas-previa?equipo=9`, { waitUntil: "networkidle" })
+  await previa().catch(previa)
+  const u = new URL(p.url())
+  assert.equal(u.pathname + u.search, "/app/company-001/alertas?equipo=9", `alertas-previa redirige: ${u.pathname}${u.search}`)
+}
 await ir().catch(ir)
 const cuenta = p.locator("[data-prueba='cuenta-bandeja']")
 await cuenta.waitFor({ timeout: 15000 })
@@ -167,9 +182,14 @@ assert.match(await p.innerText("main"), /15 dias/, "la más antigua, en días")
 assert.equal(ultimo().estado, "sin_atender", "«Sin iniciar» pide las sin atender")
 assert.ok((await cuenta.innerText()).startsWith(`${sinIniciar.length} grupos · ${totalSinIniciar} alertas`),
   `los totales del servidor: ${await cuenta.innerText()}`)
-const enPagina = await filas.count()
-assert.ok(enPagina >= 1 && enPagina <= 4, `la página automática entra en la lista (${enPagina})`)
-assert.equal(Number(ultimo().limite), enPagina, "y es lo que se le pidió al servidor")
+// 10, 20, 50 o 100 por pagina, con 20 por defecto y sin «Automatico»
+// (19-11-2026: con su tope de 4 eran 221 paginas de 2).
+const porPagina = p.locator("select[aria-label='Grupos por pagina']")
+assert.deepEqual(await porPagina.locator("option").allTextContents().then((t) => t.map((x) => x.trim())),
+  ["10", "20", "50", "100"], "las opciones son 10, 20, 50 y 100")
+assert.equal(await porPagina.inputValue(), "20", "20 por defecto")
+assert.equal(ultimo().limite, "20", "y es lo que se le pide al servidor")
+assert.equal(await filas.count(), Math.min(20, sinIniciar.length), "la pagina trae hasta veinte")
 assert.equal(await p.getByText("Reabrir").count(), 0, "sin «Reabrir»: la API no lo tiene")
 // «Hoy» eran dos cosas (19-11-2026): la tira cuenta las EMITIDAS en 24 h y
 // el filtro las que OCURRIERON hoy. Cada rotulo dice la suya.
@@ -183,19 +203,20 @@ await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
 console.log("  la tira y la lista: del servidor, paginada en el servidor")
 
 // ── las páginas ───────────────────────────────────────────────────────
-await p.locator("select[aria-label='Grupos por pagina']").selectOption("10")
+await porPagina.selectOption("10")
 await p.waitForTimeout(500)
 assert.equal(ultimo().limite, "10", "elegir 10 por página lo pide")
 assert.equal(await filas.count(), Math.min(10, sinIniciar.length), "y entran hasta diez")
-await p.locator("select[aria-label='Grupos por pagina']").selectOption("4")
+// Se recuerda EN ESTE NAVEGADOR: al volver a entrar sigue en 10. (El
+// reintento es por NS_BINDING_ABORTED de Firefox, como en las demas.)
+await ir().catch(ir)
+await cuenta.waitFor({ timeout: 15000 })
+await p.waitForTimeout(600)
+assert.equal(await porPagina.inputValue(), "10", "la elección se recuerda al volver a entrar")
+assert.equal(ultimo().limite, "10", "y se pide con ella")
+await porPagina.selectOption("20")
 await p.waitForTimeout(500)
-await p.getByRole("button", { name: "Pagina siguiente" }).click()
-await p.waitForTimeout(500)
-assert.equal(ultimo().pagina, "1", "la página 2 es la `pagina=1` del servidor")
-assert.equal(await filas.count(), 4)
-await p.getByRole("button", { name: "Pagina anterior" }).click()
-await p.waitForTimeout(500)
-console.log("  las páginas: cada una se pide al servidor")
+console.log("  las páginas: 10, 20, 50 y 100, con 20 por defecto, y se recuerda")
 
 // ── buscar y fecha ────────────────────────────────────────────────────
 await p.locator("[data-prueba='bandeja-buscar']").fill("abcd")
@@ -294,21 +315,75 @@ assert.match(await p.innerText("[data-prueba='historial-atencion']"), /Historial
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 console.log("  donde no se atiende: sin casillas ni botones; el historial de la API")
 
+// ── UN SOLO VEHICULO: como llega la marca del contador del mapa ─────
+await p.goto(`${RUTA}?equipo=asset-9`, { waitUntil: "networkidle" }).catch(() => p.goto(`${RUTA}?equipo=asset-9`, { waitUntil: "networkidle" }))
+await cuenta.waitFor({ timeout: 15000 })
+await p.waitForTimeout(600)
+assert.equal(ultimo().equipo, "9", "el vehículo viaja DESNUDO aunque la dirección traiga «asset-9»")
+// Sus pendientes ya se atendieron arriba: se mira «Todas». (Sin ninguna
+// alerta en la lista, el chip dice «Un solo vehículo» sin patente, como la
+// bandeja anterior.)
+await p.locator("[data-prueba='pestana-all']").click()
+await p.waitForFunction(() => /WXYZ99/.test(document.querySelector("[data-prueba='filtro-equipo']")?.innerText || ""),
+  null, { timeout: 8000 }).catch(() => {})
+assert.match(await p.innerText("[data-prueba='filtro-equipo']"), /Un solo vehículo: WXYZ99/, "el chip dice qué vehículo")
+const patentes = await filas.evaluateAll((fs) => fs.map((f) => f.innerText))
+assert.ok(patentes.length > 0 && patentes.every((t) => t.includes("WXYZ99")), "y la lista trae solo sus alertas")
+await p.locator("[data-prueba='filtro-equipo'] button").click()
+await p.waitForTimeout(700)
+assert.equal(await p.locator("[data-prueba='filtro-equipo']").count(), 0, "la × lo saca")
+assert.equal(ultimo().equipo, undefined, "y vuelve a pedir toda la flota")
+console.log("  un solo vehículo: desnudo a la API, con su chip y su ×")
+
 // ── anchos ────────────────────────────────────────────────────────────
 await p.locator("[data-prueba='pestana-all']").click()  // las sin iniciar ya se atendieron arriba
-await p.locator("select[aria-label='Grupos por pagina']").selectOption("auto")
+await p.waitForTimeout(800)
+const gruposDeTodas = agrupar(ALERTAS.filter((a) => !a.historica))
+assert.ok(gruposDeTodas.length > 20, `«Todas» tiene más de una página (${gruposDeTodas.length})`)
+assert.equal(await filas.count(), 20, "veinte en la primera página")
+await p.getByRole("button", { name: "Pagina siguiente" }).click()
 await p.waitForTimeout(600)
+assert.equal(ultimo().pagina, "1", "la página 2 es la `pagina=1` del servidor")
+assert.equal(await filas.count(), Math.min(20, gruposDeTodas.length - 20))
+await p.getByRole("button", { name: "Pagina anterior" }).click()
+await p.waitForTimeout(600)
+// Con una alerta elegida, el detalle tiene que quedar a la vista mientras
+// la lista se desplaza.
+await filas.first().locator("button").first().click()
+await p.waitForTimeout(400)
 for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
                               ["1024", 1024, 768], ["1366-zoom125", 1093, 614], ["1366-zoom150", 911, 512]]) {
   await p.setViewportSize({ width: w, height: h })
   await p.waitForTimeout(600)
+  // Por debajo de 1.280 px su diseño muestra el detalle EN LUGAR de la lista
+  // (con su X para volver): la lista se mide con el detalle cerrado.
+  if (w < 1280) {
+    const cerrar = p.getByRole("button", { name: "Cerrar detalle de alerta" })
+    if (await cerrar.isVisible().catch(() => false)) await cerrar.click()
+    await p.waitForTimeout(300)
+  }
   const m = await p.evaluate(() => {
     const ancho = document.documentElement.clientWidth
     const fuera = [...document.querySelectorAll("main button, main select, main input")].filter((b) => {
       const r = b.getBoundingClientRect()
       return r.width && (r.right > ancho + 1 || r.left < -1)
     }).length
-    return { desborde: document.documentElement.scrollWidth - ancho, fuera,
+    // LA LISTA SE DESPLAZA EN SU PANEL: los encabezados no se mueven y el
+    // detalle de la derecha sigue a la vista.
+    const caja = document.querySelector("[data-prueba='lista-de-alertas']")
+    const cabecera = document.querySelector(".alarm-table-heading")
+    const antes = cabecera?.getBoundingClientRect().top
+    if (caja) caja.scrollTop = caja.scrollHeight
+    const despues = cabecera?.getBoundingClientRect().top
+    const seDesplaza = !!caja && caja.scrollTop > 0
+    if (caja) caja.scrollTop = 0
+    const detalle = document.querySelector(".inbox-detail-container aside")?.getBoundingClientRect()
+    const detalleALaVista = !!detalle && detalle.top >= 0 && detalle.top < innerHeight && detalle.width > 0
+    return { desborde: document.documentElement.scrollWidth - ancho, fuera, seDesplaza, detalleALaVista,
+      cabeceraFija: antes === undefined || antes === despues,
+      altoLista: Math.round(caja?.getBoundingClientRect().height || 0),
+      altoFila: Math.round(document.querySelector("[data-prueba^='fila-']")?.getBoundingClientRect().height || 0),
+      arribaLista: Math.round(caja?.getBoundingClientRect().top || 0),
       // Las filas que SE VEN enteras dentro de la lista, no las del DOM.
       filas: (() => {
         const lista = document.querySelector(".inbox-list-pane")?.getBoundingClientRect()
@@ -319,10 +394,15 @@ for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366"
       })() }
   })
   await p.screenshot({ path: `${SALIDA}/${nombre}.png` })
-  console.log(`  ${nombre}: desborde ${m.desborde} px, controles fuera ${m.fuera}, filas ${m.filas}`)
+  console.log(`  ${nombre}: desborde ${m.desborde} px, controles fuera ${m.fuera}, filas a la vista ${m.filas}, ` +
+    `lista ${m.altoLista} px desde ${m.arribaLista}, fila ${m.altoFila} px, la lista se desplaza ${m.seDesplaza ? "sí" : "no"}, encabezado fijo ${m.cabeceraFija ? "sí" : "no"}, detalle a la vista ${m.detalleALaVista ? "sí" : "no"}`)
   assert.ok(m.desborde <= 0, `${nombre}: la página no se desplaza de costado (${m.desborde} px)`)
   assert.equal(m.fuera, 0, `${nombre}: ningún control fuera de la pantalla`)
-  assert.ok(m.filas >= 2, `${nombre}: la lista muestra al menos dos filas enteras (${m.filas})`)
+  const minimo = nombre === "1440" || nombre === "1920" ? 5 : 2
+  assert.ok(m.filas >= minimo, `${nombre}: la lista muestra al menos ${minimo} grupos enteros sin desplazar (${m.filas})`)
+  assert.ok(m.seDesplaza, `${nombre}: con 20 grupos la lista se desplaza dentro de su panel`)
+  assert.ok(m.cabeceraFija, `${nombre}: los encabezados quedan fijos al desplazar`)
+  if (w >= 1280) assert.ok(m.detalleALaVista, `${nombre}: el detalle de la derecha queda a la vista`)
 }
 await nav.close()
-console.log("OK bandeja_previa")
+console.log("OK bandeja")

@@ -1,748 +1,970 @@
 <!--
-  LA BANDEJA DE ALERTAS. Va en OPERACION, no en Configuracion.
+  LA BANDEJA DE ALERTAS CON LOS ARCHIVOS DE SEBASTIÁN (vista previa el 18-11-2026,
+  LA bandeja desde el 19-11-2026; `/alertas-previa` redirige aca).
 
-  Configurar una regla es de quien administra la flota
-  (`assets-manage:edit`); MIRAR lo que disparo es de quien mira la flota
-  (`assets-view`). Es la misma division que los umbrales de informe: los
-  fija la plataforma, el resultado lo lee el cliente -- y el que ve el
-  camion en el mapa es el que puede decir si la alerta era real.
+  Su `AlarmsView` y sus `AlarmList`, `AlarmDetailPanel`, `AlarmFilters` y
+  `AlarmAttentionForm` (en `components/bandeja/`) TAL CUAL; lo que cambia es
+  la FUENTE DE DATOS y nada del motor:
 
-  AGRUPADA, PAGINADA Y CON ATENCION DE VARIAS (23-10-2026), y las tres
-  salen del mismo numero: la regla de 100 km/h dejo **1.070 alertas
-  pendientes en un dia y medio**, que son 107 grupos. Una lista plana de
-  1.070 filas no se lee, atenderlas de a una son 1.070 clics, y el tope
-  de 200 del servidor las escondia sin decirlo.
+    los GRUPOS          los arma el SERVIDOR (`/api/alertas/grupos`: un
+                        vehiculo, una regla, un dia) y su paginador pide
+                        cada pagina al servidor; su repo agrupaba un mock
+                        en el navegador. `utils/bandeja/grupoComoAlarma.js`
+                        traduce, con las frases de `alertaTextos.js`
+    BUSCAR y FECHA      los filtros de la API (`buscar`, `periodo`), dentro
+                        del filtro unico: «atender todas» atiende lo que la
+                        lista muestra y nada mas
+    la TIRA             el resumen del servidor (`/api/alertas/resumen`)
+    ATENDER             nuestras cuatro acciones con la consecuencia que
+                        manda el servidor; varias piden confirmacion aparte.
+                        Su seleccion de grupos atiende las alertas
+                        PENDIENTES de esos grupos (por id); y se suma
+                        «Atender todas las del filtro», que la bandeja
+                        actual ya tenia
+    lo que NO se puede  «Reabrir» (la API no lo tiene) y el selector de
+                        Empresa (la bandeja va por la empresa de la
+                        direccion) no se muestran; sin permiso de reglas no
+                        hay «Las reglas»
+    la HORA en 24 h     y en hora de Chile
+    la CAPA RESPONSIVA
 
-  EL ALTO: la pantalla es una COLUMNA de alto fijo y la lista es lo
-  unico que se desplaza. `<main>` de `App.vue` lleva `overflow-hidden` y
-  NO es un contenedor flex, asi que un `flex-1` en la raiz de la vista no
-  recibe ningun alto: la seccion crecia con su contenido y lo que
-  sobraba quedaba CORTADO, sin barra de desplazamiento. Es la razon por
-  la que las otras ocho vistas arrancan con `h-full`.
+  Solo el administrador de plataforma, hasta que el usuario la apruebe.
 -->
 <template>
-  <section class="flex h-full min-h-0 flex-col gap-3 overflow-hidden bg-[#f5f8fc] p-4 sm:p-5">
-    <!--
-      REDISEÑO (11-11-2026, diseño de Sebastián): las solapas arriba,
-      subrayadas, y debajo la tira de números -- sin la tarjeta de título,
-      que repetia lo que ya dice la cabecera de la plataforma. Los cinco
-      números van en 3 + 2 en el teléfono: en una fila de cinco el último
-      quedaba cortado fuera de la pantalla (visto en producción).
-    -->
-    <header class="shrink-0 rounded-xl border border-[#d8dee8] bg-white">
-      <h1 class="sr-only">Bandeja de alertas</h1>
-
-      <div class="flex items-end gap-2 border-b border-[#edf1f5] px-3 pt-1.5 sm:px-4">
-        <nav
-          class="flex min-w-0 flex-1 gap-1 overflow-x-auto"
-          aria-label="Qué alertas mostrar"
-        >
-          <button
-            v-for="f in FILTROS"
-            :key="f.id"
-            type="button"
-            :data-prueba="`filtro-${f.id}`"
-            :aria-pressed="filtro === f.id"
-            class="h-10 shrink-0 border-b-2 px-2.5 text-[13px] font-black whitespace-nowrap transition sm:px-3"
-            :class="
-              filtro === f.id
-                ? 'border-[#102372] text-[#102372]'
-                : 'border-transparent text-slate-500 hover:text-[#102372]'
-            "
-            @click="cambiarFiltro(f.id)"
-          >
-            {{ f.rotulo }}
-          </button>
-        </nav>
-
-        <RouterLink
-          v-if="rutaDeLasReglas"
-          :to="rutaDeLasReglas"
-          class="mb-1.5 flex h-8 shrink-0 items-center rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-black text-[#102372] no-underline transition hover:border-[#FF6600] hover:text-[#FF6600]"
-        >
-          Las reglas
-        </RouterLink>
-      </div>
-
-      <dl class="m-0 grid grid-cols-3 sm:grid-cols-5">
-        <div class="tira-celda">
-          <dt class="tira-rotulo">Sin atender</dt>
-          <dd class="tira-numero" :class="resumen.sinAtender ? 'text-[#991b1b]' : 'text-[#166534]'">
-            {{ resumen.sinAtender }}
-          </dd>
-        </div>
-        <div class="tira-celda">
-          <dt class="tira-rotulo">En curso</dt>
-          <dd class="tira-numero text-[#b45309]">{{ resumen.enCurso }}</dd>
-        </div>
-        <div class="tira-celda">
-          <dt class="tira-rotulo">Hoy</dt>
-          <dd class="tira-numero text-[#102372]">{{ resumen.hoy }}</dd>
-        </div>
-        <div class="tira-celda">
-          <dt class="tira-rotulo">Más vieja</dt>
-          <dd class="tira-numero text-[#ff6600]">
-            {{ resumen.masViejaS ? antiguedadEnPalabras(resumen.masViejaS).replace("hace ", "") : "—" }}
-          </dd>
-        </div>
-        <!--
-          CON ATRASO: las que se supieron tarde. Va en la tira y no sólo
-          en cada fila porque es la pregunta que se hace al abrir la
-          bandeja --«¿me estoy enterando a tiempo?»-- y fila por fila no
-          se contesta.
-        -->
-        <div class="tira-celda">
-          <dt class="tira-rotulo">Con atraso</dt>
-          <dd
-            data-prueba="resumen-tarde"
-            class="tira-numero"
-            :class="resumen.tarde ? 'text-[#92400e]' : 'text-[#166534]'"
-          >
-            {{ resumen.tarde || 0 }}
-          </dd>
-        </div>
-      </dl>
-    </header>
-
-    <div v-if="equipoFiltrado" class="flex shrink-0">
-      <span
-        data-prueba="filtro-equipo"
-        class="flex items-center gap-2 rounded-lg border border-[#FF6600]/40 bg-[#fff4ec] px-2.5 py-1.5 text-[11px] font-black text-[#9a3412]"
-      >
-        Un solo vehículo
-        <button
-          type="button"
-          class="cursor-pointer text-[13px] leading-none text-[#9a3412]"
-          title="Ver todos los vehículos"
-          @click="sacarFiltroDeEquipo"
-        >
-          ×
-        </button>
-      </span>
-    </div>
-
-    <!--
-      CUANTAS HAY EN TOTAL, y no sólo cuántas se ven. Una bandeja que
-      muestra 50 filas sin decir que hay 107 grupos y 1.070 alertas se
-      lee como que eso es todo lo que pasó.
-    -->
-    <div
-      v-if="totales.grupos"
-      class="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-[#d8dee8] bg-white px-3 py-2"
-    >
-      <p data-prueba="cuenta-bandeja" class="m-0 text-[11px] font-bold text-[#102372]">
-        {{ grupos.length }} de {{ totales.grupos }}
-        {{ totales.grupos === 1 ? "grupo" : "grupos" }} ·
-        {{ totales.alertas }} {{ totales.alertas === 1 ? "alerta" : "alertas" }}
-      </p>
-
-      <span class="flex-1"></span>
-
-      <button
-        v-if="marcadas.size"
-        type="button"
-        data-prueba="bandeja-marcadas"
-        class="h-8 rounded-lg bg-[#FF6600] px-3 text-[9px] font-black uppercase tracking-[0.06em] text-white transition hover:bg-[#e65c00]"
-        @click="destino = { tipo: 'ids', ids: [...marcadas] }"
-      >
-        Atender las {{ marcadas.size }} marcadas
-      </button>
-
-      <!--
-        TODAS LAS DEL FILTRO. Es el botón que escribe sobre mil filas, así
-        que dice CUÁNTAS antes de abrir el panel, y el panel lo repite.
-      -->
-      <button
-        v-if="puedeAtenderTodas"
-        type="button"
-        data-prueba="bandeja-todas"
-        class="h-8 rounded-lg border border-[#FF6600] bg-white px-3 text-[9px] font-black uppercase tracking-[0.06em] text-[#9a3412] transition hover:bg-[#fff4ec]"
-        @click="destino = { tipo: 'filtro', cuantas: totales.alertas }"
-      >
-        Atender todas ({{ totales.alertas }})
-      </button>
-    </div>
-
-    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto lg:flex-row lg:overflow-hidden">
-      <!--
-        LA LISTA ES LO QUE SE DESPLAZA. En pantalla angosta se desplaza
-        el contenedor --el panel de atender queda debajo y tiene que
-        poder alcanzarse-- y en pantalla ancha cada columna tiene su
-        propio desplazamiento, así que elegir una alerta del final no
-        deja el panel fuera de la vista.
-      -->
-      <div
-        ref="caja"
-        data-prueba="lista-alertas"
-        class="min-w-0 flex-[999_1_520px] lg:min-h-0 lg:overflow-y-auto"
-        @scroll="alDesplazar"
-      >
-        <p v-if="cargando" class="m-0 py-8 text-center text-[11px] font-bold text-slate-500">
-          Cargando alertas…
-        </p>
-
-        <div
-          v-else-if="error"
-          class="rounded-xl border border-[#fed7aa] bg-[#fff4ec] p-3 text-[11px] font-bold text-[#9a3412]"
-        >
-          {{ error }}
-        </div>
-
-        <!--
-          SIN ALERTAS NO SE DIBUJA UNA LISTA VACIA. Y el texto distingue
-          las dos razones: que no haya reglas activas no es lo mismo que
-          que no haya pasado nada.
-        -->
-        <!--
-          CADA PESTAÑA VACÍA DICE LO SUYO. Decía lo mismo en las cinco
-          --«si no hay ninguna regla configurada no hay nada que avisar»--
-          así que «Atendidas» vacía con una regla activa y emitiendo
-          mandaba a configurar algo que ya estaba configurado: el único
-          texto que daba era falso justo cuando todo funcionaba.
-        -->
-        <div
-          v-else-if="!grupos.length"
-          data-prueba="sin-alertas"
-          class="rounded-xl border border-[#d8dee8] bg-white p-6 text-center"
-        >
-          <p class="m-0 text-[12px] font-black text-[#102372]">{{ vacio.titulo }}</p>
-          <p class="m-0 mt-1 text-[11px] font-semibold text-slate-600">
-            {{ vacio.detalle }}
-          </p>
-          <RouterLink
-            v-if="vacio.conBotonDeReglas && rutaDeLasReglas"
-            :to="rutaDeLasReglas"
-            class="mt-3 inline-flex h-8 items-center rounded-lg bg-[#FF6600] px-4 text-[9px] font-black uppercase tracking-[0.06em] text-white no-underline"
-          >
-            Configurar reglas
-          </RouterLink>
-        </div>
-
-        <div v-else class="flex flex-col gap-2.5">
-          <GrupoDeAlertas
-            v-for="g in grupos"
-            :key="g.clave"
-            :grupo="g"
-            :alertas="alertasDeGrupo.get(g.clave) || []"
-            :abierto="abiertos.has(g.clave)"
-            :marcadas="marcadas"
-            @desplegar="desplegar"
-            @atender="(a) => (destino = { tipo: 'una', alerta: a })"
-            @atender-grupo="(gr) => (destino = { tipo: 'grupo', grupo: gr })"
-            @marcar="marcar"
-          />
-
-          <!--
-            CARGA PROGRESIVA: al llegar al final se pide la página
-            siguiente, y queda el botón para quien no se desplaza con la
-            rueda. El botón no es decoración: en un teclado o en una
-            pantalla táctil larga es la única forma.
-          -->
-          <button
-            v-if="totales.hayMas"
-            type="button"
-            data-prueba="cargar-mas"
-            :disabled="cargandoMas"
-            class="h-9 rounded-lg border border-[#d8dee8] bg-white text-[9px] font-black uppercase tracking-[0.06em] text-[#102372] transition hover:border-[#FF6600] disabled:opacity-50"
-            @click="masGrupos"
-          >
-            {{ cargandoMas ? "Cargando…" : `Cargar más (quedan ${totales.grupos - grupos.length})` }}
-          </button>
-
-          <p
-            v-else
-            data-prueba="fin-de-lista"
-            class="m-0 py-2 text-center text-[10px] font-bold text-slate-400"
-          >
-            Eso es todo: {{ totales.grupos }} {{ totales.grupos === 1 ? "grupo" : "grupos" }}
-          </p>
-        </div>
-      </div>
-
-      <!-- el panel de atender -->
-      <aside class="min-w-[300px] flex-[1_1_320px] lg:min-h-0 lg:overflow-y-auto">
-        <section
-          v-if="destino"
-          data-prueba="panel-atender"
-          class="overflow-hidden rounded-xl border border-[#d8dee8] bg-white"
-        >
-          <header class="border-b border-[#eef2f7] bg-[#f8fafc] px-4 py-3">
-            <p class="sg-eyebrow">Atender</p>
-            <h2
-              data-prueba="panel-que-atiende"
-              class="m-0 mt-0.5 text-[12px] font-black text-[#102372]"
-            >
-              {{ queSeVaAAtender(destino) }}
-            </h2>
-            <p
-              v-if="destino.tipo === 'una'"
-              class="m-0 mt-0.5 text-[10px] font-semibold text-slate-500"
-            >
-              {{ destino.alerta.reglaNombre }} ·
-              {{ antiguedadEnPalabras(destino.alerta.antiguedadS) }}
-            </p>
-            <p
-              v-else
-              class="m-0 mt-0.5 text-[10px] font-semibold text-slate-500"
-            >
-              Queda una fila de historial por alerta, igual que atendiendo de a una.
-            </p>
-          </header>
-
-          <div class="flex flex-col gap-3 p-4">
-            <div>
-              <span class="sg-lbl">Qué se hizo — elegí una</span>
-              <!--
-                CADA ACCIÓN DICE QUÉ LE DEJA A LA ALERTA, y no es
-                decoración: el 23-10-2026 «atender todas» con «La estoy
-                viendo» dejó 1.102 alertas EN CURSO en vez de cerradas, y
-                hubo que volver a atenderlas con «falsa alarma». El botón
-                no decía lo que iba a pasar. La consecuencia la manda el
-                servidor (`ESTADO_POR_ACCION`), que es quien la decide.
-              -->
-              <div class="grid grid-cols-2 gap-1.5">
-                <button
-                  v-for="(info, clave) in ACCIONES"
-                  :key="clave"
-                  type="button"
-                  :data-prueba="`accion-${clave}`"
-                  class="rounded-lg border px-2 py-1.5 text-left transition"
-                  :class="
-                    accion === clave
-                      ? 'border-[#102372] bg-[#eef2ff]'
-                      : 'border-[#d8dee8] bg-white hover:border-[#FF6600]'
-                  "
-                  @click="elegirAccion(clave)"
-                >
-                  <span
-                    class="block text-[9px] font-black uppercase tracking-[0.05em] text-[#102372]"
-                  >
-                    {{ info.rotulo }}
-                  </span>
-                  <span
-                    v-if="dejaDe(clave)"
-                    class="mt-0.5 block text-[9px] font-bold normal-case tracking-normal text-slate-500"
-                  >
-                    quedan {{ dejaDe(clave) }}
-                  </span>
-                </button>
-              </div>
-
-              <p
-                v-if="!accion"
-                data-prueba="sin-accion"
-                class="m-0 mt-1.5 text-[10px] font-bold text-[#9a3412]"
-              >
-                Elegí qué se hizo: no hay ninguna puesta por defecto.
-              </p>
-            </div>
-
-            <label class="block">
-              <span class="sg-lbl">Qué pasó, en una línea</span>
-              <textarea
-                v-model="nota"
-                rows="3"
-                data-prueba="nota-atencion"
-                placeholder="El conductor cargó en una estación sin convenio; se verificó contra la boleta."
-                class="w-full resize-y rounded-lg border border-[#d8dee8] bg-white px-2.5 py-2 text-[11px] font-semibold text-[#102372] outline-none focus:border-[#FF6600]"
-              ></textarea>
-            </label>
-
-            <!--
-              UNA CONFIRMACIÓN APARTE CUANDO SON VARIAS.
-              ==========================================
-
-              Para UNA alerta el botón registra y listo. Para un grupo o
-              para todas las del filtro hay un segundo paso que repite
-              QUÉ acción, CUÁNTAS alertas y EN QUÉ ESTADO quedan: es una
-              escritura sobre cientos o miles de filas, y la única
-              barrera que tenía era un botón que decía «Registrar».
-            -->
-            <p
-              v-if="confirmando"
-              data-prueba="confirmar-texto"
-              class="m-0 rounded-lg border border-[#fed7aa] bg-[#fff4ec] px-2.5 py-2 text-[11px] font-bold text-[#9a3412]"
-            >
-              {{ queSeVaAAtender(destino) }} →
-              <strong>{{ ACCIONES[accion]?.rotulo }}</strong>, y
-              {{ dejaDe(accion) ? `quedan ${dejaDe(accion)}` : "se registra la atención" }}.
-            </p>
-
+  <section class="bandeja-previa h-full min-h-0 bg-[#f4f7fb] text-slate-900">
+    <div class="grid h-full min-h-0 grid-rows-[auto_1fr]">
+      <header class="inbox-header shrink-0 px-4 pb-3 pt-3 xl:px-5">
+        <div class="inbox-heading">
+          <h1 class="sr-only">Bandeja de alertas</h1>
+          <div class="inbox-tabs" role="tablist" aria-label="Estado de atencion">
             <button
+              v-for="tab in inboxTabs"
+              :key="tab.id"
               type="button"
-              data-prueba="registrar-atencion"
-              :disabled="!accion || registrando"
-              class="h-[34px] rounded-lg text-[10px] font-black uppercase tracking-[0.06em] text-white transition disabled:cursor-not-allowed disabled:opacity-40"
-              :class="confirmando ? 'bg-[#991b1b] hover:bg-[#7f1d1d]' : 'bg-[#FF6600] hover:bg-[#e65c00]'"
-              @click="registrar"
+              role="tab"
+              :aria-selected="inboxTab === tab.id"
+              :class="{ selected: inboxTab === tab.id }"
+              :data-prueba="`pestana-${tab.id}`"
+              @click="inboxTab = tab.id"
             >
-              {{ registrando ? "Registrando…" : rotuloDelBoton }}
+              {{ tab.label }}
             </button>
-
-            <button
-              type="button"
-              data-prueba="cancelar-atencion"
-              class="h-8 rounded-lg border border-[#d8dee8] bg-white text-[9px] font-black uppercase tracking-[0.06em] text-slate-600"
-              @click="cerrarPanel"
-            >
-              Cancelar
-            </button>
-
-            <p v-if="errorAtencion" class="m-0 text-[10px] font-bold text-[#991b1b]">
-              {{ errorAtencion }}
-            </p>
-
-            <p class="m-0 text-[10px] font-semibold text-slate-500">
-              Cada atención es una fila nueva, nunca un campo que se pisa: quién, cuándo y qué
-              hizo. «Falsa alarma» no borra la alerta — la marca, y ese conteo es lo que dice si
-              una regla está mal calibrada.
-            </p>
           </div>
-        </section>
+          <RouterLink v-if="rulesPath" class="inbox-rules" :to="rulesPath"
+            >Las reglas</RouterLink
+          >
+        </div>
+        <dl class="inbox-metrics">
+          <div>
+            <dt>Sin iniciar</dt>
+            <dd data-prueba="tira-sin-iniciar">{{ inboxSummary.unattended }}</dd>
+          </div>
+          <div>
+            <dt>En curso</dt>
+            <dd>{{ inboxSummary.inProgress }}</dd>
+          </div>
+          <!--
+            NO ES «HOY» (19-11-2026): el servidor cuenta las EMITIDAS en las
+            ultimas 24 horas, de cualquier estado. El filtro de fecha, en
+            cambio, es por el dia de Chile en que OCURRIERON. Son dos
+            preguntas, y cada rotulo dice la suya.
+          -->
+          <div title="Alertas emitidas en las últimas 24 horas, de cualquier estado">
+            <dt>Últimas 24 h</dt>
+            <dd data-prueba="tira-24h">{{ inboxSummary.today }}</dd>
+          </div>
+          <div class="inbox-oldest">
+            <dt>Mas antigua</dt>
+            <dd>
+              {{ oldestLabel }}
+            </dd>
+          </div>
+          <div title="Alertas que se supieron tarde">
+            <dt>Con atraso</dt>
+            <dd data-prueba="resumen-tarde">{{ inboxSummary.overdue }}</dd>
+          </div>
+        </dl>
+        <div v-if="equipoFiltrado" class="inbox-vehicle-filter">
+          <span data-prueba="filtro-equipo">
+            Un solo vehículo{{ patenteFiltrada ? `: ${patenteFiltrada}` : "" }}
+            <button type="button" title="Ver todos los vehículos" aria-label="Ver todos los vehículos" @click="sacarFiltroDeEquipo">×</button>
+          </span>
+        </div>
+        <AlarmFilters
+          class="inbox-header-filters"
+          hide-status
+          hide-company
+          :search-term="searchTerm"
+          :selected-status="selectedStatus"
+          :selected-company-id="selectedCompanyId"
+          :selected-date-range="selectedDateRange"
+          :status-options="statusFilterOptions"
+          :company-options="companyOptions"
+          :date-range-options="dateRangeOptions"
+          @update:search-term="searchTerm = $event"
+          @update:selected-status="selectedStatus = $event"
+          @update:selected-company-id="selectedCompanyId = $event"
+          @update:selected-date-range="selectedDateRange = $event"
+          @clear-filters="clearFilters"
+        />
 
-        <section v-else class="rounded-xl border border-[#d8dee8] bg-white p-4">
-          <p class="sg-eyebrow">Atender</p>
-          <p class="m-0 mt-1.5 text-[11px] font-semibold text-slate-600">
-            Elegí una alerta de la lista para registrar quién la vio y qué hizo. Un grupo
-            repetido se atiende entero con su botón, y lo marcado con la casilla se atiende
-            junto.
-          </p>
-        </section>
-      </aside>
+        <div v-if="alarmsWriteError" role="alert" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">{{ alarmsWriteError }}</div>
+        <div
+          v-if="feedbackMessage && !alarmsWriteError"
+          class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-black text-emerald-700"
+        >
+          {{ feedbackMessage }}
+        </div>
+
+      </header>
+
+      <main
+        class="inbox-main min-h-0 overflow-hidden px-4 pb-4 xl:px-5"
+        :class="{ 'inbox-showing-detail': selectedAlarm }"
+      >
+        <div class="inbox-layout grid h-full min-h-0 gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
+          <section ref="listPane" class="inbox-list-pane flex min-h-0 flex-col gap-3">
+            <div class="flex min-h-0 flex-1 flex-col gap-2">
+              <div ref="selectionToolbar" class="inbox-selection">
+                <span data-prueba="cuenta-bandeja"
+                  >{{ totalGroups }} {{ totalGroups === 1 ? "grupo" : "grupos" }} ·
+                  {{ inboxEpisodeCount }} {{ inboxEpisodeCount === 1 ? "alerta" : "alertas" }}</span
+                >
+                <div>
+                  <button
+                    v-if="canAttendTab"
+                    type="button"
+                    :disabled="!visibleRows.length"
+                    @click="selectAllGroups"
+                  >
+                    Seleccionar todos
+                  </button>
+                  <button
+                    v-if="canAttendTab"
+                    type="button"
+                    :disabled="!selectedGroupKeys.length"
+                    @click="selectedGroupKeys = []"
+                  >
+                    Quitar seleccion
+                  </button>
+                  <button
+                    v-if="canAttendTab"
+                    type="button"
+                    data-prueba="atender-seleccion"
+                    :disabled="!selectedGroupKeys.length"
+                    @click="attendSelected"
+                  >
+                    Atender seleccion ({{ selectedGroupKeys.length }})
+                  </button>
+                  <!--
+                    TODAS LAS DEL FILTRO, que la bandeja actual ya tenia: dice
+                    CUANTAS antes de abrir, y el formulario lo repite.
+                  -->
+                  <button
+                    v-if="canAttendFilter && inboxEpisodeCount > 1"
+                    type="button"
+                    data-prueba="atender-todas"
+                    @click="beginAttention('filter')"
+                  >
+                    Atender todas ({{ inboxEpisodeCount }})
+                  </button>
+                </div>
+              </div>
+              <p v-if="loadError" role="alert" class="inbox-error">{{ loadError }}</p>
+              <AlarmList
+                :rows="pagedRows"
+                :selected-alarm-id="selectedAlarmId"
+                :selected-group-keys="selectedGroupKeys"
+                :can-select="canAttendTab"
+                :empty-title="loading ? 'Cargando alertas…' : emptyText.titulo"
+                :empty-detail="loading ? '' : emptyText.detalle"
+                @toggle-group="toggleGroup"
+                @select-alarm="selectAlarm"
+              />
+              <div ref="paginationToolbar" class="inbox-pagination">
+                <span
+                  >{{ totalGroups ? (inboxPage - 1) * inboxPageSize + 1 : 0 }}-{{
+                    Math.min(inboxPage * inboxPageSize, totalGroups)
+                  }}
+                  de {{ totalGroups }} grupos</span
+                >
+                <div>
+                  <label class="inbox-page-size">
+                    Por pagina
+                    <select v-model="pageSizeChoice" aria-label="Grupos por pagina">
+                      <option v-for="size in TAMANOS_DE_PAGINA" :key="size" :value="String(size)">
+                        {{ size }}
+                      </option>
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    aria-label="Pagina anterior"
+                    :disabled="inboxPage <= 1"
+                    @click="inboxPage--"
+                  >
+                    <SvgIcon name="chevron-left" /></button
+                  ><span>{{ inboxPage }} / {{ inboxPageCount }}</span
+                  ><button
+                    type="button"
+                    aria-label="Pagina siguiente"
+                    :disabled="inboxPage >= inboxPageCount"
+                    @click="inboxPage++"
+                  >
+                    <SvgIcon name="chevron-right" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div class="min-h-0" :class="selectedAlarm ? 'inbox-detail-container' : 'hidden xl:flex'">
+            <AlarmDetailPanel
+              class="w-full"
+              :alarm="selectedAlarm"
+              :can-manage="canAttendTab"
+              :attention-count="attentionCount"
+              :attention-options="attentionOptions"
+              :saving="saving"
+              :error="attentionError"
+              :attending="attentionMode !== ''"
+              @begin-attention="beginAttention('single')"
+              @cancel-attention="cancelAttention"
+              @close="clearSelectedAlarm"
+              @attend-alarm="handleAttention"
+            />
+          </div>
+        </div>
+      </main>
     </div>
   </section>
 </template>
 
 <script setup>
-import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 
-import GrupoDeAlertas from "../components/alertas/GrupoDeAlertas.vue"
-import {
-  antiguedadEnPalabras,
-  cargarResumenDeAlertas,
-  useAlertas,
-} from "../composables/alertas/useAlertas.js"
-import { empresaActiva } from "../services/reports/empresaActiva.js"
-import {
-  ACCIONES,
-  queSeVaAAtender,
-  vacioDeLaBandeja,
-} from "../utils/alertas/alertaTextos.js"
+import AlarmDetailPanel from "../components/bandeja/AlarmDetailPanel.vue"
+import AlarmFilters from "../components/bandeja/AlarmFilters.vue"
+import AlarmList from "../components/bandeja/AlarmList.vue"
+import SvgIcon from "../components/icons/SvgIcon.vue"
+import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
+import { useAccessControl } from "../composables/auth/useAccessControl.js"
+import { cargarResumenDeAlertas, useAlertas } from "../composables/alertas/useAlertas.js"
+import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
+import { atenderVarias, traerAlertas, traerGruposDeAlertas } from "../services/alertas/alertasService.js"
+import { buscarEnCacheCompartido } from "../services/location/sharedGeocodeCache.js"
+import { ACCIONES, vacioDeLaBandeja } from "../utils/alertas/alertaTextos.js"
+import { grupoComoAlarma } from "../utils/bandeja/grupoComoAlarma.js"
 
-const {
-  resumen, acciones, cargando, cargandoMas, error, grupos, totales,
-  alertasDeGrupo, recargarGrupos, alertasDelGrupo, atender, atenderMuchas,
-  cargarAcciones,
-} = useAlertas()
-
-const rutaActual = useRoute()
+const route = useRoute()
 const router = useRouter()
 
-const FILTROS = [
-  { id: "pendientes", rotulo: "Pendientes" },
-  { id: "sin_atender", rotulo: "Sin atender" },
-  { id: "cerrada", rotulo: "Atendidas" },
-  { id: "", rotulo: "Todas" },
-  /*
-   * LAS HISTORICAS SOLO ACA, y es la decisión de la propuesta: un pase
-   * retroactivo sobre 94 días deja 32.584 alertas (medido), y si
-   * aparecieran en «Pendientes» lo que se enseña es a no mirar la
-   * bandeja nunca más. En el mapa, el itinerario y los informes se ven
-   * igual que las otras, que es para lo que existen.
-   */
-  { id: "historicas", rotulo: "Históricas", historica: true },
-]
-
-const filtro = ref("pendientes")
-const destino = ref(null)
-const accion = ref("")
-const nota = ref("")
-const registrando = ref(false)
-const errorAtencion = ref("")
-const caja = ref(null)
-
 /*
- * EL SEGUNDO PASO DE LO MASIVO. Para UNA alerta no hay: registrar una
- * atención de a una es reversible en la práctica --queda una fila más de
- * historial-- y pedir dos clics para eso enseña a apretar dos veces sin
- * leer. Para un grupo o para todas, el segundo paso repite la acción, la
- * cuenta y el estado en que quedan.
+ * UN SOLO VEHICULO (`?equipo=`, 19-11-2026): es como llega la marca del
+ * contador del mapa. Su diseño no lo tenia y la bandeja actual si; sin
+ * esto, reemplazarla rompia ese camino. El id viaja DESNUDO (regla de los
+ * ids): `?equipo=asset-6` daba cero alertas en silencio.
  */
-const confirmando = ref(false)
+const equipoFiltrado = computed(() => String(route.query.equipo || "").replace(/^asset-/, ""))
+const patenteFiltrada = computed(() => grupos.value.find((g) => String(g.equipoId) === equipoFiltrado.value)?.patente || "")
+const sacarFiltroDeEquipo = () => {
+  const { equipo, ...resto } = route.query
+  router.replace({ query: resto })
+}
+const companyId = computed(() => String(route.params.empresaId || ""))
 
-/*
- * LOS GRUPOS DESPLEGADOS y LAS ALERTAS MARCADAS, como `Set` de texto.
- *
- * Se REEMPLAZAN enteros en cada cambio: un `Set` mutado por adentro no
- * dispara el repintado de Vue, y el bug sería invisible hasta mirar la
- * pantalla -- la misma trampa que `shallowRef`.
- */
-const abiertos = ref(new Set())
-const marcadas = ref(new Set())
+const { resumen, acciones, cargarAcciones } = useAlertas()
+const { accessibleCompanies } = useAccessControl()
 
-/*
- * «LAS REGLAS» SOLO PARA QUIEN LAS PUEDE CONFIGURAR (11-11-2026):
- * `assets-manage:edit`, lo mismo que pide la pantalla. Antes se le
- * mostraba a todos y quien solo mira la flota llegaba a «sin acceso».
- */
-const permitidas = useAccionesPermitidas(computed(() => empresaActiva() || ""))
-const rutaDeLasReglas = computed(() => {
-  const e = empresaActiva()
-  return e && permitidas.value.configurarReglas ? `/app/${e}/configuracion/alertas` : ""
-})
-
-/*
- * «TODAS LAS DEL FILTRO» NO SE OFRECE DONDE NO HARIA NADA: en
- * «Atendidas» ya están cerradas y en «Históricas» no se atienden, y un
- * botón que avisa que no hizo nada es peor que no tenerlo.
- */
-const puedeAtenderTodas = computed(
-  () => totales.value.alertas > 1
-    && filtro.value !== "cerrada"
-    && filtro.value !== "historicas",
+// «Las reglas» solo para quien las puede configurar (`assets-manage:edit`).
+const permitidas = useAccionesPermitidas(companyId)
+const rulesPath = computed(() =>
+  companyId.value && permitidas.value.configurarReglas
+    ? `/app/${companyId.value}/configuracion/alertas`
+    : "",
 )
 
-/*
- * QUE DEJA CADA ACCION, desde el catálogo del servidor. Si el catálogo no
- * llegó, la frase no se muestra: es mejor que mentirla.
- */
-const dejaDe = (clave) =>
-  acciones.value.find((a) => a.id === clave)?.dejaRotulo || ""
+const companyName = computed(
+  () => (accessibleCompanies.value || []).find((c) => String(c.id) === companyId.value)?.name || "",
+)
 
-const cuantasAtiende = computed(() => {
-  const d = destino.value
+// ── SUS CINCO PESTAÑAS, con nuestro estado ─────────────────────────────
+const inboxTabs = [
+  { id: "unattended", label: "Sin iniciar", estado: "sin_atender" },
+  { id: "in-progress", label: "En curso", estado: "en_curso" },
+  { id: "attended", label: "Atendidas", estado: "cerrada" },
+  { id: "all", label: "Todas", estado: "" },
+  // Las historicas solo aca: no piden atencion y no se atienden.
+  { id: "historical", label: "Historicas", estado: "", historicas: true },
+]
+const inboxTab = ref("unattended")
+const tabActual = computed(() => inboxTabs.find((t) => t.id === inboxTab.value) || inboxTabs[0])
+// Atendidas ya estan cerradas y las historicas no se atienden: ahi no hay
+// casillas ni botones de atender (un boton que no haria nada no aparece).
+const canAttendTab = computed(() => !["attended", "historical"].includes(inboxTab.value))
+// «Atender todas» solo donde la cuenta de la lista es la de las que se
+// atenderian: en «Todas» entran tambien las ya atendidas.
+const canAttendFilter = computed(() => ["unattended", "in-progress"].includes(inboxTab.value))
 
-  if (!d) return 0
-  if (d.tipo === "una") return 1
-  if (d.tipo === "ids") return d.ids.length
-  if (d.tipo === "grupo") return d.grupo.pendientes
-
-  return d.cuantas
+// ── LA TIRA, del servidor ─────────────────────────────────────────────
+const inboxSummary = computed(() => ({
+  unattended: resumen.value.sinAtender || 0,
+  inProgress: resumen.value.enCurso || 0,
+  today: resumen.value.hoy || 0,
+  overdue: resumen.value.tarde || 0,
+}))
+const oldestLabel = computed(() => {
+  const s = Number(resumen.value.masViejaS)
+  if (!Number.isFinite(s) || s <= 0) return "-"
+  const minutes = Math.floor(s / 60)
+  if (minutes < 60) return `${minutes} min`
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} h`
+  return `${Math.floor(minutes / 1440)} dias`
 })
 
-const rotuloDelBoton = computed(() => {
-  if (!accion.value) return "Elegí qué se hizo"
-  if (confirmando.value) return `Sí, registrar en ${cuantasAtiende.value}`
-  if (destino.value?.tipo === "una") return "Registrar la atención"
+// ── LOS FILTROS: buscar y fecha, que viajan a la API ──────────────────
+const searchTerm = ref("")
+const selectedStatus = ref("all")
+const selectedCompanyId = ref("all")
+const selectedDateRange = ref("all")
+const statusFilterOptions = []
+const companyOptions = []
+const dateRangeOptions = [
+  { id: "all", label: "Todas" },
+  // Por el dia de Chile en que OCURRIERON (no cuando se emitieron): asi lo
+  // dice el rotulo, para que no se confunda con «Últimas 24 h» de la tira.
+  { id: "hoy", label: "Ocurridas hoy" },
+  { id: "ayer", label: "Ocurridas ayer" },
+  { id: "7dias", label: "Ultimos 7 dias" },
+]
+const debouncedSearchTerm = useDebouncedValue(searchTerm, 250)
+const clearFilters = () => {
+  searchTerm.value = ""
+  selectedDateRange.value = "all"
+}
 
-  return `Registrar en ${cuantasAtiende.value}…`
-})
-
-const equipoFiltrado = computed(() => String(rutaActual.query.equipo || ""))
-
-/*
- * EL TEXTO DEL VACIO, por pestaña. Lo decide una función pura con su
- * prueba de node: son seis casos y el que estaba equivocado --el de «no
- * hay reglas configuradas» cuando sí las hay-- no lo veía nadie.
- *
- * `reglasActivas` arranca en `null` («todavía no se preguntó») y hasta
- * que llegue se asume que hay: decir «no hay reglas activas» mientras se
- * carga es volver a mostrar el texto equivocado.
- */
-const vacio = computed(() => vacioDeLaBandeja({
-  filtro: filtro.value,
-  reglasActivas: resumen.value.reglasActivas === null
-    ? 1
-    : resumen.value.reglasActivas,
-  unVehiculo: !!equipoFiltrado.value,
+// El filtro con que se pide la lista ES el que usa «atender todas».
+const filtro = computed(() => ({
+  estado: tabActual.value.historicas ? "" : tabActual.value.estado,
+  historicas: tabActual.value.historicas ? "solo" : "no",
+  buscar: debouncedSearchTerm.value.trim() || undefined,
+  periodo: selectedDateRange.value === "all" ? undefined : selectedDateRange.value,
+  equipo: equipoFiltrado.value || undefined,
 }))
 
-const estadoPedido = computed(() => (filtro.value === "historicas" ? "" : filtro.value))
-const historicasPedidas = computed(() => (filtro.value === "historicas" ? "solo" : "no"))
-
-const recargar = async (pagina = 0) => {
-  if (pagina === 0) {
-    abiertos.value = new Set()
-    marcadas.value = new Set()
-  }
-
-  await recargarGrupos(
-    estadoPedido.value,
-    { historicas: historicasPedidas.value, equipo: equipoFiltrado.value || undefined },
-    pagina,
-  )
-}
-
-const masGrupos = () => recargar(totales.value.pagina + 1)
-
+// ── LAS PAGINAS: su paginador, pidiendo cada pagina al servidor ───────
+const inboxPage = ref(1)
 /*
- * AL LLEGAR AL FINAL SE PIDE LA PAGINA SIGUIENTE. El margen de 240 px es
- * para que la lista no se quede en blanco mientras llega: a 50 grupos
- * por página, el desplazamiento es más rápido que la consulta.
- */
-const alDesplazar = () => {
-  const e = caja.value
-
-  if (!e || !totales.value.hayMas || cargandoMas.value || cargando.value) return
-  if (e.scrollTop + e.clientHeight >= e.scrollHeight - 240) masGrupos()
-}
-
-const desplegar = async (grupo) => {
-  const abierto = abiertos.value.has(grupo.clave)
-  const copia = new Set(abiertos.value)
-
-  if (abierto) copia.delete(grupo.clave)
-  else copia.add(grupo.clave)
-  abiertos.value = copia
-
-  if (!abierto) {
-    await alertasDelGrupo(grupo, estadoPedido.value, historicasPedidas.value)
-  }
-}
-
-const marcar = (alerta) => {
-  const id = String(alerta.id)
-  const copia = new Set(marcadas.value)
-
-  if (copia.has(id)) copia.delete(id)
-  else copia.add(id)
-  marcadas.value = copia
-}
-
-const cambiarFiltro = async (id) => {
-  filtro.value = id
-  cerrarPanel()
-  await recargar()
-}
-
-const sacarFiltroDeEquipo = () => {
-  router.replace({ path: rutaActual.path, query: {} })
-}
-
-const cerrarPanel = () => {
-  destino.value = null
-  accion.value = ""
-  nota.value = ""
-  errorAtencion.value = ""
-  confirmando.value = false
-}
-
-/*
- * CAMBIAR DE ACCION DESARMA LA CONFIRMACION. Si no, se confirma «falsa
- * alarma», se cambia a «la estoy viendo» y el segundo clic registra otra
- * cosa que la que se confirmó.
- */
-const elegirAccion = (clave) => {
-  accion.value = clave
-  confirmando.value = false
-}
-
-/*
- * ABRIR EL PANEL EMPIEZA DE CERO, SIEMPRE.
+ * CUANTOS GRUPOS POR PAGINA (19-11-2026, pedido del usuario): 10, 20, 50 o
+ * 100, con 20 por defecto, y la lista se desplaza en su panel. Su
+ * «Automatico» calculaba cuantos entraban SIN desplazar y tenia un tope de
+ * 4: con 442 grupos eran 221 paginas de 2. Se saco.
  *
- * Es el defecto que encontró el usuario: el panel no limpiaba la acción
- * al abrirse, así que arrastraba la elegida la vez anterior y «Registrar»
- * aparecía habilitado sin que nadie hubiera elegido nada en ESTA tanda.
- * Con «atender todas» eso son mil alertas en un estado que nadie pidió.
+ * La eleccion se recuerda EN ESTE NAVEGADOR (`localStorage`): es una
+ * comodidad de quien mira, no un dato. Si el almacenamiento no esta --una
+ * ventana privada, los datos borrados-- vuelve a 20 sin romper nada.
  */
-watch(destino, () => {
-  accion.value = ""
-  nota.value = ""
-  errorAtencion.value = ""
-  confirmando.value = false
-})
-
-const registrar = async () => {
-  const d = destino.value
-
-  if (!d || !accion.value) return
-
-  // VARIAS PIDEN UN SEGUNDO CLIC, con lo que va a pasar escrito al lado.
-  if (d.tipo !== "una" && !confirmando.value) {
-    confirmando.value = true
-    return
-  }
-
-  registrando.value = true
-  errorAtencion.value = ""
-
+const TAMANOS_DE_PAGINA = [10, 20, 50, 100]
+const TAMANO_POR_DEFECTO = 20
+const CLAVE_TAMANO = "sinergy.bandeja.porPagina"
+const tamanoGuardado = () => {
   try {
-    if (d.tipo === "una") {
-      await atender(d.alerta.id, { accion: accion.value, nota: nota.value })
-    } else {
-      await atenderMuchas({
-        accion: accion.value,
-        nota: nota.value,
-        ids: d.tipo === "ids" ? d.ids : undefined,
-        todasDelFiltro: d.tipo !== "ids",
-        // EL MISMO FILTRO QUE LA LISTA, y el del grupo cuando es un
-        // grupo: el servidor vuelve a armar la condición con esos
-        // campos, así que no puede alcanzar nada que la lista no mostró.
-        estado: d.tipo === "grupo" ? "pendientes" : estadoPedido.value,
-        equipo: d.tipo === "grupo" ? d.grupo.equipoId : (equipoFiltrado.value || undefined),
-        regla: d.tipo === "grupo" ? d.grupo.reglaId : undefined,
-        dia: d.tipo === "grupo" ? d.grupo.dia : undefined,
-      })
-    }
+    const n = Number(window.localStorage.getItem(CLAVE_TAMANO))
+    return TAMANOS_DE_PAGINA.includes(n) ? n : TAMANO_POR_DEFECTO
+  } catch {
+    return TAMANO_POR_DEFECTO
+  }
+}
+const pageSizeChoice = ref(String(tamanoGuardado()))
+const inboxPageSize = computed(() => Number(pageSizeChoice.value) || TAMANO_POR_DEFECTO)
+watch(pageSizeChoice, (valor) => {
+  try {
+    window.localStorage.setItem(CLAVE_TAMANO, String(valor))
+  } catch {
+    /* sin almacenamiento: se usa igual, solo no se recuerda */
+  }
+})
+const listPane = ref(null)
+const selectionToolbar = ref(null)
+const paginationToolbar = ref(null)
 
-    cerrarPanel()
-    // LA PANTALLA RECARGA, no el composable: es la que sabe qué filtro
-    // tiene puesto. Recargar con los valores por defecto reemplazaría la
-    // lista por la de «pendientes» estando en otra solapa.
-    await recargar()
+// Los grupos de la pagina y sus totales; se reemplazan enteros.
+const grupos = shallowRef([])
+const totalGroups = ref(0)
+const inboxEpisodeCount = ref(0)
+const loading = ref(false)
+const loadError = ref("")
+const direcciones = shallowRef(new Map())
+const miembros = shallowRef(new Map())
+
+const inboxPageCount = computed(() => Math.max(1, Math.ceil(totalGroups.value / inboxPageSize.value)))
+
+let pedido = 0
+const loadPage = async () => {
+  const este = ++pedido
+  loading.value = true
+  loadError.value = ""
+  try {
+    const r = await traerGruposDeAlertas({
+      empresaId: companyId.value,
+      ...filtro.value,
+      pagina: inboxPage.value - 1,
+      limite: inboxPageSize.value,
+    })
+    if (este !== pedido) return
+    grupos.value = r?.grupos || []
+    totalGroups.value = Number(r?.grupos_total) || 0
+    inboxEpisodeCount.value = Number(r?.alertas_total) || 0
+    resolverDirecciones(grupos.value)
   } catch (e) {
-    errorAtencion.value = e?.message || "No se pudo registrar"
+    if (este !== pedido) return
+    loadError.value = e?.message || "No se pudieron cargar las alertas"
+    grupos.value = []
+    totalGroups.value = 0
+    inboxEpisodeCount.value = 0
   } finally {
-    registrando.value = false
+    if (este === pedido) loading.value = false
   }
 }
 
-watch(equipoFiltrado, () => {
-  cerrarPanel()
-  recargar()
+// LA DIRECCION del inicio, del cache compartido de la plataforma: lo que no
+// esta queda encolado y aparece la proxima vez.
+const resolverDirecciones = async (lista) => {
+  const coords = lista
+    .map((g) => grupoComoAlarma(g).posicion)
+    .filter(Boolean)
+  if (!coords.length) return
+  const halladas = await buscarEnCacheCompartido(coords)
+  if (halladas.size) direcciones.value = new Map([...direcciones.value, ...halladas])
+}
+
+const visibleRows = computed(() =>
+  grupos.value.map((g) =>
+    grupoComoAlarma(g, {
+      empresa: companyName.value,
+      direcciones: direcciones.value,
+      filtroDeEstado: filtro.value.estado,
+    }),
+  ),
+)
+const pagedRows = visibleRows
+
+watch([inboxTab, debouncedSearchTerm, selectedDateRange, equipoFiltrado], () => {
+  cancelAttention()
+  selectedGroupKeys.value = []
+  selectedAlarmId.value = ""
+  if (inboxPage.value !== 1) inboxPage.value = 1
+  else loadPage()
+})
+watch([inboxPage, inboxPageSize], () => loadPage())
+watch(pageSizeChoice, () => {
+  inboxPage.value = 1
+})
+watch(inboxPageCount, (count) => {
+  inboxPage.value = Math.min(inboxPage.value, count)
 })
 
-onMounted(async () => {
-  await Promise.all([recargar(), cargarResumenDeAlertas(), cargarAcciones()])
+// El texto de la lista vacia, el de la bandeja actual: cada pestaña dice lo suyo.
+const emptyText = computed(() =>
+  vacioDeLaBandeja({
+    filtro: tabActual.value.historicas ? "historicas" : tabActual.value.estado,
+    reglasActivas: resumen.value.reglasActivas === null ? 1 : resumen.value.reglasActivas,
+    unVehiculo: !!equipoFiltrado.value,
+  }),
+)
+
+// ── LA SELECCION y EL DETALLE ─────────────────────────────────────────
+const selectedGroupKeys = ref([])
+const selectedAlarmId = ref("")
+const toggleGroup = (key) => {
+  selectedGroupKeys.value = selectedGroupKeys.value.includes(key)
+    ? selectedGroupKeys.value.filter((item) => item !== key)
+    : [...selectedGroupKeys.value, key]
+}
+const selectAllGroups = () => {
+  selectedGroupKeys.value = visibleRows.value.map((group) => group.groupKey)
+}
+
+// Los episodios de un grupo de varias, al elegirlo.
+const cargarMiembros = async (fila) => {
+  if (!fila || fila.cuantas <= 1 || miembros.value.has(fila.groupKey)) return
+  const g = fila.grupo
+  const lista = await traerAlertas({
+    empresaId: companyId.value,
+    equipo: g.equipoId,
+    regla: g.reglaId,
+    dia: g.dia,
+    historicas: filtro.value.historicas === "solo" ? "solo" : "todas",
+    limite: 1000,
+  }).catch(() => [])
+  miembros.value = new Map([...miembros.value, [fila.groupKey, lista || []]])
+}
+
+const selectedAlarm = computed(() => {
+  const fila = visibleRows.value.find((row) => row.id === selectedAlarmId.value)
+  if (!fila) return null
+  return { ...fila, groupMembers: miembros.value.get(fila.groupKey) || [] }
+})
+
+const selectAlarm = (id) => {
+  cancelAttention()
+  selectedAlarmId.value = id
+  cargarMiembros(visibleRows.value.find((row) => row.id === id))
+}
+const clearSelectedAlarm = () => {
+  cancelAttention()
+  selectedAlarmId.value = ""
+}
+
+// ── ATENDER ───────────────────────────────────────────────────────────
+// Las cuatro acciones de la API, con lo que le dejan a la alerta.
+const attentionOptions = computed(() =>
+  Object.entries(ACCIONES).map(([id, info]) => {
+    const deja = acciones.value.find((a) => a.id === id)?.dejaRotulo
+    return { id, label: info.rotulo, consequence: deja ? `Quedan ${deja}` : "" }
+  }),
+)
+
+// 'single' la elegida (sus pendientes); 'bulk' los grupos marcados; 'filter'
+// todas las del filtro, con el MISMO filtro que la lista.
+const attentionMode = ref("")
+const saving = ref(false)
+const attentionError = ref("")
+const feedbackMessage = ref("")
+const alarmsWriteError = ref("")
+let feedbackTimeoutId = null
+
+const pendientesDe = (fila) => (fila ? (fila.cuantas === 1 ? (fila.attentionState !== "attended" ? 1 : 0) : fila.pendientes) : 0)
+const attentionCount = computed(() => {
+  if (attentionMode.value === "filter") return inboxEpisodeCount.value
+  if (attentionMode.value === "bulk") {
+    return visibleRows.value
+      .filter((row) => selectedGroupKeys.value.includes(row.groupKey))
+      .reduce((n, row) => n + pendientesDe(row), 0)
+  }
+  return pendientesDe(selectedAlarm.value)
+})
+
+const cancelAttention = () => {
+  attentionMode.value = ""
+  attentionError.value = ""
+}
+const beginAttention = (mode) => {
+  if (!canAttendTab.value) return
+  if (mode !== "single" && !selectedAlarmId.value && visibleRows.value.length) {
+    // El formulario vive en el panel de detalle, como en su diseño.
+    selectedAlarmId.value = visibleRows.value[0].id
+  }
+  attentionError.value = ""
+  attentionMode.value = mode
+}
+const attendSelected = () => {
+  const primera = visibleRows.value.find((row) => selectedGroupKeys.value.includes(row.groupKey))
+  if (!primera) return
+  selectedAlarmId.value = primera.id
+  beginAttention("bulk")
+}
+
+// Los ids PENDIENTES de unos grupos: una alerta suelta viaja en el grupo; los
+// de varias se piden.
+const idsPendientes = async (filas) => {
+  const ids = []
+  for (const fila of filas) {
+    if (fila.cuantas === 1) {
+      if (fila.alerta && fila.alerta.estado !== "cerrada") ids.push(fila.alerta.id)
+      continue
+    }
+    await cargarMiembros(fila)
+    for (const a of miembros.value.get(fila.groupKey) || []) {
+      if (a.estado !== "cerrada" && !a.historica) ids.push(a.id)
+    }
+  }
+  return ids
+}
+
+const showFeedback = (message) => {
+  feedbackMessage.value = message
+  if (feedbackTimeoutId) window.clearTimeout(feedbackTimeoutId)
+  feedbackTimeoutId = window.setTimeout(() => {
+    feedbackMessage.value = ""
+    feedbackTimeoutId = null
+  }, 2400)
+}
+
+const handleAttention = async ({ action, note } = {}) => {
+  if (!canAttendTab.value || !attentionMode.value || saving.value) return
+  saving.value = true
+  attentionError.value = ""
+  try {
+    let resultado
+    if (attentionMode.value === "filter") {
+      resultado = await atenderVarias({
+        empresaId: companyId.value,
+        todasDelFiltro: true,
+        estado: filtro.value.estado || "pendientes",
+        buscar: filtro.value.buscar,
+        periodo: filtro.value.periodo,
+        equipo: filtro.value.equipo,
+        accion: action,
+        nota: note,
+      })
+    } else {
+      const filas =
+        attentionMode.value === "bulk"
+          ? visibleRows.value.filter((row) => selectedGroupKeys.value.includes(row.groupKey))
+          : [selectedAlarm.value]
+      const ids = await idsPendientes(filas)
+      if (!ids.length) throw new Error("Esas alertas ya están atendidas.")
+      resultado = await atenderVarias({ empresaId: companyId.value, ids, accion: action, nota: note })
+    }
+    const n = Number(resultado?.atendidas) || 0
+    cancelAttention()
+    selectedGroupKeys.value = []
+    selectedAlarmId.value = ""
+    miembros.value = new Map()
+    showFeedback(`Atencion registrada en ${n} ${n === 1 ? "alerta" : "alertas"}.`)
+    await Promise.all([loadPage(), cargarResumenDeAlertas()])
+  } catch (e) {
+    // El formulario queda abierto con lo elegido y el motivo.
+    attentionError.value = e?.message || "No se pudo registrar la atención"
+  } finally {
+    saving.value = false
+  }
+}
+
+watch(visibleRows, (rows) => {
+  const keys = new Set(rows.map((row) => row.groupKey))
+  selectedGroupKeys.value = selectedGroupKeys.value.filter((key) => keys.has(key))
+  if (selectedAlarmId.value && !keys.has(selectedAlarmId.value)) selectedAlarmId.value = ""
+})
+
+// La tira se refresca con el pase en vivo (cada 60 s).
+const resumenTimer = window.setInterval(cargarResumenDeAlertas, 60000)
+
+onMounted(() => {
+  loadPage()
+  cargarResumenDeAlertas()
+  cargarAcciones()
+})
+onUnmounted(() => {
+  window.clearInterval(resumenTimer)
+  if (feedbackTimeoutId) window.clearTimeout(feedbackTimeoutId)
 })
 </script>
 
 <style scoped>
-/* La tira de numeros: una celda por cifra, separadas por una linea. */
-.tira-celda {
-  min-width: 0;
-  padding: 10px 16px 12px;
-  border-left: 1px solid #edf1f5;
-}
-.tira-celda:first-child,
-.tira-celda:nth-child(4) {
-  border-left: 0;
-}
-@media (min-width: 640px) {
-  .tira-celda:nth-child(4) {
-    border-left: 1px solid #edf1f5;
+/*
+ * CON POCO ALTO SE DESPLAZA LA PAGINA (zoom de Windows al 150 %: 911 x 512),
+ * igual que Auditoria y Usuarios: repartido el alto, la lista quedaba con
+ * una fila. La pagina automatica se recalcula con el alto nuevo.
+ */
+@media (max-height: 640px) {
+  .bandeja-previa {
+    overflow-y: auto;
+  }
+  .bandeja-previa > div {
+    height: auto;
+    min-height: 100%;
+  }
+  .bandeja-previa .inbox-main {
+    height: max(560px, 90vh);
   }
 }
-.tira-rotulo {
+.inbox-error {
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  padding: 8px 12px;
+  color: #b91c1c;
+  font-size: 12px;
+}
+.inbox-list-pane {
+  /* 90 y no sus 112 (19-11-2026): la tarjeta compacta, para que a 1.440 px
+     entren cinco grupos sin desplazar. Sin el «Automatico» ya no se usa
+     para calcular cuantos entran, solo para el alto de la fila. */
+  --inbox-row-height: 90px;
+}
+@media (max-width: 767px) {
+  .inbox-list-pane {
+    --inbox-row-height: 240px;
+  }
+}
+.inbox-heading,
+.inbox-selection,
+.inbox-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.inbox-heading {
+  padding-bottom: 0;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #e4eaf2;
+  gap: 16px;
+}
+.inbox-header {
+  padding-top: 8px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #d8e0eb;
+  background: #ffffff;
+}
+.inbox-header-filters {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.inbox-header-filters :deep(> div) {
+  grid-template-columns: minmax(0, 1fr) 190px 190px 110px;
+  gap: 10px;
+}
+.inbox-header-filters :deep(input[type="search"]),
+.inbox-header-filters :deep(.alarm-filter-field),
+.inbox-header-filters :deep(button) {
+  height: 40px;
+  border-radius: 6px;
+  background: white;
+  font-size: 13px;
+}
+.inbox-header-filters :deep(button) {
+  border-color: #d8e0eb;
+}
+.inbox-header-filters :deep(.alarm-filter-field) {
+  padding: 0 12px;
+}
+.inbox-header-filters :deep(input[type="search"]),
+.inbox-header-filters :deep(select) {
+  font-weight: 500;
+}
+.inbox-detail-container {
+  display: flex;
+  min-height: 0;
+}
+@media (max-width: 1279px) {
+  .inbox-showing-detail {
+    overflow-y: auto;
+  }
+  .inbox-showing-detail .inbox-layout {
+    display: block;
+    height: auto;
+    min-height: 100%;
+  }
+  .inbox-showing-detail .inbox-list-pane {
+    display: none;
+  }
+  .inbox-detail-container {
+    position: static;
+    min-width: 0;
+  }
+  .inbox-detail-container :deep(aside > main) {
+    overflow: visible;
+  }
+  .inbox-detail-container :deep(aside > footer) {
+    margin-top: 20px;
+  }
+}
+.inbox-metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0;
+  width: 100%;
+  margin-bottom: 16px;
+}
+.inbox-metrics > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 0 20px;
+  border-right: 1px solid #e4eaf2;
+}
+.inbox-metrics > div:first-child {
+  padding-left: 0;
+}
+.inbox-metrics > div:last-child {
+  border-right: 0;
+}
+.inbox-metrics dt {
+  font-size: 12px;
+  color: #5f7396;
+  font-weight: 500;
+}
+.inbox-metrics dd {
+  margin: 3px 0 0;
+  font-size: 22px;
+  color: #102372;
+  font-weight: 700;
+}
+.inbox-oldest dd {
+  color: #c95000;
+}
+.inbox-tabs {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 0;
+}
+.inbox-tabs button {
+  min-height: 44px;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5f7396;
+}
+.inbox-tabs button.selected {
+  border-bottom-color: #ff6600;
+  color: #102372;
+}
+.inbox-rules {
+  color: #102372;
   font-size: 12px;
   font-weight: 700;
-  color: #64748b;
+  padding: 8px 14px;
+  border: 1px solid #d8e0eb;
+  border-radius: 6px;
+  text-align: center;
+  flex-shrink: 0;
 }
-.tira-numero {
-  margin: 2px 0 0;
-  font-size: 22px;
-  font-weight: 900;
-  line-height: 1.15;
-  white-space: nowrap;
+.inbox-selection,
+.inbox-pagination {
+  color: #49658f;
+  font-size: 12px;
 }
-.sg-eyebrow {
-  margin: 0;
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #ff6600;
+.inbox-selection > div,
+.inbox-pagination > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
 }
-
-.sg-lbl {
-  display: block;
-  margin-bottom: 4px;
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #94a3b8;
+.inbox-selection button,
+.inbox-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  border: 1px solid #d8e0eb;
+  border-radius: 6px;
+  padding: 0 10px;
+  background: white;
+  color: #102372;
+  font-size: 12px;
+  font-weight: 600;
+}
+.inbox-selection button:disabled,
+.inbox-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.inbox-selection button:hover:not(:disabled),
+.inbox-pagination button:hover:not(:disabled) {
+  border-color: #102372;
+  background: #eef3ff;
+}
+.inbox-pagination :deep(svg) {
+  width: 16px;
+  height: 16px;
+}
+.inbox-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #49658f;
+}
+.inbox-page-size select {
+  min-width: 90px;
+  height: 32px;
+  border: 1px solid #d8e0eb;
+  border-radius: 6px;
+  background: white;
+  padding: 0 8px;
+  color: #102372;
+  font-size: 12px;
+}
+@media (max-width: 1199px) {
+  .inbox-metrics {
+    width: 100%;
+  }
+  .inbox-header-filters :deep(> div) {
+    grid-template-columns: minmax(0, 1fr) 160px 160px 110px;
+  }
+}
+@media (max-width: 767px) {
+  .inbox-header {
+    padding-top: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+  }
+  .inbox-heading {
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+  .inbox-tabs {
+    gap: 14px;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .inbox-tabs button {
+    padding: 0;
+    font-size: 12px;
+    min-height: 34px;
+  }
+  .inbox-metrics {
+    gap: 0;
+  }
+  .inbox-metrics > div {
+    padding: 0 7px;
+  }
+  .inbox-metrics dt {
+    font-size: 10px;
+  }
+  .inbox-metrics dd {
+    font-size: 18px;
+  }
+  .inbox-oldest dd {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .inbox-rules {
+    margin-left: auto;
+    padding: 7px 12px;
+  }
+  .inbox-header-filters :deep(> div) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .inbox-header-filters :deep(> div > label:first-child) {
+    grid-column: 1 / -1;
+  }
+  .inbox-header-filters :deep(> div > button) {
+    grid-column: 1 / -1;
+  }
+}
+.inbox-vehicle-filter {
+  display: flex;
+}
+.inbox-vehicle-filter span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgb(255 102 0 / 40%);
+  border-radius: 8px;
+  background: #fff4ec;
+  padding: 4px 10px;
+  color: #9a3412;
+  font-size: 11px;
+  font-weight: 800;
+}
+.inbox-vehicle-filter button {
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  color: #9a3412;
 }
 </style>

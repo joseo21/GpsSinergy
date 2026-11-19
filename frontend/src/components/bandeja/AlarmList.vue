@@ -12,7 +12,7 @@
       <span>Fecha</span>
     </div>
 
-    <div class="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2">
+    <div class="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5" data-prueba="lista-de-alertas">
       <div
         v-for="alarm in displayRows(rows)"
         :key="alarm.id"
@@ -29,7 +29,7 @@
         />
         <button
           type="button"
-          class="alarm-row-grid grid w-full min-w-0 items-center gap-2.5 rounded-lg border bg-white px-3 py-2 text-left transition hover:border-[#9eb3d1] hover:bg-[#f8fbff]"
+          class="alarm-row-grid grid w-full min-w-0 items-center gap-2.5 rounded-lg border bg-white px-3 py-1 text-left transition hover:border-[#9eb3d1] hover:bg-[#f8fbff]"
           :class="
             selectedAlarmId === alarm.id
               ? 'border-[#102372] bg-[#f7faff] ring-1 ring-[#102372]/15'
@@ -51,7 +51,7 @@
           </span>
 
           <span class="min-w-0">
-            <span class="block truncate text-[13px] font-black leading-5 text-[#102372]">
+            <span class="block truncate text-[13px] font-black leading-[18px] text-[#102372]">
               {{ alarm.title }}
               <span
                 v-if="alarm.cuantas > 1"
@@ -59,14 +59,14 @@
                 >{{ alarm.cuantas }} episodios</span
               >
             </span>
-            <span class="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px]">
+            <span class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-[15px]">
               <span class="font-black text-[#102372]">{{ alarm.assetPlate }}</span>
               <span class="h-3.5 w-px bg-[#cfd8e6]"></span>
               <span class="min-w-0 truncate font-semibold text-[#49658f]">
                 {{ alarm.assetName }}
               </span>
             </span>
-            <span class="mt-1 flex flex-wrap gap-2 text-[10px] font-semibold">
+            <span class="mt-0.5 flex flex-wrap gap-2 text-[10px] font-semibold leading-[15px]">
               <span
                 :class="
                   alarm.severity === 'critical' || alarm.severity === 'high'
@@ -78,7 +78,7 @@
               <span class="text-[#49658f]">{{ attentionLabel(alarm) }}</span>
             </span>
             <span
-              class="block truncate text-[11px] leading-5 text-[#49658f]"
+              class="block truncate text-[11px] leading-[15px] text-[#49658f]"
               :title="alarm.episodeDisplay.measurement"
               >{{ alarm.episodeDisplay.measurement }}</span
             >
@@ -87,7 +87,7 @@
                 alarm.episodeDisplay.duration ||
                 alarm.episodeDisplay.detection
               "
-              class="block truncate text-[10px] leading-4 text-[#5f7396]"
+              class="block truncate text-[10px] leading-[15px] text-[#5f7396]"
             >
               <span v-if="alarm.episodeDisplay.duration"
                 >Duracion: {{ alarm.episodeDisplay.duration }}</span
@@ -161,6 +161,9 @@
 </template>
 
 <script setup>
+// MAS COMPACTA QUE SU ORIGINAL SOLO EN ESPACIADO (19-11-2026, pedido del
+// usuario): el mismo contenido en el mismo orden, con menos relleno e
+// interlineado, para que a 1.440 px entren cinco grupos sin desplazar.
 /*
  * SU LISTA (diseño de Sebastián) TAL CUAL, con nuestra fuente: cada fila ya
  * viene traducida por `utils/bandeja/grupoComoAlarma.js` desde un grupo del

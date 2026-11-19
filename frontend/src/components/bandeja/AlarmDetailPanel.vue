@@ -87,7 +87,7 @@
           </ul>
         </div>
         <div v-if="!attending" class="alarm-information space-y-3">
-          <article v-for="field in informationFields" :key="field.label" class="alarm-detail-row">
+          <article v-for="field in informationFields" :key="field.label" class="alarm-detail-row" :data-prueba="field.prueba">
             <span class="alarm-detail-icon"><SvgIcon :name="field.icon" /></span>
             <span class="min-w-0">
               <span class="alarm-detail-label">{{ field.label }}</span>
@@ -191,19 +191,20 @@ const informationFields = computed(() => {
     { label: "Empresa", value: alarm.companyName, icon: "empresas" },
     { label: "Fecha y hora", value: formatDateTime(alarm.createdAt), icon: "alarm-after-hours" },
     { label: "Ubicacion", value: alarm.location, icon: "mapa" },
-    { label: "Motivo", value: alarm.episodeDisplay.measurement, icon: ICONOS[alarm.type] || "alertas" },
+    { label: "Motivo", value: alarm.episodeDisplay.measurement, icon: ICONOS[alarm.type] || "alertas", prueba: "detalle-motivo" },
   ]
   if (alarm.episodeDisplay.duration) {
     campos.push({ label: "Duracion", value: alarm.episodeDisplay.duration, icon: "detail-info" })
   }
   if (alerta?.motivoDelAtraso) {
-    campos.push({ label: "Llego tarde", value: atrasoEnPalabras(alerta), icon: "detail-info" })
+    campos.push({ label: "Llego tarde", value: atrasoEnPalabras(alerta), icon: "detail-info", prueba: "detalle-atraso" })
   }
   if (alerta?.correcciones?.length) {
     campos.push({
       label: "Corregida",
       value: correccionEnPalabras(alerta.correcciones[alerta.correcciones.length - 1]),
       icon: "detail-info",
+      prueba: "detalle-corregida",
     })
   }
   for (const e of expresionesDeLaAlerta(alerta)) {
