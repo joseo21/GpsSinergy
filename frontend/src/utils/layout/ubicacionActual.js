@@ -26,6 +26,7 @@ const POR_RUTA = {
   Reports: "Informes",
   AppReports: "Informes",
   AppAlertas: "Alertas",
+  AppReglasPrevia: "Reglas de alerta",
   Maintenance: "Mantenciones",
   AppMaintenance: "Mantenciones",
   Audit: "Auditoría",

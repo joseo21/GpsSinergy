@@ -15,8 +15,38 @@
   a proposito.
 -->
 <template>
-  <section class="rounded-xl border border-[#d8dee8] bg-white">
-    <header class="flex flex-wrap items-center gap-2 border-b border-[#eef2f7] px-4 py-3">
+  <!--
+    LA VARIANTE «ASISTENTE» (19-11-2026): el MISMO editor --los mismos
+    campos, el mismo `cuerpo()`, el mismo guardado-- dibujado como el
+    asistente de Sebastián (su modal, su barra de pasos, sus tarjetas y su
+    pie con Anterior y Siguiente). Lo que se guarda no puede cambiar con el
+    dibujo: por eso es una variante y no una copia.
+  -->
+  <component
+    :is="asistente ? 'aside' : 'section'"
+    :class="asistente ? 'alarm-rule-modal alarm-rule-wizard' : 'rounded-xl border border-[#d8dee8] bg-white'"
+  >
+    <header v-if="asistente" class="flex items-start justify-between gap-4 border-b border-[#d8e0eb] px-6 py-5">
+      <div class="min-w-0">
+        <h2 class="text-[24px] font-black leading-tight text-[#102372]">
+          {{ regla.id ? "Editar regla" : "Nueva regla" }}
+        </h2>
+        <p class="mt-1 text-[14px] font-semibold text-[#49618a]">
+          {{ borrador.nombre || "Sin nombre todavia" }}
+          <span v-if="!regla.id" class="ml-2 text-[12px] text-[#5f7396]">· nace inactiva</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#102372] transition hover:bg-[#eef3ff] hover:text-[#ff6600]"
+        aria-label="Cerrar formulario"
+        data-prueba="cerrar-asistente"
+        @click="cancelar"
+      >
+        <SvgIcon name="close" class="h-5 w-5" />
+      </button>
+    </header>
+    <header v-else class="flex flex-wrap items-center gap-2 border-b border-[#eef2f7] px-4 py-3">
       <div class="min-w-0 flex-[999_1_200px]">
         <p class="sg-eyebrow">{{ regla.id ? "Editar regla" : "Nueva regla" }}</p>
         <h3 class="m-0 mt-0.5 truncate text-[13px] font-black text-[#102372]">
@@ -27,7 +57,19 @@
     </header>
 
     <!-- los tres pasos -->
-    <div class="border-b border-[#eef2f7] bg-[#f8fafc] p-1">
+    <nav v-if="asistente" class="alarm-wizard-steps" aria-label="Pasos de la regla">
+      <button
+        v-for="(p, i) in PASOS"
+        :key="p"
+        type="button"
+        :data-prueba="`paso-${i + 1}`"
+        :aria-current="paso === i ? 'step' : undefined"
+        @click="paso = i"
+      >
+        <span>{{ i + 1 }}</span>{{ p }}
+      </button>
+    </nav>
+    <div v-else class="border-b border-[#eef2f7] bg-[#f8fafc] p-1">
       <div class="flex gap-1">
         <button
           v-for="(p, i) in PASOS"
@@ -47,6 +89,7 @@
       </div>
     </div>
 
+    <component :is="asistente ? 'main' : 'div'" :class="asistente ? 'alarm-rule-modal-body wizard-body' : ''">
     <div class="p-4">
       <!-- ============ 1 · QUÉ DETECTAR ============ -->
       <div v-show="paso === 0">
@@ -61,13 +104,49 @@
           />
         </label>
 
-        <p class="sg-lbl mt-4">Qué episodio dispara esta regla</p>
+        <p v-if="!asistente" class="sg-lbl mt-4">Qué episodio dispara esta regla</p>
         <p class="m-0 mb-2 text-[10px] font-semibold text-slate-500">
           No se escribe una condición: se elige uno de los detectores. Es lo que hace que la
           alerta y el informe del mismo período no puedan discrepar.
         </p>
 
-        <div class="grid gap-2 sm:grid-cols-2">
+        <!--
+          SUS TARJETAS en el asistente: icono, nombre, estado y para qué
+          sirve. Elegir hace lo MISMO que en el panel (`elegirTipo`),
+          incluido el atajo de la puerta y la ignición al preset de señal.
+          La combinada se llama como la pidió el usuario: «Varias
+          condiciones a la vez».
+        -->
+        <fieldset v-if="asistente" class="wizard-detectors">
+          <legend>Que detectar</legend>
+          <label
+            v-for="t in tipos"
+            :key="t.tipo"
+            :data-prueba="`tipo-${t.tipo}`"
+            :title="t.listo ? t.nota : t.motivo || t.proximamente"
+            :class="{ selected: borrador.tipo === t.tipo, unavailable: !t.listo && !t.preset }"
+          >
+            <input
+              type="radio"
+              name="asistente-detector"
+              :value="t.tipo"
+              :checked="borrador.tipo === t.tipo"
+              :disabled="!t.listo && !t.preset"
+              @change="elegirTipo(t)"
+            />
+            <SvgIcon :name="iconoDeTipo(t.tipo)" />
+            <span
+              ><strong>{{ t.tipo === "combinada" ? "Varias condiciones a la vez" : t.rotulo }}</strong
+              ><small v-if="!t.listo" class="wizard-detector-status" data-prueba="chip-proximamente">{{
+                t.preset ? "Con una condición de señal" : "Próximamente"
+              }}</small>
+              <small>{{ t.listo ? t.nota || t.detector : t.proximamente }}</small>
+              <small v-if="!t.listo && t.preset" class="wizard-detector-atajo">Se arma con los valores medidos →</small>
+              <small v-if="!t.listo && t.motivo" data-prueba="motivo-tecnico" class="wizard-detector-motivo">{{ t.motivo }}</small>
+            </span>
+          </label>
+        </fieldset>
+        <div v-else class="grid gap-2 sm:grid-cols-2">
           <button
             v-for="t in tipos"
             :key="t.tipo"
@@ -1400,7 +1479,25 @@
           -->
           <div class="rounded-xl border border-[#d8dee8] bg-white p-3">
             <p class="m-0 mb-2 text-[11px] font-black text-[#102372]">Avisar por correo</p>
+            <!--
+              EN EL ASISTENTE, APAGADO SE DICE (19-11-2026, decisión del
+              usuario): mientras el servidor no mande correos
+              (`envioActivo` de `/api/correo/resumen`), la opción se ve
+              deshabilitada con el motivo y no se ofrece elegir a quién.
+              Sin el componente no se escribe ninguna suscripción; la
+              regla se guarda igual (el correo nunca fue parte de su
+              cuerpo).
+            -->
+            <p
+              v-if="asistente && correoApagado"
+              data-prueba="correo-apagado"
+              class="m-0 rounded-lg border border-dashed border-[#d8dee8] bg-[#f8fafc] px-3 py-2 text-[11px] font-semibold text-slate-500"
+            >
+              No disponible todavía: el envío de correos está apagado en la plataforma. Los
+              avisos llegan a la bandeja y a la campana.
+            </p>
             <CorreoDeObjeto
+              v-else
               ref="correoDeLaRegla"
               objeto="regla"
               :objeto-id="regla.id || ''"
@@ -1781,8 +1878,47 @@
       </p>
     </div>
 
+    </component>
+
     <!-- ============ EL PIE, en los tres pasos ============ -->
+    <!--
+      En el asistente, su pie: Cancelar a la izquierda y Anterior y
+      Siguiente a la derecha. GUARDAR VA EN LOS TRES PASOS igual que en el
+      panel: el requisito es medir antes de activar, y un botón que hay que
+      ir a buscar al último paso se lee como que desde este no se puede.
+    -->
+    <footer v-if="asistente" class="border-t border-[#d8e0eb] px-6 py-5">
+      <p class="wizard-pie-mensaje">{{ mensajeDelPie }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          data-prueba="cancelar-regla"
+          class="inline-flex h-11 min-w-[7.5rem] items-center justify-center rounded-lg border border-[#cfd8e6] bg-white px-5 text-[13px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+          @click="cancelar"
+        >
+          Cancelar
+        </button>
+        <div class="wizard-footer-actions">
+          <button v-if="paso > 0" type="button" class="wizard-back" data-prueba="paso-anterior" @click="paso -= 1">
+            Anterior
+          </button>
+          <button v-if="paso < 2" type="button" class="wizard-back" data-prueba="paso-siguiente" @click="paso += 1">
+            Siguiente <SvgIcon name="chevron-right" />
+          </button>
+          <button
+            type="button"
+            data-prueba="guardar-regla"
+            class="wizard-next"
+            :disabled="!puedeGuardar || guardando"
+            @click="guardarRegla"
+          >
+            {{ guardando ? "Guardando…" : regla.id ? "Guardar" : "Guardar inactiva" }}
+          </button>
+        </div>
+      </div>
+    </footer>
     <footer
+      v-else
       class="flex flex-wrap items-center gap-2 border-t border-[#eef2f7] bg-white px-4 py-3"
     >
       <p class="m-0 min-w-0 flex-[999_1_200px] text-[10px] font-semibold text-slate-500">
@@ -1807,7 +1943,7 @@
         {{ guardando ? "Guardando…" : regla.id ? "Guardar" : "Guardar inactiva" }}
       </button>
     </footer>
-  </section>
+  </component>
 </template>
 
 <script setup>
@@ -1817,6 +1953,8 @@ import { onBeforeRouteLeave } from "vue-router"
 import CorreoDeObjeto from "../correo/CorreoDeObjeto.vue"
 import SelectorDeGeocercas from "./SelectorDeGeocercas.vue"
 import SelectorDeSenal from "./SelectorDeSenal.vue"
+import SvgIcon from "../icons/SvgIcon.vue"
+import { iconoDeTipo } from "../../utils/alertas/reglaEnLaLista.js"
 import { idsVigilados } from "../../utils/alertas/geocercasSelector.js"
 import { fraseDeExcluidos } from "../../utils/correo/correoTextos.js"
 import { idDeEquipo } from "../../utils/activos/itineraryAlertUtils.js"
@@ -1852,9 +1990,14 @@ const props = defineProps({
    */
   combinada: { type: Object, default: () => ({}) },
   empresaId: { type: [String, Number], default: "" },
+  /** «panel» (Configuración) o «asistente» (la forma de Sebastián). Solo cambia el dibujo. */
+  variante: { type: String, default: "panel" },
+  /** El envío de correos está apagado (`envioActivo: false` del servidor). Solo lo usa el asistente. */
+  correoApagado: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(["cancelar", "guardado"])
+const asistente = computed(() => props.variante === "asistente")
 
 const { guardar, previa } = useReglasEvento()
 
@@ -2533,9 +2676,22 @@ const aplicarPlantilla = (pl) => {
   borrador.tipo = "combinada"
   modoCombinada.value = pl.parametros.modo
   margenCombinadaS.value = pl.parametros.margen_salida_s
-  expresiones.value = pl.parametros.expresiones.map((e) => ({
-    ...e, geocerca: e.que === "geocerca" ? null : e.geocerca,
-  }))
+  /*
+   * LA SEÑAL DE UN ATAJO SE COMPLETA COMO AL ELEGIRLO A MANO (19-11-2026).
+   * La plantilla trae `que: "velocidad"` sin `senal`, y el control de la
+   * pantalla pedia la señal: «Ralentí» y «Fuera de zona con motor» no se
+   * podian guardar nunca («la expresión 1 no tiene señal elegida»). Lo
+   * encontro `reglas_previa.mjs`, que recorre cada tipo en las dos
+   * pantallas. `cambiarQue` ya lo hacia; la plantilla no.
+   */
+  expresiones.value = pl.parametros.expresiones.map((e) => {
+    const atajo = (combinada.value.atajos || []).find((a) => a.id === e.que)
+    return {
+      ...e,
+      ...(atajo ? { senal: e.senal ?? atajo.senal, unidad: e.unidad ?? atajo.unidad } : {}),
+      geocerca: e.que === "geocerca" ? null : e.geocerca,
+    }
+  })
   borrador.duracionMinimaS = pl.duracionMinimaS ?? borrador.duracionMinimaS
   borrador.nivel = pl.nivel || borrador.nivel
   if (!borrador.nombre.trim()) borrador.nombre = pl.rotulo
@@ -3547,5 +3703,385 @@ defineExpose({ haySinGuardar })
   border: 1px solid #eef2f7;
   background: #ffffff;
   padding: 9px 11px;
+}
+
+/*
+ * EL ASISTENTE DE SEBASTIÁN: su modal, su barra de pasos, sus tarjetas y su
+ * pie, copiados de su `AlarmConfigPanel.vue` (19-11-2026). Solo aplican en
+ * la variante «asistente»: esas clases no existen en el panel.
+ */
+.alarm-rule-modal {
+  display: grid;
+  width: min(70rem, calc(100vw - 2.5rem));
+  max-height: min(60rem, calc(100vh - 2.5rem));
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid #d8e0eb;
+  background: #ffffff;
+  box-shadow: 0 20px 56px rgb(15 23 42 / 0.24);
+  contain: layout paint;
+}
+
+.alarm-rule-modal-body {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 0.875rem;
+}
+
+@media (max-width: 767px) {
+  .alarm-rule-modal {
+    width: calc(100vw - 1rem);
+    max-height: calc(100vh - 1rem);
+  }
+
+  .alarm-rule-modal-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.875rem;
+  }
+}
+
+.alarm-rule-wizard {
+  height: min(810px, calc(100dvh - 40px));
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  border-radius: 8px;
+}
+.alarm-wizard-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px 24px;
+  gap: 8px;
+  border-bottom: 1px solid #d8e0eb;
+}
+.alarm-wizard-steps button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 6px;
+  background: #f3f6fb;
+  color: #49618a;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: left;
+}
+.alarm-wizard-steps button[aria-current="step"] {
+  background: #102372;
+  color: white;
+}
+.alarm-wizard-steps button > span {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.wizard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px;
+}
+.wizard-fleet-body {
+  gap: 12px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+.wizard-fleet-body :deep(.scope-segments) {
+  margin-top: 0;
+}
+.wizard-fleet-body :deep(.wizard-rule-actions) {
+  gap: 10px;
+}
+.wizard-fleet-body :deep(.historical) {
+  padding: 10px 14px;
+}
+.wizard-fleet-body :deep(.actions-preview) {
+  padding-top: 12px;
+}
+.wizard-fleet-body .wizard-save-note {
+  margin: 0;
+  padding: 8px 12px;
+}
+.wizard-body :deep(.alarm-modal-card) {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.wizard-body :deep(.alarm-step-number) {
+  display: none;
+}
+.alarm-wizard-detection {
+  display: grid;
+  gap: 16px;
+}
+.wizard-field {
+  display: block;
+  min-width: 0;
+  font-size: 13px;
+  color: #102372;
+}
+.wizard-field > span,
+.wizard-detectors legend,
+.wizard-days legend {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 800;
+  font-size: 13px;
+}
+.wizard-field input,
+.wizard-field select {
+  height: 42px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cfd8e6;
+  border-radius: 6px;
+  padding: 0 12px;
+  background: white;
+  color: #102372;
+  font-size: 14px;
+}
+.wizard-field small {
+  display: block;
+  margin-top: 6px;
+  color: #5f7396;
+}
+.wizard-detectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wizard-detectors label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d8e0eb;
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 0;
+  color: #102372;
+}
+.wizard-detectors label.selected {
+  border-color: #102372;
+  background: #eef3ff;
+}
+.wizard-detectors label.unavailable {
+  cursor: not-allowed;
+  background: #f8fafc;
+  color: #7f93b3;
+}
+.wizard-detectors label.unavailable strong,
+.wizard-detectors label.unavailable small:not(.wizard-detector-status) {
+  color: #7f93b3;
+}
+.wizard-detectors input {
+  accent-color: #102372;
+  flex-shrink: 0;
+}
+.wizard-detectors :deep(.svg-icon-wrapper) {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.wizard-detectors :deep(svg) {
+  width: 22px;
+  height: 22px;
+  transform: none;
+}
+.wizard-detectors strong {
+  display: inline;
+  color: #102372;
+  font-size: 13px;
+}
+.wizard-detectors small {
+  display: block;
+  color: #5f7396;
+  font-size: 12px;
+  line-height: 1.45;
+  margin-top: 4px;
+}
+.wizard-detectors .wizard-detector-status {
+  display: inline-block;
+  margin: 0 0 0 6px;
+  color: #ad5500;
+  background: #fff4e8;
+  padding: 2px 6px;
+  font-size: 10px;
+  border-radius: 4px;
+}
+.wizard-timing {
+  display: grid;
+  gap: 20px;
+}
+.wizard-days-note {
+  margin: -10px 0 0;
+  color: #5f7396;
+  font-size: 12px;
+}
+.wizard-unit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wizard-unit input {
+  max-width: 180px;
+}
+.wizard-days {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wizard-days legend {
+  float: left;
+  width: 100%;
+}
+.wizard-days label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid #d8e0eb;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #102372;
+}
+.wizard-days label.selected {
+  background: #eef3ff;
+  border-color: #102372;
+}
+.wizard-days input {
+  accent-color: #102372;
+}
+.wizard-save-note {
+  padding: 12px;
+  border-left: 3px solid #ff6600;
+  background: #fff7ed;
+  font-size: 13px;
+  color: #49618a;
+}
+.wizard-body :deep(.alarm-notification-card small) {
+  overflow: visible;
+  white-space: normal;
+  line-height: 1.4;
+}
+.wizard-error {
+  color: #c02626;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.wizard-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+.wizard-back,
+.wizard-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 6px;
+}
+.wizard-back {
+  border: 1px solid #cfd8e6;
+  color: #102372;
+}
+.wizard-next {
+  background: #ff6600;
+  color: white;
+}
+.wizard-next:disabled {
+  background: #cbd5e1;
+  cursor: not-allowed;
+}
+@media (max-width: 767px) {
+  .alarm-rule-wizard {
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .alarm-wizard-steps {
+    padding: 10px;
+    gap: 4px;
+  }
+  .alarm-wizard-steps button {
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 4px;
+    font-size: 11px;
+    text-align: center;
+  }
+  .wizard-body {
+    padding: 16px;
+  }
+  .wizard-detectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .alarm-rule-wizard > header,
+  .alarm-rule-wizard > footer {
+    padding: 16px;
+  }
+  .alarm-rule-wizard > footer button {
+    min-width: 0;
+    padding: 0 12px;
+  }
+}
+.wizard-pie-mensaje {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5f7396;
+}
+.wizard-detectors .wizard-detector-atajo {
+  color: #ff6600;
+  font-weight: 800;
+}
+.wizard-detectors .wizard-detector-motivo {
+  font-style: italic;
+  color: #94a3b8;
+}
+/*
+ * CON POCA ALTURA (zoom de Windows 150 %, 911 x 512): la cabecera, los pasos
+ * y el pie de su diseño se comian la mitad del modal y el paso quedaba en
+ * una franja de 190 px. Se compactan, sin cambiar que dicen.
+ */
+@media (max-height: 640px) {
+  .alarm-rule-wizard {
+    height: calc(100dvh - 16px);
+  }
+  .alarm-rule-wizard > header {
+    padding: 8px 24px;
+  }
+  .alarm-rule-wizard > header h2 {
+    font-size: 18px;
+  }
+  .alarm-rule-wizard > header p {
+    margin-top: 0;
+    font-size: 12px;
+  }
+  .alarm-wizard-steps {
+    padding: 6px 24px;
+  }
+  .alarm-wizard-steps button {
+    padding: 6px 10px;
+  }
+  .alarm-rule-wizard > footer {
+    padding: 8px 24px;
+  }
+  .alarm-rule-wizard > footer button {
+    height: 36px;
+  }
+  .wizard-pie-mensaje {
+    margin-bottom: 6px;
+  }
 }
 </style>

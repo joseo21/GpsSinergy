@@ -550,6 +550,16 @@ const routes = [
       },
     },
   },
+  // VISTA PREVIA de las reglas con el asistente de Sebastian (19-11-2026):
+  // solo plataforma hasta que se apruebe. Va ANTES de la de alertas.
+  {
+    path: "/app/:empresaId/configuracion/alertas-previa",
+    name: "AppReglasPrevia",
+    component: () => import("../views/ReglasAlertasPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
   {
     path: "/app/:empresaId/configuracion/alertas",
     name: "AppConfiguracionAlertas",

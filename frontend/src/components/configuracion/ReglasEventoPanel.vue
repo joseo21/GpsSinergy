@@ -347,6 +347,16 @@ import { useReglasEvento } from "../../composables/reports/useReglasEvento.js"
 import { empresaActiva } from "../../services/reports/empresaActiva.js"
 import { traerResumenDeCorreo } from "../../services/correo/correoService.js"
 import { rotuloDeCorreo } from "../../utils/correo/correoTextos.js"
+import {
+  alcance,
+  duracion,
+  frase as fraseDeRegla,
+  iconoDeTipo,
+  reglaNueva,
+  reglaParaEditar,
+  sinTildes,
+  vigencia,
+} from "../../utils/alertas/reglaEnLaLista.js"
 
 const props = defineProps({
   /** La flota, para el selector de alcance. La trae la vista. */
@@ -372,22 +382,6 @@ const {
 const editando = ref(null)
 const avisoCorreo = ref("")
 
-/* El dibujo de cada tipo en la lista: los mismos de la bandeja de su diseño. */
-const ICONO_DE_TIPO = {
-  exceso_velocidad: "alarm-speeding",
-  ralenti: "motor",
-  sin_reportar: "alarm-no-signal",
-  geocerca: "alarm-geofence-exit",
-  combustible_carga: "alarm-fuel-variation",
-  combustible_caida: "alarm-fuel-variation",
-  temperatura_rango: "temperatura",
-  puerta_abierta: "lock",
-  ignicion: "motor",
-  senal_umbral: "variable-activity",
-  combinada: "configuration-sliders",
-}
-const iconoDeTipo = (tipo) => ICONO_DE_TIPO[tipo] || "bell"
-
 const busqueda = ref("")
 const filtroTipo = ref("")
 const filtroEstado = ref("")
@@ -403,7 +397,6 @@ const tiposPresentes = computed(() => {
   return [...presentes].map((tipo) => ({ tipo, rotulo: tipoPorClave.value.get(tipo)?.rotulo || tipo }))
     .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "es"))
 })
-const sinTildes = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 const reglasVisibles = computed(() => {
   const q = sinTildes(busqueda.value.trim())
   return reglasDeEvento.value.filter((regla) => {
@@ -460,96 +453,14 @@ const claseDeEstado = (regla) => {
 const tipoListo = (tipo) => Boolean(tipoPorClave.value.get(tipo)?.listo)
 const motivo = (tipo) => tipoPorClave.value.get(tipo)?.motivo || ""
 
-/** La duración en palabras. «0 s» no se escribe: se dice que no hay mínimo. */
-const duracion = (segundos) => {
-  const s = Number(segundos) || 0
-
-  if (!s) return "Sin mínimo"
-  if (s < 60) return `${s} s`
-  if (s % 60 === 0 && s < 3600) return `${s / 60} min`
-  if (s % 3600 === 0) return `${s / 3600} h`
-
-  return `${Math.round(s / 60)} min`
-}
-
-const alcance = (regla) => {
-  if (regla.alcance === "flota") return "Toda la flota"
-
-  const n = regla.equipos?.length || 0
-
-  // En palabras y concordando: «1 vehículos» se lee como un descuido.
-  return n === 1 ? "1 vehículo" : `${n} vehículos`
-}
-
-const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
-
-const vigencia = (regla) => {
-  const horas = regla.horaDesde && regla.horaHasta ? `${regla.horaDesde}–${regla.horaHasta}` : ""
-  const dias = (regla.diasSemana || []).length
-    ? regla.diasSemana.map((d) => DIAS[d]).join(" ")
-    : ""
-
-  if (!horas && !dias) return "Siempre"
-
-  return [dias, horas].filter(Boolean).join(" · ")
-}
-
-/**
- * LA REGLA EN UNA FRASE, armada de sus campos.
- *
- * Si no se puede escribir, la regla está incompleta. Es la misma idea
- * que la nota derivada de la fórmula en Variables: una frase derivada no
- * se puede olvidar ni contradecir a los campos.
- */
-/*
- * EL LIMITE ENTRA EN LA FRASE. Dos reglas de exceso de velocidad con el
- * mismo minimo y el mismo alcance se leian IGUAL en la lista aunque una
- * mire 80 km/h y la otra el limite del tipo, que es la diferencia
- * entera entre las dos.
- */
-const limiteDe = (regla) => {
-  /*
-   * LA CONDICIÓN DE UNA REGLA DE SEÑAL LA ESCRIBE EL SERVIDOR
-   * (`condicion`), por lo mismo que el mensaje de `huboQueDesactivar`:
-   * una frase armada en los dos lados se separa sola, y acá habría que
-   * repetir el rótulo de cada operador y dónde va la unidad.
-   */
-  if (regla.condicion) return ` (${regla.condicion})`
-  if (regla.tipo !== "exceso_velocidad") return ""
-  if (regla.parametros?.limite !== "propio") return " sobre el límite de su tipo"
-
-  return ` sobre ${regla.parametros.limite_kmh} km/h`
-}
-
-const frase = (regla) => {
-  const tipo = tipoPorClave.value.get(regla.tipo)
-  const que = (tipo?.rotulo || regla.tipo).toLowerCase()
-  const cuanto = Number(regla.duracionMinimaS) ? ` de más de ${duracion(regla.duracionMinimaS)}` : ""
-  const quien = regla.alcance === "flota" ? "cualquier vehículo" : alcance(regla)
-  const cuando = vigencia(regla) === "Siempre" ? "" : `, ${vigencia(regla).toLowerCase()}`
-
-  return `Avisar por ${que}${limiteDe(regla)}${cuanto} en ${quien}${cuando}.`
-}
-
+// Lo comparten la lista y la vista previa del asistente (utils/alertas/reglaEnLaLista.js).
+const frase = (regla) => fraseDeRegla(regla, tipoPorClave.value)
 const abrirNueva = () => {
-  editando.value = {
-    nombre: "",
-    tipo: tiposListos.value[0]?.tipo || "exceso_velocidad",
-    nivel: "advertencia",
-    parametros: {},
-    duracionMinimaS: 30,
-    silencioS: 0,
-    alcance: "flota",
-    equipos: [],
-    horaDesde: "",
-    horaHasta: "",
-    diasSemana: [],
-    avisaPlataforma: true,
-  }
+  editando.value = reglaNueva(tiposListos.value)
 }
 
 const abrirEdicion = (regla) => {
-  editando.value = { ...regla, equipos: [...(regla.equipos || [])] }
+  editando.value = reglaParaEditar(regla)
 }
 
 const alGuardar = async (guardada) => {
