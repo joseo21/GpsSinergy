@@ -127,6 +127,7 @@
               <span class="flex items-center gap-1.5">
                 <input
                   v-model.number="a[c.clave]"
+                  :data-prueba="`campo-${c.clave}`"
                   type="number"
                   :min="c.min"
                   :max="c.max"

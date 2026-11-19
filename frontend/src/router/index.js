@@ -550,6 +550,15 @@ const routes = [
       },
     },
   },
+  // VISTA PREVIA de Avanzado con la pantalla de Sebastian (19-11-2026).
+  {
+    path: "/app/:empresaId/configuracion/avanzado-previa",
+    name: "AppAvanzadoPrevia",
+    component: () => import("../views/AvanzadoPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
   // VISTA PREVIA de las reglas con el asistente de Sebastian (19-11-2026):
   // solo plataforma hasta que se apruebe. Va ANTES de la de alertas.
   {
