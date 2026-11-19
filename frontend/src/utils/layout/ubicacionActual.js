@@ -28,6 +28,7 @@ const POR_RUTA = {
   AppAlertas: "Alertas",
   AppReglasPrevia: "Reglas de alerta",
   AppAvanzadoPrevia: "Ajustes avanzados",
+  AppLimitesPrevia: "Límites",
   Maintenance: "Mantenciones",
   AppMaintenance: "Mantenciones",
   Audit: "Auditoría",
