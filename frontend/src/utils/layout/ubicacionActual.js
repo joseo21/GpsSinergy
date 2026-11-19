@@ -30,6 +30,7 @@ const POR_RUTA = {
   AppAvanzadoPrevia: "Ajustes avanzados",
   AppLimitesPrevia: "Límites",
   AppEtiquetasPrevia: "Etiquetas",
+  AppVariablesPrevia: "Variables calculadas",
   Maintenance: "Mantenciones",
   AppMaintenance: "Mantenciones",
   Audit: "Auditoría",

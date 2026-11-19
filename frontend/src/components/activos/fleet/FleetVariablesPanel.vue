@@ -29,9 +29,73 @@
   Sólo la ve el administrador de plataforma, y el candado está en la API.
 -->
 <template>
-  <section class="flex h-full min-h-0 flex-col overflow-hidden bg-[#f6f8fb]">
+  <section
+    class="flex h-full min-h-0 flex-col overflow-hidden bg-[#f6f8fb]"
+    :class="{ 'variables-page': sebastian, 'variables-page-editor': sebastian && editando }"
+  >
+    <!--
+      LA VARIANTE «SEBASTIAN» (19-11-2026, vista previa de Variables): su
+      cabecera y su lista, sobre el MISMO estado y las MISMAS acciones de
+      este panel. El editor no cambia --su diseño tiene los mismos tres
+      pasos--, así que lo que se guarda es lo mismo por construcción.
+    -->
+    <header v-if="sebastian" class="variables-toolbar">
+      <div class="variables-heading">
+        <button
+          v-if="editando"
+          class="variables-back"
+          type="button"
+          aria-label="Volver a variables calculadas"
+          title="Volver"
+          data-prueba="variables-volver"
+          @click="cerrarEditor"
+        >
+          <SvgIcon name="chevron-left" /></button
+        ><span v-else class="variables-heading-icon"><SvgIcon name="variable-code" /></span>
+        <div>
+          <h1>
+            Variables calculadas <span class="platform-tag">{{ editando ? "PLAT" : "PLATAFORMA" }}</span>
+          </h1>
+          <p>El valor sale de un script sobre lo que el equipo ya manda. El dato crudo no se toca.</p>
+        </div>
+      </div>
+      <div class="variables-tools">
+        <label class="variables-search"
+          ><SvgIcon name="search" /><input
+            v-model="busqueda"
+            type="search"
+            aria-label="Buscar variable o señal"
+            placeholder="Buscar variable o señal..."
+        /></label>
+        <label class="variables-filter"
+          ><span>{{ editando ? "Variable" : "VARIABLE" }}</span
+          ><select
+            aria-label="Elegir variable"
+            :value="editando?.id || ''"
+            @change="elegirDelSelector($event.target.value)"
+          >
+            <option value="">— elegir —</option>
+            <option v-for="v in variables" :key="v.id" :value="v.id">{{ v.clave }}</option>
+          </select></label
+        >
+        <button
+          class="variables-clear"
+          type="button"
+          :disabled="!busqueda"
+          aria-label="Limpiar filtros"
+          title="Limpiar filtros"
+          @click="busqueda = ''"
+        >
+          <SvgIcon name="filter-clear" />
+        </button>
+        <button class="variable-primary" type="button" data-prueba="variables-nueva" @click="nueva">
+          <SvgIcon name="plus" />Nueva variable
+        </button>
+      </div>
+      <p v-if="estado" class="variables-estado" data-prueba="variables-estado">{{ estado }}</p>
+    </header>
     <!-- ── CABECERA ──────────────────────────────────────────────── -->
-    <header class="shrink-0 border-b border-[#d8dee8] bg-white px-4 py-3">
+    <header v-else class="shrink-0 border-b border-[#d8dee8] bg-white px-4 py-3">
       <div class="flex flex-wrap items-center gap-3">
         <span
           class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eef2ff] text-[#102372]"
@@ -910,6 +974,140 @@
       </footer>
     </div>
 
+    <!--
+      ── SU LISTA (variante «sebastian») ────────────────────────────
+      Las tarjetas a la izquierda, con el script en su consola, y a la
+      derecha el «Resumen global» (los mismos cuatro indicadores) y los
+      PENDIENTES DE ACTIVAR (decisión del 19-11-2026): su diseño decía
+      «pendientes de prueba», y la API no guarda pruebas; lo que sí sabe es
+      cuáles están inactivas. «Probar» abre el editor en el paso 2, que es
+      donde se activa.
+    -->
+    <div v-else-if="sebastian" class="variables-content variables-content-overview">
+      <div class="variables-home" :class="{ 'variables-home-single': paginaDeVariables.length === 1 }">
+        <div class="variables-console-list">
+          <article v-for="v in paginaDeVariables" :key="v.id" class="variable-console" :data-prueba="`variable-${v.clave}`">
+            <header class="variable-console-header">
+              <span class="variable-row-icon"><SvgIcon name="variable-activity" /></span>
+              <div class="variable-title">
+                <code>{{ v.clave }}</code><span>{{ v.etiqueta }}</span
+                ><span class="variable-status" :class="{ paused: !v.activa }">{{ v.activa ? "ACTIVA" : "INACTIVA" }}</span>
+              </div>
+              <div class="variable-actions">
+                <button type="button" :aria-label="`Editar ${v.clave}`" title="Editar variable" @click="abrir(v)">
+                  <SvgIcon name="pencil" />
+                </button>
+                <button
+                  v-if="v.activa"
+                  type="button"
+                  :aria-label="`Pausar ${v.clave}`"
+                  title="Pausar variable"
+                  class="pause-action"
+                  :data-prueba="`pausar-${v.clave}`"
+                  @click="cambiarEstado(v, false)"
+                >
+                  <SvgIcon name="variable-pause" />
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  :aria-label="`Activar ${v.clave}`"
+                  :title="probadas.has(v.formula.trim()) ? 'Activar variable' : 'Para activarla, abrila y probala'"
+                  :disabled="!probadas.has(v.formula.trim())"
+                  :data-prueba="`activar-${v.clave}`"
+                  @click="cambiarEstado(v, true)"
+                >
+                  <SvgIcon name="variable-play" />
+                </button>
+                <button
+                  type="button"
+                  :aria-label="`Historial del script de ${v.clave}`"
+                  title="Historial del script"
+                  :data-prueba="`historial-${v.clave}`"
+                  @click="verVersiones(v)"
+                >
+                  <SvgIcon name="variable-history" />
+                </button>
+                <button
+                  class="delete-action"
+                  type="button"
+                  :aria-label="`Eliminar ${v.clave}`"
+                  title="Eliminar variable"
+                  :data-prueba="`borrar-${v.clave}`"
+                  @click="borrar(v)"
+                >
+                  <SvgIcon name="trash" />
+                </button>
+              </div>
+            </header>
+            <pre class="variable-code"><code>{{ v.formula }}</code></pre>
+            <p v-if="leeFicha(v)" class="variable-ficha">
+              Lee <code>{{ leeFicha(v).join(", ") }}</code> de la ficha del vehículo: se lee al calcular, y sin
+              cargar la variable dice «sin dato».
+            </p>
+            <div class="variable-metadata"><span v-for="d in datosDe(v)" :key="d">{{ d }}</span></div>
+            <div v-if="versionesDe === v.id" class="variable-history-inline">
+              <p>Historial — un informe emitido salió con el script que regía entonces</p>
+              <table>
+                <tbody>
+                  <tr v-for="h in versiones" :key="h.version">
+                    <td><strong>v{{ h.version }}</strong></td>
+                    <td>{{ h.evento }}</td>
+                    <td>{{ h.cuando }}</td>
+                    <td>{{ h.quien }}</td>
+                    <td>{{ h.cambios || "—" }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+          <p v-if="!filtradas.length" class="variables-empty">
+            {{ variables.length ? "No hay variables que coincidan con la búsqueda." : "No hay variables definidas." }}
+          </p>
+          <nav v-if="paginasDeVariables > 1" class="variables-pagination" aria-label="Páginas de variables">
+            <button type="button" :disabled="paginaVariables === 1" aria-label="Página anterior" @click="paginaVariables--">
+              <SvgIcon name="chevron-left" /></button
+            ><span>{{ paginaVariables }} / {{ paginasDeVariables }}</span
+            ><button
+              type="button"
+              :disabled="paginaVariables === paginasDeVariables"
+              aria-label="Página siguiente"
+              @click="paginaVariables++"
+            >
+              <SvgIcon name="chevron-right" />
+            </button>
+          </nav>
+        </div>
+        <aside class="variables-global-summary">
+          <h2>Resumen global</h2>
+          <div class="variables-metrics" aria-label="Resumen global de variables">
+            <div v-for="t in indicadores" :key="t.titulo">
+              <span>{{ t.titulo.toUpperCase() }}</span><strong :class="t.clase">{{ t.valor }}</strong><small>{{ t.pie }}</small>
+            </div>
+          </div>
+          <section class="variables-recent" aria-labelledby="variables-recent-title" data-prueba="variables-pendientes">
+            <header>
+              <h2 id="variables-recent-title">Pendientes de activar</h2>
+              <span>{{ inactivas.length }} {{ inactivas.length === 1 ? "pendiente" : "pendientes" }}</span>
+            </header>
+            <ul v-if="inactivas.length">
+              <li v-for="v in inactivas" :key="v.id">
+                <span class="variables-recent-marker" aria-hidden="true"></span>
+                <div>
+                  <strong>{{ v.etiqueta || v.clave }}</strong><code>{{ v.clave }}</code
+                  ><span class="pending-test-status">Inactiva: se activa después de probarla</span>
+                </div>
+                <button class="pending-test-button" type="button" :aria-label="`Probar ${v.clave}`" @click="abrirParaProbar(v)">
+                  <SvgIcon name="variable-play" />Probar
+                </button>
+              </li>
+            </ul>
+            <p v-else>{{ variables.length ? "Todas las variables están activas." : "Todavía no hay variables registradas." }}</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+
     <!-- ── LA LISTA ──────────────────────────────────────────────── -->
     <div v-else class="min-h-0 flex-1 overflow-auto p-3.5">
       <!-- Cuatro indicadores: el estado de un vistazo -->
@@ -1112,6 +1310,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
+import SvgIcon from "../../icons/SvgIcon.vue"
 
 import FleetScriptEditor from "./FleetScriptEditor.vue"
 import FleetSignalsPanel from "./FleetSignalsPanel.vue"
@@ -1819,6 +2018,28 @@ const borrar = async (v) => {
   }
 }
 
+/* ── LA VARIANTE «SEBASTIAN»: solo dibujo, sobre este mismo estado ── */
+const props = defineProps({
+  /** «panel» (Configuración) o «sebastian» (su pantalla, vista previa). */
+  variante: { type: String, default: "panel" },
+})
+const sebastian = computed(() => props.variante === "sebastian")
+// Sus páginas: de a diez.
+const POR_PAGINA_DE_VARIABLES = 10
+const paginaVariables = ref(1)
+const paginasDeVariables = computed(() => Math.max(1, Math.ceil(filtradas.value.length / POR_PAGINA_DE_VARIABLES)))
+const paginaDeVariables = computed(() =>
+  filtradas.value.slice((paginaVariables.value - 1) * POR_PAGINA_DE_VARIABLES, paginaVariables.value * POR_PAGINA_DE_VARIABLES))
+watch(busqueda, () => {
+  paginaVariables.value = 1
+})
+const inactivas = computed(() => variables.value.filter((v) => !v.activa))
+/* «Probar» de sus pendientes: el editor de esa variable, en el paso 2. */
+const abrirParaProbar = (v) => {
+  abrir(v)
+  paso.value = 2
+}
+
 const verVersiones = async (v) => {
   if (versionesDe.value === v.id) {
     versionesDe.value = null
@@ -1848,4 +2069,212 @@ onMounted(cargar)
   white-space: nowrap;
   border-width: 0;
 }
+
+/*
+ * SU PANTALLA DE VARIABLES (variante «sebastian», vista previa
+ * 19-11-2026): sus estilos, copiados de su `ConfigurationVariablesView.vue`.
+ * Sus clases solo existen en esa variante, y las reglas genéricas
+ * (`button`, `select`, la casilla, el foco) quedan acotadas a su cabecera y
+ * su lista: sin eso le cambiaban el dibujo a los botones de nuestro editor.
+ */
+.variables-page { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; color: #00165c; background: #f5f7fb; box-sizing: border-box; font-size: 12px; }
+.variables-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; flex-shrink: 0; padding: 14px 16px; border: 1px solid #d5deed; border-radius: 8px 8px 0 0; background: white; }
+.variables-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.variables-heading-icon, .variable-row-icon { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: 6px; background: #eef2ff; }
+.variables-heading h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 18px; font-weight: 800; }
+.platform-tag { padding: 3px 6px; border-radius: 3px; background: #edf2ff; font-size: 10px; }
+.variables-heading p { margin: 5px 0 0; color: #526585; font-size: 12px; line-height: 1.5; }
+.variables-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; flex: 1; min-width: 480px; }
+.variables-search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; padding: 0 10px; border: 1px solid #ccd8eb; border-radius: 5px; background: #f9fbfe; color: #8498b8; }
+.variables-search input { width: 100%; min-width: 0; height: 36px; padding: 0; border: 0; background: transparent; color: #102372; font: inherit; font-size: 13px; outline: none; }
+.variables-page .variables-clear { width: 38px; height: 38px; padding: 8px; flex-shrink: 0; }
+.variables-filter { display: flex; align-items: center; gap: 8px; }
+.variables-filter > span { font-size: 12px; font-weight: 600; color: #526585; }
+.variables-filter select { min-width: 160px; }
+.variables-page :is(.variables-toolbar, .variables-content) select { height: 38px; padding: 0 10px; border: 1px solid #ccd8eb; border-radius: 5px; background: #f9fbfe; color: #102372; font: inherit; }
+.variables-page :is(.variables-toolbar, .variables-content) button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 7px 10px; border: 1px solid #ccd8eb; border-radius: 5px; background: white; color: #102372; font: inherit; cursor: pointer; }
+.variables-page :is(.variables-toolbar, .variables-content) .variable-primary { min-height: 38px; background: #ff6600; border-color: #ff6600; color: white; font-size: 13px; font-weight: 700; }
+.variables-content { flex: 1; min-height: 0; overflow: auto; padding: 14px; border: 1px solid #d5deed; border-top: 0; border-radius: 0 0 8px 8px; }
+.variables-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.variables-metrics > div { padding: 14px 16px; border: 1px solid #d5deed; border-radius: 7px; background: white; box-shadow: 0 1px 2px #10237214; }
+.variables-metrics span { display: block; color: #8198bd; font-size: 9px; font-weight: 800; }
+.variables-metrics strong { display: block; margin: 8px 0 5px; font-size: 24px; line-height: 1; }
+.variables-metrics small { font-size: 10px; color: #526585; }
+.variables-metrics .metric-active { color: #008a6a; }
+.variables-metrics .metric-muted { color: #647a9e; }
+.variables-list { display: grid; gap: 12px; }
+.variable-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid #d5deed; border-radius: 7px; background: white; box-shadow: 0 1px 2px #10237214; }
+.variable-row-icon { width: 32px; height: 32px; border: 1px solid #dce4ef; background: #f8faff; }
+.variable-main { flex: 1; min-width: 0; }
+.variable-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 1px 0 8px; }
+.variable-title > code { font-weight: 700; font-size: 12px; overflow-wrap: anywhere; }
+.variable-title > span:not(.variable-status) { color: #526585; }
+.variable-status { padding: 3px 8px; border-radius: 4px; background: #e7faf3; color: #008364; font-size: 9px; font-weight: 800; }
+.variable-status.paused { background: #fff1e5; color: #a64c00; }
+.variable-code { margin: 0; padding: 14px 16px; border-radius: 6px; background: #0e152b; color: #b8dfff; font-family: Consolas, monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.variable-metadata { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.variable-metadata span { padding: 3px 6px; border: 1px solid #dce4ef; border-radius: 3px; background: #f8faff; color: #526585; font-size: 10px; }
+.variable-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.variable-actions button { width: 30px; height: 30px; min-height: 30px; padding: 6px; }
+.variable-actions .pause-action { color: #d43c45; }
+.variable-actions .delete-action { border-color: transparent; color: #8b9db9; }
+.variables-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: #8495b1; font-size: 10px; }
+.variables-footer nav, .variable-picker-pagination { display: flex; align-items: center; gap: 10px; }
+.variables-empty { padding: 40px 12px; text-align: center; color: #647a9e; }
+.variables-error { padding: 10px 12px; margin: 0 0 12px; border: 1px solid #f0b6bf; border-radius: 5px; background: #fff0f1; color: #a31f32; line-height: 1.5; }
+.variables-page :is(.variables-toolbar, .variables-content) :deep(.svg-icon-wrapper) { width: 17px; height: 17px; flex-shrink: 0; }
+.variable-dialog { width: min(860px, calc(100vw - 32px)); height: min(820px, calc(100dvh - 32px)); max-width: none; max-height: none; box-sizing: border-box; padding: 0; border: 1px solid #d5deed; border-radius: 8px; color: #102372; font-size: 13px; }
+.variable-dialog[open] { display: flex; flex-direction: column; }
+.variable-dialog::backdrop { background: #14203199; }
+.variable-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; padding: 18px 22px; border-bottom: 1px solid #d5deed; }
+.variable-dialog h2 { margin: 4px 0 0; font-size: 20px; }
+.variable-dialog header small { font-size: 10px; color: #647a9e; }
+.variable-dialog > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.variable-dialog-body { flex: 1; min-height: 0; padding: 18px 22px; overflow: auto; }
+.variable-form-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.variable-form-fields label, .variable-script-field { display: flex; flex-direction: column; gap: 8px; font-weight: 600; }
+.variable-form-fields input { min-width: 0; height: 36px; border: 1px solid #ccd8eb; border-radius: 5px; padding: 0 10px; font: inherit; font-weight: 400; }
+.variable-script-field textarea { width: 100%; height: 200px; box-sizing: border-box; resize: vertical; padding: 12px; border: 1px solid #ccd8eb; border-radius: 5px; background: #0e152b; color: #b8dfff; font: 12px/1.7 Consolas, monospace; }
+.variable-profile { display: flex; align-items: center; gap: 8px; margin: 14px 0; }
+.variable-asset-picker { padding-top: 14px; border-top: 1px solid #d5deed; }
+.variable-picker-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.variable-picker-heading h3 { margin: 0; font-size: 14px; }
+.variable-picker-heading h3 span { margin-left: 8px; color: #647a9e; font-size: 11px; font-weight: 400; }
+.variable-picker-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 6px; }
+.variable-picker-tools label { display: flex; gap: 8px; align-items: center; }
+.variable-asset-rows { max-height: 220px; overflow: auto; }
+.variable-asset-rows label { display: grid; grid-template-columns: 18px minmax(100px, 1fr) minmax(0, 2fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid #edf2f8; overflow-wrap: anywhere; }
+.variable-asset-rows span { color: #647a9e; }
+.variable-picker-pagination { justify-content: flex-end; margin-top: 10px; }
+.variable-dialog footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; flex-shrink: 0; padding: 14px 22px; border-top: 1px solid #d5deed; }
+.variable-dialog footer > span { flex: 1; font-size: 11px; color: #647a9e; }
+.variable-history-select { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.variable-history-select select { width: 100%; }
+:is(.variables-toolbar, .variables-content) button:disabled { opacity: .45; cursor: not-allowed; }
+:is(.variables-toolbar, .variables-content) input[type=checkbox] { accent-color: #ff6600; }
+:is(.variables-toolbar, .variables-content) :is(button, input, select, textarea):focus-visible { outline: 2px solid #ff6600; outline-offset: 2px; }
+.variables-search:focus-within { border-color: #102372; background: white; outline: none; }
+.variables-search input:focus-visible { border: 0; outline: none; box-shadow: none; }
+@media (max-width: 1000px) { .variables-toolbar { align-items: flex-start; } .variables-tools { width: 100%; } .variables-search { flex: 1; } .variables-search input { width: 100%; } .variable-row { flex-wrap: wrap; } .variable-main { flex-basis: calc(100% - 48px); } .variable-actions { margin-left: 44px; } }
+@media (max-width: 600px) { .variables-page { padding: 8px; } .variables-toolbar { padding: 12px; } .variables-heading p { line-height: 1.5; } .variables-heading h1 { font-size: 14px; } .variables-tools { gap: 8px; } .variables-tools > .variables-search { flex-basis: 100%; } .variables-filter { flex: 1; min-width: 0; } .variables-filter select { min-width: 0; width: 100%; } .variables-content { padding: 10px; } .variables-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .variables-metrics > div { padding: 12px; } .variable-row { padding: 10px; gap: 8px; } .variable-row-icon { display: none; } .variable-main { flex-basis: 100%; } .variable-actions { margin-left: 0; } .variable-code { font-size: 11px; padding: 12px; } .variable-form-fields { grid-template-columns: 1fr; } .variable-dialog-body, .variable-dialog > header { padding: 16px; } .variable-asset-rows label { grid-template-columns: 18px minmax(0, 1fr); } .variable-asset-rows span { grid-column: 2; } }
+.variables-content-editing { padding: 0; overflow: hidden; }
+.variables-page-editor { background: white; }
+.variables-page-editor .variables-toolbar { border-bottom-color: #e2e8f2; padding: 14px 16px; }
+.variables-page-editor .variables-heading h1 { font-size: 18px; }
+.variables-page-editor .variables-heading p { font-size: 12px; line-height: 1.5; }
+.variables-page-editor .platform-tag { font-size: 10px; padding: 3px 6px; }
+.variables-page .variables-back { width: 38px; height: 38px; padding: 9px; border: 0; background: #eef2ff; flex-shrink: 0; }
+.variables-page-editor .variables-tools { gap: 12px; }
+.variables-page-editor .variables-filter > span { font-size: 12px; font-weight: 600; }
+.variables-page-editor .variables-filter select { height: 38px; font-size: 12px; }
+.variables-page-editor .variables-search input { height: 36px; font-size: 13px; }
+.variables-page-editor .variable-primary { height: 38px; font-size: 13px; }
+.variables-page-editor .variables-clear { height: 38px; width: 38px; }
+@media(max-width:600px) { .variables-page-editor .variables-toolbar { padding: 14px 12px; } .variables-page-editor .variables-heading h1 { font-size: 17px; } .variables-page-editor .variables-heading p { font-size: 11px; } .variables-page-editor .variables-tools { gap: 8px; } }
+@media(max-width:1000px) { .variables-tools { min-width: 0; flex-basis: 100%; } }
+.variables-content-overview { display: flex; flex-direction: column; padding: 20px; background: white; }
+.variables-content-overview > .variables-footer { flex-shrink: 0; }
+.variables-home { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(300px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; flex: 1; min-height: 380px; padding: 0; background: white; border: 0; border-radius: 0; }
+.variables-console-list { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 22px; }
+.variable-console { min-width: 0; }
+.variables-home-single .variable-console { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.variables-home-single .variable-console > .variable-code { flex: 1; max-height: none; min-height: 220px; }
+.variables-home-single .variable-console-header, .variables-home-single .variable-metadata { flex-shrink: 0; }
+.variable-console-header { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 54px; box-sizing: border-box; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #d5deed; }
+.variable-console-header .variable-title { flex: 1; min-width: 0; }
+.variable-console-header .variable-actions { margin: 0; }
+.variable-console > .variable-code { min-height: 300px; max-height: 520px; overflow: auto; white-space: pre; font-size: 13px; padding: 22px; line-height: 1.9; }
+.variable-console + .variable-console { border-top: 1px solid #d5deed; padding-top: 22px; }
+.variables-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+@media(max-width:600px) { .variable-console > .variable-code { min-height: 230px; padding: 14px; font-size: 11px; } .variable-console-header .variable-actions { flex-basis: 100%; justify-content: flex-end; } }
+.variable-unselected { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-width: 0; background: #f8faff; border: 1px dashed #ccd8eb; border-radius: 6px; }
+.variable-unselected-icon { display: grid; place-items: center; width: 52px; height: 52px; background: #edf2ff; border-radius: 8px; color: #647a9e; }
+.variable-unselected h2 { margin: 0; font-size: 17px; font-weight: 600; color: #647a9e; }
+.variables-global-summary { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid #d5deed; padding-left: 20px; }
+.variables-global-summary h2 { margin: 0 0 16px; color: #526585; font-size: 12px; font-weight: 700; }
+.variables-global-summary > h2 { display: flex; align-items: center; min-height: 54px; box-sizing: border-box; padding-bottom: 16px; border-bottom: 1px solid #d5deed; flex-shrink: 0; }
+.variables-global-summary .variables-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; flex: none; margin-bottom: 0; gap: 10px; }
+.variables-global-summary .variables-metrics > div { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; padding: 12px 14px; }
+.variables-global-summary .variables-metrics strong { font-size: 24px; margin: 8px 0 5px; }
+.variables-global-summary .variables-metrics span { overflow-wrap: anywhere; line-height: 1.5; }
+.variables-recent { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 24px; padding-top: 18px; border-top: 1px solid #d5deed; }
+.variables-recent > header, .variables-recent > p { flex-shrink: 0; }
+.variables-recent > .variables-pagination { flex-shrink: 0; padding-top: 10px; border-top: 1px solid #e8edf5; background: white; }
+.variables-recent > header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.variables-recent header h2 { margin: 0; }
+.variables-recent header > span, .variables-recent > p { color: #8495b1; font-size: 10px; }
+.variables-recent ul { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; margin: 0; padding: 0; list-style: none; }
+.variables-recent li { display: flex; align-items: flex-start; gap: 10px; padding: 16px 0; border-bottom: 1px solid #e8edf5; }
+.variables-recent-marker { width: 7px; height: 7px; border-radius: 50%; background: #ff6600; margin-top: 5px; flex-shrink: 0; }
+.variables-recent li > div { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.variables-recent strong { font-size: 12px; overflow-wrap: anywhere; }
+.variables-recent code { color: #647a9e; font-size: 10px; overflow-wrap: anywhere; }
+.variables-recent li div > span, .variables-recent time { color: #647a9e; font-size: 10px; overflow-wrap: anywhere; }
+.variables-recent li button { width: 30px; height: 30px; padding: 6px; flex-shrink: 0; }
+.variables-recent li .pending-test-button { width: auto; padding: 6px 10px; color: #a34200; background: #fff5ed; border-color: #ffd6b8; font-size: 11px; }
+.variables-recent li div > .pending-test-status { color: #a66a22; font-size: 10px; }
+.variables-recent li div > .pending-test-error { color: #b42335; }
+.variables-test-error { color: #b42335; line-height: 1.5; }
+@media(max-width: 900px) { .variables-home { grid-template-columns: minmax(0, 1fr); padding: 16px; } .variable-unselected { min-height: 240px; } .variables-global-summary { border-left: 0; padding-left: 0; } }
+.variable-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 20px; }
+.variable-main { display: contents; }
+.variable-title { margin: 0; min-width: 0; }
+.variables-page .variable-open { padding: 0; min-height: 28px; border: 0; background: transparent; font-size: 15px; font-weight: 800; text-align: left; overflow-wrap: anywhere; }
+.variables-page .variable-open:hover { text-decoration: underline; }
+.variable-title > code { font-family: inherit; font-size: 18px; font-weight: 800; }
+.variable-title > span:not(.variable-status) { font-size: 13px; }
+.variable-actions { margin: 0; }
+.variable-actions button { width: 36px; height: 36px; }
+.variable-overview { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 22px; padding-top: 20px; border-top: 1px solid #d5deed; align-items: stretch; }
+.variable-overview > .variable-code { min-width: 0; min-height: 340px; max-height: 520px; overflow: auto; white-space: pre; padding: 22px; font-size: 13px; line-height: 1.9; }
+.variable-information { min-width: 0; border-left: 1px solid #d5deed; padding-left: 22px; }
+.variable-information h2, .variable-inputs h3 { margin: 0 0 12px; color: #647a9e; font-size: 11px; font-weight: 700; }
+.variable-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.variable-facts > div { padding: 14px; background: #f5f8fd; border: 1px solid #dce4ef; border-radius: 6px; }
+.variable-facts span, .variable-facts small { display: block; color: #647a9e; font-size: 10px; }
+.variable-facts strong { display: block; margin: 8px 0; font-size: 25px; line-height: 1; }
+.variable-facts .variable-fact-status { font-size: 20px; color: #a64c00; }
+.variable-facts .variable-fact-status.is-active { color: #008364; }
+.variable-picker-list { background: white; border: 1px solid #d5deed; border-radius: 7px; padding: 16px; }
+.variable-picker-list h2 { margin: 0 0 12px; font-size: 14px; }
+.variables-page .variable-picker-list button { width: 100%; display: flex; justify-content: flex-start; gap: 12px; padding: 14px 10px; border: 0; border-top: 1px solid #e2e9f3; border-radius: 0; text-align: left; }
+.variable-picker-list button strong, .variable-picker-list button span { overflow-wrap: anywhere; min-width: 0; }
+.variable-picker-list button span { color: #647a9e; }
+.variable-picker-list button :deep(.svg-icon-wrapper:last-child) { margin-left: auto; }
+.variables-page .variable-picker-list button:hover { background: #f5f8fd; }
+.variable-information dl { margin: 16px 0; }
+.variable-information dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid #e2e9f3; }
+.variable-information dt { color: #647a9e; }
+.variable-information dd { margin: 0; overflow-wrap: anywhere; }
+.variable-information dd small { display: block; margin-top: 4px; color: #647a9e; font-size: 10px; }
+.variable-inputs code { display: inline-block; margin: 0 6px 6px 0; padding: 4px 7px; border-radius: 3px; background: #edf2ff; font-size: 11px; overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box; }
+.variable-inputs > span { color: #647a9e; font-size: 11px; }
+.variable-execution { display: flex; align-items: flex-start; gap: 7px; margin: 12px 0 0; color: #647a9e; font-size: 10px; line-height: 1.5; }
+@media (max-width: 1000px) { .variable-overview { grid-template-columns: minmax(0, 1fr); } .variable-information { border-left: 0; border-top: 1px solid #d5deed; padding: 18px 0 0; } .variable-overview > .variable-code { min-height: 220px; max-height: 360px; } }
+@media (max-width: 600px) { .variable-row { grid-template-columns: minmax(0, 1fr); padding: 14px; } .variable-title > code { font-size: 16px; } .variable-actions { grid-row: 2; justify-content: flex-end; } .variable-overview { gap: 14px; padding-top: 14px; } .variable-overview > .variable-code { padding: 14px; font-size: 11px; } }
+@media (max-width: 760px) { .variables-content-editing { overflow: auto; } }
+@media(max-width: 900px) { .variables-home { flex: initial; grid-template-rows: auto; } .variables-console-list { overflow: visible; } .variables-global-summary { padding-left: 0; } .variables-recent { flex: none; } .variables-recent ul { flex: none; max-height: 360px; } .variables-global-summary .variables-metrics { grid-template-rows: auto auto; } .variables-home-single .variable-console > .variable-code { min-height: 260px; max-height: 480px; } }
+@media(max-width:600px) {
+  .variables-heading h1, .variables-page-editor .variables-heading h1 { font-size: 16px; }
+  .variables-heading p, .variables-page-editor .variables-heading p { font-size: 11px; }
+  .variables-toolbar, .variables-page-editor .variables-toolbar { padding: 12px; }
+  .variables-content-overview { padding: 12px; }
+  .variables-home { padding: 0; }
+}
+/* Lo nuestro que su diseño no tenía con clase propia. */
+.variables-estado { flex-basis: 100%; margin: 8px 0 0; border-radius: 8px; background: #f8fafc; padding: 8px 12px; font-size: 12px; font-weight: 700; color: #102372; }
+.variable-ficha { margin: 8px 0 0; border: 1px solid rgb(255 102 0 / 30%); border-radius: 8px; background: #fff7ed; padding: 8px 10px; font-size: 12px; font-weight: 700; color: #9a4b00; }
+.variable-history-inline { margin-top: 10px; border-top: 1px solid #edf1f5; padding-top: 8px; font-size: 12px; color: #526585; }
+.variable-history-inline p { margin: 0 0 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; }
+.variable-history-inline table { width: 100%; border-collapse: collapse; }
+.variable-history-inline td { border-top: 1px solid #f1f5f9; padding: 4px 8px 4px 0; }
+/* EN UNA SOLA COLUMNA (900 px o menos) su `.variables-home` queda con
+   `flex: initial` y se ENCOGE hasta su mínimo de 380 px dentro de una
+   columna de alto fijo: las tarjetas que no entraban se derramaban por
+   encima del «Resumen global». Ahí mide lo que su contenido y se desplaza
+   la caja de afuera. `variables_previa.mjs` lo mide. */
+@media (max-width: 900px) {
+  .variables-home { flex: none; }
+}
+.variable-console { flex-shrink: 0; }
 </style>

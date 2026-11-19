@@ -550,6 +550,15 @@ const routes = [
       },
     },
   },
+  // VISTA PREVIA de Variables con la pantalla de Sebastian (19-11-2026).
+  {
+    path: "/app/:empresaId/configuracion/variables-previa",
+    name: "AppVariablesPrevia",
+    component: () => import("../views/VariablesPreviaView.vue"),
+    meta: {
+      requiresPlatformAdmin: true,
+    },
+  },
   // VISTA PREVIA de Etiquetas con la pantalla de Sebastian (19-11-2026).
   {
     path: "/app/:empresaId/configuracion/etiquetas-previa",
