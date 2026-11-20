@@ -37,6 +37,14 @@
           @clear="limpiarFiltros"
           @create="abrirNueva"
         />
+        <!--
+          NINGUNA REGLA ACTIVA (20-11-2026): el 19-11 dos reglas se apagaron con
+          dos clics y la plataforma dejo de emitir alertas sin que nada lo
+          dijera. Ahora se dice, aca y en la Bandeja.
+        -->
+        <p v-if="sinReglasActivas" class="rules-none-active" role="status" data-prueba="sin-reglas-activas">
+          Ninguna regla activa: no se emiten alertas.
+        </p>
         <div class="configuration-rule-rows" aria-label="Reglas configuradas">
           <p v-if="cargando" class="configuration-rule-empty">Cargando las reglas…</p>
           <article
@@ -61,6 +69,15 @@
                 >
               </div>
               <p class="configuration-rule-description">{{ frase(regla) }}</p>
+              <!-- Quien la desactivo y cuando, del historial de la regla. -->
+              <p
+                v-if="!regla.activa && regla.desactivada"
+                class="configuration-rule-deactivated"
+                :data-prueba="`desactivada-${regla.id}`"
+              >
+                Desactivada por {{ regla.desactivada.por || regla.desactivada.correo }} el
+                {{ formatearFechaHoraCorta(new Date(regla.desactivada.en)) }}
+              </p>
               <div class="configuration-rule-extra">
                 <p v-if="!tipoListo(regla.tipo)" class="configuration-rule-condition">
                   {{ tipoPorClave.get(regla.tipo)?.proximamente || "Este tipo todavía no se puede activar." }}
@@ -175,6 +192,25 @@
         />
       </dialog>
     </Teleport>
+    <div
+      v-if="porDesactivar"
+      class="rules-confirm-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-desactivar"
+      data-prueba="confirmar-desactivar"
+      @click.self="porDesactivar = null"
+      @keydown.esc="porDesactivar = null"
+    >
+      <div class="rules-confirm-card">
+        <h2 id="titulo-desactivar">¿Desactivar «{{ porDesactivar.nombre }}»?</h2>
+        <p>Dejará de emitir alertas. ¿Desactivar?</p>
+        <div class="rules-confirm-actions">
+          <button type="button" data-prueba="cancelar-desactivar" @click="porDesactivar = null">Cancelar</button>
+          <button type="button" class="danger" data-prueba="si-desactivar" @click="confirmarDesactivar">Desactivar</button>
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -188,6 +224,7 @@ import SvgIcon from "../../components/icons/SvgIcon.vue"
 import { useAssetTagsAdmin } from "../../composables/activos/etiquetas/useAssetTagsAdmin.js"
 import { useAccionesPermitidas } from "../../composables/auth/useAccionesPermitidas.js"
 import { useReglasEvento } from "../../composables/reports/useReglasEvento.js"
+import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 import { traerResumenDeCorreo } from "../../services/correo/correoService.js"
 import {
   alcance,
@@ -338,12 +375,30 @@ const alGuardar = async (guardada) => {
   await cargarCorreos()
 }
 
-const alternar = async (regla) => {
+// DESACTIVAR SE CONFIRMA (20-11-2026), diciendo la consecuencia. Activar no:
+// no deja de avisar nada.
+const porDesactivar = ref(null)
+const sinReglasActivas = computed(
+  () => !cargando.value && reglasDeEvento.value.length > 0 && !reglasDeEvento.value.some((r) => r.activa),
+)
+const cambiar = async (regla, activa) => {
   try {
-    await cambiarActiva(regla.id, !regla.activa)
+    await cambiarActiva(regla.id, activa)
   } catch (e) {
     error.value = e?.message || "No se pudo cambiar el estado"
   }
+}
+const alternar = (regla) => {
+  if (regla.activa) {
+    porDesactivar.value = regla
+    return
+  }
+  return cambiar(regla, true)
+}
+const confirmarDesactivar = async () => {
+  const regla = porDesactivar.value
+  porDesactivar.value = null
+  if (regla) await cambiar(regla, false)
 }
 </script>
 
@@ -921,5 +976,72 @@ const alternar = async (regla) => {
   .alarm-rule-modal-overlay {
     padding: 8px;
   }
+}
+
+/* Las protecciones de las reglas (20-11-2026). */
+.rules-none-active {
+  margin: 0;
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+  background: #fef2f2;
+  padding: 0.6rem 0.85rem;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.configuration-rule-deactivated {
+  margin: 0.25rem 0 0;
+  color: #92400e;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.rules-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(2 6 23 / 0.55);
+}
+.rules-confirm-card {
+  width: min(26rem, 100%);
+  border-radius: 0.75rem;
+  background: #fff;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 24px 80px rgb(15 23 42 / 0.34);
+}
+.rules-confirm-card h2 {
+  margin: 0;
+  color: #102372;
+  font-size: 0.95rem;
+  font-weight: 900;
+}
+.rules-confirm-card p {
+  margin: 0.5rem 0 0;
+  color: #334155;
+  font-size: 0.8rem;
+}
+.rules-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.rules-confirm-actions button {
+  height: 2.25rem;
+  border: 1px solid #cfd8e6;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0 0.9rem;
+  color: #102372;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.rules-confirm-actions button.danger {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #fff;
 }
 </style>

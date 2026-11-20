@@ -84,6 +84,10 @@
             <dd data-prueba="resumen-tarde">{{ inboxSummary.overdue }}</dd>
           </div>
         </dl>
+        <!-- NINGUNA REGLA ACTIVA (20-11-2026): la bandeja no recibe nada nuevo y se dice. -->
+        <p v-if="resumen.reglasActivas === 0" class="inbox-none-active" role="status" data-prueba="sin-reglas-activas">
+          Ninguna regla activa: no se emiten alertas.
+        </p>
         <div v-if="equipoFiltrado" class="inbox-vehicle-filter">
           <span data-prueba="filtro-equipo">
             Un solo vehículo{{ patenteFiltrada ? `: ${patenteFiltrada}` : "" }}
@@ -967,6 +971,16 @@ onUnmounted(() => {
   .inbox-header-filters :deep(> div > button) {
     grid-column: 1 / -1;
   }
+}
+.inbox-none-active {
+  margin: 0;
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+  background: #fef2f2;
+  padding: 0.5rem 0.75rem;
+  color: #b91c1c;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 .inbox-vehicle-filter {
   display: flex;
