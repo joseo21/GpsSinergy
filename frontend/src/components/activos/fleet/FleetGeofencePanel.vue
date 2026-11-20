@@ -166,8 +166,9 @@
 
           <div class="min-h-0 overflow-auto bg-[#f8fafc] p-3">
             <div class="grid gap-2.5">
+              <!-- Crear un grupo pide `geofences-manage:create` en la API. -->
               <section
-                v-if="canEditGeofences"
+                v-if="acciones.geocercaCrear"
                 class="rounded-lg border border-[#d8dee8] bg-white p-3"
               >
                 <form
@@ -1473,7 +1474,7 @@ const geofenceGroupFormMessageClass = computed(() => {
 })
 
 const canCreateGeofenceGroup = computed(() => {
-  if (!props.canEditGeofences) return false
+  if (!acciones.value.geocercaCrear) return false
 
   return Boolean(newGeofenceGroupNameKey.value) && !hasDuplicateGeofenceGroupName.value
 })

@@ -26,7 +26,11 @@ export function useActivosDeviceActions({
     }
   }
 
-  const openActivoItinerary = ({ activo, range, rangeLabel } = {}) => {
+  /*
+   * `fecha` (YYYY-MM-DD) abre ESE dia en vez de un rango, y `alertaId` deja
+   * esa alerta marcada: es como llega «Ver recorrido» de la bandeja.
+   */
+  const openActivoItinerary = ({ activo, range, rangeLabel, fecha = "", alertaId = "" } = {}) => {
     if (!unref(canViewItineraries) || !activo) return
 
     hasActiveDailySummary.value = false
@@ -40,6 +44,8 @@ export function useActivosDeviceActions({
       plate: getActivoPlate(activo),
       range: range || "today",
       rangeLabel: rangeLabel || "",
+      fecha,
+      alertaId: alertaId ? String(alertaId) : "",
     }
   }
 

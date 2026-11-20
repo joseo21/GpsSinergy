@@ -47,6 +47,8 @@ test("cada accion mira EXACTAMENTE el permiso que pide la API", () => {
     conductoresExportar: ["drivers-view", "export"],
     sinReporteRegistrar: ["unreported-manage", "create"],
     empresaContactoEditar: ["companies-manage", "edit"],
+    verRecorrido: ["assets-itinerary", "view"],
+    activoBorrar: ["assets-manage", "delete"],
   })
 })
 

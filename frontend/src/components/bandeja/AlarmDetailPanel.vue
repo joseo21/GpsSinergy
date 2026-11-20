@@ -98,12 +98,25 @@
       </main>
 
       <footer
-        v-if="canManage && !attending && attentionCount"
+        v-if="!attending && ((canManage && attentionCount) || recorrido)"
         class="mt-3 shrink-0 border-t border-[#dfe6f0] pt-3"
       >
         <div class="grid gap-2">
+          <!--
+            «VER RECORRIDO» (20-11-2026, pedido del usuario): el itinerario
+            del vehiculo ESE DIA en Flota, con la alerta marcada. Solo para
+            quien puede ver itinerarios.
+          -->
+          <RouterLink
+            v-if="recorrido"
+            :to="recorrido"
+            class="alarm-detail-action-primary alarm-detail-action"
+            data-prueba="ver-recorrido"
+          >
+            Ver recorrido
+          </RouterLink>
           <button
-            v-if="attentionCount && !attending"
+            v-if="canManage && attentionCount && !attending"
             type="button"
             class="alarm-detail-action-primary"
             data-prueba="atender"
@@ -146,6 +159,8 @@ import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 
 const props = defineProps({
   attending: { type: Boolean, default: false },
+  // La direccion del itinerario de ESA alerta, o null si no se ofrece.
+  recorrido: { type: Object, default: null },
   attentionCount: { type: Number, default: 0 },
   attentionOptions: { type: Array, default: () => [] },
   saving: { type: Boolean, default: false },

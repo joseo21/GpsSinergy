@@ -228,6 +228,7 @@
               :saving="saving"
               :error="attentionError"
               :attending="attentionMode !== ''"
+              :recorrido="recorridoDeLaElegida"
               @begin-attention="beginAttention('single')"
               @cancel-attention="cancelAttention"
               @close="clearSelectedAlarm"
@@ -284,6 +285,23 @@ const rulesPath = computed(() =>
     ? `/app/${companyId.value}/configuracion/alertas`
     : "",
 )
+
+/*
+ * «VER RECORRIDO»: Flota → Itinerarios con el vehiculo y el DIA de la alerta
+ * (el dia de Chile del grupo), y la alerta marcada cuando es una sola. El
+ * equipo viaja DESNUDO, igual que `?equipo=` de esta misma pantalla.
+ */
+const recorridoDeLaElegida = computed(() => {
+  const alarma = selectedAlarm.value
+  const g = alarma?.grupo
+  const equipo = String(g?.equipoId || alarma?.alerta?.equipoId || "").replace(/^asset-/, "")
+  const dia = g?.dia || String(alarma?.alerta?.inicio || "").slice(0, 10)
+  if (!permitidas.value.verRecorrido || !companyId.value || !equipo || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return null
+  return {
+    path: `/app/${companyId.value}/activos`,
+    query: { ver: "itinerario", equipo, fecha: dia, ...(alarma?.alerta?.id ? { alerta: String(alarma.alerta.id) } : {}) },
+  }
+})
 
 const companyName = computed(
   () => (accessibleCompanies.value || []).find((c) => String(c.id) === companyId.value)?.name || "",

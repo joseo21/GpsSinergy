@@ -378,6 +378,18 @@ const medirMapa = (p) =>
   assert.ok(!/Permite editar/.test(await texto()), "Flota · Geocercas: ninguna fila promete «Permite editar»")
   await p.screenshot({ path: `${SALIDA}/sin-permiso-geocercas.png` })
 
+  // FLOTA (20-11-2026): «Agregar activo» pide crear, y el menú del vehículo
+  // no ofrece editar ni eliminar a quien solo mira.
+  await ir(p, "activos")
+  await prohibidas("Flota · Activos", [/Agregar activo/])
+  const filaFlota = p.locator("tbody tr[data-activo-id]").first()
+  if (await filaFlota.count()) {
+    await filaFlota.click({ button: "right" })
+    await p.waitForTimeout(600)
+    await prohibidas("Flota · menú del vehículo", [/^Editar$/, /Eliminar activo/, /Comandos/])
+    await p.keyboard.press("Escape")
+  }
+
   await ir(p, "alertas")
   await prohibidas("Alertas", [/^Las reglas$/, /Configurar reglas/i])
 

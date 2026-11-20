@@ -811,6 +811,8 @@ const {
 })
 
 const lastHandledContextRequestId = ref("")
+// La alerta que hay que dejar MARCADA cuando lleguen las del recorrido.
+const alertaPendienteId = ref("")
 
 const normalizeContextRange = (range) => {
   const allowedRanges = new Set(["today", "yesterday", "week", "last-week", "month", "last-month"])
@@ -845,7 +847,14 @@ const applyContextRequest = async (request) => {
       ? [...new Set([...selectedAssetIds.value, selectedTargetAssetId])]
       : [selectedTargetAssetId]
 
-  if (!request.keepRange) {
+  alertaPendienteId.value = request.alertaId ? String(request.alertaId) : ""
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(request.fecha || ""))) {
+    // UN DIA: el de la alerta que se vino a mirar.
+    dateRange.value = "custom"
+    fromDate.value = request.fecha
+    toDate.value = request.fecha
+  } else if (!request.keepRange) {
     setDateRange(normalizeContextRange(request.range))
   }
 
@@ -881,12 +890,18 @@ const traerAlertasDelRecorrido = async () => {
     return
   }
 
-  await cargarAlertasDelPeriodo({
+  const lista = await cargarAlertasDelPeriodo({
     empresaId: empresaActiva.value,
     equipo,
     desde: fromDate.value,
     hasta: toDate.value,
   })
+
+  const pendiente = alertaPendienteId.value
+  if (pendiente && (lista || []).some((a) => String(a.id) === pendiente)) {
+    alertaPendienteId.value = ""
+    if (alertaElegidaId.value !== pendiente) elegirAlerta(pendiente)
+  }
 }
 
 const searchItinerary = handleGenerateRoute

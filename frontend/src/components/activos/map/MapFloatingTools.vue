@@ -126,7 +126,8 @@
       @click.stop
     >
       <!-- Crear -->
-      <div v-if="canEditGeofences" class="relative">
+      <!-- Crear pide `geofences-manage:create` (la API) y dibujar pide editar. -->
+      <div v-if="canCreateGeofences && canEditGeofences" class="relative">
         <button
           type="button"
           title="Crear geocerca"
@@ -433,6 +434,10 @@ defineProps({
     default: false,
   },
   canViewGeofences: {
+    type: Boolean,
+    default: false,
+  },
+  canCreateGeofences: {
     type: Boolean,
     default: false,
   },

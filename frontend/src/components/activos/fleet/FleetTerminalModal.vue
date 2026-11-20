@@ -95,7 +95,7 @@
                   <p class="truncate text-sm font-black text-[#102372]">Terminal del dispositivo</p>
 
                   <p class="truncate text-[11px] font-semibold text-slate-500">
-                    {{ deviceName }} · telemetría y comandos remotos
+                    {{ deviceName }} · {{ comandosConectados ? "telemetría y comandos remotos" : "telemetría" }}
                   </p>
                 </div>
               </div>
@@ -128,10 +128,21 @@
                   </span>
                 </button>
 
+                <!--
+                  «COMANDOS» NO ESTA CONECTADA (20-11-2026, decision del
+                  usuario): apunta a `VITE_GPSGATE_TERMINAL_ENDPOINT`, que no
+                  esta configurado, y contestaba «Endpoint de terminal no
+                  configurado». A un cliente no se le muestra; el
+                  administrador de plataforma la ve DESHABILITADA con el
+                  motivo, hasta que se decida conectarla a `POST /api/command`.
+                -->
                 <button
-                  v-if="acciones.enviarComandos"
+                  v-if="esPlataforma || (comandosConectados && acciones.enviarComandos)"
                   type="button"
-                  class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] transition"
+                  data-prueba="terminal-comandos"
+                  :disabled="!comandosConectados"
+                  :title="comandosConectados ? '' : MOTIVO_COMANDOS"
+                  class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.08em] transition disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-500"
                   :class="
                     activeTerminalModule === 'commands'
                       ? 'bg-[#FF6600] text-white shadow-sm'
@@ -141,7 +152,12 @@
                 >
                   Comandos
 
+                  <span v-if="!comandosConectados" class="font-bold normal-case tracking-normal">
+                    · sin conectar
+                  </span>
+
                   <span
+                    v-else
                     class="rounded-full px-1.5 py-0.5 font-mono text-[9px]"
                     :class="
                       activeTerminalModule === 'commands'
@@ -383,6 +399,7 @@
             </section>
 
             <TerminalInput
+              v-if="comandosConectados"
               v-model="terminalCommand"
               :is-sending="isSending"
               @submit-command="sendTerminalCommand"
@@ -441,6 +458,7 @@ import { useRoute } from "vue-router"
 import { useAccionesPermitidas } from "../../../composables/auth/useAccionesPermitidas.js"
 
 import TerminalInput from "./terminal/TerminalInput.vue"
+import { useAuthSession } from "../../../composables/auth/useAuthSession.js"
 
 import { useFleetTerminalModal } from "../../../composables/activos/fleet/useFleetTerminalModal.js"
 import { antiguedadEnPalabras } from "../../../utils/formatoHora.js"
@@ -459,6 +477,14 @@ const MAX_VISIBLE_TELEMETRY_ROWS = 50
  * que pide `POST /api/command`. Ver `utils/auth/accionesPermitidas.js`.
  */
 const rutaActual = useRoute()
+const { isPlatformAdmin: esPlataforma } = useAuthSession()
+
+/* Ver el comentario de la solapa «Comandos». El dia que se conecte, esto
+ * pasa a `true` y la solapa vuelve a depender de `acciones.enviarComandos`. */
+const comandosConectados = false
+const MOTIVO_COMANDOS =
+  "Sin conectar: el envío de comandos al equipo todavía no está habilitado en esta plataforma."
+
 const acciones = useAccionesPermitidas(computed(() => String(rutaActual.params.empresaId || "")))
 
 const props = defineProps({

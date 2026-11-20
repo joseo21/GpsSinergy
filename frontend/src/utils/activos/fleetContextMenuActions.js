@@ -110,6 +110,7 @@ const ACCIONES_COMUNES = [
     icon: "trash",
     danger: true,
     requiresManageAssets: true,
+    requiresDeleteAssets: true,
     separator: true,
   },
 ]

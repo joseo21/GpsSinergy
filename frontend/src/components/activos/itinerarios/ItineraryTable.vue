@@ -109,7 +109,101 @@
       </p>
     </div>
 
-    <div v-else class="min-h-0 max-h-[420px] overflow-auto">
+    <!--
+      EN PANTALLAS ANGOSTAS, TARJETAS (20-11-2026, su diseño): debajo de
+      1.024 px una tarjeta por reporte GPS, con la hora, el estado y los
+      datos principales, en vez de una tabla que se desplaza de costado.
+      La alerta conserva su banda en el lugar cronologico y la veta en los
+      reportes de su tramo, igual que en la tabla.
+    -->
+    <div
+      v-if="rows.length"
+      class="min-h-0 max-h-[360px] overflow-auto lg:hidden"
+      data-prueba="itinerario-tarjetas"
+    >
+      <div class="grid gap-2 p-2">
+        <template v-for="tarjeta in mobileRows" :key="tarjeta.key">
+          <button
+            v-if="alertaQueEmpieza(tarjeta.index)"
+            type="button"
+            :data-prueba="`banda-alerta-${alertaQueEmpieza(tarjeta.index).id}`"
+            class="cursor-pointer rounded-lg px-3 py-2 text-left"
+            :style="{
+              background: pisoDeNivel(alertaQueEmpieza(tarjeta.index).nivel),
+              boxShadow: `inset 4px 0 0 ${colorDeNivel(alertaQueEmpieza(tarjeta.index).nivel)}${
+                String(alertaElegidaId) === String(alertaQueEmpieza(tarjeta.index).id)
+                  ? ', inset 0 0 0 2px #102372'
+                  : ''
+              }`,
+            }"
+            @click="$emit('select-alerta', alertaQueEmpieza(tarjeta.index).id)"
+          >
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span
+                class="rounded px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-[0.06em] text-white"
+                :style="{ background: colorDeNivel(alertaQueEmpieza(tarjeta.index).nivel) }"
+              >
+                {{ alertaQueEmpieza(tarjeta.index).nivel }}
+              </span>
+              <span class="text-[11px] font-black text-[#172033]">
+                {{ tituloDeAlerta(alertaQueEmpieza(tarjeta.index)) }}
+              </span>
+              <span class="text-[10px] font-bold text-slate-600">
+                {{ detalleDeAlerta(alertaQueEmpieza(tarjeta.index)) }}
+              </span>
+            </span>
+          </button>
+
+          <article
+            role="button"
+            tabindex="0"
+            class="rounded-lg border bg-white p-3 text-left shadow-sm transition hover:border-[#FF6600]/40 hover:bg-[#fffaf6]"
+            :class="
+              selectedPointId === tarjeta.source.id
+                ? 'border-[#FF6600] ring-2 ring-[#FF6600]/10'
+                : 'border-[#d8dee8]'
+            "
+            :style="vetaDeLaFila(tarjeta.index)"
+            @click="$emit('select-point', tarjeta.source)"
+            @keydown.enter.prevent="$emit('select-point', tarjeta.source)"
+            @keydown.space.prevent="$emit('select-point', tarjeta.source)"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="truncate text-[13px] font-black text-[#102372]">
+                  {{ tarjeta.title }}
+                </p>
+
+                <p class="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
+                  {{ tarjeta.subtitle }}
+                </p>
+              </div>
+
+              <span
+                class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black"
+                :class="getMobileStatusClass(tarjeta.source.status)"
+              >
+                {{ statusLabel(tarjeta.source.status) }}
+              </span>
+            </div>
+
+            <dl class="mt-3 grid grid-cols-2 gap-2 border-t border-[#edf0f5] pt-3">
+              <div v-for="cell in tarjeta.cells" :key="cell.column.key" class="min-w-0">
+                <dt class="truncate text-[9px] font-black uppercase tracking-[0.08em] text-slate-400">
+                  {{ cell.column.label }}
+                </dt>
+
+                <dd class="mt-0.5 truncate text-[11px] font-bold text-slate-700" :title="cell.value">
+                  {{ cell.value }}
+                </dd>
+              </div>
+            </dl>
+          </article>
+        </template>
+      </div>
+    </div>
+
+    <div v-if="rows.length" class="hidden min-h-0 max-h-[420px] overflow-auto lg:block">
       <table
         class="w-full table-fixed border-collapse text-left text-[11px]"
         :style="{ minWidth: minTableWidth }"
@@ -690,6 +784,91 @@ const alertasDeLaPagina = computed(() => {
 const alertaDeLaFila = (i) => alertasDeLaPagina.value.porIndice.get(i) || null
 
 /** La alerta cuya banda va ANTES de esta fila. */
+/*
+ * LAS TARJETAS (su diseño): el titulo es el activo, debajo la hora y la
+ * fecha, y hasta seis datos con los de la PRIORIDAD primero. Los que ya
+ * estan en el titulo o en la pildora de estado no se repiten.
+ */
+const MOBILE_COLUMN_PRIORITY = [
+  "speed",
+  "accumulatedDistanceKm",
+  "address",
+  "ignition",
+  "gpsSatellites",
+  "combustible",
+]
+
+const MOBILE_EXCLUDED_COLUMN_KEYS = new Set([
+  "timestamp",
+  "status",
+  "assetDisplayName",
+  "assetPatente",
+  "assetDeviceId",
+])
+
+const getMobileStatusClass = (status) => {
+  if (status === "moving") return "bg-emerald-50 text-emerald-700"
+  if (status === "idle") return "bg-sky-50 text-sky-700"
+  if (status === "offline") return "bg-slate-100 text-slate-500"
+
+  return "bg-[#fff3eb] text-[#FF6600]"
+}
+
+const buildMobileCells = (row) => {
+  const visibleCells = visibleColumns.value
+    .filter((column) => !MOBILE_EXCLUDED_COLUMN_KEYS.has(column.key))
+    .map((column) => ({
+      column,
+      value: getCellValue(row, column),
+    }))
+
+  const cellsByKey = new Map(visibleCells.map((cell) => [cell.column.key, cell]))
+  const priorityCells = MOBILE_COLUMN_PRIORITY.map((key) => cellsByKey.get(key)).filter(Boolean)
+  const fallbackCells = visibleCells.filter((cell) => {
+    return !MOBILE_COLUMN_PRIORITY.includes(cell.column.key)
+  })
+
+  return [...priorityCells, ...fallbackCells].slice(0, 6)
+}
+
+const getMobileAssetLabel = (row) => {
+  const assetColumn = columnsByKey.value.get("assetDisplayName")
+  const plateColumn = columnsByKey.value.get("assetPatente")
+
+  return (
+    (assetColumn && getCellValue(row, assetColumn)) ||
+    (plateColumn && getCellValue(row, plateColumn)) ||
+    "Activo"
+  )
+}
+
+const getMobileSubtitle = (row) => {
+  const dateColumn = columnsByKey.value.get("dateLabel")
+  const plateColumn = columnsByKey.value.get("assetPatente")
+  const deviceColumn = columnsByKey.value.get("assetDeviceId")
+  const subtitleParts = [
+    getRowTimeLabel(row),
+    dateColumn ? getCellValue(row, dateColumn) : "",
+    plateColumn ? getCellValue(row, plateColumn) : "",
+    deviceColumn ? getCellValue(row, deviceColumn) : "",
+  ].filter((value) => value && value !== "-")
+
+  return subtitleParts.join(" - ") || "Reporte GPS"
+}
+
+const mobileRows = computed(() => {
+  return paginatedRowsWithAddresses.value.map((row, index) => {
+    return {
+      key: getRowKey(row, paginationStart.value + index),
+      index,
+      source: row,
+      title: getMobileAssetLabel(row),
+      subtitle: getMobileSubtitle(row),
+      cells: buildMobileCells(row),
+    }
+  })
+})
+
 const alertaQueEmpieza = (i) => {
   const alerta = alertaDeLaFila(i)
 

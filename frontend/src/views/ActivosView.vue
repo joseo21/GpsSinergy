@@ -120,6 +120,7 @@
             :background-paused="isRouteComparisonModalOpen"
             :can-view-geofences="canViewGeofences"
             :can-edit-geofences="canEditGeofences"
+            :can-create-geofences="accionesDeFlota.geocercaCrear"
             :use-geofence-location-address="useGeofenceLocationAddress"
             class="min-h-0"
             @select="selectActivo"
@@ -191,6 +192,8 @@
 <script setup>
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
+import { idDeEquipo } from "../utils/ids.js"
+import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas.js"
 
 import { normalizeId } from "../utils/idUtils.js"
 
@@ -814,6 +817,7 @@ const {
   itineraryContextRequest,
   handleClearItineraryRouteState,
   handleDeviceAction,
+  openActivoItinerary,
 } = useActivosDeviceActions({
   activeCompanyId,
   canManageAssets,
@@ -919,6 +923,36 @@ const irALasAlertasDel = (activo) => {
     query: equipo ? { equipo } : {},
   })
 }
+
+/*
+ * «VER RECORRIDO» DE LA BANDEJA (20-11-2026): llega como
+ * `?ver=itinerario&equipo=<device_id>&fecha=YYYY-MM-DD&alerta=<id>` y abre
+ * la solapa Itinerarios con ESE vehiculo, ESE dia y la alerta marcada. Se
+ * espera a que la flota este cargada --el vehiculo tiene que estar en la
+ * lista--, se atiende UNA vez y se saca de la direccion, asi «atras» y una
+ * recarga no lo repiten.
+ */
+// Lo que la API acepta en ESTA empresa (`utils/auth/accionesPermitidas.js`).
+const accionesDeFlota = useAccionesPermitidas(activeCompanyId)
+
+let recorridoAtendido = ""
+watch(
+  [() => route.query, normalizedActivos],
+  ([query, lista]) => {
+    if (query?.ver !== "itinerario") return
+    const equipo = String(query.equipo || "").replace(/^asset-/, "")
+    const clave = `${equipo}|${query.fecha || ""}|${query.alerta || ""}`
+    if (!equipo || recorridoAtendido === clave) return
+    const activo = (lista || []).find((a) => idDeEquipo(a) === equipo)
+    if (!activo) return
+    recorridoAtendido = clave
+    openActivoItinerary({ activo, fecha: String(query.fecha || ""), alertaId: String(query.alerta || "") })
+    const { ver, equipo: _e, fecha, alerta, ...resto } = query
+    void ver, _e, fecha, alerta
+    router.replace({ query: resto })
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   preloadFleetModals()

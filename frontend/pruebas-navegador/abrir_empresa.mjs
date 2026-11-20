@@ -68,7 +68,7 @@ await ctx.route("**/api/**", (r) => {
 const cuentaDeFlota = async () => {
   await p.locator("text=/de \\d+ activos?/").first().waitFor({ timeout: 15000 }).catch(() => {})
   const texto = await p.innerText("main")
-  const m = /(\d+)-(\d+) de (\d+) activos?/.exec(texto)
+  const m = /(\d+)\s*[-–]\s*(\d+)\s*de\s*(\d+)\s*activos?/.exec(texto)
   return m ? Number(m[3]) : (/No se encontraron activos/.test(texto) ? 0 : -1)
 }
 

@@ -124,3 +124,20 @@ test("sin empresa activa no hay ninguna solapa de empresa", () => {
   })
   assert.deepEqual(allowedSidebarSections.value, [])
 })
+
+test("«Agregar activo» pide CREAR, no editar: es lo que exige POST /api/assets", () => {
+  const conAccion = (dadas) => (funcion, _empresa, accion) => dadas.includes(`${funcion}:${accion}`)
+  const armarCon = (dadas) =>
+    useActivosPermissions({
+      activeCompanyId: ref("company-001"),
+      canAccessFunction: conAccion(dadas),
+      isPlatformAdmin: ref(false),
+    })
+
+  const edita = armarCon(["assets-manage:edit"])
+  assert.equal(edita.canManageAssets.value, true, "edita")
+  assert.equal(edita.canCreateAssets.value, false, "pero sin `create` no ve «Agregar activo»: seria un 403")
+
+  const crea = armarCon(["assets-manage:edit", "assets-manage:create"])
+  assert.equal(crea.canCreateAssets.value, true)
+})

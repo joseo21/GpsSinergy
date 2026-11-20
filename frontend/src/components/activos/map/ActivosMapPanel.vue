@@ -69,6 +69,7 @@
       :is-fullscreen="isFullscreen"
       :can-view-geofences="canViewGeofences"
       :can-edit-geofences="canEditGeofences"
+      :can-create-geofences="canCreateGeofences"
       @toggle-kpis="toggleKpis"
       @toggle-fullscreen="toggleFullscreen"
       @create-circle="handleCreateCircle"
@@ -287,6 +288,10 @@ const props = defineProps({
     default: false,
   },
   canEditGeofences: {
+    type: Boolean,
+    default: false,
+  },
+  canCreateGeofences: {
     type: Boolean,
     default: false,
   },

@@ -12,8 +12,13 @@ export function useActivosPermissions({ activeCompanyId, canAccessFunction, isPl
     )
   })
 
+  // POST /api/assets pide `assets-manage:create`, no `edit` (20-11-2026):
+  // quien edita sin crear veia «Agregar activo» y recibia un 403.
   const canCreateAssets = computed(() => {
-    return canManageAssets.value
+    return Boolean(
+      activeCompanyId.value &&
+      canAccessFunction("assets-manage", permissionCompanyId.value, "create"),
+    )
   })
 
   const canViewGps = computed(() => {

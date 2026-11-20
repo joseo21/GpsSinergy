@@ -206,7 +206,9 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { useRoute } from "vue-router"
 import { accionesDelMenu } from "../../../utils/activos/fleetContextMenuActions.js"
+import { useAccionesPermitidas } from "../../../composables/auth/useAccionesPermitidas.js"
 
 const props = defineProps({
   isOpen: {
@@ -258,10 +260,15 @@ const emit = defineEmits(["close", "action"])
 const contextMenuRef = ref(null)
 const activeSubmenuKey = ref("")
 
+const rutaDelMenu = useRoute()
+const acciones = useAccionesPermitidas(computed(() => String(rutaDelMenu.params.empresaId || "")))
+
 const deviceActionItems = computed(() => accionesDelMenu({ contexto: props.contexto }))
 const visibleDeviceActionItems = computed(() => {
   return deviceActionItems.value.filter((action) => {
     if (action.requiresManageAssets && !props.canManageAssets) return false
+    // Eliminar pide `assets-manage:delete` en la API, no `edit`.
+    if (action.requiresDeleteAssets && !acciones.value.activoBorrar) return false
     if (action.requiresItineraryView && !props.canViewItineraries) return false
     if (action.requiresMaintenanceView && !props.canViewMaintenance) return false
     if (action.requiresActiveDailySummary && !props.hasActiveDailySummary) return false

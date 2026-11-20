@@ -181,6 +181,8 @@ export function createItineraryAlertsLayer({ getMap, getRenderer, addRouteLayer 
   // El marcador de cada alerta, por id: para poder abrir el detalle de la
   // elegida desde la lista sin tener que volver a dibujar.
   let marcadores = new Map()
+  // La alerta a la que ya se llevo el mapa. Ver «SE CENTRA UNA VEZ».
+  let centradaId = ""
 
   const limpiar = () => {
     marcadores = new Map()
@@ -300,13 +302,27 @@ export function createItineraryAlertsLayer({ getMap, getRenderer, addRouteLayer 
 
     // La elegida abre su detalle sola: se la eligió en la lista, así que
     // hay que poder ver de qué se trata sin buscarla en el mapa.
+    //
+    // SE CENTRA UNA VEZ, al elegirla (20-11-2026). `dibujar` corre en cada
+    // `moveend` del mapa, y centrar dispara otro `moveend`: con el centrado
+    // en cada redibujo, mover el mapa lo devolvia a la alerta, y si la
+    // alerta ya estaba en el centro Leaflet avisa el `moveend` en el acto y
+    // el redibujo se llamaba a si mismo hasta «too much recursion». Lo
+    // encontro `flota.mjs` al llegar con la alerta ya elegida (Ver
+    // recorrido). El globo si se vuelve a abrir: el redibujo lo cierra.
+    if (!elegidaId) centradaId = ""
+
     if (elegidaId) {
       const marcador = marcadores.get(String(elegidaId))
       const mapa = getMap()
 
       if (marcador && mapa) {
         marcador.openPopup()
-        mapa.panTo(marcador.getLatLng(), { animate: true, duration: 0.25 })
+
+        if (centradaId !== String(elegidaId)) {
+          centradaId = String(elegidaId)
+          mapa.panTo(marcador.getLatLng(), { animate: true, duration: 0.25 })
+        }
       }
     }
   }

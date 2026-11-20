@@ -67,6 +67,11 @@ export const ACCIONES = {
   // de la empresa, desde Administración → Empresas.
   sinReporteRegistrar: ["unreported-manage", "create"],
   empresaContactoEditar: ["companies-manage", "edit"],
+  // «Ver recorrido» de la bandeja abre el itinerario de Flota, que se
+  // ofrece con la misma funcion que la solapa Itinerarios.
+  verRecorrido: ["assets-itinerary", "view"],
+  // DELETE /api/assets/{id}: el menu contextual de Flota.
+  activoBorrar: ["assets-manage", "delete"],
 }
 
 /**
