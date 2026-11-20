@@ -43,6 +43,10 @@ const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
 const errores = []
 p.on("pageerror", (e) => errores.push(String(e)))
+// La puerta de salida avisa con «[ids]» cuando corrige un id con prefijo:
+// ninguna escritura de Mantenciones tiene que necesitarlo.
+const avisosDeIds = []
+p.on("console", (m) => { if (m.text().includes("[ids]")) avisosDeIds.push(m.text()) })
 await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 await ctx.route("**/api/**", async (r) => {
   const q = r.request()
@@ -65,6 +69,23 @@ await ctx.route("**/api/**", async (r) => {
     const copia = { ...de, id: `t1-${de.id}`, companyId: "company-001", system: false, copyOf: de.id, version: 1 }
     estado.tipos.push(copia)
     return json(copia, 201)
+  }
+  if (ruta === "/api/maintenance-plan-types" && metodo === "POST") {
+    const c = cuerpo()
+    const nuevo = { id: `t1-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name: c.name, criterion: c.criterion,
+      interval: null, warning: null, companyId: "company-001", system: false, version: 1, copyOf: null, customOrder: null }
+    estado.tipos.push(nuevo)
+    return json(nuevo, 201)
+  }
+  if (ruta === "/api/maintenance-plans" && metodo === "POST") {
+    const c = cuerpo()
+    const ya = estado.planes.find((x) => x.clientKey && x.clientKey === c.clientKey)
+    if (ya) return json(ya)
+    const nuevo = { ...c, id: String(100 + estado.planes.length), assetName: "BHVR49 - 25 - TF", assetPatente: "",
+      readingOrigin: c.criterion === "fecha" ? "fecha" : "equipo", planReading: c.criterion === "fecha" ? null : 155000,
+      cycle: 1, version: 1, status: "al-dia" }
+    estado.planes.push(nuevo)
+    return json(nuevo, 201)
   }
   const tipoMatch = ruta.match(/^\/api\/maintenance-plan-types\/([^/]+)$/)
   if (tipoMatch && metodo === "PATCH") {
@@ -137,6 +158,19 @@ await captura("3-renombrado")
 const renombre = escrituras.find((e) => e.metodo === "PATCH" && e.ruta === "/api/maintenance-plan-types/t1-correa")
 console.log(`  renombrar: ${JSON.stringify(renombre)}`)
 assert.ok(renombre && renombre.cuerpo.name === "Correa de distribucion" && renombre.cuerpo.version === 1, "renombrar manda el nombre y la version")
+
+// Un tipo NUEVO desde su catalogo.
+await p.locator(".maintenance-type-new-button").click()
+await p.waitForTimeout(400)
+await p.locator(".maintenance-types-new-row input[placeholder='Nombre del tipo']").fill("Engrase general")
+await p.locator(".maintenance-types-new-row select").selectOption("Fecha/Hora")
+await p.locator(".maintenance-types-new-row button[title='Guardar']").click()
+await p.waitForTimeout(1200)
+await captura("3b-tipo-nuevo")
+const tipoNuevo = escrituras.find((e) => e.metodo === "POST" && e.ruta === "/api/maintenance-plan-types")
+console.log(`  tipo nuevo: ${JSON.stringify(tipoNuevo)}`)
+assert.deepEqual(tipoNuevo?.cuerpo, { companyId: "company-001", name: "Engrase general", criterion: "fecha" }, "un tipo nuevo es un nombre y un criterio")
+assert.match(await fila("Engrase general").innerText(), /Personalizado/, "y queda en la lista como de la empresa")
 await p.keyboard.press("Escape")
 await p.waitForTimeout(400)
 
@@ -187,7 +221,42 @@ const borrado = escrituras.find((e) => e.metodo === "DELETE" && e.ruta === "/api
 assert.ok(borrado, "borrar el plan manda el DELETE")
 assert.doesNotMatch(await p.innerText("main"), /Cambio de aceite y filtros\s+160\.000/, "y ya no esta en la lista")
 
+// ── 4 · Un plan NUEVO desde su asistente ───────────────────────────
+// Con el tipo recien creado: su id lo resuelve el guardado por nombre.
+await p.getByRole("button", { name: /Nuevo plan de mantención/ }).click()
+await p.waitForTimeout(800)
+const asistente = p.locator(".maintenance-action-modal")
+await asistente.locator(".maintenance-create-picker select").first().selectOption("asset-2")
+await p.waitForTimeout(400)
+await asistente.locator(".maintenance-create-types button", { hasText: "Engrase general" }).click()
+await p.waitForTimeout(700)
+await asistente.getByRole("button", { name: /^Configurar/ }).click()
+await p.waitForTimeout(700)
+await captura("8-plan-nuevo")
+const fechas = asistente.locator("input[type='date']:visible")
+console.log(`  campos de fecha visibles: ${await fechas.count()}`)
+await fechas.nth(0).fill("2026-11-01")
+await fechas.nth(1).fill("2027-05-01")
+await asistente.locator("input[type='number'][min='0']:visible").last().fill("15")
+await captura("9-plan-nuevo-lleno")
+await p.keyboard.press("Tab")
+await p.waitForTimeout(300)
+const guardar = asistente.getByRole("button", { name: /^Guardar plan$/ })
+console.log(`  «Guardar plan» habilitado: ${await guardar.isEnabled()}`)
+await guardar.click()
+await p.waitForTimeout(1500)
+await captura("10-plan-creado")
+const alta = escrituras.find((e) => e.metodo === "POST" && e.ruta === "/api/maintenance-plans")
+console.log(`  plan nuevo: ${JSON.stringify(alta)}`)
+assert.ok(alta, "crear un plan llega a la API")
+const { clientKey, ...resto } = alta.cuerpo
+assert.match(clientKey, /^maint-extra-/, "con su clave de alta (reintento seguro)")
+assert.deepEqual(resto, { companyId: "company-001", assetId: "2", typeId: "t1-engrase-general", name: "Engrase general",
+  criterion: "fecha", interval: 181, warning: 15, baseValue: null, baseDate: "2026-11-01T12:00:00-03:00", notes: "" },
+  "el vehiculo, el tipo por su id real, los dias y el dia base")
+
 console.log(`  escrituras: ${escrituras.map((e) => `${e.metodo} ${e.ruta}`).join(" ; ")}`)
+assert.deepEqual(avisosDeIds, [], "ningun id viajo con prefijo")
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 await nav.close()
 console.log("OK mantenciones_tipos_planes")

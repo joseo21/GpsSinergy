@@ -15,6 +15,8 @@
  * cierres y renovaciones-- se devuelve como `pendiente`, y quien guarda
  * se niega con ese motivo en vez de perderlo en silencio.
  */
+import { idDesnudo } from "../../utils/ids.js"
+
 const CRITERIO = { Odometro: "odometro", Horometro: "horometro", "Fecha/Hora": "fecha" }
 const iguales = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const numero = (v) => (v === "" || v == null || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -38,7 +40,9 @@ export const planComoNuestro = (plan, idDeTipo = () => null) => {
       : numero(plan.intervalValue)
   const fechaBase = esFecha ? plan.lastReading : plan.startDate
   return {
-    assetId: plan.vehicleId,
+    // EL ID QUE VIAJA A LA API VA DESNUDO (regla de la plataforma): el
+    // vehiculo de su pantalla es «asset-6» y al cuerpo va «6».
+    assetId: idDesnudo(plan.vehicleId),
     typeId: idDeTipo(plan.type),
     name: String(plan.name || plan.type || "").trim(),
     criterion: criterio,
