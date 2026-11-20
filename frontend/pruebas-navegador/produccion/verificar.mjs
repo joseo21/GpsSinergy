@@ -179,6 +179,33 @@ const medirMapa = (p) =>
     assert.equal(sinReporte.numero, esperado > 99 ? "99+" : String(esperado), "escritorio: Sin reporte cuenta lo que dice la API")
   }
   assert.ok(m.solapas.length >= 4 && m.solapas.every((s) => /[A-Za-zÁ-ú]{3}/.test(s.texto)), "escritorio: las solapas llevan nombre")
+  // LA BIBLIOTECA ES UNA SOLA (20-11-2026): la pantalla Informes, entrando
+  // por el MENU, y la solapa Informes de Flota muestran la misma, con los
+  // mismos informes. En Flota el buscador es el de su cabecera.
+  await ir(p, "activos")
+  await p.locator("[data-prueba='riel-informes']:visible, a[href$='/informes']:visible").first().click()
+  await p.waitForURL(/\/informes/, { timeout: 20000 })
+  await p.locator("[data-prueba='biblioteca-informes'] article").first().waitFor({ timeout: 30000 })
+  const enInformes = await p.evaluate(() => ({
+    ejecutar: [...document.querySelectorAll("[data-prueba='biblioteca-informes'] button")].filter((b) => b.innerText.trim() === "Ejecutar").length,
+    buscador: document.querySelectorAll("[data-prueba='biblioteca-informes'] input[type=search]").length,
+  }))
+  await ir(p, "activos")
+  await p.locator("main button", { hasText: "Informes" }).first().click()
+  await p.locator("[data-prueba='biblioteca-informes'] article").first().waitFor({ timeout: 30000 })
+  await p.waitForTimeout(800)
+  const enFlota = await p.evaluate(() => ({
+    ejecutar: [...document.querySelectorAll("[data-prueba='biblioteca-informes'] button")].filter((b) => b.innerText.trim() === "Ejecutar").length,
+    buscador: document.querySelectorAll("[data-prueba='biblioteca-informes'] input[type=search]").length,
+    activos: document.querySelector("[data-prueba='biblioteca-activos']")?.innerText.trim() || "",
+  }))
+  await p.screenshot({ path: `${SALIDA}/escritorio-flota-informes.png` })
+  anota(`escritorio · biblioteca: Informes (menú) ${enInformes.ejecutar} informes, Flota ${enFlota.ejecutar}; buscador propio ${enInformes.buscador}/${enFlota.buscador}; «${enFlota.activos}»`)
+  assert.ok(enInformes.ejecutar > 0 && enInformes.ejecutar === enFlota.ejecutar, "la misma biblioteca, con los mismos informes, en las dos")
+  assert.equal(enInformes.buscador, 1, "Informes tiene su buscador")
+  assert.equal(enFlota.buscador, 0, "en Flota el buscador es el de su cabecera")
+  assert.match(enFlota.activos, /Genera información operativa de \d+ activos?/, "Flota dice para cuántos activos genera")
+
   await ir(p, "informes")
   const t = await p.evaluate(() => ({
     tarjetas: document.querySelectorAll("main article").length,
@@ -337,7 +364,7 @@ const medirMapa = (p) =>
   await ir(p, "informes")
   await p.screenshot({ path: `${SALIDA}/sin-permiso-informes.png` })
   await p.waitForSelector("main article", { timeout: 30000 })
-  await prohibidas("Informes", [/^Nuevo\b/, /^Editar\b/])
+  await prohibidas("Informes", [/^Nuevo\b/, /^Editar\b/, /^Programar$/])
   await p.locator("main button", { hasText: "Programados" }).first().click()
   await p.waitForTimeout(1500)
   await prohibidas("Informes · Programados", [/^Nueva\b/i, /^Editar\b/i, /^Eliminar\b/i])
@@ -345,7 +372,7 @@ const medirMapa = (p) =>
 
   await ir(p, "activos")
   await solapa("Informes")
-  await prohibidas("Flota · Informes", [/^Nuevo\b/, /Editar informe/, /Eliminar informe/, /Programar informe/])
+  await prohibidas("Flota · Informes", [/^Nuevo\b/, /^Editar\b/, /Eliminar informe/, /^Programar$/])
   await solapa("Geocercas")
   await prohibidas("Flota · Geocercas", [/Nueva geocerca/, /Importar/, /Eliminar/, /^Editar\b/, /Renombrar/])
   assert.ok(!/Permite editar/.test(await texto()), "Flota · Geocercas: ninguna fila promete «Permite editar»")
