@@ -59,10 +59,11 @@ test("la patente puede venir en la fila aunque la ficha este vacia", () => {
   assert.equal(getItineraryExportColumnFlags(contexto).patente, true)
 })
 
-test("un IMEI de nombre no se imprime como nombre", () => {
+test("un equipo que se llama por su IMEI se imprime como en Flota: el IMEI entero", () => {
+  // 20-11-2026: los informes nombran igual que la columna «Activo» de Flota.
   const contexto = contextoCon([
     { id: "1", displayName: "863719067362203", deviceId: "863719067362203" },
   ])
 
-  assert.equal(buildItineraryExportReportData(contexto).assets[0].name, "Equipo ···7362203")
+  assert.equal(buildItineraryExportReportData(contexto).assets[0].name, "863719067362203")
 })

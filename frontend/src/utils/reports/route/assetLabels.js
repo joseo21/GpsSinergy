@@ -7,6 +7,8 @@
  * se pueden cruzar.
  */
 
+import { nombreDeVehiculo } from "../../activos/nombreDeVehiculo.js"
+
 const ES_IMEI = /^\d{14,17}$/
 
 const texto = (valor) => String(valor ?? "").trim()
@@ -17,36 +19,20 @@ export const patenteDeActivo = (activo) => {
   return texto(activo?.patente || activo?.patent)
 }
 
-const nombrePropio = (activo) => {
-  const nombre = texto(activo?.nombrePantalla || activo?.vehiculo || activo?.name || activo?.nombre)
-
-  // El alta crea el equipo con el IMEI de nombre. Eso no es un nombre:
-  // es el numero de serie disfrazado, y repetirlo no identifica nada.
-  return nombre && !esImei(nombre) ? nombre : ""
-}
-
 /**
  * La etiqueta corta, para una celda de tabla.
  *
- * Primero el nombre que alguien escribio, despues la patente, y recien
- * al final el equipo -- abreviado, porque diecisiete digitos en una
- * columna no se leen ni se recuerdan.
+ * EL NOMBRE DE FLOTA (20-11-2026, pedido del usuario): lo mismo que la
+ * columna «Activo» de Flota --el nombre del equipo, o su IMEI entero si no
+ * tiene nombre--, igual que en el resto de la plataforma. Antes un IMEI de
+ * nombre salia como «Equipo ···7362203» y el informe no se podia cruzar con
+ * la pantalla.
  */
-export const nombreDeActivo = (activo) => {
-  const nombre = nombrePropio(activo)
-
-  if (nombre) return nombre
-
-  const patente = patenteDeActivo(activo)
-
-  if (patente) return patente
-
-  const imei = texto(activo?.imei || activo?.deviceId)
-
-  if (imei) return `Equipo ···${imei.slice(-7)}`
-
-  return "Activo sin identificar"
-}
+export const nombreDeActivo = (activo) =>
+  nombreDeVehiculo({ ...activo, imei: "" }) ||
+  patenteDeActivo(activo) ||
+  texto(activo?.imei || activo?.deviceId) ||
+  "Activo sin identificar"
 
 /** La linea de identificacion: patente si hay, y el equipo siempre. */
 export const identificacionDeActivo = (activo) => {

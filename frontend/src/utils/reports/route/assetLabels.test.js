@@ -11,11 +11,11 @@ test("sin nombre propio queda la patente", () => {
   assert.equal(nombreDeActivo({ patente: "ABCD12", imei: "863719067362203" }), "ABCD12")
 })
 
-test("un IMEI de nombre no es un nombre", () => {
-  // El alta crea el equipo con el IMEI de nombre: repetirlo no identifica.
+test("un equipo que se llama por su IMEI se nombra como en Flota: el IMEI entero", () => {
+  // 20-11-2026: el informe nombra igual que la columna «Activo» de Flota.
   const activo = { vehiculo: "863719067362203", imei: "863719067362203" }
 
-  assert.equal(nombreDeActivo(activo), "Equipo ···7362203")
+  assert.equal(nombreDeActivo(activo), "863719067362203")
 })
 
 test("sin nada cargado el informe lo dice, no inventa", () => {
