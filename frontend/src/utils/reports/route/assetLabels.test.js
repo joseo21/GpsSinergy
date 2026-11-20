@@ -20,5 +20,5 @@ test("un IMEI de nombre no es un nombre", () => {
 
 test("sin nada cargado el informe lo dice, no inventa", () => {
   assert.equal(nombreDeActivo({}), "Activo sin identificar")
-  assert.equal(identificacionDeActivo({ imei: "8637" }), "Sin patente cargada · IMEI 8637")
+  assert.equal(identificacionDeActivo({ imei: "8637" }), "IMEI 8637", "sin patente no se dice «Sin patente»")
 })

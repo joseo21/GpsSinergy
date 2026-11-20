@@ -235,29 +235,16 @@ export const readAssetTelemetry = (asset = {}) => {
 const ES_IMEI = /^\d{14,17}$/
 
 export const formatAssetLabel = ({ assetPatente = "", assetName = "" } = {}) => {
+  // EL NOMBRE DE FLOTA ARRIBA Y LA PATENTE DEBAJO, SOLO SI ESTA CARGADA
+  // (20-11-2026, pedido del usuario: el vehiculo se muestra igual en toda
+  // la plataforma). El IMEI completo, como en la columna «Activo» de Flota.
   const patente = String(assetPatente || "").trim()
   const nombre = String(assetName || "").trim()
 
-  if (patente) {
-    return {
-      primary: patente,
-      secondary: nombre && nombre !== patente ? nombre : "",
-      title: nombre || patente,
-    }
-  }
-
-  if (ES_IMEI.test(nombre)) {
-    return {
-      primary: `···${nombre.slice(-7)}`,
-      secondary: "Sin patente",
-      title: `IMEI ${nombre}`,
-    }
-  }
-
   return {
-    primary: nombre || "Sin identificar",
-    secondary: "Sin patente",
-    title: nombre,
+    primary: nombre || patente || "Sin identificar",
+    secondary: patente && patente !== nombre ? patente : "",
+    title: ES_IMEI.test(nombre) ? `IMEI ${nombre}` : nombre || patente,
   }
 }
 

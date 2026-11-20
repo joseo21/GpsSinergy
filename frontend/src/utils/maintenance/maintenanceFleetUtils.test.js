@@ -261,31 +261,28 @@ test("una tarjeta vacia dice que esta vacia en vez de dejar la linea muda", () =
   )
 })
 
-test("con patente, la patente manda y el nombre queda abajo", () => {
+// EL VEHICULO SE NOMBRA COMO EN FLOTA (20-11-2026, pedido del usuario): el
+// nombre de la columna «Activo» arriba y la patente debajo SOLO si existe.
+test("con patente, el nombre de Flota manda y la patente queda abajo", () => {
   const etiqueta = formatAssetLabel({ assetPatente: "ABCD12", assetName: "Camión 3" })
 
-  assert.equal(etiqueta.primary, "ABCD12")
-  assert.equal(etiqueta.secondary, "Camión 3")
+  assert.equal(etiqueta.primary, "Camión 3")
+  assert.equal(etiqueta.secondary, "ABCD12")
 })
 
-test("un IMEI se corta por donde se distingue, y entero queda en el title", () => {
-  // Estos dos equipos comparten los primeros nueve digitos: mostrarlos
-  // completos era pedirle al usuario que compare quince numeros.
+test("un IMEI se muestra entero, como en Flota, y sin «Sin patente»", () => {
   const uno = formatAssetLabel({ assetName: "863719067362203" })
-  const otro = formatAssetLabel({ assetName: "863719067669425" })
 
-  assert.equal(uno.primary, "···7362203")
-  assert.equal(otro.primary, "···7669425")
-  assert.notEqual(uno.primary, otro.primary)
-  assert.equal(uno.secondary, "Sin patente")
+  assert.equal(uno.primary, "863719067362203")
+  assert.equal(uno.secondary, "")
   assert.equal(uno.title, "IMEI 863719067362203")
 })
 
-test("un nombre de verdad sin patente se muestra tal cual", () => {
+test("un nombre de verdad sin patente se muestra tal cual, sin nada debajo", () => {
   const etiqueta = formatAssetLabel({ assetName: "Equipo prueba 2" })
 
   assert.equal(etiqueta.primary, "Equipo prueba 2")
-  assert.equal(etiqueta.secondary, "Sin patente")
+  assert.equal(etiqueta.secondary, "")
 })
 
 test("la fila sabe si esta mirada a traves de un tipo o entera", () => {

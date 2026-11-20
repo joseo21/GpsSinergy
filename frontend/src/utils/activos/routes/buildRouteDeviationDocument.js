@@ -69,6 +69,7 @@ const formatDateTime = (value) => {
 const getAssetName = (asset) => {
   return (
     firstValue(
+      asset?.vehiculo,
       asset?.displayName,
       asset?.nombrePantalla,
       asset?.name,
@@ -91,7 +92,7 @@ const getAssetPlate = (asset) => {
       asset?.matricula,
       asset?.vehicle?.patente,
       asset?.vehicle?.plate,
-    ) || "Sin patente"
+    ) || ""
   )
 }
 
@@ -461,7 +462,7 @@ export const buildRouteDeviationDocument = (payload = {}) => {
 
   const generatedAt = formatearFechaHoraCorta(new Date())
 
-  const documentTitle = `Informe de desvío - ${assetPlate}`
+  const documentTitle = `Informe de desvío - ${assetPlate || assetName}`
 
   return {
     title: documentTitle,
@@ -1052,10 +1053,10 @@ export const buildRouteDeviationDocument = (payload = {}) => {
                   <div class="value">${escapeHtml(assetName)}</div>
                 </div>
 
-                <div class="detail">
+                ${assetPlate ? `<div class="detail">
                   <div class="label">Patente</div>
                   <div class="value">${escapeHtml(assetPlate)}</div>
-                </div>
+                </div>` : ""}
 
                 <div class="detail">
                   <div class="label">Ruta esperada</div>

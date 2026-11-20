@@ -53,11 +53,14 @@
       >
         <div class="min-w-0">
           <p class="truncate text-[12px] font-black text-slate-900">
-            {{ row.event.patent || row.event.vehicle || "Sin patente" }}
+            {{ row.event.vehicle || row.event.patent || "Vehículo" }}
           </p>
 
           <p class="truncate text-[10px] font-semibold text-slate-500">
-            {{ row.event.vehicle || "Vehiculo" }} / {{ row.event.driver || "Sin conductor" }}
+            {{
+              [row.event.vehicle && row.event.patent && row.event.patent !== row.event.vehicle ? row.event.patent : "",
+               row.event.driver || "Sin conductor"].filter(Boolean).join(" / ")
+            }}
           </p>
         </div>
 

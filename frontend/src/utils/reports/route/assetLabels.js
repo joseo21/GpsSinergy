@@ -55,5 +55,6 @@ export const identificacionDeActivo = (activo) => {
 
   if (patente) return imei ? `Patente ${patente} · IMEI ${imei}` : `Patente ${patente}`
 
-  return imei ? `Sin patente cargada · IMEI ${imei}` : "Sin patente cargada"
+  // Sin patente cargada no se dice nada de la patente (20-11-2026).
+  return imei ? `IMEI ${imei}` : ""
 }

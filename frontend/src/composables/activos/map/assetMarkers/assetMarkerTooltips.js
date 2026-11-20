@@ -1,3 +1,4 @@
+import { patenteDeVehiculo } from "../../../../utils/activos/nombreDeVehiculo.js"
 import { normalizeSignatureValue } from "../../../../utils/mapSignatureUtils.js"
 import {
   getGeofenceLocationLabelForAsset,
@@ -137,7 +138,8 @@ const getActivoTooltipContent = (
   { useGeofenceLocationAddress = true, direccionFallo = false } = {},
 ) => {
   const label = escapeTooltipHtml(getActivoTooltipLabel(activo))
-  const patent = escapeTooltipHtml(activo.patente || activo.patent || "Sin patente")
+  // La patente SOLO si esta cargada (20-11-2026): nunca «Sin patente».
+  const patent = escapeTooltipHtml(patenteDeVehiculo(activo))
   const status = escapeTooltipHtml(getActivoStatusLabel(activo.estado))
   const speed = escapeTooltipHtml(getActivoSpeedLabel(activo))
   const lastReport = escapeTooltipHtml(getActivoLastReportLabel(activo))
@@ -153,7 +155,7 @@ const getActivoTooltipContent = (
   return `
       <div class="min-w-[190px] max-w-[280px] text-left leading-tight">
         <div class="font-black">${label}</div>
-        <div class="mt-0.5 text-[10px] font-bold opacity-80">${patent} - ${status}</div>
+        <div class="mt-0.5 text-[10px] font-bold opacity-80">${patent ? `${patent} - ` : ""}${status}</div>
         <div class="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[10px] font-bold opacity-90">
           <span class="opacity-70">Vel.</span><span>${speed}</span>
           <span class="opacity-70">Ult.</span><span>${lastReport}</span>

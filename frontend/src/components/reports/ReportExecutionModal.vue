@@ -523,11 +523,11 @@
                 </span>
 
                 <span class="mt-0.5 block truncate text-[10px] font-semibold text-slate-500">
-                  {{ asset.patente || asset.patent || "Sin patente" }}
-                  ·
-                  {{ getAssetGroupLabel(asset) }}
-                  ·
-                  {{ asset.conductor || "Sin conductor" }}
+                  {{
+                    [patenteDeVehiculo(asset), getAssetGroupLabel(asset), asset.conductor || "Sin conductor"]
+                      .filter(Boolean)
+                      .join(" · ")
+                  }}
                 </span>
               </span>
             </label>
@@ -1387,6 +1387,7 @@
 </template>
 
 <script setup>
+import { patenteDeVehiculo } from "../../utils/activos/nombreDeVehiculo.js"
 import {
   computed,
   defineAsyncComponent,

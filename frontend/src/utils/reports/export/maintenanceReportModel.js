@@ -74,7 +74,7 @@ export const MAINTENANCE_DETAIL_COLUMNS = [
 
 /** Una fila por vehiculo para la tabla "Activos incluidos". */
 const filaDeActivo = (row) => ({
-  patente: row.assetPatente || "Sin patente",
+  patente: row.assetPatente || "",
   vehiculo: row.assetName || "-",
   equipo: estadoDelEquipo(row),
   // Vacio, no cero: el equipo que no reporta no recorrio 0 km.
@@ -89,7 +89,7 @@ const filaDeActivo = (row) => ({
 const filaDePlan = (row, plan) => ({
   tone: plan.status,
   values: {
-    patente: row.assetPatente || "Sin patente",
+    patente: row.assetPatente || "",
     vehiculo: row.assetName || "-",
     criterio: criterioLabel(plan.criterion),
     ultima:
@@ -172,7 +172,7 @@ export const buildMaintenanceDetailGroups = (rows = [], typeRank = null) => {
       rows: sinPlan.map((row) => ({
         tone: "sin-configurar",
         values: {
-          patente: row.assetPatente || "Sin patente",
+          patente: row.assetPatente || "",
           vehiculo: row.assetName || "-",
           criterio: "-",
           ultima: "-",

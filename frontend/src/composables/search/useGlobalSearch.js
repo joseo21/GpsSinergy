@@ -51,11 +51,12 @@ const getCompanyName = (company) => {
   return company?.name || "Empresa"
 }
 
+// El nombre de la columna «Activo» de Flota (`vehiculo`) primero.
 const getAssetName = (asset) => {
   return (
+    asset?.vehiculo ||
     asset?.nombrePantalla ||
     asset?.displayName ||
-    asset?.vehiculo ||
     asset?.vehicleName ||
     asset?.name ||
     asset?.patente ||
@@ -282,7 +283,7 @@ export const useGlobalSearch = ({
           type: "asset",
           typeLabel: "Activo",
           title: getAssetName(asset),
-          subtitle: [plate || "Sin patente", getCompanyName(company)].join(" - "),
+          subtitle: [plate, getCompanyName(company)].filter(Boolean).join(" - "),
           meta: asset.estado || asset.status || asset.assetTypeLabel || asset.tipoActivoLabel || "",
           path: assetId
             ? `/app/${companyId}/activos?activoId=${encodeURIComponent(assetId)}`
