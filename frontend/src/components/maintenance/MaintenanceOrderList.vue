@@ -106,7 +106,7 @@ import {
   formatReading,
   getOrderStatus,
   getPriority,
-} from "../../utils/maintenance/maintenanceFormatUtils.js"
+} from "../../utils/maintenance/formatoMantencionesActual.js"
 
 defineProps({
   orders: {

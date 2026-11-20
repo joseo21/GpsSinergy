@@ -8,7 +8,7 @@
  * jefe de flota no quiere un numero, quiere la lista detras del numero.
  */
 
-import { sortPlansByUrgency, typeRankOf } from "./maintenanceFormatUtils.js"
+import { sortPlansByUrgency, typeRankOf } from "./formatoMantencionesActual.js"
 
 /**
  * Las cuatro que se muestran siempre, en el orden en que se leen: de lo

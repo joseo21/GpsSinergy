@@ -186,7 +186,7 @@ import {
   COST_TYPES,
   buildCostBreakdown,
   formatCurrency,
-} from "../../utils/maintenance/maintenanceFormatUtils.js"
+} from "../../utils/maintenance/formatoMantencionesActual.js"
 
 const props = defineProps({
   order: {

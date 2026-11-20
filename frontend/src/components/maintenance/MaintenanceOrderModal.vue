@@ -157,7 +157,7 @@
 <script setup>
 import { computed, reactive } from "vue"
 
-import { ORDER_PRIORITIES } from "../../utils/maintenance/maintenanceFormatUtils.js"
+import { ORDER_PRIORITIES } from "../../utils/maintenance/formatoMantencionesActual.js"
 
 const props = defineProps({
   plan: {

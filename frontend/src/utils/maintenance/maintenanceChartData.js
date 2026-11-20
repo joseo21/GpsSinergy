@@ -21,7 +21,7 @@
  * como se dice "no se sabe".
  */
 
-import { typeRankOf } from "./maintenanceFormatUtils.js"
+import { typeRankOf } from "./formatoMantencionesActual.js"
 import { formatearMesAnio } from "../formatoHora.js"
 
 const AUSENCIA = "#64748b"

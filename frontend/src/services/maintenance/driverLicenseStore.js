@@ -50,7 +50,7 @@ import {
   archivoPendiente,
   deleteMaintenanceEvidence,
   idDeArchivoGuardado,
-} from "./maintenanceEvidenceStorage.js"
+} from "./archivosDeLicenciaStorage.js"
 
 export const DIAS_DE_AVISO = 30
 

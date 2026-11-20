@@ -338,7 +338,7 @@ import {
   CRITERIA,
   formatReading,
   getCriterionUnit,
-} from "../../utils/maintenance/maintenanceFormatUtils.js"
+} from "../../utils/maintenance/formatoMantencionesActual.js"
 
 const props = defineProps({
   types: {

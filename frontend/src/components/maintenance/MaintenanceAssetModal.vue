@@ -288,7 +288,7 @@ import {
   getOrderStatus,
   getPlanStatus,
   sortPlansByUrgency,
-} from "../../utils/maintenance/maintenanceFormatUtils.js"
+} from "../../utils/maintenance/formatoMantencionesActual.js"
 
 const props = defineProps({
   row: { type: Object, required: true },

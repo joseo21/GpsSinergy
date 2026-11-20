@@ -115,6 +115,20 @@ const COPIADOS_DE_SEBASTIAN = [
   "components/maintenance/DriverCurrentLicense.vue",
   "utils/maintenance/driverLicense",
   "services/maintenance/driverLicense",
+  // Mantenciones (20-11-2026, su commit 501a6db): los que formatean fecha u
+  // hora. Los que mostraban 12 h pasaron a `hourCycle: "h23"`.
+  "components/maintenance/MaintenanceActionModal.vue",
+  "components/maintenance/MaintenanceCostsTab.vue",
+  "components/maintenance/MaintenanceWorkOrdersTab.vue",
+  "composables/maintenance/useMaintenanceModule.js",
+  "services/maintenance/maintenanceFleetExportService.js",
+  "services/maintenance/maintenanceFleetPdfExportService.js",
+  "services/maintenance/maintenanceFleetReportSheet.js",
+  "services/maintenance/maintenanceHistoryExportService.js",
+  "utils/maintenance/maintenanceAnalysisRange.js",
+  "utils/maintenance/maintenanceFormatUtils.js",
+  "utils/maintenance/maintenanceHistoricalReading.js",
+  "utils/maintenance/maintenanceOrderDetail.js",
 ]
 
 const archivosDeFuente = (dir, salida = []) => {

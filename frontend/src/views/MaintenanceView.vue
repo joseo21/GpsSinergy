@@ -1,793 +1,962 @@
 <template>
-  <section class="h-full min-h-0 overflow-hidden bg-[#eef2f7]">
-    <main class="flex h-full min-h-0 flex-col overflow-hidden">
-      <!-- ===================================================== -->
-      <!-- BARRA DE MODULO                                       -->
-      <!-- Delgada y con las acciones a la derecha: el titulo no  -->
-      <!-- necesita 22px ni tres lineas, necesita no estorbar.    -->
-      <!-- ===================================================== -->
-      <header
-        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#cbd5e1] bg-white px-4 py-2"
-      >
-        <div class="flex min-w-0 items-baseline gap-2">
-          <h1 class="text-[13px] font-black text-[#102372]">Mantenciones</h1>
-          <span class="text-[10px] font-bold text-slate-400">/</span>
-          <span class="text-[11px] font-bold text-slate-500">
-            {{ tabs.find((tab) => tab.id === activeTab)?.label }}
-          </span>
+  <section class="maintenance-view h-full min-h-0 bg-[#f4f7fb] text-slate-900">
+    <p v-if="saving" role="status" class="px-4 py-2">Guardando cambios...</p>
+    <div class="flex h-full min-h-0 flex-col" :inert="saving || undefined">
+      <div v-if="activeTab !== 'drivers'" class="maintenance-navigation-bar">
+      <nav class="maintenance-module-nav" aria-label="Vistas de mantenciones">
+        <button
+          v-for="tab in tabs"
+          :key="tab.id"
+          type="button"
+          :class="{ active: activeTab === tab.id }"
+          :aria-current="activeTab === tab.id ? 'page' : undefined"
+          @click="activeTab = tab.id"
+        >
+          {{ tab.label }}
+        </button>
+      </nav>
+      <!-- Las licencias son nuestra pantalla Conductores (la suya, desde el 18-11-2026). -->
+      <button type="button" class="maintenance-documentation-link" title="Licencias de conducir" data-prueba="ir-a-conductores" @click="router.push(`/app/${route.params.empresaId}/conductores`)"><SvgIcon name="reporte" />Licencias de conducir<SvgIcon name="chevron-right" /></button>
+      </div>
+      <div v-else class="maintenance-documentation-header">
+        <button type="button" @click="activeTab = documentationReturnTab"><SvgIcon name="chevron-left" />Volver a Mantenciones</button>
+        <strong>Licencias de conducir</strong>
+      </div>
+      <div v-if="activeTab === 'overview' || activeTab === 'costs'" class="maintenance-context-toolbar">
+        <div v-if="activeTab === 'overview'" class="maintenance-module-actions">
+          <div class="fleet-toolbar-summary"></div>
+          <button type="button" @click="openFleetExport">Exportar</button>
+          <button v-if="canEditPlans" type="button" @click="openMaintenanceModal('maintenance-type')">
+            Tipos de mantención
+          </button>
+          <button v-if="canEditPlans" type="button" class="primary" @click="openMaintenanceModal('maintenance')">
+            + Nuevo plan de mantención
+          </button>
         </div>
-
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="mr-1 text-[10px] font-bold tabular-nums text-slate-500">
-            {{ summary.plans }} planes · {{ summary.assets }} activos · {{ summary.openOrders }} OT
-            abiertas · {{ monthCost }} este mes
-          </span>
-
-          <template v-if="canManage">
-            <button
-              type="button"
-              class="inline-flex h-7 items-center gap-1.5 rounded border border-[#cfd8e6] bg-white px-3 text-[10.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
-              @click="openPlanModal()"
-            >
-              <MaintenanceTabIcon name="plus" />
-              Nuevo plan
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex h-7 items-center gap-1.5 rounded border border-[#cfd8e6] bg-white px-3 text-[10.5px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
-              @click="showTypesModal = true"
-            >
-              <MaintenanceTabIcon name="types" />
-              Tipos
-            </button>
-
-            <button
-              type="button"
-              class="h-7 rounded bg-[#ff6600] px-3 text-[10.5px] font-black text-white transition hover:bg-[#e65c00]"
-              @click="openOrderModal()"
-            >
-              Nueva OT
-            </button>
+        <div v-else-if="activeTab === 'costs'" class="maintenance-module-actions analysis-actions">
+          <span>Análisis de costos</span>
+          <select v-model="analysisPeriod" aria-label="Periodo de analisis">
+            <option v-for="[value, label] in analysisPeriodOptions" :key="value" :value="value">{{ label }}</option>
+          </select>
+          <template v-if="analysisPeriod === 'custom'">
+            <label class="analysis-date-field">Desde <input v-model="analysisFrom" type="date" :max="analysisTo || analysisToday" /></label>
+            <label class="analysis-date-field">Hasta <input v-model="analysisTo" type="date" :min="analysisFrom" :max="analysisToday" /></label>
           </template>
+          <button type="button" class="primary" @click="analysisTab?.exportAnalysis()">
+            Exportar
+          </button>
+        </div>
+      </div>
+
+      <header
+        v-if="activeTab !== 'overview' && activeTab !== 'costs' && activeTab !== 'drivers'"
+        class="maintenance-context-header shrink-0 border-b border-[#d8e0eb] bg-white px-4 py-3 sm:px-5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div v-if="activeTab === 'orders'" class="maintenance-analysis-sections">
+            <button
+              type="button"
+              :class="{ active: orderSection === 'work-orders' }"
+              @click="orderSection = 'work-orders'"
+            >
+              Órdenes de trabajo
+            </button>
+            <button
+              type="button"
+              :class="{ active: orderSection === 'without-order' }"
+              @click="orderSection = 'without-order'"
+            >
+              Planes sin OT
+            </button>
+          </div>
+          <div v-else class="flex items-center gap-2 text-[12px] font-black">
+            <span class="text-[#102372]">Mantenciones</span><span class="text-slate-300">/</span
+            ><span class="text-slate-500">{{ activeCompanyLabel }}</span>
+          </div>
+          <div class="maintenance-context-actions flex flex-wrap items-center gap-2">
+            <span v-if="orderSection === 'work-orders'" class="mr-2 text-[12px] font-semibold text-slate-500"
+              >{{ activeTab === 'orders' && orderSection === 'work-orders' ? `${visibleWorkOrders.length} ordenes` : `${maintenanceItems.length} vehiculos` }}</span
+            >
+          </div>
         </div>
       </header>
 
-      <!--
-        Solapas reales, como las de Activos: rail gris con borde, la
-        activa rellena en azul corporativo y con su icono. El subrayado
-        de antes se leía como menú de texto, no como módulo.
-      -->
-      <nav class="shrink-0 border-b border-[#cbd5e1] bg-white px-3 py-2">
-        <!--
-          LA MISMA BARRA QUE FLOTA Y CONFIGURACION (`ui/SegmentedTabs`).
-          Hasta el 20-10-2026 esto era una copia, con dos defectos que la
-          copia de Flota tambien tenia: el contenedor llevaba `px-1 pt-1`
-          --sin relleno abajo-- y la solapa activa `rounded-t-lg
-          border-b-0 translate-y-px`, que es el dibujo de una carpeta
-          contra una caja cerrada, asi que se veia cortada; y el radio de
-          la solapa no calzaba con el del contenedor.
-        -->
-        <SegmentedTabs :items="solapas" :active="activeTab" @select="activeTab = $event">
-          <template #icono="{ item }">
-            <MaintenanceTabIcon :name="item.icon" />
-          </template>
-        </SegmentedTabs>
-      </nav>
-
-      <div class="flex min-h-0 flex-1 flex-col gap-2 p-2">
-        <!-- =====================================================
-             LO QUE URGE Y LAS CUATRO TARJETAS
-             Las tarjetas no informan: filtran la lista de abajo.
-             ===================================================== -->
-        <template v-if="activeTab === 'fleet'">
-          <MaintenanceActionBanner
-            :banner="banner"
-            :can-manage="canManage"
-            @action="handleBannerAction"
-          />
-
-          <MaintenanceStatusCards
-            :cards="fleetCards"
-            :active-id="statusFilter === 'all' ? null : statusFilter"
-            @select="statusFilter = $event || 'all'"
-          />
-        </template>
-
-        <!-- Barra de filtros -->
-        <div
-          class="flex shrink-0 flex-wrap items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2 py-1.5"
-        >
-          <input
-            v-model="search"
-            type="search"
-            class="h-7 min-w-[180px] flex-1 rounded border border-[#cfd8e6] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none placeholder:font-semibold placeholder:text-slate-400 focus:border-[#ff6600]"
-            :placeholder="
-              activeTab === 'fleet'
-                ? 'Buscar patente, vehículo o mantención...'
-                : 'Buscar activo, patente u OT...'
-            "
-          />
-
-          <!-- Por tipo de mantencion: solo los que alguien aplico de
-               verdad. Ofrecer los del catalogo llevaria a listas vacias. -->
-          <select v-if="activeTab !== 'orders'" v-model="typeFilter" :class="selectClass">
-            <option value="">Todas las mantenciones</option>
-            <option v-for="tipo in typeOptions" :key="tipo.key" :value="tipo.key">
-              {{ tipo.label }} ({{ tipo.assetCount }})
-            </option>
-          </select>
-
-          <select v-model="assetFilter" :class="selectClass">
-            <option value="">Todos los activos</option>
-            <option v-for="activo in companyAssets" :key="activo.id" :value="activo.id">
-              {{ activo.name }}{{ activo.patente ? ` · ${activo.patente}` : "" }}
-            </option>
-          </select>
-
-          <select v-if="activeTab === 'orders'" v-model="orderStatusFilter" :class="selectClass">
-            <option value="all">Todos los estados</option>
-            <option v-for="estado in orderStatuses" :key="estado.id" :value="estado.id">
-              {{ estado.label }}
-            </option>
-          </select>
-
-          <button
-            v-if="hayFiltros"
-            type="button"
-            class="h-7 rounded border border-[#cfd8e6] bg-white px-2.5 text-[10px] font-black text-slate-600 hover:border-[#ff6600] hover:text-[#ff6600]"
-            @click="limpiarFiltros"
-          >
-            Limpiar
-          </button>
-
-          <!-- Se lleva LO QUE SE ESTA VIENDO, y el archivo lo aclara en
-               su cabecera: un export que trae la flota entera cuando la
-               pantalla mostraba tres camiones es una trampa. -->
-          <MaintenanceExportMenu
-            v-if="activeTab !== 'orders'"
-            :context-label="exportContextLabel"
-            :busy="exporting"
-            :disabled="!visibleFleetRows.length"
-            @select="onExportSelect"
-          />
+      <Teleport to="body">
+      <div v-if="maintenanceFeedbackMessage" class="maintenance-result" role="status" aria-live="polite">
+        <div class="maintenance-result-icon" aria-hidden="true"><SvgIcon name="bell" /></div>
+        <div class="maintenance-result-content">
+        <strong>Mantenciones</strong>
+        <span>{{ maintenanceFeedbackMessage }}</span>
+        <button v-if="maintenanceFeedbackAction" class="maintenance-result-action" type="button" @click="continueMaintenanceResult">
+          {{ maintenanceFeedbackAction.label }}
+        </button>
         </div>
-
-        <MaintenanceContextSummary v-if="activeTab !== 'orders'" :summary="contextSummary" />
-
-        <p
-          v-if="error"
-          class="shrink-0 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-[10.5px] font-bold text-red-700"
-        >
-          {{ error }}
-        </p>
-
-        <!-- ===================================================== -->
-        <!-- CUERPO: la flota + el detalle al costado              -->
-        <!-- ===================================================== -->
-        <div class="flex min-h-0 flex-1 gap-2">
-          <div class="min-w-0 flex-1">
-            <MaintenanceFleetList
-              v-if="activeTab === 'fleet'"
-              :rows="visibleFleetRows"
-              :total-count="fleetRows.length"
-              :selected-id="selectedRow?.assetId"
-              :can-manage="canManage"
-              :type-label="typeLabel"
-              :empty-label="
-                fleetRows.length
-                  ? 'Ningún vehículo coincide con el filtro.'
-                  : 'No hay activos visibles en esta empresa.'
-              "
-              @select="selectRow"
-              @new-plan="openPlanForAsset"
-            />
-
-            <!--
-              Los graficos miran lo mismo que la lista: si alguien
-              filtro por un tipo, el analisis es de ese tipo. Dos
-              pantallas del mismo modulo contando universos distintos es
-              como se pierde la confianza en los numeros.
-            -->
-            <MaintenanceCharts
-              v-else-if="activeTab === 'analysis'"
-              v-model:range="projectionRange"
-              v-model:order="panelOrder"
-              :rows="visibleFleetRows"
-              :orders="orders"
-              :usage-rates="usageRates"
-              :type-rank="typeRank"
-              :fleet-size="fleetRows.length"
-              class="h-full"
-            />
-
-            <div v-else class="flex h-full min-h-0 flex-col gap-2">
-              <!-- Calendario e Historial eran pestañas casi vacías: son
-                   la misma lista mirada distinto. -->
-              <div class="flex shrink-0 flex-wrap items-center gap-1">
-                <button
-                  v-for="vista in orderViews"
-                  :key="vista.id"
-                  type="button"
-                  class="h-7 rounded border px-3 text-[10px] font-black transition"
-                  :class="
-                    orderView === vista.id
-                      ? 'border-[#102372] bg-[#102372] text-white'
-                      : 'border-[#cfd8e6] bg-white text-slate-600 hover:border-[#ff6600]'
-                  "
-                  @click="orderView = vista.id"
-                >
-                  {{ vista.label }}
-                </button>
-              </div>
-
-              <MaintenanceOrderList
-                :orders="orderViewRows"
-                :can-manage="canManage && orderView !== 'history'"
-                :show-closed="orderView === 'history'"
-                :empty-label="emptyOrdersLabel"
-                class="min-h-0 flex-1"
-                @change-status="handleChangeStatus"
-                @open-costs="openCosts"
-                @delete="handleDeleteOrder"
-              />
-            </div>
-          </div>
-        </div>
+        <button type="button" aria-label="Descartar mensaje" title="Cerrar notificacion" @click="dismissMaintenanceResult">
+          <SvgIcon name="close" />
+        </button>
       </div>
-    </main>
+      </Teleport>
+      <div v-if="fleetOrderContext && activeTab === 'orders'" class="fleet-order-context">
+        <button type="button" @click="returnToFleetPlan">Volver al plan en Flota</button>
+        <span><strong>{{ fleetOrderContext.vehicle }}</strong> / {{ fleetOrderContext.plan }} / {{ fleetOrderContext.orderId }}</span>
+      </div>
+      <main
+        ref="maintenanceMain"
+        class="min-h-0 flex-1"
+        :class="
+          activeTab === 'overview'
+            ? 'overflow-hidden p-0'
+            : [
+                'overflow-y-auto px-4 py-4 sm:px-6',
+                {
+                  'maintenance-drivers-main': activeTab === 'drivers',
+                  'maintenance-analysis-main': activeTab === 'costs',
+                  'maintenance-pending-plans-main': activeTab === 'orders' && orderSection === 'without-order',
+                  'maintenance-work-orders-main':
+                    activeTab === 'orders' && orderSection === 'work-orders',
+                },
+              ]
+        "
+      >
+        <KeepAlive :max="1">
+          <MaintenanceDriversTab
+            v-if="activeTab === 'drivers'"
+            :key="String(route.params.empresaId || '')"
+            :company-id="String(route.params.empresaId || '')"
+            :company-name="activeCompanyLabel"
+            :target-driver-id="String(route.query.driverId || '')"
+          />
+        </KeepAlive>
+        <KeepAlive :key="String(route.params.empresaId || '')" :max="6">
+        <MaintenanceOverviewTab
+          :can-edit-plans="canEditPlans"
+          :can-edit-orders="canEditOrders"
+          ref="fleetTable"
+          :get-order-status-label="getOrderStatusLabel"
+          v-if="activeTab === 'overview'"
+          :filtered-maintenance-items="filteredMaintenanceItems"
+          :get-status-class="getStatusClass"
+          :get-status-icon-class="getStatusIconClass"
+          :get-status-label="getStatusLabel"
+          :get-status-text-class="getStatusTextClass"
+          :get-summary-metric-card-class="getSummaryMetricCardClass"
+          :get-summary-metric-icon="getSummaryMetricIcon"
+          :get-vehicle-maintenance-plans="getVehicleMaintenancePlans"
+          :has-hour-meter-data="hasHourMeterData"
+          :maintenance-items="maintenanceItems"
+          :maintenance-summary-metrics="maintenanceSummaryMetrics"
+          :maintenance-types="maintenanceTypes"
+          :active-company-label="activeCompanyLabel"
+          :open-order-count="visibleWorkOrders.length"
+          :work-orders="workOrders"
+          :overview-maintenance-items="overviewMaintenanceItems"
+          :search-term="searchTerm"
+          :selected-status="selectedStatus"
+          :selected-type="selectedType"
+          :selected-workshop="selectedWorkshop"
+          :status-filters="statusFilters"
+          :workshop-options="workshopOptions"
+          @apply-metric-filter="applyMetricFilter"
+          @clear-filters="clearFilters"
+          @configure-maintenance="configureVehicleMaintenance"
+          @create-work-order="openCreateWorkOrder"
+          @open-orders="activeTab = 'orders'"
+          @open-vehicle-costs="openVehicleCosts"
+          @open-vehicle-maintenance-plans="openVehicleMaintenancePlans"
+          @delete-maintenance-plan="openDeleteMaintenancePlan"
+          @open-work-order="openLinkedOrder"
+          @renew-maintenance="openRenewMaintenance"
+          @update:search-term="searchTerm = $event"
+          @update:selected-status="selectedStatus = $event"
+          @update:selected-type="selectedType = $event"
+          @update:selected-workshop="selectedWorkshop = $event"
+        />
 
-    <MaintenanceReportConfigModal
-      v-if="showReportConfig"
-      :rows="visibleFleetRows"
-      :context-label="exportContextLabel"
-      :busy="exporting"
-      @close="showReportConfig = false"
-      @download="descargarInforme"
+        <MaintenanceWorkOrdersTab
+          :can-edit-orders="canEditOrders"
+          v-else-if="activeTab === 'orders' && orderSection === 'work-orders'"
+          :work-orders="workOrders"
+          :filtered-work-orders="filteredWorkOrders"
+          :get-order-status-class="getOrderStatusClass"
+          :get-order-status-icon="getOrderStatusIcon"
+          :get-order-status-icon-class="getOrderStatusIconClass"
+          :get-order-status-label="getOrderStatusLabel"
+          :get-order-summary-metric-class="getOrderSummaryMetricClass"
+          :get-priority-class="getPriorityClass"
+          :get-task-status-class="getTaskStatusClass"
+          :order-priority-options="orderPriorityOptions"
+          :order-search-term="orderSearchTerm"
+          :order-status-filters="orderStatusFilters"
+          :order-summary-metrics="orderSummaryMetrics"
+          :selected-order="selectedOrder"
+          :focused-order-id="focusedOrderId"
+          :selected-order-details="selectedOrderDetails"
+          :selected-order-priority="selectedOrderPriority"
+          :selected-order-status="selectedOrderStatus"
+          :selected-order-task-rows="selectedOrderTaskRows"
+          :selected-order-vehicle="selectedOrderVehicle"
+          :selected-order-workshop="selectedOrderWorkshop"
+          :visible-work-orders="visibleWorkOrders"
+          :work-order-workshop-options="workOrderWorkshopOptions"
+          @apply-order-metric-filter="applyOrderMetricFilter"
+          @clear-order-filters="clearOrderFilters"
+          @open-maintenance-modal="openMaintenanceModal"
+          @open-work-order-action-modal="openWorkOrderActionModal"
+          @open-work-order-vehicle-maintenance-plans="openWorkOrderVehicleMaintenancePlans"
+          @select-work-order="selectWorkOrder"
+          @update:order-search-term="orderSearchTerm = $event"
+          @update:selected-order-priority="selectedOrderPriority = $event"
+          @update:selected-order-status="selectedOrderStatus = $event"
+          @update:selected-order-workshop="selectedOrderWorkshop = $event"
+        />
+
+        <MaintenanceCostsTab
+          v-else-if="activeTab === 'orders' && orderSection === 'without-order'"
+          key="without-order"
+          :maintenance-items="maintenanceItems"
+          :maintenance-types="maintenanceTypes"
+          :get-vehicle-maintenance-plans="getVehicleMaintenancePlans"
+          :work-orders="workOrders"
+          section="without-order"
+          @create-work-order="openCreateWorkOrder"
+          @filter-maintenance-status="openFleetWithStatus"
+          @filter-maintenance-vehicle="openFleetWithVehicle"
+          @filter-work-orders="openOrdersWithStatus"
+        />
+
+        <MaintenanceCostsTab
+          v-else-if="activeTab === 'costs'"
+          ref="analysisTab"
+          key="analysis"
+          :maintenance-items="maintenanceItems"
+          :maintenance-types="maintenanceTypes"
+          :get-vehicle-maintenance-plans="getVehicleMaintenancePlans"
+          :period-mode="analysisPeriod"
+          :date-from="analysisFrom"
+          :date-to="analysisTo"
+          :work-orders="workOrders"
+          section="summary"
+          @create-work-order="openCreateWorkOrder"
+          @filter-maintenance-status="openFleetWithStatus"
+          @filter-maintenance-vehicle="openFleetWithVehicle"
+          @filter-work-orders="openOrdersWithStatus"
+          @update:period-months="analysisPeriod = $event"
+        />
+        </KeepAlive>
+      </main>
+    </div>
+
+    <MaintenanceFleetExportModal
+      v-if="fleetExportRows"
+      :rows="fleetExportRows"
+      :initial-ids="fleetExportInitialIds"
+      :busy="isExportingFleet"
+      :error="fleetExportError"
+      @close="closeFleetExport"
+      @export="exportFleet"
     />
-
-    <MaintenanceAssetModal
-      v-if="selectedRow"
-      :row="selectedRow"
-      :orders="selectedRowOrders"
-      :can-manage="canManage"
-      @close="selectedAssetId = null"
-      @edit="openPlanModal"
-      @open-order="openOrderModal"
-      @new-plan="openPlanForAsset"
-    />
-
-    <MaintenancePlanModal
-      v-if="showPlanModal"
-      v-model="showPlanModal"
-      :plan="editingPlan"
-      :preset-asset-id="presetAssetId"
-      :plan-types="planTypes"
-      :assets="companyAssets"
-      @save="handleSavePlan"
-      @delete="handleDeletePlan"
-    />
-
-    <MaintenanceOrderModal
-      v-if="showOrderModal"
-      v-model="showOrderModal"
-      :plan="orderSourcePlan"
-      :assets="companyAssets"
-      @save="handleSaveOrder"
-    />
-
-    <MaintenanceTypesModal
-      v-if="showTypesModal"
-      v-model="showTypesModal"
-      :types="planTypes"
-      :plans="plans"
-      :assets="companyAssets"
-      :can-manage="canManage"
-      @create="handleCreateType"
-      @update="handleUpdateType"
-      @delete="handleDeleteType"
-      @apply="handleApplyType"
-      @reorder="handleReorderTypes"
-    />
-
-    <MaintenanceCostsModal
-      v-if="costsOrder"
-      :order="costsOrder"
-      :can-manage="canManage"
-      :load-items="getOrderItems"
-      @close="costsOrder = null"
-      @add="handleAddItem"
-      @delete="handleDeleteItem"
+    <MaintenanceActionModal
+      :can-edit-plans="canEditPlans"
+      :closing-plan-preview="closingPlanPreview"
+      :saving="saving"
+      :can-edit-orders="canEditOrders"
+      v-if="activeMaintenanceModal"
+      :key="`${activeMaintenanceModal}-${selectedVehicle?.id || 'none'}`"
+      :get-maintenance-plan-details="getMaintenancePlanDetails"
+      :get-maintenance-plan-pill-class="getMaintenancePlanPillClass"
+      :get-maintenance-plan-status-class="getMaintenancePlanStatusClass"
+      :get-maintenance-plan-status-message="getMaintenancePlanStatusMessage"
+      :get-order-status-label="getOrderStatusLabel"
+      :get-status-label="getStatusLabel"
+      :get-summary-metric-icon="getSummaryMetricIcon"
+      :is-base-maintenance-plan="isBaseMaintenancePlan"
+      :is-maintenance-template-used="isMaintenanceTemplateUsed"
+      :get-maintenance-reading-at-date="getMaintenanceReadingAtDate"
+      :maintenance-items="maintenanceItems"
+      :maintenance-reading-sources="maintenanceReadingSources"
+      :maintenance-type-criterion-options="maintenanceTypeCriterionOptions"
+      :maintenance-types="maintenanceTypes"
+      :modal-action-message="modalActionMessage"
+      :maintenance-type-origins="maintenanceTypeOrigins"
+      :maintenance-type-reading-sources="maintenanceTypeReadingSources"
+      :modal-description="modalDescription"
+      :modal-draft="modalDraft"
+      :order-creation-context="workOrderCreationContext"
+      :modal-kicker="modalKicker"
+      :modal-primary-action="modalPrimaryAction"
+      :modal-title="modalTitle"
+      :modal-type="activeMaintenanceModal"
+      :modal-vehicle-maintenance-plans="modalVehicleMaintenancePlans"
+      :order-priority-options="orderPriorityOptions"
+      :order-status-filters="orderStatusFilters"
+      :selected-vehicle="selectedVehicle"
+      :selected-vehicle-maintenance-plans="selectedVehicleMaintenancePlans"
+      :status-filters="statusFilters"
+      :work-orders="workOrders"
+      :cleanup-evidence="cleanupMaintenanceEvidence"
+      @manage-work-order="(id, type, status) => openWorkOrderActionModal(id, type, status, 'order-detail')"
+      @manage-work-order-cost="(id) => openWorkOrderCostModal(id, 'order-detail')"
+      :fleet-order-context="fleetOrderContext"
+      @return-to-fleet-plan="returnToFleetPlan"
+      @close="closeMaintenanceModal"
+      @create-work-order-from-maintenance-plan="
+        (plan) => openCreateWorkOrder(plan.vehicleId || selectedVehicle.id, plan.id, plan.name)
+      "
+      @delete-maintenance-type="deleteMaintenanceType"
+      @open-delete-maintenance-plan="openDeleteMaintenancePlan"
+      @open-edit-maintenance-plan="openEditMaintenancePlan"
+      @open-maintenance-modal="openMaintenanceModal"
+      @open-order-in-table="openLinkedOrder"
+      @edit-before-renewal="editBeforeRenewal"
+      @renew-maintenance="openRenewMaintenance"
+      @submit="submitMaintenanceModal"
+      @sync-maintenance-type-draft="syncMaintenanceTypeDraft"
+      @sync-maintenance-vehicle-draft="syncMaintenanceVehicleDraft"
+      @sync-order-maintenance-plan-draft="syncOrderMaintenancePlanDraft"
+      @sync-order-vehicle-draft="syncOrderVehicleDraft"
+      @update-maintenance-type="updateMaintenanceType"
     />
   </section>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from "vue"
-import { useRoute } from "vue-router"
+import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue"
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from "vue-router"
 
-import MaintenanceActionBanner from "../components/maintenance/MaintenanceActionBanner.vue"
-import MaintenanceContextSummary from "../components/maintenance/MaintenanceContextSummary.vue"
-import MaintenanceExportMenu from "../components/maintenance/MaintenanceExportMenu.vue"
-import MaintenanceFleetList from "../components/maintenance/MaintenanceFleetList.vue"
-import MaintenanceOrderList from "../components/maintenance/MaintenanceOrderList.vue"
-import MaintenanceStatusCards from "../components/maintenance/MaintenanceStatusCards.vue"
-import SegmentedTabs from "../components/ui/SegmentedTabs.vue"
-import MaintenanceTabIcon from "../components/maintenance/MaintenanceTabIcon.vue"
-import { useAccessControl } from "../composables/auth/useAccessControl.js"
-import { useMaintenanceWorkspaceState } from "../composables/maintenance/useMaintenanceWorkspaceState.js"
-import { useWorkspaceViewState } from "../composables/workspaces/useWorkspaceViewState.js"
+import SvgIcon from "../components/icons/SvgIcon.vue"
+import { analysisPeriodOptions } from "../utils/maintenance/maintenanceAnalysisRange.js"
+import { maintenanceDay } from "../utils/maintenance/maintenanceHistoricalReading.js"
+import MaintenanceOverviewTab from "../components/maintenance/MaintenanceFleetTab.vue"
+import MaintenanceDriversTab from "../components/maintenance/MaintenanceDriversTab.vue"
+import MaintenanceWorkOrdersTab from "../components/maintenance/MaintenanceWorkOrdersTab.vue"
+import MaintenanceCostsTab from "../components/maintenance/MaintenanceCostsTab.vue"
 import { useMaintenanceModule } from "../composables/maintenance/useMaintenanceModule.js"
-import { MAINTENANCE_PANELS } from "../utils/maintenance/dashboardLayoutUtils.js"
-import { DEFAULT_PROJECTION_RANGE } from "../utils/maintenance/maintenanceChartData.js"
-import {
-  buildActionBanner,
-  buildCostSummary,
-} from "../utils/maintenance/maintenanceSummaryUtils.js"
-import { ORDER_STATUSES, formatCurrency } from "../utils/maintenance/maintenanceFormatUtils.js"
+import { useFleetOrderNavigation } from "../composables/maintenance/useFleetOrderNavigation.js"
+import "../components/maintenance/maintenance.css"
+import { useAccessControl } from "../composables/auth/useAccessControl.js"
+import { permisosDeMantenciones } from "../utils/maintenance/permisosDeMantenciones.js"
 
-const MaintenancePlanModal = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenancePlanModal.vue"),
-)
-const MaintenanceOrderModal = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenanceOrderModal.vue"),
-)
-const MaintenanceTypesModal = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenanceTypesModal.vue"),
-)
-const MaintenanceCostsModal = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenanceCostsModal.vue"),
-)
-/* El detalle del equipo no se abre al entrar: cuesta lo que cuesta
-   recien cuando alguien aprieta "Ver". */
-const MaintenanceAssetModal = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenanceAssetModal.vue"),
-)
-const MaintenanceReportConfigModal = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenanceReportConfigModal.vue"),
-)
-/* chart.js pesa: la solapa de analisis se carga cuando se abre. */
-const MaintenanceCharts = defineAsyncComponent(
-  () => import("../components/maintenance/MaintenanceCharts.vue"),
+const loadMaintenanceActionModal = () =>
+  import("../components/maintenance/MaintenanceActionModal.vue")
+
+const MaintenanceActionModal = defineAsyncComponent(loadMaintenanceActionModal)
+const MaintenanceFleetExportModal = defineAsyncComponent(
+  () => import("../components/maintenance/MaintenanceFleetExportModal.vue"),
 )
 
 const route = useRoute()
-const { publishWorkspaceViewState, pendingWorkspaceViewRestore } = useWorkspaceViewState()
-const { canAccessFunction, visibleAssets } = useAccessControl()
-
-const companyId = computed(() => String(route.params.empresaId || ""))
-const focusAssetId = computed(() => String(route.query.assetId || ""))
-
-const orderStatuses = ORDER_STATUSES
-
-const selectClass =
-  "h-7 rounded border border-[#cfd8e6] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]"
-
-const canManage = computed(() => {
-  return canAccessFunction("maintenance-manage", companyId.value, "edit")
-})
-
-/*
- * VA ANTES del composable, no despues: se le pasa como argumento, asi
- * que se evalua durante el setup. Declarado mas abajo estaria en su zona
- * muerta temporal y el modulo entero quedaria en blanco -- le paso a
- * Reportes por exactamente esto.
- *
- * Son TODOS los activos de la empresa, no solo los que ya tienen
- * mantenciones: el registro de flota los lista a todos, y el primer plan
- * de un camion se carga cuando ese camion no aparece en ninguna lista.
- */
-const companyAssets = computed(() => {
-  return (visibleAssets.value || [])
-    .filter((activo) => !companyId.value || String(activo.companyId) === companyId.value)
-    .map((activo) => ({
-      id: String(activo.id),
-      name: activo.nombrePantalla || activo.vehiculo || activo.name || String(activo.id),
-      patente: activo.patente || "",
-      assetType: activo.assetType,
-      mapIcon: activo.mapIcon,
-      // La lectura viva del equipo. No se pide aparte: ya viaja en cada
-      // activo, odometro del tracker y horas de motor del CAN.
-      odometer: activo.odometer,
-      engineHours: activo.engineHours,
-      estado: activo.estado,
-      speed: activo.speed,
-    }))
-})
+const router = useRouter()
+const orderSection = ref("work-orders")
+const focusedOrderId = ref("")
+const maintenanceMain = ref(null)
+const analysisPeriod = ref('6')
+const analysisTab = ref(null)
+const analysisToday = maintenanceDay(new Date())
+const analysisFrom = ref(analysisToday.slice(0, 7) + '-01')
+const analysisTo = ref(analysisToday)
+const fleetTable = ref(null)
+const fleetExportRows = ref(null)
+const fleetExportInitialIds = ref([])
+const openFleetExport = () => {
+  fleetExportError.value = ""
+  fleetExportInitialIds.value = (fleetTable.value?.getExportRows() || []).map((row) => row.id)
+  fleetExportRows.value = fleetTable.value?.getExportRows(true) || []
+}
+const closeFleetExport = () => {
+  if (!isExportingFleet.value) fleetExportRows.value = null
+}
+const isExportingFleet = ref(false)
+const fleetExportError = ref("")
+const exportFleet = async ({ format, rows }) => {
+  if (isExportingFleet.value) return
+  fleetExportError.value = ""
+  if (!rows?.length) {
+    fleetExportError.value = "No hay vehiculos para exportar."
+    return
+  }
+  isExportingFleet.value = true
+  try {
+    const context = {
+      company: activeCompanyLabel.value,
+      reportWidthPx: Math.max(
+        1000,
+        Math.min(2560, (window.screen?.availWidth || window.innerWidth) - 24),
+      ),
+    }
+    if (format === "pdf") {
+      const { exportMaintenanceFleetPdf } =
+        await import("../services/maintenance/maintenanceFleetPdfExportService.js")
+      await exportMaintenanceFleetPdf(rows, context)
+    } else {
+      const { exportMaintenanceFleetExcel } =
+        await import("../services/maintenance/maintenanceFleetExportService.js")
+      await exportMaintenanceFleetExcel(rows, context)
+    }
+    fleetExportRows.value = null
+  } catch {
+    fleetExportError.value = "No fue posible exportar la flota. Intenta nuevamente."
+  } finally {
+    isExportingFleet.value = false
+  }
+}
+const { visibleAssets: assets, accessibleCompanies: companies, canAccessFunction } = useAccessControl()
 
 const {
+  saving,
+  closingPlanPreview,
+  canEditPlans,
+  canEditOrders,
   activeTab,
+  activeCompanyLabel,
+  activeMaintenanceModal,
+  applyMetricFilter,
+  applyOrderMetricFilter,
+  clearFilters,
+  clearOrderFilters,
+  closeMaintenanceModal,
+  cleanupMaintenanceEvidence,
+  maintenanceTypeOrigins,
+  maintenanceTypeReadingSources,
+  createWorkOrderFromMaintenancePlan,
+  deleteMaintenanceType,
+  filteredMaintenanceItems,
+  filteredWorkOrders,
+  getMaintenancePlanDetails,
+  getMaintenancePlanPillClass,
+  getMaintenancePlanStatusClass,
+  getMaintenancePlanStatusMessage,
+  getOrderStatusClass,
+  getOrderStatusIcon,
+  getOrderStatusIconClass,
+  getOrderStatusLabel,
+  getOrderSummaryMetricClass,
+  getPriorityClass,
+  getStatusClass,
+  getStatusIconClass,
+  getStatusLabel,
+  getStatusTextClass,
+  getSummaryMetricCardClass,
+  getSummaryMetricIcon,
+  getVehicleMaintenancePlans,
+  getTaskStatusClass,
+  hasHourMeterData,
+  isBaseMaintenancePlan,
+  isMaintenanceTemplateUsed,
+  getMaintenanceReadingAtDate,
+  maintenanceFeedbackMessage,
+  maintenanceFeedbackAction,
+  maintenanceItems,
+  maintenanceReadingSources,
+  maintenanceSummaryMetrics,
+  maintenanceTypeCriterionOptions,
+  maintenanceTypes,
+  modalActionMessage,
+  modalDescription,
+  modalDraft,
+  modalKicker,
+  modalPrimaryAction,
+  modalTitle,
+  modalVehicleMaintenancePlans,
+  openDeleteMaintenancePlan,
+  openCreateWorkOrder,
+  workOrderCreationContext,
+  openEditMaintenancePlan,
+  openMaintenanceModal,
+  openRenewMaintenance,
+  openWorkOrderCostModal,
+  openVehicleCosts,
+  openVehicleMaintenancePlans,
+  fleetPlanFocus,
+  openWorkOrderActionModal,
+  openWorkOrderVehicleMaintenancePlans,
+  editBeforeRenewal,
+  orderPriorityOptions,
+  orderSearchTerm,
+  orderStatusFilters,
+  orderSummaryMetrics,
+  overviewMaintenanceItems,
+  searchTerm,
+  selectWorkOrder,
+  selectedOrder,
+  selectedOrderDetails,
+  selectedOrderPriority,
+  selectedOrderStatus,
+  selectedOrderTaskRows,
+  selectedOrderVehicle,
+  selectedOrderWorkshop,
+  selectedStatus,
+  selectedType,
+  selectedVehicle,
+  selectedVehicleMaintenancePlans,
+  selectedWorkshop,
+  statusFilters,
+  submitMaintenanceModal,
+  updateMaintenanceType,
+  syncMaintenanceTypeDraft,
+  syncMaintenanceVehicleDraft,
+  syncOrderMaintenancePlanDraft,
+  syncOrderVehicleDraft,
   tabs,
-  search,
-  statusFilter,
-  typeFilter,
-  typeOptions,
-  typeLabel,
-  typeRank,
-  orderStatusFilter,
-  assetFilter,
-  planTypes,
-  error,
-  plans,
-  orders,
-  usageRates,
-  fleetRows,
-  visibleFleetRows,
-  fleetCards,
-  contextSummary,
-  orderView,
-  orderViews,
-  orderViewRows,
-  summary,
-  createPlan,
-  updatePlan,
-  deletePlan,
-  createOrder,
-  updateOrder,
-  deleteOrder,
-  addOrderItem,
-  deleteOrderItem,
-  getOrderItems,
-  createPlanType,
-  updatePlanType,
-  deletePlanType,
-  applyPlanType,
-  savePlanTypeOrder,
-} = useMaintenanceModule({ companyId, focusAssetId, assets: companyAssets })
-
-/*
- * La barra de solapas habla de `key` y el modulo de mantenciones de
- * `id`. Se traduce aca, en una linea, en vez de cambiarle el nombre a
- * un contrato que ya usan el espacio de trabajo guardado y tres
- * pantallas.
- */
-const solapas = computed(() => {
-  return tabs.map((tab) => ({ key: tab.id, label: tab.label, icon: tab.icon }))
-})
-
-/* La banda mira la flota entera, no lo filtrado: lo que urge no deja de
-   urgir porque alguien escribio algo en el buscador. */
-const banner = computed(() => buildActionBanner(fleetRows.value, plans.value))
-
-/* El gasto no se fue del modulo, se fue de su propia tarjeta: vive en la
-   barra de arriba, que es donde se mira de reojo. */
-const monthCost = computed(() => formatCurrency(buildCostSummary(orders.value).thisMonth))
-
-const exporting = ref(false)
-const showReportConfig = ref(false)
-
-/* La ventana de la proyeccion vive aca y no dentro del panel: el informe
-   tiene que salir con el mismo rango que quedo elegido en pantalla, y el
-   espacio de trabajo tiene que poder guardar los dos. */
-const projectionRange = ref(DEFAULT_PROJECTION_RANGE)
-const panelOrder = ref([])
-
-/* Lo que dice el menu y lo que va a decir el archivo: la misma frase. */
-const exportContextLabel = computed(() => {
-  const criterios = []
-
-  if (typeLabel.value) criterios.push(`mantención “${typeLabel.value}”`)
-
-  const tarjeta = fleetCards.value.find((item) => item.id === statusFilter.value)
-
-  if (tarjeta) criterios.push(`estado “${tarjeta.label}”`)
-  if (search.value) criterios.push(`búsqueda “${search.value}”`)
-
-  const base = `${visibleFleetRows.value.length} de ${fleetRows.value.length} vehículos`
-
-  return criterios.length ? `${base} · ${criterios.join(" y ")}` : `${base} · sin filtros`
-})
-
-const opcionesDeExport = (extra = {}) => ({
-  rows: visibleFleetRows.value,
-  orders: orders.value,
-  usageRates: usageRates.value,
-  projectionRange: projectionRange.value,
-  typeRank: typeRank.value,
-  fleetSize: fleetRows.value.length,
-  typeLabel: typeLabel.value,
-  // La misma etiqueta que dice la tarjeta apretada, no la del catalogo:
-  // el archivo tiene que nombrar el filtro como lo vio quien lo genero.
-  statusLabel: fleetCards.value.find((tarjeta) => tarjeta.id === statusFilter.value)?.label || "",
-  search: search.value,
-  ...extra,
-})
-
-/*
- * El motor de reportes pesa mas que la pantalla entera, asi que se carga
- * recien cuando alguien elige un formato.
- */
-const exportar = async (formato, extra = {}) => {
-  if (exporting.value || !visibleFleetRows.value.length) return
-
-  exporting.value = true
-
-  try {
-    const { exportMaintenanceFleetExcel, exportMaintenanceFleetPdf } =
-      await import("../services/maintenance/maintenanceExportService.js")
-
-    const opciones = opcionesDeExport(extra)
-
-    if (formato === "pdf") {
-      await exportMaintenanceFleetPdf(opciones)
-    } else {
-      await exportMaintenanceFleetExcel(opciones)
-    }
-
-    showReportConfig.value = false
-  } catch (e) {
-    avisar(e)
-  } finally {
-    exporting.value = false
-  }
-}
-
-const onExportSelect = (opcion) => {
-  if (opcion === "config") {
-    showReportConfig.value = true
-
-    return
-  }
-
-  exportar(opcion)
-}
-
-const descargarInforme = (opciones) => exportar("pdf", opciones)
-
-const hayFiltros = computed(() => {
-  return (
-    Boolean(search.value || assetFilter.value || typeFilter.value) || statusFilter.value !== "all"
-  )
-})
-
-const limpiarFiltros = () => {
-  search.value = ""
-  assetFilter.value = ""
-  typeFilter.value = ""
-  statusFilter.value = "all"
-  orderStatusFilter.value = "all"
-}
-
-const selectedAssetId = ref(null)
-
-const selectedRow = computed(() => {
-  return (
-    fleetRows.value.find((fila) => String(fila.assetId) === String(selectedAssetId.value)) || null
-  )
-})
-
-/** Las órdenes del EQUIPO, no las de un plan: el detalle es el equipo. */
-const selectedRowOrders = computed(() => {
-  if (!selectedRow.value) return []
-
-  return orders.value.filter((orden) => {
-    return String(orden.assetId) === String(selectedRow.value.assetId)
-  })
-})
-
-const selectRow = (fila) => {
-  selectedAssetId.value = fila.assetId
-}
-
-/* Dar de alta un plan con el equipo ya elegido: un paso menos. */
-const openPlanForAsset = (fila) => {
-  editingPlan.value = null
-  presetAssetId.value = fila?.assetId || ""
-  selectedAssetId.value = null
-  showPlanModal.value = true
-}
-
-/*
- * La banda lleva a donde se resuelve cada cosa. Un cartel que solo
- * informa obliga a buscar despues la pantalla correcta, y ese paso es
- * donde se abandona.
- */
-const handleBannerAction = (accion) => {
-  if (accion === "types") {
-    showTypesModal.value = true
-
-    return
-  }
-
-  if (accion === "orders") {
-    activeTab.value = "orders"
-    orderView.value = "open"
-
-    return
-  }
-
-  // "attention" y "blind" ya estan en esta pantalla: es apretar la tarjeta.
-  activeTab.value = "fleet"
-  statusFilter.value = accion === "blind" ? "sin-lectura" : "vencida"
-}
-
-const emptyOrdersLabel = computed(() => {
-  const porVista = {
-    open: "No hay órdenes abiertas.",
-    scheduled: "No hay órdenes con fecha programada.",
-    history: "Todavía no se cerró ninguna orden.",
-    all: "Todavía no hay órdenes de trabajo.",
-  }
-
-  return porVista[orderView.value] || porVista.all
-})
-
-const showTypesModal = ref(false)
-
-/*
- * Los emits del modal traen un control para resolver la promesa: hace
- * falta saber si el servidor acepto y con que id quedo el tipo.
- */
-const conResultado = async (accion, control) => {
-  try {
-    const resultado = await accion()
-
-    control?.resolve?.(resultado)
-
-    return resultado
-  } catch (e) {
-    control?.reject?.(e)
-
-    throw e
-  }
-}
-
-const handleCreateType = (datos, control) => {
-  if (!canManage.value) return
-
-  return conResultado(() => createPlanType(datos), control).catch(() => {})
-}
-
-const handleUpdateType = (typeId, cambios, control) => {
-  if (!canManage.value) return
-
-  return conResultado(() => updatePlanType(typeId, cambios), control).catch(() => {})
-}
-
-const handleDeleteType = (typeId, control) => {
-  if (!canManage.value) return
-
-  return conResultado(() => deletePlanType(typeId), control).catch(() => {})
-}
-
-const handleApplyType = (typeId, assetIds, control) => {
-  if (!canManage.value) return
-
-  return conResultado(() => applyPlanType(typeId, assetIds), control).catch(() => {})
-}
-
-const handleReorderTypes = (typeIds, control) => {
-  if (!canManage.value) return
-
-  return conResultado(() => savePlanTypeOrder(typeIds), control).catch(() => {})
-}
-
-const showPlanModal = ref(false)
-const editingPlan = ref(null)
-const presetAssetId = ref("")
-const showOrderModal = ref(false)
-const orderSourcePlan = ref(null)
-const costsOrder = ref(null)
-
-/*
- * Editar un plan o abrir una OT sale DESDE el detalle del equipo, asi
- * que el detalle se cierra: dos modales encimados oscurecen el fondo el
- * doble y no se sabe cual se esta contestando.
- */
-const openPlanModal = (plan = null) => {
-  editingPlan.value = plan
-  presetAssetId.value = plan ? "" : selectedRow.value?.assetId || ""
-  selectedAssetId.value = null
-  showPlanModal.value = true
-}
-
-const openOrderModal = (plan = null) => {
-  orderSourcePlan.value = plan
-  selectedAssetId.value = null
-  showOrderModal.value = true
-}
-
-const openCosts = (orden) => {
-  costsOrder.value = orden
-}
-
-const avisar = (e) => {
-  window.alert(e?.message || "No se pudo completar la operación")
-}
-
-const handleSavePlan = async (datos) => {
-  try {
-    if (editingPlan.value) {
-      await updatePlan(editingPlan.value.id, datos)
-    } else {
-      await createPlan(datos)
-    }
-
-    showPlanModal.value = false
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-const handleDeletePlan = async () => {
-  if (!editingPlan.value) return
-
-  try {
-    await deletePlan(editingPlan.value.id)
-    selectedAssetId.value = null
-    showPlanModal.value = false
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-const handleSaveOrder = async (datos) => {
-  try {
-    await createOrder(datos)
-    showOrderModal.value = false
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-const handleChangeStatus = async (orden, status) => {
-  try {
-    await updateOrder(orden.id, { status })
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-const handleDeleteOrder = async (orden) => {
-  if (!window.confirm(`¿Eliminar la OT-${orden.number}? Se van también sus costos.`)) return
-
-  try {
-    await deleteOrder(orden.id)
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-const handleAddItem = async (item) => {
-  if (!costsOrder.value) return
-
-  try {
-    await addOrderItem(costsOrder.value.id, item)
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-const handleDeleteItem = async (itemId) => {
-  try {
-    await deleteOrderItem(itemId)
-  } catch (e) {
-    avisar(e)
-  }
-}
-
-/*
- * Mantenciones dentro del espacio de trabajo.
- *
- * Va al final a proposito: recibe refs que se declaran mas arriba, y una
- * de ellas leida antes de tiempo deja el modulo en blanco. Ya nos paso
- * en Reportes.
- */
-useMaintenanceWorkspaceState({
+  visibleWorkOrders,
+  workOrders,
+  workOrderWorkshopOptions,
+  workshopOptions,
+} = useMaintenanceModule({
+  assets,
+  companies,
   route,
-  companyId,
-  activeTab,
-  search,
-  statusFilter,
-  typeFilter,
-  assetFilter,
-  orderView,
-  orderStatusFilter,
-  projectionRange,
-  panelOrder,
-  panelOrderDefault: MAINTENANCE_PANELS,
-  selectedAssetId,
-  publishWorkspaceViewState,
-  pendingWorkspaceViewRestore,
+  // NUESTROS PERMISOS (ver `permisosDeMantenciones`) y sin datos de
+  // demostración: la fuente es la API.
+  canAccessFunction: permisosDeMantenciones(canAccessFunction),
+  allowDemo: false,
 })
+
+onBeforeRouteLeave(() => !saving.value)
+onBeforeRouteUpdate(() => !saving.value)
+const documentationReturnTab = ref('overview')
+watch(activeTab, (next, previous) => {
+  if (next === 'drivers' && tabs.some(tab => tab.id === previous)) documentationReturnTab.value = previous
+})
+
+const configureVehicleMaintenance = (vehicleId) => {
+  openVehicleMaintenancePlans(vehicleId)
+  openMaintenanceModal("maintenance", "maintenance-detail")
+}
+watch(fleetPlanFocus, async (request) => {
+  if (!request) return
+  await nextTick()
+  if (request === fleetPlanFocus.value) fleetTable.value?.showVehiclePlans(request.vehicleId)
+})
+
+const openOrderInTable = async (orderId) => {
+  closeMaintenanceModal()
+  clearOrderFilters()
+  selectWorkOrder(orderId)
+  focusedOrderId.value = orderId
+  orderSection.value = "work-orders"
+  activeTab.value = "orders"
+  await nextTick()
+  maintenanceMain.value?.scrollTo({ top: 0 })
+}
+
+const {
+  context: fleetOrderContext,
+  open: openLinkedOrder,
+  back: returnToFleetPlan,
+  clear: clearFleetOrderContext,
+} = useFleetOrderNavigation({
+  activeTab,
+  orders: workOrders,
+  fleetTable,
+  closeModal: closeMaintenanceModal,
+  openOrder: openWorkOrderActionModal,
+  showOrders: openOrderInTable,
+})
+
+watch(() => route.params.empresaId, clearFleetOrderContext)
+watch(activeTab, (tab) => {
+  if (tab !== 'orders') clearFleetOrderContext()
+})
+
+const openFleetWithStatus = (status) => {
+  selectedStatus.value = status
+  activeTab.value = "overview"
+}
+
+const openFleetWithVehicle = (plate) => {
+  clearFilters()
+  searchTerm.value = plate
+  activeTab.value = "overview"
+}
+
+const openOrdersWithStatus = (status) => {
+  clearOrderFilters()
+  selectedOrderStatus.value = status
+  orderSection.value = "work-orders"
+  activeTab.value = "orders"
+}
+
+const dismissMaintenanceResult = () => {
+  maintenanceFeedbackMessage.value = ""
+  maintenanceFeedbackAction.value = null
+}
+const continueMaintenanceResult = () => {
+  const action = maintenanceFeedbackAction.value
+  if (!action) return
+  if (action.type === 'order') {
+    if (workOrders.value.some((order) => String(order.id) === String(action.orderId))) {
+      void openLinkedOrder(action.orderId)
+    }
+  } else if (maintenanceItems.value.some((item) => String(item.id) === String(action.vehicleId))) {
+    if (action.type === 'renew') openRenewMaintenance(action.vehicleId, action.planId)
+    else openVehicleMaintenancePlans(action.vehicleId)
+  }
+  dismissMaintenanceResult()
+}
+watch(() => route.params.empresaId, dismissMaintenanceResult)
+
+watch(orderSection, async () => {
+  await nextTick()
+  maintenanceMain.value?.scrollTo({ top: 0 })
+})
+watch(
+  () => route.query.tab,
+  (value) => {
+    if (value === 'drivers' || tabs.some((tab) => tab.id === value)) activeTab.value = value
+  },
+  { immediate: true },
+)
+watch(activeTab, (value) => {
+  if (route.query.tab !== value) {
+    const query = { ...route.query, tab: value }
+    if (value !== 'orders') delete query.orderId
+    if (value !== 'drivers') delete query.driverId
+    void router.replace({ query })
+  }
+})
+const handledSearchOrder = ref('')
+watch([() => route.params.empresaId, () => route.query.orderId, workOrders], async ([companyId, orderId]) => {
+  if (!orderId) { handledSearchOrder.value = ''; return }
+  const signature = `${companyId}:${orderId}`
+  if (handledSearchOrder.value === signature || !workOrders.value.some(order => String(order.id) === String(orderId))) return
+  handledSearchOrder.value = signature
+  await nextTick()
+  if (String(route.params.empresaId) === String(companyId) && String(route.query.orderId) === String(orderId)) void openLinkedOrder(String(orderId))
+}, { immediate: true })
 </script>
+
+<style scoped>
+.analysis-date-field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.analysis-date-field input { min-width: 0; height: 38px; padding: 0 8px; border: 1px solid #ccd8eb; border-radius: 5px; background: white; color: #102372; }
+.fleet-toolbar-summary {
+  display: flex;
+  flex: 1 1 300px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  min-width: 0;
+}
+.maintenance-context-actions .legacy-order-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  padding: 0 8px;
+  color: #9a5700;
+  border-color: #e8cda8;
+}
+.legacy-order-toggle :deep(svg) { width: 16px; height: 16px; }
+.legacy-review-backdrop { position: fixed; inset: 0; z-index: 3100; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(15 23 42 / 55%); }
+.legacy-review-dialog { display: flex; flex-direction: column; width: min(900px, 100%); max-height: calc(100dvh - 32px); border: 1px solid #dce3ee; border-radius: 8px; background: #fff; color: #10234c; box-shadow: 0 24px 80px rgb(15 23 42 / 24%); overflow: hidden; }
+.legacy-review-dialog > header { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #dce3ee; background: #f7f9fc; }
+.legacy-review-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.legacy-review-symbol { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 8px; background: #edf2ff; color: #1460df; }
+.legacy-review-dialog .legacy-review-symbol :deep(svg) { width: 24px; height: 24px; }
+.legacy-review-dialog h2 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
+.legacy-review-subtitle { margin-top: 5px; font-size: 12px; color: #52658c; }
+.legacy-review-subtitle > span { padding: 0 4px; }
+.legacy-review-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid #cfd8e6; border-radius: 6px; background: #fff; color: #102372; cursor: pointer; }
+.legacy-review-dialog button:hover { background: #f4f7fb; }
+.legacy-review-dialog button:focus-visible { outline: 2px solid #1460df; outline-offset: 2px; }
+.legacy-review-dialog :deep(svg) { width: 16px; height: 16px; }
+.legacy-review-body { display: flex; flex-direction: column; min-height: 0; padding: 20px 24px 24px; overflow: auto; }
+.legacy-review-notice { display: flex; align-items: flex-start; gap: 10px; padding-left: 12px; border-left: 3px solid #ff6600; }
+.legacy-review-notice > :deep(.svg-icon-wrapper) { flex: 0 0 18px; margin-top: 2px; color: #52658c; }
+.legacy-review-notice p { margin: 0; padding: 0; font-size: 13px; font-weight: 400; line-height: 1.6; color: #52658c; }
+.legacy-review-list-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 22px 0 10px; }
+.legacy-review-list-heading h3 { margin: 0; font-size: 13px; font-weight: 700; color: #102372; }
+.legacy-review-list-heading h3 > span { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 4px; background: #edf2ff; font-size: 11px; }
+.legacy-review-state { padding: 4px 8px; border-radius: 4px; background: #fff7e6; color: #995700; font-size: 11px; font-weight: 600; }
+.legacy-order-review { min-height: 0; max-height: 260px; overflow: auto; overscroll-behavior: contain; border: 1px solid #d8e0eb; border-radius: 6px; font-size: 12px; }
+.legacy-order-review table { width: 100%; border-collapse: collapse; text-align: left; }
+.legacy-order-review th, .legacy-order-review td { padding: 13px 14px; border-bottom: 1px solid #e5eaf1; vertical-align: top; overflow-wrap: anywhere; }
+.legacy-order-review th { position: sticky; top: 0; background: #edf3f9; color: #52658c; font-size: 11px; font-weight: 700; }
+.legacy-order-review td { color: #52658c; }
+.legacy-order-review td strong { color: #102372; font-weight: 700; }
+.legacy-order-review tbody tr:last-child td { border-bottom: 0; }
+.legacy-review-dialog > footer { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid #d8e0eb; background: #f7f9fc; }
+.legacy-review-dialog > footer > span { font-size: 11px; color: #52658c; }
+.legacy-review-dialog button.legacy-review-done { width: auto; min-width: 110px; height: 38px; padding: 0 16px; background: #ff6600; border-color: #ff6600; color: #fff; font-size: 12px; font-weight: 700; }
+.legacy-review-dialog button.legacy-review-done:hover { background: #e65c00; }
+@media (max-width: 480px) {
+  .legacy-review-dialog > header, .legacy-review-body, .legacy-review-dialog > footer { padding: 16px; }
+  .legacy-review-dialog h2 { font-size: 18px; }
+  .legacy-review-symbol { width: 40px; height: 40px; }
+  .legacy-order-review th, .legacy-order-review td { padding: 10px; }
+}
+@media (max-width: 640px) {
+  .fleet-toolbar-summary { grid-column: 1 / -1; }
+}
+.maintenance-result {
+  position: fixed;
+  z-index: 3100;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, calc(100vw - 32px));
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #b8cbea;
+  border-top: 3px solid #102372;
+  border-radius: 8px;
+  box-shadow: 0 8px 28px rgb(16 35 114 / 16%);
+  color: #102372;
+  font-size: 12px;
+}
+.maintenance-result-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; background: #eef4ff; color: #102372; border-radius: 8px; }
+.maintenance-result-content { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.maintenance-result-content > strong { font-size: 13px; font-weight: 700; }
+.maintenance-result-content > span { color: #102372; font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.maintenance-result .maintenance-result-action { cursor: pointer; justify-self: start; margin-top: 5px; border: 0; padding: 0; background: transparent; font-size: 12px; font-weight: 700; color: #102372; text-decoration: underline; text-underline-offset: 3px; }
+.maintenance-result button[aria-label="Descartar mensaje"] { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; flex-shrink: 0; border: 0; border-radius: 4px; background: transparent; color: #7184a3; }
+.maintenance-result button[aria-label="Descartar mensaje"]:hover { background: #f3f7fc; color: #102372; }
+.maintenance-result button:focus-visible { outline: 2px solid #086cff; outline-offset: 3px; }
+@media (max-width: 600px) { .maintenance-result { top: 76px; } }
+.maintenance-result :deep(svg) { width: 16px; height: 16px; }
+.fleet-order-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #d8e0eb;
+  background: #fff;
+  color: #52688f;
+  font-size: 12px;
+}
+.fleet-order-context button {
+  padding: 7px 12px;
+  border: 1px solid #cad6ed;
+  border-radius: 6px;
+  color: #102372;
+  background: #fff;
+}
+.fleet-order-context span { overflow-wrap: anywhere; }
+.maintenance-drivers-main {
+  padding-bottom: 12px;
+  overflow: hidden;
+}
+.maintenance-pending-plans-main { overflow: hidden; }
+@media (max-width: 600px) {
+  .maintenance-drivers-main {
+    overflow-y: auto;
+  }
+}
+.maintenance-view :deep(button:not(:disabled)),
+.maintenance-view :deep(select:not(:disabled)),
+.maintenance-view :deep([role="button"]:not([aria-disabled="true"])) {
+  cursor: pointer;
+}
+
+.maintenance-view :deep(button:disabled),
+.maintenance-view :deep(select:disabled),
+.maintenance-view :deep([aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.maintenance-module-nav {
+  display: flex;
+  min-height: 48px;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 0.25rem;
+  border-bottom: 1px solid #d8e0eb;
+  background: #f7f9fc;
+  padding: 0 20px;
+}
+.maintenance-navigation-bar { display: flex; align-items: stretch; justify-content: space-between; min-width: 0; flex-shrink: 0; background: #f7f9fc; border-bottom: 1px solid #d8e0eb; }
+.maintenance-navigation-bar .maintenance-module-nav { min-width: 0; border-bottom: 0; }
+.maintenance-documentation-link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: 36px; margin: 6px 20px 6px 12px; padding: 0 12px; border: 1px solid #7d9fda; border-radius: 6px; background: #edf3fc; color: #214b90; font-size: 12px; font-weight: 700; white-space: nowrap; transition: background 150ms ease; }
+.maintenance-documentation-link:hover { background: #e2ebf8; border-color: #527fc4; }
+.maintenance-documentation-link:focus-visible { outline: 2px solid #ff6600; outline-offset: 2px; }
+.maintenance-documentation-link :deep(svg), .maintenance-documentation-header button :deep(svg) { width: 16px; height: 16px; flex-shrink: 0; }
+.maintenance-documentation-header { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 10px 20px; min-height: 48px; padding: 8px 20px; border-bottom: 1px solid #d8e0eb; background: #fff; font-size: 12px; color: #52658c; }
+.maintenance-documentation-header button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: #102372; font-weight: 600; }
+.maintenance-documentation-header strong { color: #102372; }
+@media (max-width: 640px) {
+  .maintenance-documentation-link { margin-right: 8px; padding-inline: 8px; gap: 4px; }
+  .maintenance-documentation-header { padding-inline: 16px; }
+}
+.maintenance-context-toolbar {
+  flex-shrink: 0;
+  padding: 12px 20px;
+  border-bottom: 1px solid #d8e0eb;
+  background: white;
+}
+.maintenance-context-header { padding: 12px 20px; }
+.maintenance-module-actions {
+  display: flex;
+  min-height: 38px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+}
+.maintenance-module-actions span {
+  margin-right: auto;
+  color: #526b94;
+  font-size: 12px;
+  font-weight: 600;
+}
+.maintenance-context-toolbar .maintenance-module-actions button {
+  min-width: auto;
+  height: 38px;
+  border: 1px solid #cfd8e6;
+  border-radius: 6px;
+  background: #fff;
+  padding: 0 0.85rem;
+  color: #102372;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.maintenance-context-toolbar .maintenance-module-actions button.primary {
+  border-color: #ff6600;
+  background: #ff6600;
+  color: #fff;
+}
+.maintenance-context-toolbar .analysis-actions select {
+  width: 180px;
+  height: 38px;
+  border: 1px solid #cfd8e6;
+  border-radius: 6px;
+  background: #fff;
+  padding: 0 12px;
+  color: #102372;
+  font-size: 12px;
+  font-weight: 600;
+}
+.maintenance-context-toolbar .analysis-actions button.primary {
+  min-width: 126px;
+  border-color: #102372;
+  background: #102372;
+}
+.maintenance-module-nav > button {
+  min-width: 112px;
+  height: 44px;
+  border-bottom: 2px solid transparent;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 800;
+  padding-inline: 12px;
+}
+.maintenance-module-nav button:hover {
+  color: #102372;
+}
+.maintenance-module-nav button.active {
+  border-bottom-color: #ff6600;
+  color: #102372;
+}
+.maintenance-header-button {
+  display: inline-flex;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cfd8e6;
+  border-radius: 0.4rem;
+  background: #fff;
+  padding: 0 0.8rem;
+  color: #102372;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.maintenance-header-button.is-primary {
+  border-color: #ff6600;
+  background: #ff6600;
+  color: #fff;
+}
+.maintenance-analysis-sections {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 24px;
+}
+.maintenance-analysis-sections button {
+  position: relative;
+  min-height: 38px;
+  border: 0;
+  background: transparent;
+  color: #536783;
+  font-size: 12px;
+  font-weight: 700;
+}
+.maintenance-analysis-sections button.active {
+  color: #102372;
+}
+.maintenance-analysis-sections button.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -13px;
+  left: 0;
+  height: 2px;
+  background: #ff6600;
+  content: "";
+}
+
+@media (min-width: 761px) {
+  .maintenance-work-orders-main {
+    overflow-y: hidden !important;
+  }
+}
+
+@media (max-width: 1100px) {
+  .maintenance-module-nav {
+    min-height: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0 1rem;
+  }
+
+  .maintenance-module-nav > button {
+    height: 48px;
+  }
+
+  .maintenance-module-actions {
+    width: 100%;
+    height: auto;
+    justify-content: flex-end;
+    margin-left: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .maintenance-module-nav {
+    padding: 0 0.75rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .maintenance-module-nav > button {
+    min-width: 80px;
+    flex: 0 0 auto;
+  }
+
+  .maintenance-module-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .maintenance-module-actions span {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .maintenance-context-toolbar .maintenance-module-actions button {
+    width: 100%;
+    padding: 0 0.55rem;
+  }
+
+  .maintenance-module-actions .primary {
+    grid-column: 1 / -1;
+  }
+  .maintenance-context-toolbar, .maintenance-context-header { padding: 12px; }
+  .maintenance-context-actions { width: 100%; }
+}
+</style>

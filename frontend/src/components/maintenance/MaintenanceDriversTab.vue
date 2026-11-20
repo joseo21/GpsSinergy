@@ -580,7 +580,7 @@ import {
   saveMaintenanceEvidenceFile,
   getMaintenanceEvidence,
   deleteMaintenanceEvidence,
-} from "../../services/maintenance/maintenanceEvidenceStorage.js"
+} from "../../services/maintenance/archivosDeLicenciaStorage.js"
 import { achicarImagen } from "../../utils/conductores/achicarImagen.js"
 import {
   LICENSE_CLASSES,

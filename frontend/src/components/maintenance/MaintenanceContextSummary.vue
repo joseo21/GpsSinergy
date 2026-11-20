@@ -30,7 +30,7 @@
 </template>
 
 <script setup>
-import { getPlanStatus } from "../../utils/maintenance/maintenanceFormatUtils.js"
+import { getPlanStatus } from "../../utils/maintenance/formatoMantencionesActual.js"
 
 defineProps({
   summary: { type: Object, default: null },

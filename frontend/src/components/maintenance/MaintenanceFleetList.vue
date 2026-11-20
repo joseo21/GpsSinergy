@@ -188,7 +188,7 @@ import {
   formatOdometer,
   formatRemaining,
   getPlanStatus,
-} from "../../utils/maintenance/maintenanceFormatUtils.js"
+} from "../../utils/maintenance/formatoMantencionesActual.js"
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },

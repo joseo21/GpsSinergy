@@ -17,10 +17,10 @@ import {
   formatReading,
   formatDate,
   getPlanStatus,
-} from "../../maintenance/maintenanceFormatUtils.js"
+} from "../../maintenance/formatoMantencionesActual.js"
 import { planTypeKey } from "../../maintenance/maintenanceFleetUtils.js"
 import { formatearFechaHoraCorta } from "../../formatoHora.js"
-import { typeRankOf } from "../../maintenance/maintenanceFormatUtils.js"
+import { typeRankOf } from "../../maintenance/formatoMantencionesActual.js"
 
 /* Un layout que no es el viejo apaisado: usa la portada operativa. */
 export const MAINTENANCE_PDF_LAYOUT = "maintenance-operational"

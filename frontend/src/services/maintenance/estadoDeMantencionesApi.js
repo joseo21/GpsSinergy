@@ -1,0 +1,185 @@
+/*
+ * MANTENCIONES DE SEBASTIAN CON NUESTROS DATOS (etapa 1, 20-11-2026).
+ *
+ * Su modulo guardaba todo en localStorage con esta forma (ver su
+ * `useMaintenanceModule.readMaintenanceState`):
+ *
+ *   maintenanceTypes               nombres de los tipos, en el orden de la empresa
+ *   maintenanceTypeReadingSources  nombre -> "Odometro" | "Horometro" | "Fecha/Hora"
+ *   maintenanceTypeOrigins         nombre -> "factory" | "custom"
+ *   manualMaintenancePlans         los planes
+ *   extraWorkOrders                las OT
+ *   extraCostRows                  los costos, uno por OT cerrada
+ *   maintenancePlanOrderStates     plan -> "active" si tiene una OT abierta
+ *
+ * Aca esa forma se ARMA desde la API (`/api/maintenance-*`), que es la unica
+ * fuente. Lo que la API no guarda no se inventa: queda vacio. Las funciones
+ * de traduccion son puras y tienen su prueba (`estadoDeMantencionesApi.test.js`).
+ */
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+
+const FUENTE = { odometro: "Odometro", horometro: "Horometro", fecha: "Fecha/Hora" }
+const ESTADO_OT = {
+  programada: "scheduled",
+  "en-proceso": "in-progress",
+  "en-espera": "waiting",
+  finalizada: "finished",
+  cancelada: "cancelled",
+}
+// Su diseño tiene tres prioridades; la nuestra «critica» se muestra como Alta.
+const PRIORIDAD = { baja: "Baja", media: "Media", alta: "Alta", critica: "Alta" }
+const ABIERTAS = new Set(["programada", "en-proceso", "en-espera"])
+
+const dia = (iso) => (iso ? String(iso).slice(0, 10) : "")
+const pesos = (n) => `$ ${new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(Number(n) || 0)}`
+const sumarDias = (yyyyMmDd, dias) => {
+  if (!yyyyMmDd || !Number.isFinite(Number(dias))) return null
+  const d = new Date(`${yyyyMmDd}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + Number(dias))
+  return d.toISOString().slice(0, 10)
+}
+
+/** Un tipo de nuestra API, en sus tres diccionarios. */
+export const tiposComoSuyos = (tipos = []) => {
+  const ordenados = [...tipos].sort(
+    (a, b) => (a.customOrder ?? 9999) - (b.customOrder ?? 9999) || String(a.name).localeCompare(b.name),
+  )
+  return {
+    maintenanceTypes: ordenados.map((t) => t.name),
+    maintenanceTypeReadingSources: Object.fromEntries(ordenados.map((t) => [t.name, FUENTE[t.criterion] || "Odometro"])),
+    maintenanceTypeOrigins: Object.fromEntries(ordenados.map((t) => [t.name, t.system ? "factory" : "custom"])),
+  }
+}
+
+/** Un plan de nuestra API, con los campos que su orquestador lee. */
+export const planComoSuyo = (p, nombreDeTipo = new Map()) => {
+  const fuente = FUENTE[p.criterion] || "Odometro"
+  const esFecha = fuente === "Fecha/Hora"
+  const base = esFecha ? dia(p.baseDate) : p.baseValue
+  return {
+    id: String(p.id),
+    companyId: p.companyId || "",
+    vehicleId: p.assetId,
+    plate: p.assetPatente || "",
+    name: p.name,
+    type: nombreDeTipo.get(p.typeId) || p.name,
+    templateId: "",
+    readingSourceLabel: fuente,
+    intervalValue: p.interval,
+    alertValue: p.warning,
+    lastReading: base ?? "",
+    startDate: dia(p.baseDate),
+    referenceReadingAt: p.baseDate || null,
+    nextDueDate: esFecha ? sumarDias(dia(p.baseDate), p.interval) : null,
+    nextDueReading: !esFecha && p.baseValue != null ? Number(p.baseValue) + Number(p.interval) : null,
+    manualReading: Boolean(p.baseManual),
+    notes: p.notes || "",
+    email: "",
+    whatsapp: "",
+    source: "manual",
+  }
+}
+
+/** Una OT de nuestra API, con los campos que su orquestador lee. */
+export const ordenComoSuya = (o, plan = null) => {
+  const cierre = o.odometerClose ?? o.hourmeterClose
+  return {
+    // Su pantalla MUESTRA el id de la OT: va el numero de la empresa, con su
+    // forma «OT-12». El id de la base viaja aparte para las escrituras.
+    id: `OT-${o.number}`,
+    dbId: String(o.id),
+    number: o.number,
+    companyId: o.companyId || plan?.companyId || "",
+    vehicleId: o.assetId,
+    plate: o.assetPatente || "",
+    maintenancePlanId: o.planId ? String(o.planId) : "",
+    job: o.title,
+    type: plan?.type || o.title,
+    description: o.description || "",
+    readingSourceLabel: plan?.readingSourceLabel || "",
+    intervalLabel: "",
+    status: ESTADO_OT[o.status] || "scheduled",
+    priority: PRIORIDAD[o.priority] || "Media",
+    owner: o.assignedTo || "",
+    workshop: o.workshop || "",
+    scheduledDate: dia(o.scheduledFor),
+    plannedStartDate: dia(o.scheduledFor),
+    scheduledTime: "",
+    startedAt: o.startedAt || undefined,
+    closedAt: o.closedAt || undefined,
+    closingReading: cierre ?? undefined,
+    estimatedCost: "",
+    observations: o.notes || "",
+    tasks: [],
+    audit: [],
+  }
+}
+
+/** Los ítems de una OT, como su fila de costos: mano de obra, repuestos y otros. */
+export const costoComoSuyo = (orden, items = []) => {
+  const suma = (pred) => items.filter(pred).reduce((n, i) => n + (Number(i.total) || 0), 0)
+  const labor = suma((i) => i.type === "mano-obra")
+  const parts = suma((i) => i.type === "repuesto")
+  const other = suma((i) => i.type !== "mano-obra" && i.type !== "repuesto")
+  return {
+    id: `costo-${orden.id}`,
+    orderId: `OT-${orden.number}`,
+    vehicleId: orden.assetId,
+    date: dia(orden.closedAt) || "Sin fecha",
+    invoice: items.map((i) => i.document).filter(Boolean).join(", ") || "Sin factura",
+    labor: pesos(labor),
+    parts: pesos(parts),
+    other: pesos(other),
+    total: pesos(labor + parts + other),
+    type: "Costo registrado",
+    className: "",
+    observations: "",
+    workshop: orden.workshop || items.find((i) => i.supplier)?.supplier || "Sin taller",
+  }
+}
+
+/** El estado completo en su forma, desde las respuestas de la API. */
+export const estadoComoSuyo = ({ empresa = "", tipos = [], planes = [], ordenes = [], itemsPorOrden = new Map() }) => {
+  const nombreDeTipo = new Map(tipos.map((t) => [t.id, t.name]))
+  // La API no repite la empresa en cada fila: es la que se pidio.
+  const susPlanes = planes.map((p) => planComoSuyo({ companyId: empresa, ...p }, nombreDeTipo))
+  const planPorId = new Map(susPlanes.map((p) => [p.id, p]))
+  const abiertasPorPlan = {}
+  for (const o of ordenes) {
+    if (o.planId && ABIERTAS.has(o.status)) abiertasPorPlan[String(o.planId)] = "active"
+  }
+  return {
+    ...tiposComoSuyos(tipos),
+    manualMaintenancePlans: susPlanes,
+    extraWorkOrders: ordenes.map((o) => ordenComoSuya({ companyId: empresa, ...o }, planPorId.get(String(o.planId)))),
+    extraCostRows: ordenes
+      .filter((o) => o.status === "finalizada" && (itemsPorOrden.get(String(o.id)) || []).length)
+      .map((o) => costoComoSuyo(o, itemsPorOrden.get(String(o.id)))),
+    maintenancePlanOrderStates: abiertasPorPlan,
+    workOrderOverrides: {},
+    seededExamples: {},
+  }
+}
+
+// ── La carga, y el ultimo estado cargado ──────────────────────────────
+let ultimo = { empresa: "", estado: {} }
+
+export const estadoCargado = () => ultimo.estado
+
+// `pedirAutenticado` ya devuelve el JSON y tira con el detalle de la API.
+const json = async (url) => (await pedirAutenticado(url)) || []
+
+export const cargarEstadoDeMantenciones = async (empresa) => {
+  const q = `companyId=${encodeURIComponent(empresa)}`
+  const [tipos, planes, ordenes] = await Promise.all([
+    json(`/api/maintenance-plan-types?${q}`),
+    json(`/api/maintenance-plans?${q}`),
+    json(`/api/maintenance-work-orders?${q}`),
+  ])
+  const conCosto = (ordenes || []).filter((o) => o.status === "finalizada" && o.itemCount > 0)
+  const itemsPorOrden = new Map(
+    await Promise.all(conCosto.map(async (o) => [String(o.id), await json(`/api/maintenance-work-orders/${o.id}/items`)])),
+  )
+  ultimo = { empresa, estado: estadoComoSuyo({ empresa, tipos, planes, ordenes, itemsPorOrden }) }
+  return ultimo.estado
+}

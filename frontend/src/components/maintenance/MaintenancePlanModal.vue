@@ -210,7 +210,7 @@
 <script setup>
 import { computed, reactive } from "vue"
 
-import { CRITERIA, getCriterionUnit } from "../../utils/maintenance/maintenanceFormatUtils.js"
+import { CRITERIA, getCriterionUnit } from "../../utils/maintenance/formatoMantencionesActual.js"
 
 const props = defineProps({
   plan: {

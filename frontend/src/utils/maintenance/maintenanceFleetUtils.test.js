@@ -15,7 +15,7 @@ import {
   buildTypeRank,
   formatAssetLabel,
   readAssetTelemetry,
-} from "./maintenanceFormatUtils.js"
+} from "./formatoMantencionesActual.js"
 
 const plan = (extra = {}) => ({
   id: String(Math.random()),

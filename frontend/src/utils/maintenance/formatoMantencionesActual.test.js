@@ -11,7 +11,7 @@ import {
   getPlanStatus,
   sortPlansByUrgency,
   typeRankOf,
-} from "./maintenanceFormatUtils.js"
+} from "./formatoMantencionesActual.js"
 
 const plan = (status, extra = {}) => ({
   id: String(Math.random()),
