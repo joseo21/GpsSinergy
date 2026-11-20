@@ -30,6 +30,17 @@ const ESTADO_OT = {
 const PRIORIDAD = { baja: "Baja", media: "Media", alta: "Alta", critica: "Alta" }
 const ABIERTAS = new Set(["programada", "en-proceso", "en-espera"])
 
+/*
+ * DE DONDE SALE LA LECTURA DE UN PLAN (0069), dicho siempre. El horometro
+ * por motor encendido llega hasta AYER: lo resume el calculo nocturno.
+ */
+export const FUENTE_EN_PALABRAS = {
+  can: { Odometro: "del tablero (CAN)", Horometro: "horómetro CAN" },
+  equipo: { Odometro: "del equipo" },
+  encendido: { Horometro: "motor encendido, hasta ayer" },
+}
+export const fuenteEnPalabras = (origen, fuente) => FUENTE_EN_PALABRAS[origen]?.[fuente] || ""
+
 const dia = (iso) => (iso ? String(iso).slice(0, 10) : "")
 const pesos = (n) => `$ ${new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(Number(n) || 0)}`
 const sumarDias = (yyyyMmDd, dias) => {
@@ -73,6 +84,12 @@ export const planComoSuyo = (p, nombreDeTipo = new Map()) => {
     nextDueDate: esFecha ? sumarDias(dia(p.baseDate), p.interval) : null,
     nextDueReading: !esFecha && p.baseValue != null ? Number(p.baseValue) + Number(p.interval) : null,
     manualReading: Boolean(p.baseManual),
+    // La lectura del PLAN, en su fuente (`lectura_de_plan`). Su orquestador
+    // la usa en vez de la del vehiculo; null es «no se puede saber».
+    planReading: esFecha ? undefined : (p.planReading ?? null),
+    readingOriginLabel: fuenteEnPalabras(p.readingOrigin, fuente),
+    cycle: p.cycle ?? 1,
+    version: p.version ?? 1,
     notes: p.notes || "",
     email: "",
     whatsapp: "",
@@ -102,9 +119,15 @@ export const ordenComoSuya = (o, plan = null) => {
     priority: PRIORIDAD[o.priority] || "Media",
     owner: o.assignedTo || "",
     workshop: o.workshop || "",
-    scheduledDate: dia(o.scheduledFor),
+    // En su modelo `scheduledDate` es la FECHA LIMITE (su columna «Fecha
+    // limite de ejecucion», contra la que mide el cumplimiento) y
+    // `plannedStartDate` la planificada. Sin limite guardado: vacia.
+    scheduledDate: dia(o.dueDate),
     plannedStartDate: dia(o.scheduledFor),
-    scheduledTime: "",
+    scheduledTime: o.scheduledTime || "",
+    waitingReason: o.waitingReason || "",
+    createdAt: o.createdAt || undefined,
+    version: o.version ?? 1,
     startedAt: o.startedAt || undefined,
     closedAt: o.closedAt || undefined,
     closingReading: cierre ?? undefined,

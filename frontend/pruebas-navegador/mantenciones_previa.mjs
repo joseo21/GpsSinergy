@@ -29,6 +29,7 @@ mkdirSync(SALIDA, { recursive: true })
 const TIPOS = [
   { id: "cambio-aceite", name: "Cambio de aceite y filtros", criterion: "odometro", interval: 10000, warning: 1000, companyId: null, system: true, description: "", customOrder: 1 },
   { id: "revision-tecnica", name: "Revision tecnica", criterion: "fecha", interval: 365, warning: 30, companyId: null, system: true, description: "", customOrder: 2 },
+  { id: "filtro-combustible", name: "Filtro de combustible", criterion: "horometro", interval: 450, warning: 50, companyId: null, system: true, description: "", customOrder: 3 },
 ]
 const PLANES = [
   { id: "71", assetId: "asset-1", assetName: "Camión 1", assetPatente: "ABCD11", typeId: "cambio-aceite", name: "Cambio de aceite y filtros",
@@ -37,11 +38,14 @@ const PLANES = [
   { id: "72", assetId: "asset-2", assetName: "Camión 2", assetPatente: "ABCD12", typeId: "revision-tecnica", name: "Revision tecnica",
     criterion: "fecha", interval: 365, warning: 30, baseValue: null, baseDate: "2026-01-15T15:00:00+00:00", baseManual: false,
     notes: "", status: "al-dia" },
+  { id: "73", assetId: "asset-2", assetName: "Camión 2", assetPatente: "ABCD12", typeId: "filtro-combustible", name: "Filtro de combustible",
+    criterion: "horometro", interval: 450, warning: 50, baseValue: 1000, baseDate: "2026-11-10T11:00:00+00:00", baseManual: false,
+    notes: "", status: "al-dia", readingOrigin: "encendido", planReading: 1203.5, cycle: 1, version: 1 },
 ]
 const ORDENES = [
   { id: "31", assetId: "asset-1", assetName: "Camión 1", assetPatente: "ABCD11", planId: "71", number: 12, title: "Cambio de aceite y filtros",
     description: "", status: "programada", priority: "alta", assignedTo: "Pedro Soto", workshop: "Taller Norte",
-    scheduledFor: "2026-11-25", startedAt: null, closedAt: null, notes: "", total: 0, itemCount: 0 },
+    scheduledFor: "2026-11-25", dueDate: "2026-11-28", createdAt: "2026-11-19T13:00:00+00:00", startedAt: null, closedAt: null, notes: "", total: 0, itemCount: 0 },
   { id: "32", assetId: "asset-2", assetName: "Camión 2", assetPatente: "ABCD12", planId: null, number: 11, title: "Cambio de neumaticos",
     description: "", status: "finalizada", priority: "media", assignedTo: "Ana Rojas", workshop: "Neumaticos Sur",
     scheduledFor: "2026-11-02", startedAt: "2026-11-02T12:00:00+00:00", closedAt: "2026-11-02T16:00:00+00:00",
@@ -110,11 +114,21 @@ const solapa = async (p, nombre) => {
   // Los planes del vehiculo: el de aceite en el Camión 1.
   assert.match(flota, /Cambio de aceite y filtros|Revision tecnica/, "los planes de la API")
 
+  // La lectura de un plan por motor encendido dice su fuente (etapa 2).
+  await p.locator("tr", { hasText: "ABCD12" }).getByRole("button", { name: /Ver planes/ }).first().click()
+  await p.waitForTimeout(600)
+  const desplegado = await p.innerText("main")
+  await p.screenshot({ path: `${SALIDA}/planes-encendido.png` })
+  assert.match(desplegado, /247 hrs restantes · motor encendido, hasta ayer/, "lo que falta, medido en la fuente del plan, y cual es")
+  await p.keyboard.press("Escape")
+
   await solapa(p, "Ordenes")
   const ordenes = await p.innerText("main")
   await p.screenshot({ path: `${SALIDA}/ordenes-1440.png` })
   assert.match(ordenes, /Cambio de aceite y filtros/, "la OT abierta de la API")
   assert.match(ordenes, /OT-12/, "con el numero de la empresa, no el id de la base")
+  assert.match(ordenes, /2026-11-28/, "la fecha LIMITE es la limite, no la programada")
+  assert.doesNotMatch(ordenes, /Creada Sin fecha/, "con su fecha de creacion")
   assert.match(ordenes, /Taller Norte|Pedro Soto/, "con su taller o responsable")
 
   await solapa(p, "Analisis")

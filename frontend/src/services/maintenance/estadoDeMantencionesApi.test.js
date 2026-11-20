@@ -37,6 +37,20 @@ test("un plan por kilometraje calza con SU activo y vence en base + intervalo", 
   assert.equal(p.readingSourceLabel, "Odometro")
   assert.equal(p.lastReading, 150000)
   assert.equal(p.nextDueReading, 160000)
+  assert.equal(p.planReading, null, "sin lectura del plan: null, no la del vehiculo inventada")
+})
+
+test("la lectura del plan viaja con su fuente en palabras", () => {
+  const p = planComoSuyo({ id: 9, assetId: "asset-4", typeId: "t-9", name: "Filtro", criterion: "horometro",
+    interval: 450, warning: 50, baseValue: 1000, baseDate: "2026-11-10T11:00:00Z",
+    readingOrigin: "encendido", planReading: 1003.5, cycle: 2, version: 3 })
+  assert.equal(p.planReading, 1003.5)
+  assert.equal(p.readingOriginLabel, "motor encendido, hasta ayer")
+  assert.equal(p.cycle, 2)
+  assert.equal(p.version, 3)
+  const t = planComoSuyo({ id: 8, assetId: "asset-1", criterion: "odometro", interval: 1, warning: 0, baseValue: 1,
+    baseDate: "2026-01-01T00:00:00Z", readingOrigin: "can", planReading: 906280 })
+  assert.equal(t.readingOriginLabel, "del tablero (CAN)")
 })
 
 test("un plan por fecha usa el dia de la base y vence en base + dias", () => {
@@ -56,7 +70,13 @@ test("una OT: estado y prioridad en sus palabras, y nada inventado", () => {
   assert.equal(o.priority, "Alta", "su diseño no tiene «critica»")
   assert.equal(o.maintenancePlanId, "7")
   assert.equal(o.owner, "", "sin responsable no se inventa uno")
-  assert.equal(o.scheduledDate, "", "sin fecha no se inventa una")
+  assert.equal(o.scheduledDate, "", "sin fecha limite no se inventa una")
+  const conLimite = ordenComoSuya({ id: 5, number: 3, assetId: "asset-1", status: "programada", priority: "media",
+    scheduledFor: "2026-11-20", dueDate: "2026-11-30", scheduledTime: "09:30", createdAt: "2026-11-19T12:00:00Z", version: 2 })
+  assert.equal(conLimite.scheduledDate, "2026-11-30", "su `scheduledDate` es la fecha LIMITE")
+  assert.equal(conLimite.plannedStartDate, "2026-11-20", "y la planificada va aparte")
+  assert.equal(conLimite.scheduledTime, "09:30")
+  assert.equal(conLimite.createdAt, "2026-11-19T12:00:00Z")
   assert.equal(o.estimatedCost, "")
 })
 

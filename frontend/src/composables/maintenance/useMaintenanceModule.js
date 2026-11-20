@@ -416,13 +416,21 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       })
     }
 
-    return buildReadingState({
-      actual: getVehicleCurrentReading(vehicle, source),
+    // NUESTRA LECTURA (20-11-2026): la del PLAN, en su fuente, cuando la API
+    // la manda (`planReading`); la del vehiculo si no. Y se dice de donde sale.
+    const estado = buildReadingState({
+      actual: draft.planReading !== undefined ? draft.planReading : getVehicleCurrentReading(vehicle, source),
       alert,
       interval: draft.nextDueReading != null ? parseNumber(draft.nextDueReading) - parseNumber(draft.lastReading) : interval,
       last: parseNumber(draft.lastReading),
       source,
     })
+    // La fuente va donde se lee la cuenta: lo actual y lo que falta.
+    if (draft.readingOriginLabel && estado.actualLabel !== "Sin lectura disponible") {
+      estado.actualLabel = `${estado.actualLabel} · ${draft.readingOriginLabel}`
+      estado.remainingLabel = `${estado.remainingLabel} · ${draft.readingOriginLabel}`
+    }
+    return estado
   }
 
   const planMatchesVehicle = (plan, vehicle) => {
