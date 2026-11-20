@@ -352,6 +352,8 @@ const medirMapa = (p) =>
   assert.ok(Array.isArray(planesApi), "escritorio: /api/maintenance-plans contesta")
   assert.ok(Array.isArray(planesApi) && planesApi.every((x) => x.readingOrigin && x.status), "escritorio: cada plan trae su estado y su fuente")
   assert.deepEqual(faltan, [], "escritorio: la Mantenciones actual muestra cada plan de la API")
+  // El vehiculo con su nombre de Flota, nunca «Sin patente» (20-11-2026).
+  assert.doesNotMatch(textoMantenciones, /Sin patente/i, "escritorio: Mantenciones no dice «Sin patente»")
   await ctx.close()
 }
 
