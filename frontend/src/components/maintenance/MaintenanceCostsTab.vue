@@ -47,7 +47,7 @@
             <button type="button" :disabled="costPage === costPageCount" aria-label="Pagina siguiente" @click="costPage++"><SvgIcon name="chevron-right" /></button>
           </div>
         </div>
-        <div class="cost-ranking-wrap"><table><thead><tr><th>#</th><th>Activo</th><th>Nombre</th><th>Costo registrado</th><th>OT finalizadas</th><th>Ultimo cierre</th></tr></thead><tbody>
+        <div class="cost-ranking-wrap"><table><thead><tr><th>#</th><th>Activo</th><th>Patente</th><th>Costo registrado</th><th>OT finalizadas</th><th>Ultimo cierre</th></tr></thead><tbody>
           <tr v-for="(row, index) in pagedCostAssets" :key="row.id"><td>{{ (costPage - 1) * costPageSize + index + 1 }}</td><td><strong>{{ row.plate }}</strong></td><td>{{ row.name }}</td><td><strong>{{ row.orders ? currency(row.cost) : 'Sin registros' }}</strong></td><td>{{ row.orders }}</td><td>{{ row.lastMaintenance }}</td></tr>
           <tr v-if="!costlyAssets.length"><td colspan="6" class="analysis-ranking-empty">Sin activos en la seleccion.</td></tr>
         </tbody></table></div>
@@ -362,7 +362,7 @@ const costlyAssets = computed(() =>
       return {
         id: item.id,
         plate: item.plate,
-        name: item.assetName || item.vehicleType || "Vehiculo",
+        name: item.assetName || "",
         cost: summary?.cost || 0,
         orders: summary?.orders || 0,
         lastMaintenance: summary?.lastClosed ? costDateFormatter.format(summary.lastClosed) : "Sin registro",
@@ -383,7 +383,7 @@ const exportAnalysis = () => {
   const rows = [
     ['Periodo', periodLabel.value],
     ['Datos', analysisDemoActive.value ? 'Muestra ficticia' : 'Registros reales'],
-    ['Activo', 'Nombre', 'Costo registrado', 'OT finalizadas', 'Ultimo cierre'],
+    ['Activo', 'Patente', 'Costo registrado', 'OT finalizadas', 'Ultimo cierre'],
     ...costlyAssets.value.map(row => [row.plate, row.name, row.orders ? row.cost : 'Sin registros', row.orders, row.lastMaintenance]),
   ]
   downloadBlob(new Blob(['\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'costos-por-activo.csv')

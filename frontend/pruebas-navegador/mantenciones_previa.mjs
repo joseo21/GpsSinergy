@@ -32,21 +32,21 @@ const TIPOS = [
   { id: "filtro-combustible", name: "Filtro de combustible", criterion: "horometro", interval: 450, warning: 50, companyId: null, system: true, description: "", customOrder: 3 },
 ]
 const PLANES = [
-  { id: "71", assetId: "asset-1", assetName: "Camión 1", assetPatente: "ABCD11", typeId: "cambio-aceite", name: "Cambio de aceite y filtros",
+  { id: "71", assetId: "asset-1", assetName: "BHVR49 - 25 - TF", assetPatente: "ABCD11", typeId: "cambio-aceite", name: "Cambio de aceite y filtros",
     criterion: "odometro", interval: 10000, warning: 1000, baseValue: 150000, baseDate: "2026-10-01T15:00:00+00:00", baseManual: false,
     notes: "", currentReading: 165754.9, readingSource: "equipo", status: "vencida" },
-  { id: "72", assetId: "asset-2", assetName: "Camión 2", assetPatente: "ABCD12", typeId: "revision-tecnica", name: "Revision tecnica",
+  { id: "72", assetId: "asset-2", assetName: "866948061373067", assetPatente: "", typeId: "revision-tecnica", name: "Revision tecnica",
     criterion: "fecha", interval: 365, warning: 30, baseValue: null, baseDate: "2026-01-15T15:00:00+00:00", baseManual: false,
     notes: "", status: "al-dia" },
-  { id: "73", assetId: "asset-2", assetName: "Camión 2", assetPatente: "ABCD12", typeId: "filtro-combustible", name: "Filtro de combustible",
+  { id: "73", assetId: "asset-2", assetName: "866948061373067", assetPatente: "", typeId: "filtro-combustible", name: "Filtro de combustible",
     criterion: "horometro", interval: 450, warning: 50, baseValue: 1000, baseDate: "2026-11-10T11:00:00+00:00", baseManual: false,
     notes: "", status: "al-dia", readingOrigin: "encendido", planReading: 1203.5, cycle: 1, version: 1 },
 ]
 const ORDENES = [
-  { id: "31", assetId: "asset-1", assetName: "Camión 1", assetPatente: "ABCD11", planId: "71", number: 12, title: "Cambio de aceite y filtros",
+  { id: "31", assetId: "asset-1", assetName: "BHVR49 - 25 - TF", assetPatente: "ABCD11", planId: "71", number: 12, title: "Cambio de aceite y filtros",
     description: "", status: "programada", priority: "alta", assignedTo: "Pedro Soto", workshop: "Taller Norte",
     scheduledFor: "2026-11-25", dueDate: "2026-11-28", createdAt: "2026-11-19T13:00:00+00:00", startedAt: null, closedAt: null, notes: "", total: 0, itemCount: 0 },
-  { id: "32", assetId: "asset-2", assetName: "Camión 2", assetPatente: "ABCD12", planId: null, number: 11, title: "Cambio de neumaticos",
+  { id: "32", assetId: "asset-2", assetName: "866948061373067", assetPatente: "", planId: null, number: 11, title: "Cambio de neumaticos",
     description: "", status: "finalizada", priority: "media", assignedTo: "Ana Rojas", workshop: "Neumaticos Sur",
     scheduledFor: "2026-11-02", startedAt: "2026-11-02T12:00:00+00:00", closedAt: "2026-11-02T16:00:00+00:00",
     odometerClose: 98000, notes: "", total: 170000, itemCount: 2 },
@@ -55,7 +55,8 @@ const ITEMS = [
   { id: "1", type: "mano-obra", description: "Montaje", quantity: 1, unitPrice: 50000, supplier: "", document: "F-12", date: "2026-11-02", total: 50000 },
   { id: "2", type: "repuesto", description: "Neumatico", quantity: 2, unitPrice: 60000, supplier: "", document: "", date: "2026-11-02", total: 120000 },
 ]
-const INVENTADOS = [/Juan Vivar/, /Mario Torres/, /Luis Araya/, /VIN\d/, /Mecanica Vivar/, /Frenos del Sur/, /ElectroCam/, /17\/08\/2026/, /OT-DEMO/, /OT-9\d\d/, /RLSX67/]
+const VEHICULO = { 1: "BHVR49 - 25 - TF", 2: "866948061373067" }
+const INVENTADOS = [/Sin patente/, /Juan Vivar/, /Mario Torres/, /Luis Araya/, /VIN\d/, /Mecanica Vivar/, /Frenos del Sur/, /ElectroCam/, /17\/08\/2026/, /OT-DEMO/, /OT-9\d\d/, /RLSX67/]
 const ESCRITURA = /^(Nuevo tipo|Agregar mantenci|Nueva mantenci|Crear (plan|OT|orden)|Editar|Eliminar|Renovar|Cerrar OT|Cerrar orden|Programar|Iniciar|Reanudar|Cancelar OT|Registrar)/i
 
 const nav = await firefox.launch()
@@ -74,7 +75,15 @@ const abrir = async ({ ancho = 1440, alto = 900, usuario = null } = {}) => {
     if (usuario && /\/api\/auth\/(me|refresh|login)/.test(q.url())) return json(usuario)
     // Como la API real (`fila_a_activo`): el id del activo es `asset-N`.
     if (ruta === "/api/assets") {
-      return json(para(q.url(), q.postData()).map((a) => ({ ...a, id: `asset-${a.id}`, dbId: Number(a.id), applicationId: "app-001" })))
+      // Como produccion: `vehiculo` es el nombre de la columna «Activo» de
+      // Flota, casi ninguno tiene patente, y el tipo decide la imagen. El
+      // Camión 1 es un camion CON patente; el 2, una camioneta SIN patente.
+      return json(para(q.url(), q.postData()).map((a) => ({
+        ...a, id: `asset-${a.id}`, dbId: Number(a.id), applicationId: "app-001",
+        vehiculo: VEHICULO[a.id], nombrePantalla: VEHICULO[a.id],
+        patente: a.id === "1" ? "ABCD11" : null, patent: null, plate: null,
+        assetType: a.id === "1" ? "truck" : "pickup", tipo: a.id === "1" ? "truck" : "pickup",
+      })))
     }
     if (ruta === "/api/maintenance-plan-types") return json(TIPOS)
     if (ruta === "/api/maintenance-plans") return json(PLANES)
@@ -108,14 +117,24 @@ const solapa = async (p, nombre) => {
   assert.ok(pestanas.length >= 3, "sus pestañas")
 
   const flota = await p.innerText("main")
-  assert.match(flota, /ABCD11/, "el vehiculo con su patente")
-  assert.match(flota, /ABCD12/)
+  // EL VEHICULO SE NOMBRA COMO EN FLOTA, con la patente debajo solo si hay.
+  const filas = await p.evaluate(() => [...document.querySelectorAll("main tbody tr")]
+    .map((tr) => ({ texto: tr.innerText.replace(/\s+/g, " "), img: tr.querySelector("img")?.getAttribute("src") || "" }))
+    .filter((f) => /BHVR49|866948061373067/.test(f.texto)))
+  console.log(`  filas: ${JSON.stringify(filas.map((f) => [f.texto.slice(0, 60), f.img.split("/").pop()]))}`)
+  const camion = filas.find((f) => f.texto.includes("BHVR49 - 25 - TF"))
+  const camioneta = filas.find((f) => f.texto.includes("866948061373067"))
+  assert.ok(camion && camioneta, "los dos vehiculos con el nombre de Flota")
+  assert.match(camion.texto, /BHVR49 - 25 - TF ABCD11/, "el titulo es el de Flota y la patente va debajo")
+  assert.doesNotMatch(camioneta.texto, /ABCD12|Sin patente/, "sin patente no se escribe nada")
+  assert.match(camion.img, /truck/, "el camion con la imagen de camion")
+  assert.match(camioneta.img, /pickup/, "la camioneta con la de camioneta")
   await p.screenshot({ path: `${SALIDA}/flota-1440.png` })
   // Los planes del vehiculo: el de aceite en el Camión 1.
   assert.match(flota, /Cambio de aceite y filtros|Revision tecnica/, "los planes de la API")
 
   // La lectura de un plan por motor encendido dice su fuente (etapa 2).
-  await p.locator("tr", { hasText: "ABCD12" }).getByRole("button", { name: /Ver planes/ }).first().click()
+  await p.locator("tr", { hasText: "866948061373067" }).getByRole("button", { name: /Ver planes/ }).first().click()
   await p.waitForTimeout(600)
   const desplegado = await p.innerText("main")
   await p.screenshot({ path: `${SALIDA}/planes-encendido.png` })

@@ -117,8 +117,8 @@
                   <tr>
                     <th
                       v-for="column in [
+                        { key: 'nombre', label: 'Activo' },
                         { key: 'patente', label: 'Patente' },
-                        { key: 'nombre', label: 'Nombre' },
                         { key: 'empresa', label: 'Empresa' },
                         { key: 'estado', label: 'Estado' },
                       ]"
@@ -141,8 +141,8 @@
                 </thead>
                 <tbody>
                   <tr v-for="asset in pageAssets" :key="asset.id">
-                    <td>{{ assetPlate(asset) }}</td>
                     <td>{{ assetName(asset) }}</td>
+                    <td>{{ assetPlate(asset) }}</td>
                     <td>{{ companyName }}</td>
                     <td>
                       <span
@@ -327,7 +327,7 @@ const assetSearch = ref("")
 const selectedTagId = ref("")
 const tagPage = ref(1)
 const assetPage = ref(1)
-const sortKey = ref("patente")
+const sortKey = ref("nombre")
 const sortDirection = ref(1)
 const editorOpen = ref(false)
 const editingId = ref("")
@@ -338,14 +338,17 @@ const companyName = computed(
   () =>
     accessibleCompanies.value.find((company) => String(company.id) === companyId.value)?.name || "",
 )
+// EL VEHICULO SE NOMBRA COMO EN FLOTA (20-11-2026, pedido del usuario): la
+// columna «Activo» de Flota (`vehiculo`). La patente va en su columna, vacia
+// si no esta cargada: no se escribe «Sin patente».
 const assetName = (asset) =>
+  asset.vehiculo ||
   asset.nombrePantalla ||
   asset.displayName ||
   asset.name ||
-  asset.vehiculo ||
-  asset.patente ||
+  asset.imei ||
   String(asset.id)
-const assetPlate = (asset) => asset.patente || asset.patent || asset.plate || "Sin patente"
+const assetPlate = (asset) => asset.patente || asset.patent || asset.plate || ""
 const normalizeSearch = (value) =>
   String(value || "")
     .normalize("NFD")

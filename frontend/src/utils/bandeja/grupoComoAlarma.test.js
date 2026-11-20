@@ -18,8 +18,12 @@ const varios = { ...suelto, clave: "7|1|2026-11-17", cuantas: 5, pendientes: 2, 
 test("un grupo de una alerta se dibuja como la alerta, con nuestras frases", () => {
   const f = grupoComoAlarma(suelto, { empresa: "Transportes San Pedro" })
   assert.equal(f.title, "Exceso 100")
-  assert.equal(f.assetPlate, "SSGY01")
-  assert.equal(f.assetName, "Camioneta SsangYong")
+  // El vehiculo como en Flota, con la patente debajo (20-11-2026).
+  assert.equal(f.assetPlate, "Camioneta SsangYong")
+  assert.equal(f.assetName, "SSGY01")
+  const sinPatente = grupoComoAlarma({ ...suelto, patente: "", alerta: { ...alerta, patente: "" } })
+  assert.equal(sinPatente.assetPlate, "Camioneta SsangYong")
+  assert.equal(sinPatente.assetName, "", "sin patente no se escribe nada debajo")
   assert.equal(f.type, "speeding")
   assert.equal(f.severityLabel, "Advertencia")
   assert.equal(f.attentionLabel, "Sin iniciar")

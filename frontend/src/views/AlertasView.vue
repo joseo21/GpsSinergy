@@ -268,7 +268,11 @@ const router = useRouter()
  * ids): `?equipo=asset-6` daba cero alertas en silencio.
  */
 const equipoFiltrado = computed(() => String(route.query.equipo || "").replace(/^asset-/, ""))
-const patenteFiltrada = computed(() => grupos.value.find((g) => String(g.equipoId) === equipoFiltrado.value)?.patente || "")
+// El vehiculo filtrado se nombra como en Flota (`equipo`); la patente si no.
+const patenteFiltrada = computed(() => {
+  const g = grupos.value.find((x) => String(x.equipoId) === equipoFiltrado.value)
+  return g?.equipo || g?.patente || ""
+})
 const sacarFiltroDeEquipo = () => {
   const { equipo, ...resto } = route.query
   router.replace({ query: resto })

@@ -67,8 +67,9 @@ export const createMaintenanceFleetWorkbook = async (rows, context = {}) => {
   }
   const vehicles = workbook.addWorksheet("Vehiculos")
   vehicles.columns = [
-    { header: "Patente", key: "plate", width: 18 },
-    { header: "Nombre", key: "name", width: 32 },
+    // `plate` es el nombre de Flota y `name` la patente (ver getAssetPlate).
+    { header: "Activo", key: "plate", width: 28 },
+    { header: "Patente", key: "name", width: 14 },
     { header: "Empresa", key: "company", width: 32 },
     { header: "Lectura actual (km)", key: "odometer", width: 24 },
     { header: "Planes", key: "count", width: 12 },
@@ -76,7 +77,7 @@ export const createMaintenanceFleetWorkbook = async (rows, context = {}) => {
   ]
   const plans = workbook.addWorksheet("Planes")
   plans.columns = [
-    { header: "Patente", key: "plate", width: 18 },
+    { header: "Activo", key: "plate", width: 28 },
     { header: "Mantencion", key: "name", width: 36 },
     { header: "Criterio", key: "criterion", width: 20 },
     { header: "Ultima lectura", key: "lastReading", width: 24 },
@@ -87,7 +88,7 @@ export const createMaintenanceFleetWorkbook = async (rows, context = {}) => {
     { header: "Intervalo", key: "interval", width: 24 },
     { header: "Estado OT", key: "orderStatus", width: 24 },
     { header: "Empresa", key: "company", width: 32 },
-    { header: "Vehiculo", key: "vehicle", width: 32 },
+    { header: "Patente", key: "vehicle", width: 14 },
     { header: "Alerta", key: "alert", width: 26 },
     { header: "Lectura actual", key: "currentReading", width: 26 },
   ]

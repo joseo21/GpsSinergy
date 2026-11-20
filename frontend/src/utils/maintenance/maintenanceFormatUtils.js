@@ -53,12 +53,21 @@ export const addDays = (value, days) => {
   return date
 }
 
+/*
+ * EL NOMBRE DEL VEHICULO ES EL DE FLOTA (20-11-2026, pedido del usuario).
+ *
+ * Sus pantallas usan `plate` como TITULO del vehiculo y `assetName` debajo.
+ * En esta flota casi ningun vehiculo tiene patente cargada (al 15-10-2026,
+ * ninguno de 103), asi que el titulo decia «Sin patente» en todos. Ahora el
+ * titulo es lo que muestra la columna «Activo» de Flota (`vehiculo`: el
+ * nombre del equipo, o su IMEI) y debajo va la patente SOLO si existe.
+ */
 export const getAssetName = (asset = {}) => {
-  return asset.nombrePantalla || asset.vehiculo || asset.name || asset.deviceName || "Activo"
+  return String(asset.patente || asset.patent || "").trim()
 }
 
 export const getAssetPlate = (asset = {}) => {
-  return asset.patente || asset.patent || asset.plate || "Sin patente"
+  return asset.vehiculo || asset.nombrePantalla || asset.name || asset.imei || String(asset.id ?? "")
 }
 
 export const getInitials = (value = "") => {

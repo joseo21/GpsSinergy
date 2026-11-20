@@ -324,9 +324,10 @@ assert.equal(ultimo().equipo, "9", "el vehículo viaja DESNUDO aunque la direcci
 // alerta en la lista, el chip dice «Un solo vehículo» sin patente, como la
 // bandeja anterior.)
 await p.locator("[data-prueba='pestana-all']").click()
-await p.waitForFunction(() => /WXYZ99/.test(document.querySelector("[data-prueba='filtro-equipo']")?.innerText || ""),
+await p.waitForFunction(() => /Furgón Sur/.test(document.querySelector("[data-prueba='filtro-equipo']")?.innerText || ""),
   null, { timeout: 8000 }).catch(() => {})
-assert.match(await p.innerText("[data-prueba='filtro-equipo']"), /Un solo vehículo: WXYZ99/, "el chip dice qué vehículo")
+// El vehiculo se nombra como en Flota (`equipo`), no por la patente (20-11-2026).
+assert.match(await p.innerText("[data-prueba='filtro-equipo']"), /Un solo vehículo: Furgón Sur/, "el chip dice qué vehículo")
 const patentes = await filas.evaluateAll((fs) => fs.map((f) => f.innerText))
 assert.ok(patentes.length > 0 && patentes.every((t) => t.includes("WXYZ99")), "y la lista trae solo sus alertas")
 await p.locator("[data-prueba='filtro-equipo'] button").click()

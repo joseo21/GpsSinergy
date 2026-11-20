@@ -76,6 +76,7 @@ import {
   useMaintenanceOverviewFilters,
 } from "./useMaintenanceFilters.js"
 import { useMaintenanceRouteTarget } from "./useMaintenanceRouteTarget.js"
+import { getAssetTypeLabel } from "../../utils/activos/assetTypeOptions.js"
 
 export const useMaintenanceModule = ({ assets, companies, route, canAccessFunction = () => false, allowDemo = false }) => {
   const storageKey = "maintenance-module-state-v1"
@@ -440,6 +441,10 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     if (plan.vehicleId && vehicle.id && String(plan.vehicleId) === String(vehicle.id)) {
       return true
     }
+    // Un plan CON vehiculo solo es de ese vehiculo (20-11-2026). La union por
+    // `plate` queda para los planes viejos sin vehiculo: desde que `plate` es
+    // el nombre de Flota, dos vehiculos con el mismo nombre se mezclarian.
+    if (plan.vehicleId && vehicle.id) return false
 
     const planCompanyId = String(plan.companyId || "")
     const vehicleCompanyId = String(vehicle.companyId || routeCompanyId.value || "")
@@ -514,6 +519,13 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
 
     return {
       id,
+      // El TIPO de vehiculo: de el salen su rotulo y su imagen (la misma del
+      // mapa y de Sin reporte; la elige el componente, que carga imagenes).
+      imageMarker: {
+        assetType: asset.assetType || asset.tipo || asset.tipoActivo || "",
+        mapIcon: asset.mapIcon || asset.markerIcon || asset.iconType || "",
+      },
+      vehicleTypeLabel: asset.assetType || asset.tipo ? getAssetTypeLabel(asset.assetType || asset.tipo) : "",
       activeMaintenanceCount: baseMaintenanceCount + manualPlanCount,
       assetName,
       baseIntervalLabel,
@@ -920,7 +932,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       job: order?.job || "Cambio de aceite y filtros",
       maintenancePlanId: order?.maintenancePlanId || "",
       orderId: order?.id || "",
-      plate: order?.plate || vehicle?.plate || "Sin patente",
+      plate: order?.plate || vehicle?.plate || "",
       owner: order?.owner || vehicle?.responsible || "Tecnico asignado",
       priority: order?.priority || "Media",
       readingSourceLabel:
@@ -1609,7 +1621,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       maintenancePlanId: plan.id,
       odometerLabel: vehicle?.odometerLabel || plan.actualLabel || "-",
       owner: vehicle?.responsible || "Tecnico asignado",
-      plate: plan.plate || vehicle?.plate || "Sin patente",
+      plate: plan.plate || vehicle?.plate || "",
       priority: plan.status === "overdue" ? "Alta" : plan.status === "due" ? "Media" : "Baja",
       readingSourceLabel: plan.readingSourceLabel,
       scheduledDate: "15/08/2026",
@@ -1971,7 +1983,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         odometerLabel: vehicle?.odometerLabel || "-",
         internalReference: draft.internalReference || "",
         observations: draft.observations || "",
-        plate: vehicle?.plate || "Sin patente",
+        plate: vehicle?.plate || "",
         plannedStartDate: draft.plannedStartDate,
         status: draft.status || "scheduled",
         tasks: ["Revisar trabajo", draft.job, "Registrar evidencia"],
@@ -2006,7 +2018,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         job: draft.job,
         maintenancePlanId: draft.maintenancePlanId || "",
         owner: draft.owner,
-        plate: vehicle?.plate || "Sin patente",
+        plate: vehicle?.plate || "",
         priority: draft.priority,
         readingSourceLabel:
           draft.readingSourceLabel || vehicle?.readingSourceLabel || "Odometro",

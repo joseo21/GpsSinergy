@@ -71,7 +71,8 @@ export const planComoSuyo = (p, nombreDeTipo = new Map()) => {
     id: String(p.id),
     companyId: p.companyId || "",
     vehicleId: p.assetId,
-    plate: p.assetPatente || "",
+    // El mismo titulo que el vehiculo: el nombre de Flota (ver getAssetPlate).
+    plate: p.assetName || "",
     name: p.name,
     type: nombreDeTipo.get(p.typeId) || p.name,
     templateId: "",
@@ -108,7 +109,7 @@ export const ordenComoSuya = (o, plan = null) => {
     number: o.number,
     companyId: o.companyId || plan?.companyId || "",
     vehicleId: o.assetId,
-    plate: o.assetPatente || "",
+    plate: o.assetName || "",
     maintenancePlanId: o.planId ? String(o.planId) : "",
     job: o.title,
     type: plan?.type || o.title,

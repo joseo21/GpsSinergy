@@ -88,8 +88,10 @@ export const grupoComoAlarma = (g, { empresa = "", direcciones = new Map(), filt
     grupo: g,
     alerta,
     title: g?.reglaNombre || alerta?.reglaNombre || "Alerta",
-    assetPlate: nombreDeEquipo(g) || nombreDeEquipo(alerta),
-    assetName: g?.patente && g?.equipo && g.equipo !== g.patente ? g.equipo : "",
+    // El vehiculo como en Flota (`equipo` = su nombre), con la patente
+    // debajo SOLO si esta cargada (20-11-2026, pedido del usuario).
+    assetPlate: g?.equipo || alerta?.equipo || nombreDeEquipo(g) || nombreDeEquipo(alerta),
+    assetName: g?.patente && g?.equipo && g.equipo !== g.patente ? g.patente : "",
     type: TIPO_DE_SU_DISENO[g?.tipo || alerta?.tipo] || "other",
     nivel,
     severity: SEVERIDAD[nivel] || "medium",

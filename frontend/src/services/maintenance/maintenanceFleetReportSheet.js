@@ -52,7 +52,7 @@ export const addMaintenanceFleetReportSheet = (workbook, rows, context, brand) =
   for (const vehicle of rows) {
     if (line > 8) sheet.getRow(line).addPageBreak()
     const bands = [
-      [1, 3, `${vehicle.plate || "Sin patente"} | ${vehicle.name || "Vehiculo"}`],
+      [1, 3, [vehicle.plate, vehicle.name].filter(Boolean).join(" | ")],
       [4, 6, `Empresa: ${vehicle.company || "-"}`],
       [7, 9, `Odometro: ${Number(vehicle.odometer || 0).toLocaleString("es-CL")} km | Horometro: ${vehicle.hourMeter || "-"}`],
       [10, 11, `${vehicle.plans.length} planes activos`],

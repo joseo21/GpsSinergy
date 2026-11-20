@@ -110,7 +110,9 @@
                       </span>
                       <div>
                         <strong>{{ item.plate }}</strong
-                        ><b>{{ vehicleKind(index) }}</b>
+                        ><b v-if="item.assetName || item.vehicleTypeLabel">{{
+                          [item.assetName, item.vehicleTypeLabel].filter(Boolean).join(" · ")
+                        }}</b>
                       </div>
                     </div>
                   </td>
@@ -288,6 +290,7 @@
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import vehicleBlueCar from "../../assets/map/vehicle-blue-car.png"
+import { getAssetImageMarkerVariant } from "../../composables/activos/map/assetMarkers/assetMarkerIcons.js"
 import vehicleBlueTruck from "../../assets/map/vehicle-blue-truck.png"
 import { buildFleetOrderIndex, findFleetOpenOrder } from "./fleetOrderIndex.js"
 import { getFleetPage } from "./fleetPagination.js"
@@ -462,10 +465,10 @@ const sortedFleetItems = computed(() => {
     return fleetSort.value.direction * (typeof a === 'number' ? (a === b ? 0 : a < b ? -1 : 1) : a.localeCompare(b, 'es', { numeric: true }))
   }).map(({ item }) => item)
 })
-const getVehicleImage = (item) => {
-  const name = String(item.assetName || "").toLowerCase()
-  return /camion|truck|volvo|scania/.test(name) ? vehicleBlueTruck : vehicleBlueCar
-}
+// LA IMAGEN DEL TIPO DE VEHICULO (20-11-2026): la misma del mapa y de Sin
+// reporte (`vehicleImage`, de `getAssetImageMarkerVariant`). Antes salia de
+// buscar «camion» en el nombre y casi todo quedaba como auto.
+const getVehicleImage = (item) => getAssetImageMarkerVariant(item.imageMarker || {})?.url || vehicleBlueCar
 defineExpose({
   showVehiclePlans: (vehicleId) => {
     const index = sortedFleetItems.value.findIndex((item) => String(item.id) === String(vehicleId))
@@ -511,7 +514,8 @@ defineExpose({
   }),
 })
 onMounted(() => {
-  for (const source of [vehicleBlueCar, vehicleBlueTruck]) {
+  const imagenes = new Set([vehicleBlueCar, vehicleBlueTruck, ...props.maintenanceItems.map(getVehicleImage)])
+  for (const source of imagenes) {
     const preview = new Image()
     preview.onload = async () => {
       try {
@@ -524,7 +528,6 @@ onMounted(() => {
     preview.src = source
   }
 })
-const vehicleKind = (index) => (index % 2 ? "Camion" : "Vehiculo menor")
 const dueDate = (index) => ["17/08/2026", "20/08/2026", "07/08/2026"][index % 3]
 const parseDisplayDate = (value) => {
   const [day, month, year] = String(value).split("/").map(Number)

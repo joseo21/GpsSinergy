@@ -190,7 +190,7 @@
                     <span>Vehiculo</span>
                     <select v-model="draft.vehicleId" @change="emit('sync-maintenance-vehicle-draft')">
                       <option value="" disabled>Selecciona un vehiculo</option>
-                      <option v-for="vehicle in maintenanceItems" :key="vehicle.id" :value="vehicle.id">{{ vehicle.plate }} - {{ vehicle.assetName }}</option>
+                      <option v-for="vehicle in maintenanceItems" :key="vehicle.id" :value="vehicle.id">{{ [vehicle.plate, vehicle.assetName].filter(Boolean).join(" - ") }}</option>
                     </select>
                   </label>
                   <label class="maintenance-type-search">
@@ -697,7 +697,7 @@
                       <template v-if="!orderCreationContext">
                         <label><span>Vehiculo *</span><select v-model="draft.vehicleId" required @change="emit('sync-order-vehicle-draft')">
                           <option value="" disabled>Selecciona un vehiculo</option>
-                          <option v-for="vehicle in maintenanceItems" :key="vehicle.id" :value="vehicle.id">{{ vehicle.plate }} - {{ vehicle.assetName }}</option>
+                          <option v-for="vehicle in maintenanceItems" :key="vehicle.id" :value="vehicle.id">{{ [vehicle.plate, vehicle.assetName].filter(Boolean).join(" - ") }}</option>
                         </select></label>
                         <label><span>Mantencion *</span><select v-model="draft.maintenancePlanId" required @change="emit('sync-order-maintenance-plan-draft')">
                           <option value="" disabled>{{ modalVehicleMaintenancePlans.length ? 'Selecciona un plan' : 'Sin planes configurados' }}</option>
@@ -1354,6 +1354,7 @@ import { maintenanceTargetDate, maintenanceDateInterval } from '../../utils/main
 
 import SvgIcon from "../icons/SvgIcon.vue"
 import vehicleBlueCar from "../../assets/map/vehicle-blue-car.png"
+import { getAssetImageMarkerVariant } from "../../composables/activos/map/assetMarkers/assetMarkerIcons.js"
 import vehicleBlueTruck from "../../assets/map/vehicle-blue-truck.png"
 import { getMaintenanceEvidence, saveMaintenanceEvidenceFile } from "../../services/maintenance/maintenanceEvidenceStorage.js"
 import { createMaintenanceEvidenceSession } from "../../services/maintenance/maintenanceEvidenceSession.js"
@@ -1717,7 +1718,7 @@ const getMaintenanceTypeInterval = (type) => {
 }
 const selectedDraftVehicleLabel = computed(() => {
   const vehicle = props.maintenanceItems.find((item) => item.id === draft.value.vehicleId)
-  return vehicle ? `${vehicle.plate} - ${vehicle.assetName}` : "Sin seleccionar"
+  return vehicle ? [vehicle.plate, vehicle.assetName].filter(Boolean).join(" - ") : "Sin seleccionar"
 })
 const maintenanceValueUnit = computed(() =>
   draft.value.readingSourceLabel === "Fecha/Hora"
@@ -1821,13 +1822,11 @@ const isCreateMaintenanceTypeDisabled = (type) => {
 const isBlueHeader = computed(() =>
   ["maintenance", "create-order", "close-order", "delete-maintenance"].includes(props.modalType),
 )
-const selectedVehicleImage = computed(() =>
-  String(props.selectedVehicle?.assetName || "")
-    .toLowerCase()
-    .includes("camion")
-    ? vehicleBlueTruck
-    : vehicleBlueCar,
+// La imagen del TIPO de vehiculo, la misma del mapa (`vehicleImage`, 20-11-2026).
+const selectedVehicleImage = computed(
+  () => getAssetImageMarkerVariant(props.selectedVehicle?.imageMarker || {})?.url || vehicleBlueCar,
 )
+void vehicleBlueTruck
 const primaryMaintenancePlan = computed(() => {
   return (
     props.selectedVehicleMaintenancePlans.find(

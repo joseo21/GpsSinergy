@@ -53,7 +53,7 @@ export const createMaintenanceHistoryWorkbook = async (orders, vehicle, context 
   for (const row of [4, 5, 8]) sheet.getRow(row).height = 6
   for (let column = 2; column <= 11; column += 1) sheet.getCell(4, column).border = { bottom: { style: "medium", color: { argb: column > 9 ? "FFFF6600" : "FF102372" } } }
   sheet.mergeCells("B6:K6")
-  sheet.getCell("B6").value = `${vehicle.plate || "-"} | ${vehicle.assetName || vehicle.name || "Vehiculo"} | ${vehicle.companyName || "-"}`
+  sheet.getCell("B6").value = [vehicle.plate, vehicle.assetName, vehicle.companyName].filter(Boolean).join(" | ")
   sheet.getCell("B6").font = { size: 11, bold: true, color: { argb: "FF102372" } }
   sheet.getCell("B6").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE7F4" } }
   sheet.getCell("B6").alignment = { vertical: "middle", indent: 1 }
@@ -114,7 +114,7 @@ export const createMaintenanceHistoryPdf = async (orders, vehicle) => {
       document.text(`Generado: ${generated}`, 63, 21)
       document.setDrawColor(255, 102, 0)
       document.line(14, 28, 283, 28)
-      document.text(document.splitTextToSize(`${vehicle.plate || "-"} | ${vehicle.assetName || vehicle.name || "Vehiculo"} | ${orders.length} ejecuciones | Costo real: $ ${orders.reduce((sum, order) => sum + parseMaintenanceOrderCost(order.actualCost), 0).toLocaleString("es-CL")}`, 269), 14, 35)
+      document.text(document.splitTextToSize(`${[vehicle.plate, vehicle.assetName].filter(Boolean).join(" | ")} | ${orders.length} ejecuciones | Costo real: $ ${orders.reduce((sum, order) => sum + parseMaintenanceOrderCost(order.actualCost), 0).toLocaleString("es-CL")}`, 269), 14, 35)
     },
   })
   const pages = document.getNumberOfPages()

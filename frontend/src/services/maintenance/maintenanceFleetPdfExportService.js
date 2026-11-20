@@ -45,7 +45,7 @@ export const createMaintenanceFleetPdf = async (rows, context = {}) => {
     autoTable(document, {
       startY: nextY, margin: { top: 41, bottom: 18, left: 14, right: 14 }, theme: "grid",
       head: [[
-        bandCell(`${row.plate || "Sin patente"} | ${row.name || "Vehiculo"}`, 3),
+        bandCell([row.plate, row.name].filter(Boolean).join(" | "), 3),
         bandCell(`Empresa: ${row.company || "-"}`, 3),
         bandCell(`Odometro: ${Number(row.odometer || 0).toLocaleString("es-CL")} km | Horometro: ${row.hourMeter || "-"}`, 3),
         bandCell(`${row.plans.length} planes activos`, 2),
