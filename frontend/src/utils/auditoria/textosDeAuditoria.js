@@ -146,6 +146,7 @@ const ACCIONES = {
   "mantenciones/tipo_crear": { titulo: "Tipo de mantención creado" },
   "mantenciones/tipo_editar": { titulo: "Tipo de mantención editado" },
   "mantenciones/tipo_eliminar": { titulo: "Tipo de mantención eliminado" },
+  "mantenciones/tipo_copiar": { titulo: "Tipo de fábrica copiado para la empresa" },
   "mantenciones/costo_agregar": { titulo: "Costo agregado" },
   "mantenciones/costo_eliminar": { titulo: "Costo eliminado" },
 

@@ -303,6 +303,7 @@
         (plan) => openCreateWorkOrder(plan.vehicleId || selectedVehicle.id, plan.id, plan.name)
       "
       @delete-maintenance-type="deleteMaintenanceType"
+      @copy-maintenance-type="copyMaintenanceType"
       @open-delete-maintenance-plan="openDeleteMaintenancePlan"
       @open-edit-maintenance-plan="openEditMaintenancePlan"
       @open-maintenance-modal="openMaintenanceModal"
@@ -419,6 +420,7 @@ const {
   maintenanceTypeReadingSources,
   createWorkOrderFromMaintenancePlan,
   deleteMaintenanceType,
+  copyMaintenanceType,
   filteredMaintenanceItems,
   filteredWorkOrders,
   getMaintenancePlanDetails,

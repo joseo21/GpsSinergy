@@ -8,6 +8,7 @@ import { deleteMaintenanceEvidence, putMaintenanceEvidence } from "../../service
 import { removeUnreferencedMaintenanceEvidence } from "../../services/maintenance/maintenanceEvidenceSession.js"
 import { createMaintenanceStatePersistence } from "../../services/maintenance/maintenanceStatePersistence.js"
 import { createMaintenanceStateStorage } from "../../services/maintenance/maintenanceStateStorage.js"
+import { copiarTipoParaLaEmpresa } from "../../services/maintenance/estadoDeMantencionesApi.js"
 import { applyMaintenanceOrderCosts, groupMaintenanceOrderCosts } from "../../utils/maintenance/maintenanceOrderCosts.js"
 import { buildMaintenancePlanIndex, findMaintenancePlansForVehicle } from "../../utils/maintenance/maintenancePlanIndex.js"
 import { createMaintenancePlanCache, samePlanValues } from "../../utils/maintenance/maintenancePlanCache.js"
@@ -131,7 +132,20 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     maintenanceTypeReadingSources: maintenanceTypeReadingSources.value,
     maintenanceTypeOrigins: maintenanceTypeOrigins.value,
   })
+  // CONTRA LA API (20-11-2026): guardar es mandar lo que cambio y aplicar lo
+  // que el servidor confirmo -- los ids reales, las versiones, las lecturas.
+  const applyServerState = (state = {}) => {
+    manualMaintenancePlans.value = (state.manualMaintenancePlans || []).map(plan => migrateMaintenanceReadingSource(plan, { plan: true }))
+    extraWorkOrders.value = (state.extraWorkOrders || []).map(order => migrateMaintenanceReadingSource(order))
+    workOrderOverrides.value = state.workOrderOverrides || {}
+    extraCostRows.value = state.extraCostRows || []
+    maintenancePlanOrderStates.value = state.maintenancePlanOrderStates || {}
+    if (state.maintenanceTypes) maintenanceTypes.value = state.maintenanceTypes
+    if (state.maintenanceTypeReadingSources) maintenanceTypeReadingSources.value = state.maintenanceTypeReadingSources
+    if (state.maintenanceTypeOrigins) maintenanceTypeOrigins.value = state.maintenanceTypeOrigins
+  }
   const statePersistence = createMaintenanceStatePersistence({
+    applyState: applyServerState,
     readState: readMaintenanceState,
     writeSections: stateStorage.writeSections,
     putEvidence: putMaintenanceEvidence,
@@ -2334,7 +2348,11 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       restore(stateRefs, before)
       restore(uiRefs, beforeUI)
       saving.value = false
-      modalActionMessage.value = error?.message?.includes('otra ventana')
+      // El motivo que dio la API, cuando lo hay (20-11-2026): «otra persona
+      // cambio este plan», «el plan tiene la OT 12 abierta».
+      modalActionMessage.value = error?.mensajeParaUsuario
+        ? `No se guardaron los cambios: ${error.mensajeParaUsuario} Tu borrador se conserva.`
+        : error?.message?.includes('otra ventana')
         ? 'No se guardaron los cambios: conflicto con otra ventana. Tu borrador se conserva.'
         : 'No se pudieron guardar los cambios. Tu borrador se conserva; vuelve a intentarlo.'
       maintenanceFeedbackMessage.value = modalActionMessage.value
@@ -2355,6 +2373,21 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     const planAction = ['maintenance', 'maintenance-type', 'delete-maintenance', 'renew-maintenance'].includes(activeMaintenanceModal.value)
     const requiresOrders = activeMaintenanceModal.value === 'delete-maintenance' && modalDraft.value.linkedOrders?.length
     return confirmMutation(executeMaintenanceModal, () => (planAction ? canEditPlans.value : canEditOrders.value) && (!requiresOrders || canEditOrders.value))
+  }
+  // «CREAR COPIA PARA MI EMPRESA» (20-11-2026): la crea la API y la pantalla
+  // toma la lista nueva, donde la copia reemplaza al tipo de fabrica.
+  const copyMaintenanceType = async (typeName) => {
+    if (!canEditPlans.value) return denyEdit()
+    if (saving.value) return
+    saving.value = true
+    try {
+      applyServerState(await copiarTipoParaLaEmpresa(typeName))
+      modalActionMessage.value = `Se creó una copia de ${typeName} para tu empresa: ya la puedes editar.`
+    } catch (error) {
+      modalActionMessage.value = `No se creó la copia: ${error?.message || "intenta de nuevo."}`
+    } finally {
+      saving.value = false
+    }
   }
   const updateMaintenanceType = payload => confirmMutation(() => executeUpdateMaintenanceType(payload), () => canEditPlans.value)
   const deleteMaintenanceType = name => confirmMutation(() => executeDeleteMaintenanceType(name), () => canEditPlans.value)
@@ -2547,6 +2580,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
   }
 
   return {
+    copyMaintenanceType,
     saving,
     closingPlanPreview,
     canEditPlans,

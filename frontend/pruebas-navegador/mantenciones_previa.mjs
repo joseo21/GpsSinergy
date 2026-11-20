@@ -57,7 +57,9 @@ const ITEMS = [
 ]
 const VEHICULO = { 1: "BHVR49 - 25 - TF", 2: "866948061373067" }
 const INVENTADOS = [/Sin patente/, /Juan Vivar/, /Mario Torres/, /Luis Araya/, /VIN\d/, /Mecanica Vivar/, /Frenos del Sur/, /ElectroCam/, /17\/08\/2026/, /OT-DEMO/, /OT-9\d\d/, /RLSX67/]
-const ESCRITURA = /^(Nuevo tipo|Agregar mantenci|Nueva mantenci|Crear (plan|OT|orden)|Editar|Eliminar|Renovar|Cerrar OT|Cerrar orden|Programar|Iniciar|Reanudar|Cancelar OT|Registrar)/i
+// Desde la etapa 3 (20-11-2026) los tipos y los planes se escriben; las
+// ORDENES todavia no (etapa 4), y no se ofrece ninguna accion sobre ellas.
+const ESCRITURA = /^(Crear OT|Nueva OT|Crear orden|Cerrar OT|Cerrar orden|Programar|Iniciar|Reanudar|Cancelar OT|Renovar|Registrar)/i
 
 const nav = await firefox.launch()
 const abrir = async ({ ancho = 1440, alto = 900, usuario = null } = {}) => {
@@ -159,7 +161,7 @@ const solapa = async (p, nombre) => {
   assert.deepEqual(inventados, [], "nada inventado por su prototipo")
   await solapa(p, "Flota")
   const escritura = (await botonesVisibles(p)).filter((t) => ESCRITURA.test(t))
-  assert.deepEqual(escritura, [], "solo lectura: ningun boton de escritura")
+  assert.deepEqual(escritura, [], "ninguna accion sobre ordenes de trabajo todavia")
   assert.deepEqual(escrituras, [], "y ninguna escritura a la API")
   assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 

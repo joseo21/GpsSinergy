@@ -521,11 +521,26 @@
                         ⋮
                       </button>
                       <div v-if="openTypeMenu === type" class="maintenance-type-menu" :class="{ 'menu-up': index >= pagedMaintenanceTypes.length - 2 }">
-                        <button type="button" @click="startEditMaintenanceType(type)">
-                          <SvgIcon name="pencil" /> Editar
-                        </button>
-                        <button type="button" class="danger" @click="deleteMaintenanceType(type)">
-                          <SvgIcon name="trash" /> Eliminar
+                        <!--
+                          UN TIPO DE FABRICA NO SE EDITA NI SE BORRA: es de toda
+                          la plataforma. Se ofrece una copia de la empresa, que
+                          si (20-11-2026, decision del usuario).
+                        -->
+                        <template v-if="maintenanceTypeOrigins[type] === 'custom'">
+                          <button type="button" @click="startEditMaintenanceType(type)">
+                            <SvgIcon name="pencil" /> Editar
+                          </button>
+                          <button type="button" class="danger" @click="deleteMaintenanceType(type)">
+                            <SvgIcon name="trash" /> Eliminar
+                          </button>
+                        </template>
+                        <button
+                          v-else
+                          type="button"
+                          :data-prueba="`copiar-tipo-${type}`"
+                          @click="openTypeMenu = ''; emit('copy-maintenance-type', type)"
+                        >
+                          <SvgIcon name="plus" /> Crear copia para mi empresa
                         </button>
                       </div>
                     </div>
@@ -1497,6 +1512,7 @@ const emit = defineEmits([
   "open-order-in-table",
   "delete-maintenance-type",
   "update-maintenance-type",
+  "copy-maintenance-type",
   "submit",
   "sync-maintenance-type-draft",
   "sync-maintenance-vehicle-draft",

@@ -186,9 +186,11 @@ export const estadoComoSuyo = ({ empresa = "", tipos = [], planes = [], ordenes 
 }
 
 // ── La carga, y el ultimo estado cargado ──────────────────────────────
-let ultimo = { empresa: "", estado: {} }
+let ultimo = { empresa: "", estado: {}, crudo: { tipos: [], planes: [], ordenes: [] } }
 
 export const estadoCargado = () => ultimo.estado
+/** La empresa y lo que la API dijo de cada tipo y plan (id, version, fabrica). */
+export const datosCargados = () => ultimo
 
 // `pedirAutenticado` ya devuelve el JSON y tira con el detalle de la API.
 const json = async (url) => (await pedirAutenticado(url)) || []
@@ -204,6 +206,25 @@ export const cargarEstadoDeMantenciones = async (empresa) => {
   const itemsPorOrden = new Map(
     await Promise.all(conCosto.map(async (o) => [String(o.id), await json(`/api/maintenance-work-orders/${o.id}/items`)])),
   )
-  ultimo = { empresa, estado: estadoComoSuyo({ empresa, tipos, planes, ordenes, itemsPorOrden }) }
+  ultimo = {
+    empresa,
+    estado: estadoComoSuyo({ empresa, tipos, planes, ordenes, itemsPorOrden }),
+    crudo: { tipos, planes, ordenes },
+  }
   return ultimo.estado
+}
+
+/**
+ * «CREAR COPIA PARA MI EMPRESA» (0070): una copia editable de un tipo de
+ * fabrica, que para esta empresa lo reemplaza. Devuelve el estado nuevo.
+ */
+export const copiarTipoParaLaEmpresa = async (nombre) => {
+  const { empresa, crudo } = ultimo
+  const tipo = (crudo.tipos || []).find((t) => t.name === nombre)
+  if (!tipo) throw new Error(`No se encontró el tipo ${nombre}. Recarga la página.`)
+  await pedirAutenticado(`/api/maintenance-plan-types/${encodeURIComponent(tipo.id)}/copia`, {
+    method: "POST",
+    body: JSON.stringify({ companyId: empresa }),
+  })
+  return cargarEstadoDeMantenciones(empresa)
 }
