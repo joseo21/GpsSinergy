@@ -103,6 +103,10 @@ const agrupar = (lista) => {
       peorExcesoKmh: g.tipo === "exceso_velocidad" ? 12 : null, duracionTotalS: g.cuantas * 180 }))
 }
 
+// Cuantas reglas activas dice el resumen. Los anchos se miden con CERO: el
+// aviso «Ninguna regla activa» a la vista es el peor caso (20-11-2026).
+let reglasActivas = 2
+
 const nav = await firefox.launch()
 const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
@@ -119,7 +123,7 @@ await ctx.route("**/api/**", (r) => {
     const reales = ALERTAS.filter((a) => !a.historica)
     return json({ sinAtender: reales.filter((a) => a.estado === "sin_atender").length,
       enCurso: reales.filter((a) => a.estado === "en_curso").length, hoy: 6, masViejaS: 15 * 86400, tarde: 3,
-      corregidas: 0, criticas: 0, reglasActivas: 2, vehiculos: 3, porEquipo: [] })
+      corregidas: 0, criticas: 0, reglasActivas, vehiculos: 3, porEquipo: [] })
   }
   if (ruta === "/api/alertas/acciones") {
     return json([{ id: "vista", deja: "en_curso", dejaRotulo: "En curso" }, { id: "contacto", deja: "en_curso", dejaRotulo: "En curso" },
@@ -350,6 +354,11 @@ await p.getByRole("button", { name: "Pagina anterior" }).click()
 await p.waitForTimeout(600)
 // Con una alerta elegida, el detalle tiene que quedar a la vista mientras
 // la lista se desplaza.
+reglasActivas = 0
+await p.reload({ waitUntil: "networkidle" })
+await p.waitForTimeout(1500)
+await p.locator("[data-prueba='pestana-all']").click()
+await p.waitForTimeout(1200)
 await filas.first().locator("button").first().click()
 await p.waitForTimeout(400)
 for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366", 1366, 768], ["1280", 1280, 800],
@@ -399,6 +408,10 @@ for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366"
     `lista ${m.altoLista} px desde ${m.arribaLista}, fila ${m.altoFila} px, la lista se desplaza ${m.seDesplaza ? "sí" : "no"}, encabezado fijo ${m.cabeceraFija ? "sí" : "no"}, detalle a la vista ${m.detalleALaVista ? "sí" : "no"}`)
   assert.ok(m.desborde <= 0, `${nombre}: la página no se desplaza de costado (${m.desborde} px)`)
   assert.equal(m.fuera, 0, `${nombre}: ningún control fuera de la pantalla`)
+  if (w >= 1280) {
+    assert.match(await p.innerText("[data-prueba='sin-reglas-activas']"), /Ninguna regla activa: no se emiten alertas/,
+      `${nombre}: sin reglas activas la Bandeja lo dice`)
+  }
   const minimo = nombre === "1440" || nombre === "1920" ? 5 : 2
   assert.ok(m.filas >= minimo, `${nombre}: la lista muestra al menos ${minimo} grupos enteros sin desplazar (${m.filas})`)
   assert.ok(m.seDesplaza, `${nombre}: con 20 grupos la lista se desplaza dentro de su panel`)

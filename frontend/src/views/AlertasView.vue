@@ -84,10 +84,6 @@
             <dd data-prueba="resumen-tarde">{{ inboxSummary.overdue }}</dd>
           </div>
         </dl>
-        <!-- NINGUNA REGLA ACTIVA (20-11-2026): la bandeja no recibe nada nuevo y se dice. -->
-        <p v-if="resumen.reglasActivas === 0" class="inbox-none-active" role="status" data-prueba="sin-reglas-activas">
-          Ninguna regla activa: no se emiten alertas.
-        </p>
         <div v-if="equipoFiltrado" class="inbox-vehicle-filter">
           <span data-prueba="filtro-equipo">
             Un solo vehículo{{ patenteFiltrada ? `: ${patenteFiltrada}` : "" }}
@@ -133,6 +129,18 @@
                 <span data-prueba="cuenta-bandeja"
                   >{{ totalGroups }} {{ totalGroups === 1 ? "grupo" : "grupos" }} ·
                   {{ inboxEpisodeCount }} {{ inboxEpisodeCount === 1 ? "alerta" : "alertas" }}</span
+                >
+                <!--
+                  NINGUNA REGLA ACTIVA (20-11-2026): la bandeja no recibe nada
+                  nuevo y se dice. En ESTA linea y no en una fila propia: una
+                  fila mas le quitaba un grupo a la vista a 1.440 (quedaban 4).
+                -->
+                <span
+                  v-if="resumen.reglasActivas === 0"
+                  class="inbox-none-active"
+                  role="status"
+                  data-prueba="sin-reglas-activas"
+                  >Ninguna regla activa: no se emiten alertas.</span
                 >
                 <div>
                   <button
@@ -973,14 +981,17 @@ onUnmounted(() => {
   }
 }
 .inbox-none-active {
-  margin: 0;
+  min-width: 0;
   border: 1px solid #fecaca;
-  border-radius: 0.5rem;
+  border-radius: 999px;
   background: #fef2f2;
-  padding: 0.5rem 0.75rem;
+  padding: 0.15rem 0.6rem;
   color: #b91c1c;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .inbox-vehicle-filter {
   display: flex;
