@@ -334,6 +334,24 @@ const medirMapa = (p) =>
   assert.equal(filtroDeBaja, 1, "escritorio: Conductores tiene el filtro «Dados de baja»")
   assert.equal(typeof delApi, "number", "escritorio: /api/conductores contesta")
   assert.equal(accionesConductores, 0, "escritorio: Conductores no le ofrece acciones a quien solo ve")
+
+  // LA MANTENCIONES ACTUAL SIGUE IGUAL (20-11-2026, despues de la 0069): cada
+  // plan que la API devuelve aparece en la pantalla, y la API contesta los
+  // campos nuevos sin romper los de siempre.
+  const planesApi = await p.evaluate(async (e) => {
+    const r = await fetch(`/api/maintenance-plans?companyId=${e}`, { credentials: "include" })
+    return r.ok ? r.json() : { error: r.status }
+  }, EMPRESA).catch(() => ({ error: "fetch" }))
+  await ir(p, "mantenciones")
+  await p.waitForTimeout(2500)
+  const textoMantenciones = await p.innerText("main").catch(() => "")
+  await p.screenshot({ path: `${SALIDA}/escritorio-mantenciones.png` })
+  const nombres = Array.isArray(planesApi) ? planesApi.map((x) => x.name) : []
+  const faltan = nombres.filter((n) => !textoMantenciones.includes(n))
+  anota(`escritorio · Mantenciones actual: la API dice ${Array.isArray(planesApi) ? planesApi.length : JSON.stringify(planesApi)} planes (${Array.isArray(planesApi) ? planesApi.map((x) => `${x.name}: ${x.status}, fuente ${x.readingOrigin}`).join("; ") : "-"}); en pantalla faltan ${faltan.length}`)
+  assert.ok(Array.isArray(planesApi), "escritorio: /api/maintenance-plans contesta")
+  assert.ok(Array.isArray(planesApi) && planesApi.every((x) => x.readingOrigin && x.status), "escritorio: cada plan trae su estado y su fuente")
+  assert.deepEqual(faltan, [], "escritorio: la Mantenciones actual muestra cada plan de la API")
   await ctx.close()
 }
 
