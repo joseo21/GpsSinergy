@@ -356,12 +356,11 @@
                         Capacidad del estanque
                       </span>
                       <div class="mt-1 flex items-center gap-2">
-                        <input
+                        <CampoNumero
                           v-model.number="form.capacidadEstanqueL"
-                          type="number"
+                          :decimales="0"
                           min="5"
                           max="5000"
-                          step="1"
                           placeholder="sin cargar"
                           class="w-32 rounded-lg border border-[#cbd5e1] px-2 py-1.5 text-[11px] font-semibold text-[#172033]"
                         />
@@ -618,11 +617,10 @@
                       Horómetro diario
                     </span>
 
-                    <input
+                    <CampoNumero
                       v-model="form.dailyHourmeter"
-                      type="number"
+                      :decimales="1"
                       min="0"
-                      step="0.1"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="6.5"
                     />
@@ -633,11 +631,10 @@
                       Horómetro total
                     </span>
 
-                    <input
+                    <CampoNumero
                       v-model="form.totalHourmeter"
-                      type="number"
+                      :decimales="1"
                       min="0"
-                      step="0.1"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="1240.8"
                     />
@@ -648,11 +645,10 @@
                       Odómetro
                     </span>
 
-                    <input
+                    <CampoNumero
                       v-model="form.odometer"
-                      type="number"
+                      :decimales="0"
                       min="0"
-                      step="1"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="125430"
                     />
@@ -725,6 +721,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../../ui/CampoNumero.vue"
 import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"
 

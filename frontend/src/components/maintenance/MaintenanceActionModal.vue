@@ -268,7 +268,19 @@
                       <div><span>{{ maintenanceDisplayedReadingTitle }}</span><small class="maintenance-reference-time">{{ maintenanceReferenceTimestamp }}</small></div>
                       <strong>{{ maintenanceDisplayedReading }}</strong>
                     </div>
-                    <label
+                    <!--
+                      LA PROXIMA MANTENCION, O CADA CUANTO (23-11-2026): se puede
+                      escribir el vencimiento o el intervalo, y el otro se calcula
+                      desde la lectura (o la fecha) de inicio. Los numeros en
+                      formato chileno (`CampoNumero`), y el mensaje dice QUE esta
+                      mal. Los dos campos de la fila reservan el lugar del mensaje,
+                      asi quedan siempre a la misma altura.
+                    -->
+                    <div class="maintenance-target-mode" role="group" aria-label="Como definir la proxima mantencion">
+                      <button type="button" :class="{ active: modoObjetivo === 'proxima' }" :aria-pressed="modoObjetivo === 'proxima'" data-prueba="modo-proxima" @click="modoObjetivo = 'proxima'">{{ draft.readingSourceLabel === 'Fecha/Hora' ? 'Fecha de la proxima' : 'Proxima a los' }}</button>
+                      <button type="button" :class="{ active: modoObjetivo === 'intervalo' }" :aria-pressed="modoObjetivo === 'intervalo'" data-prueba="modo-intervalo" @click="modoObjetivo = 'intervalo'">Cada cierto {{ draft.readingSourceLabel === 'Fecha/Hora' ? 'tiempo' : draft.readingSourceLabel === 'Horometro' ? 'numero de horas' : 'kilometraje' }}</button>
+                    </div>
+                    <label v-if="modoObjetivo === 'proxima'" class="maintenance-target-field"
                       ><span>{{
                         draft.readingSourceLabel === "Fecha/Hora"
                           ? "Fecha de la proxima mantencion"
@@ -276,9 +288,18 @@
                             ? "Proxima mantencion a las (horas)"
                             : "Proxima mantencion a los (km)"
                       }}<b class="text-rose-600"> *</b></span
-                      ><input v-model="maintenanceScheduleValue" :type="draft.readingSourceLabel === 'Fecha/Hora' ? 'date' : 'number'" :min="draft.readingSourceLabel === 'Fecha/Hora' ? draft.lastReading : 0" required :aria-invalid="!isMaintenanceTargetValid"
-                    /><small v-if="!isMaintenanceTargetValid" class="text-[11px] text-rose-600">Ingresa {{ draft.readingSourceLabel === 'Fecha/Hora' ? 'la fecha' : draft.readingSourceLabel === 'Horometro' ? 'las horas' : 'el kilometraje' }} de la proxima mantencion.</small></label>
-                    <label
+                      ><input v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="maintenanceScheduleValue" type="date" :min="draft.lastReading" required :aria-invalid="!isMaintenanceTargetValid" data-prueba="plan-proxima"
+                      /><CampoNumero v-else v-model="maintenanceScheduleValue" :decimales="1" required :invalido="!isMaintenanceTargetValid" data-prueba="plan-proxima"
+                      /><small class="maintenance-field-message" :class="{ error: !isMaintenanceTargetValid }" data-prueba="plan-mensaje">{{ mensajeDelObjetivo }}</small></label>
+                    <label v-else class="maintenance-target-field"
+                      ><span>Cada<b class="text-rose-600"> *</b></span
+                      ><div class="maintenance-interval-input"
+                        ><CampoNumero v-model="intervaloEscrito" :decimales="draft.readingSourceLabel === 'Fecha/Hora' ? 0 : 1" required :invalido="!isMaintenanceTargetValid" data-prueba="plan-intervalo"
+                        /><select v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="unidadDeTiempo" aria-label="Unidad del intervalo" data-prueba="plan-intervalo-unidad"
+                          ><option value="dias">dias</option><option value="meses">meses</option></select
+                        ><em v-else>{{ maintenanceValueUnit }}</em></div
+                      ><small class="maintenance-field-message" :class="{ error: !isMaintenanceTargetValid }" data-prueba="plan-mensaje">{{ isMaintenanceTargetValid ? proximaCalculada : mensajeDelObjetivo }}</small></label>
+                    <label class="maintenance-target-field"
                       ><span>{{
                         draft.readingSourceLabel === "Fecha/Hora"
                           ? "Avisar con (dias)"
@@ -286,8 +307,8 @@
                             ? "Avisar con (horas)"
                             : "Avisar con (km)"
                       }}</span
-                      ><input v-model="draft.alertValue" type="number" min="0"
-                    /></label>
+                      ><CampoNumero v-model="draft.alertValue" :decimales="draft.readingSourceLabel === 'Fecha/Hora' ? 0 : 1" data-prueba="plan-aviso"
+                    /><small class="maintenance-field-message" aria-hidden="true"></small></label>
                   </div>
                   <details class="maintenance-config-extra">
                     <summary>Notas <small>(opcional)</small></summary>
@@ -295,7 +316,7 @@
                   </details>
                   <dl class="maintenance-config-preview" aria-label="Resumen del plan" aria-live="polite">
                     <div><dt>Vehiculo</dt><dd>{{ selectedDraftVehicleLabel }}</dd></div>
-                    <div><dt>Proximo vencimiento</dt><dd>{{ maintenanceScheduleValue ? draft.readingSourceLabel === 'Fecha/Hora' ? String(maintenanceScheduleValue).split('-').reverse().join('-') : maintenanceScheduleValue + ' ' + maintenanceValueUnit : 'Sin definir' }}</dd></div>
+                    <div><dt>Proximo vencimiento</dt><dd>{{ maintenanceScheduleValue !== '' ? draft.readingSourceLabel === 'Fecha/Hora' ? String(maintenanceScheduleValue).split('-').reverse().join('-') : conUnidad(maintenanceScheduleValue, maintenanceValueUnit, { decimales: 1 }) : 'Sin definir' }}</dd></div>
                     <div v-if="maintenanceThresholdSummary"><dt>Restante</dt><dd>{{ maintenanceThresholdSummary }}</dd></div>
                   </dl>
                 </div>
@@ -375,7 +396,9 @@
                       ? "Proxima mantencion a las (horas)"
                       : "Proxima mantencion a los (km)"
                 }}</span>
-                <input v-model="maintenanceScheduleValue" :type="draft.readingSourceLabel === 'Fecha/Hora' ? 'date' : 'number'" :min="draft.readingSourceLabel === 'Fecha/Hora' ? draft.lastReading : 0" required />
+                <input v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="maintenanceScheduleValue" type="date" :min="draft.lastReading" required />
+                <CampoNumero v-else v-model="maintenanceScheduleValue" :decimales="1" required :invalido="!isMaintenanceTargetValid" />
+                <small class="maintenance-field-message" :class="{ error: !isMaintenanceTargetValid }">{{ mensajeDelObjetivo }}</small>
               </label>
 
               <label class="maintenance-modal-field">
@@ -386,7 +409,7 @@
                       ? "Avisar con (horas)"
                       : "Avisar con (km)"
                 }}</span>
-                <input v-model="draft.alertValue" type="number" min="0" />
+                <CampoNumero v-model="draft.alertValue" :decimales="draft.readingSourceLabel === 'Fecha/Hora' ? 0 : 1" data-prueba="plan-aviso" />
               </label>
 
               <label v-if="draft.readingSourceLabel === 'Fecha/Hora'" class="maintenance-modal-field">
@@ -988,7 +1011,8 @@
                     </fieldset>
                     <label v-if="draft.updatePlanCycle" class="close-plan-next-value">
                       <span>{{ closingPlanPreview.source === 'Fecha/Hora' ? 'Fecha del proximo vencimiento' : closingPlanPreview.source === 'Horometro' ? 'Proximo vencimiento (horas)' : 'Proximo vencimiento (km)' }} *</span>
-                      <input v-model="draft.nextDueValue" :type="closingPlanPreview.source === 'Fecha/Hora' ? 'date' : 'number'" :min="closingPlanPreview.source === 'Fecha/Hora' ? closingPlanPreview.min : Number(closingPlanPreview.min) + 0.01" :step="closingPlanPreview.source === 'Fecha/Hora' ? undefined : 'any'" required />
+                      <input v-if="closingPlanPreview.source === 'Fecha/Hora'" v-model="draft.nextDueValue" type="date" :min="closingPlanPreview.min" required />
+                      <CampoNumero v-else v-model="draft.nextDueValue" :decimales="1" required data-prueba="cierre-proximo" />
                     </label>
                     <p v-if="!draft.updatePlanCycle" class="close-plan-cycle-note">La OT se cerrara y el proximo vencimiento quedara pendiente.</p>
                   </section>
@@ -1377,6 +1401,8 @@ import { createMaintenanceEvidenceSession } from "../../services/maintenance/mai
 import { useMaintenanceTypeCatalog } from "../../composables/maintenance/useMaintenanceTypeCatalog.js"
 
 import { formatOrderDetailDate as formatDetailDate } from "../../utils/maintenance/maintenanceOrderDetail.js"
+import CampoNumero from "../ui/CampoNumero.vue"
+import { conUnidad, redondear } from "../../utils/numeros/numeroChileno.js"
 
 const props = defineProps({
   canEditPlans: { type: Boolean, default: false },
@@ -1747,25 +1773,80 @@ const maintenanceValueUnit = computed(() =>
       : "km",
 )
 const maintenanceIntervalLabel = computed(() => draft.value.readingSourceLabel === 'Fecha/Hora' ? 'Fecha de la proxima mantencion' : draft.value.readingSourceLabel === 'Horometro' ? 'Proxima mantencion a las (horas)' : 'Proxima mantencion a los (km)')
+// La proxima = lectura de inicio + intervalo, REDONDEADA: sin eso la resta en
+// punto flotante mostraba «78.5399999999361» (23-11-2026).
 const maintenanceScheduleValue = computed({
   get: () => draft.value.readingSourceLabel !== 'Fecha/Hora'
-    ? (draft.value.intervalValue === '' ? '' : Number(draft.value.lastReading || 0) + Number(draft.value.intervalValue || 0))
+    ? (String(draft.value.intervalValue ?? '') === '' ? '' : redondear(Number(draft.value.lastReading || 0) + Number(draft.value.intervalValue || 0), 1))
     : maintenanceTargetDate(draft.value.lastReading, draft.value.intervalValue),
   set: (value) => {
     draft.value.intervalValue = draft.value.readingSourceLabel === 'Fecha/Hora'
       ? maintenanceDateInterval(draft.value.lastReading, value)
-      : value !== '' ? String(Number(value) - Number(draft.value.lastReading || 0)) : ''
+      : value !== '' ? String(redondear(Number(value) - Number(draft.value.lastReading || 0), 1)) : ''
   },
 })
-const isMaintenanceTargetValid = computed(() => draft.value.readingSourceLabel === 'Fecha/Hora' ? Boolean(maintenanceScheduleValue.value) : (
-  String(draft.value.intervalValue ?? '').trim() !== '' &&
-  Number.isFinite(Number(draft.value.intervalValue)) && Number(draft.value.intervalValue) > 0 &&
-  Number.isFinite(Number(maintenanceScheduleValue.value)) && Number(maintenanceScheduleValue.value) > 0
-))
+// QUE ESTA MAL, en palabras: «Debe ser mayor que la lectura actual
+// (78.644,1 km)», no «Ingresa el kilometraje» cuando el campo ya tiene uno.
+const mensajeDelObjetivo = computed(() => {
+  const fecha = draft.value.readingSourceLabel === 'Fecha/Hora'
+  const objetivo = maintenanceScheduleValue.value
+  if (fecha) {
+    if (!draft.value.lastReading) return 'Ingresa la fecha de inicio del plan.'
+    if (String(draft.value.intervalValue ?? '') === '' && !objetivo) return 'Ingresa la fecha de la proxima mantencion.'
+    if (!objetivo || Number(draft.value.intervalValue) <= 0) {
+      return `Debe ser posterior a la fecha de inicio (${String(draft.value.lastReading).split('-').reverse().join('-')}).`
+    }
+    return ''
+  }
+  const que = draft.value.readingSourceLabel === 'Horometro' ? 'las horas' : 'el kilometraje'
+  if (objetivo === '') return `Ingresa ${que} de la proxima mantencion.`
+  const base = Number(draft.value.lastReading || 0)
+  if (!(Number(objetivo) > base)) {
+    return `Debe ser mayor que la lectura ${isHistoricalMaintenanceReading.value ? 'de esa fecha' : 'actual'} (${conUnidad(base, maintenanceValueUnit.value, { decimales: 1 })}).`
+  }
+  return ''
+})
+const isMaintenanceTargetValid = computed(() => mensajeDelObjetivo.value === '')
+
+// «CADA 10.000 KM» (23-11-2026): el intervalo se escribe y la proxima se
+// calcula desde la lectura de inicio. En un plan por tiempo, en dias o meses.
+const modoObjetivo = ref('proxima')
+const unidadDeTiempo = ref('dias')
+const mesesEscritos = ref('')
+const sumarMeses = (dia, meses) => {
+  const [a, m, d] = String(dia || '').split('-').map(Number)
+  if (!a || !m || !d) return ''
+  const fin = new Date(Date.UTC(a, m - 1 + Number(meses), 1))
+  const ultimo = new Date(Date.UTC(fin.getUTCFullYear(), fin.getUTCMonth() + 1, 0)).getUTCDate()
+  fin.setUTCDate(Math.min(d, ultimo))
+  return fin.toISOString().slice(0, 10)
+}
+const intervaloEscrito = computed({
+  get: () => (draft.value.readingSourceLabel === 'Fecha/Hora' && unidadDeTiempo.value === 'meses'
+    ? mesesEscritos.value
+    : String(draft.value.intervalValue ?? '') === '' ? '' : Number(draft.value.intervalValue)),
+  set: (valor) => {
+    if (draft.value.readingSourceLabel === 'Fecha/Hora' && unidadDeTiempo.value === 'meses') {
+      mesesEscritos.value = valor
+      draft.value.intervalValue = valor === '' ? '' : maintenanceDateInterval(draft.value.lastReading, sumarMeses(draft.value.lastReading, valor))
+      return
+    }
+    draft.value.intervalValue = valor === '' ? '' : String(valor)
+  },
+})
+watch(unidadDeTiempo, () => { mesesEscritos.value = ''; draft.value.intervalValue = '' })
+const proximaCalculada = computed(() => {
+  const v = maintenanceScheduleValue.value
+  if (v === '') return ''
+  return draft.value.readingSourceLabel === 'Fecha/Hora'
+    ? `Proxima mantencion: ${String(v).split('-').reverse().join('-')}`
+    : `Proxima mantencion: ${conUnidad(v, maintenanceValueUnit.value, { decimales: 1 })}`
+})
+
 const maintenanceGpsReading = computed(() => {
   const vehicle = props.maintenanceItems.find((item) => String(item.id) === String(draft.value.vehicleId))
   const value = draft.value.readingSourceLabel === 'Horometro' ? vehicle?.hourMeterHours : vehicle?.odometer
-  return value == null || !Number.isFinite(Number(value)) ? 'Sin lectura disponible' : `${new Intl.NumberFormat('es-CL').format(Number(value))} ${maintenanceValueUnit.value}`
+  return value == null || !Number.isFinite(Number(value)) ? 'Sin lectura disponible' : conUnidad(value, maintenanceValueUnit.value, { decimales: 1 })
 })
 const maintenanceToday = maintenanceDay()
 const isHistoricalMaintenanceReading = computed(() => Boolean(draft.value.startDate && draft.value.startDate !== maintenanceToday))
@@ -1775,7 +1856,7 @@ const maintenanceDisplayedReadingTitle = computed(() => isHistoricalMaintenanceR
 const maintenanceDisplayedReading = computed(() => !isHistoricalMaintenanceReading.value
   ? maintenanceGpsReading.value
   : String(draft.value.lastReading ?? '').trim() === '' ? 'Sin lectura para esta fecha'
-    : `${new Intl.NumberFormat('es-CL').format(Number(draft.value.lastReading))} ${maintenanceValueUnit.value}`)
+    : conUnidad(draft.value.lastReading, maintenanceValueUnit.value, { decimales: 1 }))
 const maintenanceReferenceTimestamp = computed(() => draft.value.referenceReadingAt
   ? `Ultima lectura registrada del dia: ${new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago', hourCycle: "h23" }).format(new Date(draft.value.referenceReadingAt))}`
   : draft.value.startDate === maintenanceToday ? 'Lectura actual disponible del vehiculo' : 'Sin registro historico verificable disponible')

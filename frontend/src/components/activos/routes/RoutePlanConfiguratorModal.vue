@@ -329,19 +329,17 @@
                         {{ stop.name }}
                       </p>
 
-                      <input
+                      <CampoNumero
                         v-model.number="stop.lat"
-                        type="number"
-                        step="0.000001"
+                        :decimales="6"
                         class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2 text-[10px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                         placeholder="Lat"
                         @change="handleRouteStopsChanged"
                       />
 
-                      <input
+                      <CampoNumero
                         v-model.number="stop.lng"
-                        type="number"
-                        step="0.000001"
+                        :decimales="6"
                         class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2 text-[10px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                         placeholder="Lng"
                         @change="handleRouteStopsChanged"
@@ -401,6 +399,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../../ui/CampoNumero.vue"
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 
 import {

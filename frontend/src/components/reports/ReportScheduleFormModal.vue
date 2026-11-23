@@ -109,9 +109,9 @@
                 <span class="text-[10px] font-black uppercase text-slate-400">
                   Límite km/h
                 </span>
-                <input
+                <CampoNumero
                   v-model="draft.parametros.limite"
-                  type="number"
+                  :decimales="0"
                   min="10"
                   max="200"
                   placeholder="por tipo de vehículo"
@@ -156,10 +156,9 @@
                 <span class="text-[10px] font-black uppercase text-slate-400">
                   Rango mínimo (°C)
                 </span>
-                <input
+                <CampoNumero
                   v-model.number="draft.parametros.minimo"
-                  type="number"
-                  step="0.1"
+                  :decimales="1"
                   placeholder="sin rango"
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 />
@@ -172,10 +171,9 @@
                 <span class="text-[10px] font-black uppercase text-slate-400">
                   Rango máximo (°C)
                 </span>
-                <input
+                <CampoNumero
                   v-model.number="draft.parametros.maximo"
-                  type="number"
-                  step="0.1"
+                  :decimales="1"
                   placeholder="sin rango"
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 />
@@ -484,12 +482,11 @@
                 <span class="text-[10px] font-black uppercase text-slate-400">
                   O un valor propio (minutos)
                 </span>
-                <input
+                <CampoNumero
                   v-model.number="umbralLibreMin"
-                  type="number"
+                  :decimales="0"
                   min="0"
                   max="1440"
-                  step="1"
                   placeholder="usar la lista"
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 />
@@ -543,9 +540,9 @@
 
               <label v-else-if="draft.frequency === 'monthly'" class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Dia del mes</span>
-                <input
+                <CampoNumero
                   v-model.number="draft.monthDay"
-                  type="number"
+                  :decimales="0"
                   min="1"
                   max="31"
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
@@ -675,6 +672,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, ref, watch } from "vue"
 import CorreoDeObjeto from "../correo/CorreoDeObjeto.vue"
 import { DURACIONES } from "../../services/reports/speedingService.js"

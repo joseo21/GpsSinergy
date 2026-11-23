@@ -92,12 +92,11 @@
               class="filter-field"
             >
               <span>Minimo de dias sin reportar</span>
-              <input
+              <CampoNumero
                 v-model.number="customSilenceDays"
-                type="number"
+                :decimales="0"
                 min="1"
                 max="3650"
-                step="1"
                 :aria-invalid="customSilenceError"
                 aria-describedby="custom-silence-error"
               />
@@ -629,6 +628,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../components/ui/CampoNumero.vue"
 import {
   computed,
   defineAsyncComponent,

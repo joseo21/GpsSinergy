@@ -115,17 +115,16 @@
                 </option>
               </select>
 
-              <input
+              <CampoNumero
                 v-model.number="nuevo.cantidad"
-                type="number"
+                :decimales="2"
                 min="0.01"
-                step="0.01"
                 :class="campoClass"
                 placeholder="Cantidad"
               />
-              <input
+              <CampoNumero
                 v-model.number="nuevo.precioUnitario"
-                type="number"
+                :decimales="0"
                 min="0"
                 :class="campoClass"
                 placeholder="Precio unitario"
@@ -180,6 +179,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, reactive, ref, watch } from "vue"
 
 import {

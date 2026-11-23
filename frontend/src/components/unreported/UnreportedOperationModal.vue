@@ -301,12 +301,11 @@
                       ? "Dias estimados desde la fecha de la consulta"
                       : "Dias estimados en taller desde hoy"
                   }}
-                  <input
+                  <CampoNumero
                     v-model.number="consultation.workshopDays"
-                    type="number"
+                    :decimales="0"
                     min="1"
                     max="3650"
-                    step="1"
                     required
                   />
                   <span v-if="workshopEstimate" class="text-[14px] text-[#526b94]">
@@ -396,6 +395,7 @@
   >
 </template>
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, onMounted, ref, watch } from "vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import UnreportedCopyImei from "./UnreportedCopyImei.vue"

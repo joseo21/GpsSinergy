@@ -80,14 +80,13 @@
           Ancho del corredor (m)
         </span>
 
-        <input
-          :value="draftGeofenceForm.toleranceMeters"
-          type="number"
+        <CampoNumero
+          :model-value="draftGeofenceForm.toleranceMeters"
+          :decimales="0"
           min="10"
           max="5000"
-          step="10"
           class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 outline-none transition focus:border-[#102372]"
-          @input="$emit('update-draft-field', 'toleranceMeters', Number($event.target.value))"
+          @update:model-value="$emit('update-draft-field', 'toleranceMeters', Number($event))"
         />
 
         <span class="mt-1 block text-[10px] font-semibold leading-snug text-slate-400">
@@ -184,14 +183,13 @@
           Ancho del corredor (m)
         </span>
 
-        <input
-          :value="editingDraft.toleranceMeters || 100"
-          type="number"
+        <CampoNumero
+          :model-value="editingDraft.toleranceMeters || 100"
+          :decimales="0"
           min="10"
           max="5000"
-          step="10"
           class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 outline-none transition focus:border-[#102372]"
-          @change="$emit('update-editing-meta', 'toleranceMeters', Number($event.target.value))"
+          @update:model-value="$emit('update-editing-meta', 'toleranceMeters', Number($event))"
           @keydown.enter.prevent="$event.target.blur()"
         />
       </label>
@@ -302,6 +300,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../../ui/CampoNumero.vue"
 import { computed } from "vue"
 
 import { DEFAULT_GEOFENCE_COLOR, normalizeGeofenceColor } from "../../../utils/geofenceUtils.js"

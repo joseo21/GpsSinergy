@@ -156,7 +156,7 @@ console.log("  registrar: el cuerpo con el id numérico, y la revisión en terre
 // editar
 await dialogo.getByRole("button", { name: "Editar consulta" }).click()
 await dialogo.locator("select").first().selectOption("workshop")
-await dialogo.locator("input[type=number]").fill("5")
+await dialogo.locator("input[inputmode=numeric]").fill("5")
 await dialogo.getByRole("button", { name: "Guardar cambios" }).click()
 await dialogo.getByText(/Estadia estimada en taller: 5 dias/).waitFor({ timeout: 5000 })
 assert.match(await dialogo.innerText(), /Editada por Prueba Firefox/, "queda quién la editó")

@@ -84,9 +84,9 @@
           -->
           <label v-if="pideParametrosDeVelocidad" class="block">
             <span :class="etiquetaDeFiltro">Límite km/h</span>
-            <input
+            <CampoNumero
               v-model="limiteVelocidad"
-              type="number"
+              :decimales="0"
               min="10"
               max="200"
               placeholder="por tipo"
@@ -116,12 +116,11 @@
 
           <label v-if="pideUmbralDeRalenti && umbralElegido === 'otro'" class="block">
             <span :class="etiquetaDeFiltro">Minutos</span>
-            <input
+            <CampoNumero
               v-model.number="umbralLibreMin"
-              type="number"
+              :decimales="0"
               min="0"
               max="1440"
-              step="1"
               title="Desde cuántos minutos seguidos cuenta como ralentí"
               :class="campoDeFiltro"
             />
@@ -135,11 +134,10 @@
           -->
           <label v-if="pidePrecioDelLitro" class="block">
             <span :class="etiquetaDeFiltro">Precio del litro</span>
-            <input
+            <CampoNumero
               v-model="precioLitro"
-              type="number"
+              :decimales="0"
               min="1"
-              step="1"
               placeholder="sin costo"
               title="Opcional. Vacío: el informe muestra sólo los litros estimados."
               :class="campoDeFiltro"
@@ -159,10 +157,9 @@
           <template v-if="pideRangoDeTemperatura">
             <label class="block">
               <span :class="etiquetaDeFiltro">Rango mínimo (°C)</span>
-              <input
+              <CampoNumero
                 v-model="temperaturaMinima"
-                type="number"
-                step="0.1"
+                :decimales="1"
                 placeholder="sin rango"
                 title="Opcional. Se usa sólo en las sondas sin rango propio en su ficha."
                 :class="campoDeFiltro"
@@ -171,10 +168,9 @@
 
             <label class="block">
               <span :class="etiquetaDeFiltro">Rango máximo (°C)</span>
-              <input
+              <CampoNumero
                 v-model="temperaturaMaxima"
-                type="number"
-                step="0.1"
+                :decimales="1"
                 placeholder="sin rango"
                 :class="campoDeFiltro"
               />
@@ -1387,6 +1383,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { patenteDeVehiculo } from "../../utils/activos/nombreDeVehiculo.js"
 import {
   computed,

@@ -90,17 +90,16 @@
                   pestana === "velocidad" ? "Límite de velocidad (km/h)" : "Consumo con el motor detenido (L/h)"
                 }}</label>
                 <div class="limits-input-group">
-                  <input
+                  <CampoNumero
                     id="limits-selected-value"
-                    type="number"
+                    :decimales="pestana === 'velocidad' ? 0 : 2"
                     :min="pestana === 'velocidad' ? 10 : 0"
                     :max="pestana === 'velocidad' ? 200 : 100"
-                    :step="pestana === 'velocidad' ? 1 : 0.01"
-                    :value="valorEnCampo"
+                    :model-value="valorEnCampo"
                     :placeholder="pestana === 'velocidad' ? String(actual.fabrica ?? '') : ''"
                     :disabled="!acciones.limitesEditar"
                     data-prueba="limite-campo"
-                    @input="escribir($event.target.value)"
+                    @update:model-value="escribir"
                   /><span>{{ unidad }}</span>
                 </div>
                 <p v-if="errorDelCampo" class="limits-field-error" role="alert">{{ errorDelCampo }}</p>
@@ -203,6 +202,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../../components/ui/CampoNumero.vue"
 import { computed, onBeforeUnmount, onMounted } from "vue"
 import { onBeforeRouteLeave } from "vue-router"
 

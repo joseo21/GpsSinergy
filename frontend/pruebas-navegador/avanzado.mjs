@@ -61,7 +61,7 @@ const guardar = async () => {
 
 // ── 1 · guardar: la fila entera ─────────────────────────────────────
 await ir(RUTA)
-await p.locator("[data-prueba='campo-margenVueltaC']").fill("1.5")
+await p.locator("[data-prueba='campo-margenVueltaC']").fill("1,5")
 await p.locator("[data-prueba='campo-caidaPtsMin']").fill("8")
 await p.locator("[data-prueba='campo-fallaMarchaMin']").fill("45")
 await guardar()

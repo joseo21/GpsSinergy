@@ -171,9 +171,9 @@
 
                     <label>
                       <span :class="etiquetaClass">Cada ({{ unidad }})</span>
-                      <input
+                      <CampoNumero
                         v-model.number="draft.interval"
-                        type="number"
+                        :decimales="0"
                         min="1"
                         :disabled="!editable"
                         :class="campoClass"
@@ -182,9 +182,9 @@
 
                     <label>
                       <span :class="etiquetaClass">Avisar con ({{ unidad }})</span>
-                      <input
+                      <CampoNumero
                         v-model.number="draft.warning"
-                        type="number"
+                        :decimales="0"
                         min="0"
                         :disabled="!editable"
                         :class="campoClass"
@@ -332,6 +332,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, nextTick, reactive, ref, watch } from "vue"
 
 import {

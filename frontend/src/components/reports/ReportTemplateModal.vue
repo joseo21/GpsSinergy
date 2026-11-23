@@ -331,15 +331,14 @@
                         @change="updateDraftBehaviorOption(option.id, $event.target.checked)"
                       />
 
-                      <input
+                      <CampoNumero
                         v-else-if="option.type === 'number'"
-                        type="number"
+                        :decimales="Number(option.step) > 0 && Number(option.step) < 1 ? 2 : 0"
                         class="mt-0.5 h-7 w-14 rounded-md border border-[#d8dee8] px-2 text-[10px] font-black text-[#102372] outline-none focus:border-[#ff6600]"
                         :min="option.min"
                         :max="option.max"
-                        :step="option.step"
-                        :value="getBehaviorOptionValue(option.id)"
-                        @input="updateDraftBehaviorOption(option.id, $event.target.value)"
+                        :model-value="getBehaviorOptionValue(option.id)"
+                        @update:model-value="updateDraftBehaviorOption(option.id, $event)"
                       />
 
                       <span class="min-w-0">
@@ -1339,6 +1338,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, ref, watch } from "vue"
 
 import reportBrandLogo from "../../assets/branding/sinergy-group-report.png"

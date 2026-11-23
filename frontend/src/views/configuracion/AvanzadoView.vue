@@ -104,14 +104,13 @@
                 <div class="advanced-fields">
                   <div v-for="field in group.fields" :key="field.id" class="advanced-field-row">
                     <label :for="field.id">{{ field.prefix }}</label>
-                    <input
+                    <CampoNumero
                       :id="field.id"
                       v-model="draft[field.id]"
                       :data-prueba="`campo-${field.id}`"
-                      type="number"
+                      :decimales="Number(field.step) < 1 ? 1 : 0"
                       :min="field.min"
                       :max="field.max"
-                      :step="field.step"
                       :disabled="!editable || !ready"
                       :aria-label="field.label"
                       :aria-invalid="Boolean(errors[field.id])"
@@ -292,6 +291,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../../components/ui/CampoNumero.vue"
 /*
  * AJUSTES AVANZADOS: SU PANTALLA SOBRE NUESTRA API (vista previa,
  * 19-11-2026). La plantilla y el estilo son los de su

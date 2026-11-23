@@ -107,10 +107,9 @@
                   <span class="text-[9px] font-black uppercase tracking-[0.07em] text-slate-400">
                     Debe estar entre
                   </span>
-                  <input
+                  <CampoNumero
                     v-model="s.minC"
-                    type="number"
-                    step="0.1"
+                    :decimales="1"
                     placeholder="mín"
                     class="h-8 w-[72px] rounded-lg border border-[#d8dee8] bg-white px-2.5 text-right text-[11px] font-bold tabular-nums text-[#172033] outline-none focus:border-[#FF6600]"
                   />
@@ -118,10 +117,9 @@
                 <span class="pb-2 text-[11px] font-bold text-slate-400">y</span>
                 <label class="flex flex-col gap-1">
                   <span class="sr-only">Máximo</span>
-                  <input
+                  <CampoNumero
                     v-model="s.maxC"
-                    type="number"
-                    step="0.1"
+                    :decimales="1"
                     placeholder="máx"
                     class="h-8 w-[72px] rounded-lg border border-[#d8dee8] bg-white px-2.5 text-right text-[11px] font-bold tabular-nums text-[#172033] outline-none focus:border-[#FF6600]"
                   />
@@ -303,6 +301,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../../ui/CampoNumero.vue"
 import { computed, ref, watch } from "vue"
 
 import FleetSensorCopyModal from "./FleetSensorCopyModal.vue"

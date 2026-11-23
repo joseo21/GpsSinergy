@@ -280,12 +280,11 @@
           <label v-if="modoDeLimite === 'propio'" class="mt-2 block max-w-[220px]">
             <span class="sg-lbl">Límite de esta regla</span>
             <div class="flex items-center gap-1.5">
-              <input
+              <CampoNumero
                 v-model.number="limitePropio"
-                type="number"
+                :decimales="0"
                 :min="LIMITE_MIN"
                 :max="LIMITE_MAX"
-                step="5"
                 class="sg-in"
                 data-prueba="limite-kmh"
               />
@@ -481,10 +480,9 @@
                 <label v-if="pideValor" class="block">
                   <span class="sg-lbl">{{ pideDosValores ? "Desde" : "Valor" }}</span>
                   <div class="flex items-center gap-1.5">
-                    <input
+                    <CampoNumero
                       v-model.number="borrador.parametros.valor"
-                      type="number"
-                      step="any"
+                      :decimales="3"
                       class="sg-in"
                       data-prueba="valor-senal"
                     />
@@ -499,10 +497,9 @@
                 <label v-if="pideDosValores" class="block">
                   <span class="sg-lbl">Hasta</span>
                   <div class="flex items-center gap-1.5">
-                    <input
+                    <CampoNumero
                       v-model.number="borrador.parametros.valor2"
-                      type="number"
-                      step="any"
+                      :decimales="3"
                       class="sg-in"
                       data-prueba="valor2-senal"
                     />
@@ -524,10 +521,9 @@
                 <label v-if="pideMargen" class="block">
                   <span class="sg-lbl">Margen de salida</span>
                   <div class="flex items-center gap-1.5">
-                    <input
+                    <CampoNumero
                       v-model.number="borrador.parametros.margen_salida"
-                      type="number"
-                      step="any"
+                      :decimales="3"
                       min="0"
                       class="sg-in"
                       data-prueba="margen-senal"
@@ -753,12 +749,11 @@
               <label class="block">
                 <span class="sg-lbl">Distancia mínima al eje de la ruta</span>
                 <div class="flex items-center gap-1.5">
-                  <input
+                  <CampoNumero
                     v-model.number="distanciaEjeM"
-                    type="number"
+                    :decimales="0"
                     min="0"
                     :max="excursion.distanciaEjeMaxM || 5000"
-                    step="50"
                     class="sg-in"
                     data-prueba="distancia-eje"
                   />
@@ -1067,10 +1062,9 @@
                     <label class="flex-[0_0_100px]">
                       <span class="sg-lbl">Valor</span>
                       <div class="flex items-center gap-1.5">
-                        <input
+                        <CampoNumero
                           v-model.number="e.valor"
-                          type="number"
-                          step="any"
+                          :decimales="3"
                           class="sg-in w-full"
                           :data-prueba="`valor-${i}`"
                         />
@@ -1083,10 +1077,9 @@
                     <label v-if="e.operador === 'entre'" class="flex-[0_0_100px]">
                       <span class="sg-lbl">Y</span>
                       <div class="flex items-center gap-1.5">
-                        <input
+                        <CampoNumero
                           v-model.number="e.valor2"
-                          type="number"
-                          step="any"
+                          :decimales="3"
                           class="sg-in w-full"
                           :data-prueba="`valor2-${i}`"
                         />
@@ -1265,12 +1258,11 @@
           <label v-if="esCombinada" class="block" data-prueba="margen-combinada">
             <span class="sg-lbl">Margen de salida</span>
             <div class="flex items-center gap-1.5">
-              <input
+              <CampoNumero
                 v-model.number="margenCombinadaS"
-                type="number"
+                :decimales="0"
                 min="0"
                 :max="combinada.margenMaxS || 3600"
-                step="10"
                 class="sg-in"
               />
               <span class="text-[11px] font-black text-slate-500">segundos</span>
@@ -1947,6 +1939,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { onBeforeRouteLeave } from "vue-router"
 

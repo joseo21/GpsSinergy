@@ -100,7 +100,7 @@
                 >
                   Cada ({{ unidad }})
                 </span>
-                <input v-model.number="draft.interval" type="number" min="1" :class="campoClass" />
+                <CampoNumero v-model.number="draft.interval" :decimales="0" min="1" :class="campoClass" />
               </label>
             </div>
 
@@ -111,7 +111,7 @@
                 >
                   Avisar con ({{ unidad }})
                 </span>
-                <input v-model.number="draft.warning" type="number" min="0" :class="campoClass" />
+                <CampoNumero v-model.number="draft.warning" :decimales="0" min="0" :class="campoClass" />
               </label>
 
               <label v-if="draft.criterion !== 'fecha'">
@@ -120,7 +120,7 @@
                 >
                   Última vez a los ({{ unidad }})
                 </span>
-                <input v-model.number="draft.baseValue" type="number" min="0" :class="campoClass" />
+                <CampoNumero v-model.number="draft.baseValue" :decimales="0" min="0" :class="campoClass" />
               </label>
 
               <label v-else>
@@ -208,6 +208,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, reactive } from "vue"
 
 import { CRITERIA, getCriterionUnit } from "../../utils/maintenance/formatoMantencionesActual.js"

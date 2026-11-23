@@ -332,11 +332,11 @@
                 </section>
               </div>
               <DriverLicenseNotificationsFields v-if="disponible.avisos" v-model="draft.notifications" :disabled="busy">
-                <label>Anticipacion del aviso<div class="driver-notice-days"><input v-model="draft.warningDays" type="number" min="0" max="3650" step="1" required /><span>dias antes</span></div></label>
+                <label>Anticipacion del aviso<div class="driver-notice-days"><CampoNumero v-model="draft.warningDays" :decimales="0" min="0" max="3650" required /><span>dias antes</span></div></label>
               </DriverLicenseNotificationsFields>
               <section v-else-if="disponible.diasDeAviso" class="driver-editor-section driver-notice-section">
                 <div class="driver-section-heading"><SvgIcon name="maintenance-calendar" /><div><h3>Aviso de vencimiento</h3><p>Desde cuantos dias antes la licencia cuenta como por vencer.</p></div></div>
-                <label>Anticipacion del aviso<div class="driver-notice-days"><input v-model="draft.warningDays" type="number" min="0" max="3650" step="1" required /><span>dias antes</span></div></label>
+                <label>Anticipacion del aviso<div class="driver-notice-days"><CampoNumero v-model="draft.warningDays" :decimales="0" min="0" max="3650" required /><span>dias antes</span></div></label>
               </section>
               <section class="driver-editor-section driver-document-section">
                 <div class="driver-section-heading">
@@ -559,6 +559,7 @@
 </template>
 
 <script setup>
+import CampoNumero from "../ui/CampoNumero.vue"
 import {
   computed,
   nextTick,

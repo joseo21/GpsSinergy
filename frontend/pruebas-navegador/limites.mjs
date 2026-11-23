@@ -71,7 +71,7 @@ const g1 = await enLaPantalla(async () => {
   await clic("limite-tipo-truck"); await escribir("85")
   await clic("limite-tipo-bus"); await escribir("95")
   await clic("limites-pestana-consumo")
-  await clic("limite-tipo-truck"); await escribir("4.2")
+  await clic("limite-tipo-truck"); await escribir("4,2")
   await guardar()
 })
 assert.deepEqual(g1.map(sinEmpresa), [
