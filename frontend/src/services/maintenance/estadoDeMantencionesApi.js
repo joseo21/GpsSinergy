@@ -170,6 +170,8 @@ export const ordenComoSuya = (o, plan = null) => {
     startedAt: o.startedAt || undefined,
     closedAt: o.closedAt || undefined,
     closingReading: o.closingReading ?? cierre ?? undefined,
+    // La lectura con que se INICIO la OT: el cierre no puede ser menor.
+    openingReadingValue: plan?.readingSourceLabel === "Horometro" ? o.hourmeterOpen ?? null : o.odometerOpen ?? null,
     // ETAPA 5: lo que se registro al cerrar, y sus archivos en S3.
     closedBy: o.closedBy || undefined,
     workPerformed: o.workPerformed || undefined,

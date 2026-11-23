@@ -3787,3 +3787,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* EL CIERRE DICE QUE FALTA (23-11-2026): el campo con problema en rojo y su
+   mensaje debajo; un aviso que no bloquea, en ambar. */
+.close-field-error input, .close-field-error textarea { border-color: #e11d48 !important; box-shadow: 0 0 0 2px rgb(225 29 72 / 0.15); }
+.close-field-error > span { color: #be123c !important; }
+.close-field-message { display: block; margin-top: 4px; color: #be123c; font-size: 11px; font-style: normal; font-weight: 700; }
+.close-field-warning { display: block; margin-top: 4px; color: #b45309; font-size: 11px; font-style: normal; font-weight: 700; }
+.close-field-hint { display: block; margin-top: 4px; color: #52658c; font-size: 11px; }

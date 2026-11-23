@@ -161,13 +161,14 @@
         >
           <div
             v-if="modalActionMessage"
-            :role="modalType === 'reprogram-order' ? 'alert' : 'status'"
+            :role="['reprogram-order', 'close-order'].includes(modalType) ? 'alert' : 'status'"
             class="mb-3 rounded-lg border px-3 py-2 text-[12px] font-black"
             :class="
-              modalType === 'reprogram-order'
+              ['reprogram-order', 'close-order'].includes(modalType)
                 ? 'border-rose-200 bg-rose-50 text-rose-700'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-700'
             "
+            data-prueba="mensaje-del-formulario"
           >
             {{
               modalActionMessage ||
@@ -958,28 +959,33 @@
                   </dl>
                 </aside>
                 <div class="work-order-close-fields">
-                  <label class="full"
-                    ><span>Trabajo realizado</span
+                  <label class="full" :class="{ 'close-field-error': erroresVisibles.workPerformed }" data-campo-cierre="workPerformed"
+                    ><span>Trabajo realizado <b>*</b></span
                     ><textarea
                       v-model="draft.workPerformed"
                       maxlength="500"
                       rows="3"
                       required
+                      :aria-invalid="Boolean(erroresVisibles.workPerformed)"
                     ></textarea
-                    ><small>{{ String(draft.workPerformed || "").length }}/500</small></label
+                    ><small>{{ String(draft.workPerformed || "").length }}/500</small
+                    ><em v-if="erroresVisibles.workPerformed" class="close-field-message" role="alert">{{ erroresVisibles.workPerformed }}</em></label
                   >
-                  <label
+                  <label :class="{ 'close-field-error': erroresVisibles.closedBy }" data-campo-cierre="closedBy"
                     ><span>Responsable del cierre <b>*</b></span
-                    ><input v-model="draft.closedBy" type="text" required
-                  /></label>
-                  <label
-                    ><span>Lectura final <b>*</b></span
-                    ><input
-                      v-model="draft.closingReading"
-                      type="text"
-                      placeholder="Ej: 35.450 km"
+                    ><input v-model="draft.closedBy" type="text" required :aria-invalid="Boolean(erroresVisibles.closedBy)"
+                    /><em v-if="erroresVisibles.closedBy" class="close-field-message" role="alert">{{ erroresVisibles.closedBy }}</em></label>
+                  <label :class="{ 'close-field-error': erroresVisibles.closingReading }" data-campo-cierre="closingReading"
+                    ><span>Lectura final ({{ unidadDeCierre }}) <b>*</b></span
+                    ><CampoNumero
+                      v-model="lecturaDeCierreEscrita"
+                      :decimales="1"
                       required
-                  /></label>
+                      :invalido="Boolean(erroresVisibles.closingReading)"
+                      data-prueba="cierre-lectura"
+                    /><em v-if="erroresVisibles.closingReading" class="close-field-message" role="alert">{{ erroresVisibles.closingReading }}</em
+                    ><em v-else-if="avisoDeLectura" class="close-field-warning" role="status" data-prueba="cierre-lectura-aviso">{{ avisoDeLectura }}</em
+                    ><small v-else-if="draft.lecturaActual != null" class="close-field-hint">Lectura actual del vehiculo: {{ conUnidad(draft.lecturaActual, unidadDeCierre, { decimales: 1 }) }}</small></label>
                   <label
                     ><span>Mano de obra</span>
                     <div class="close-money">
@@ -1009,12 +1015,13 @@
                       <label class="close-plan-cycle-option"><input v-model="draft.updatePlanCycle" type="radio" name="close-plan-timing" :value="true" /><span>Definir ahora</span></label>
                       <label class="close-plan-cycle-option"><input v-model="draft.updatePlanCycle" type="radio" name="close-plan-timing" :value="false" /><span>Definir despues</span></label>
                     </fieldset>
-                    <label v-if="draft.updatePlanCycle" class="close-plan-next-value">
+                    <label v-if="draft.updatePlanCycle" class="close-plan-next-value" :class="{ 'close-field-error': erroresVisibles.nextDueValue }" data-campo-cierre="nextDueValue">
                       <span>{{ closingPlanPreview.source === 'Fecha/Hora' ? 'Fecha del proximo vencimiento' : closingPlanPreview.source === 'Horometro' ? 'Proximo vencimiento (horas)' : 'Proximo vencimiento (km)' }} *</span>
                       <input v-if="closingPlanPreview.source === 'Fecha/Hora'" v-model="draft.nextDueValue" type="date" :min="closingPlanPreview.min" required />
-                      <CampoNumero v-else v-model="draft.nextDueValue" :decimales="1" required data-prueba="cierre-proximo" />
+                      <CampoNumero v-else v-model="draft.nextDueValue" :decimales="1" required :invalido="Boolean(erroresVisibles.nextDueValue)" data-prueba="cierre-proximo" />
+                      <em v-if="erroresVisibles.nextDueValue" class="close-field-message" role="alert">{{ erroresVisibles.nextDueValue }}</em>
                     </label>
-                    <p v-if="!draft.updatePlanCycle" class="close-plan-cycle-note">La OT se cerrara y el proximo vencimiento quedara pendiente.</p>
+                    <p v-if="!draft.updatePlanCycle" class="close-plan-cycle-note">La OT se cerrara y el proximo vencimiento quedara pendiente: despues se confirma con «Renovar plan» en la flota, y el ciclo nuevo parte desde la lectura de cierre.</p>
                   </section>
                   <label class="full"
                     ><span>Observaciones</span
@@ -1064,15 +1071,15 @@
                       </div>
                       <div>
                         <dt>Cerrada por</dt>
-                        <dd>{{ draft.closedBy || "Usuario actual" }}</dd>
+                        <dd>{{ draft.closedBy || "Falta indicarlo" }}</dd>
                       </div>
                       <div>
                         <dt>Lectura registrada</dt>
-                        <dd>{{ draft.closingReading || "Pendiente" }}</dd>
+                        <dd>{{ draft.closingReading !== '' && draft.closingReading != null ? conUnidad(draft.closingReading, unidadDeCierre, { decimales: 1 }) : "Falta indicarla" }}</dd>
                       </div>
                       <div>
                         <dt>Proximo vencimiento</dt>
-                        <dd>{{ automaticNextCycleLabel }}</dd>
+                        <dd data-prueba="cierre-proximo-resumen">{{ proximoDelCierre }}</dd>
                       </div>
                     </dl>
                   </section>
@@ -1347,10 +1354,6 @@
               (modalType === 'assign-order' &&
                 draft.status === 'waiting' &&
                 !String(draft.waitingReason || '').trim()) ||
-              (modalType === 'close-order' &&
-                (!String(draft.workPerformed || '').trim() ||
-                  !String(draft.closedBy || '').trim() ||
-                  !String(draft.closingReading || '').trim())) ||
               (modalType === 'maintenance' &&
                 ((maintenanceWizardStep === 1 &&
                   (!draft.vehicleId || isCreateMaintenanceTypeDisabled(draft.type || draft.name))) ||
@@ -1359,7 +1362,7 @@
                       (!draft.editMode &&
                         isMaintenanceTemplateUsed(draft.vehicleId, draft.type || draft.name))))))
             "
-            @click="modalType === 'create-order' ? handleOrderWizardPrimary() : modalType === 'maintenance' ? handleMaintenanceWizardPrimary() : emit('submit')"
+            @click="modalType === 'create-order' ? handleOrderWizardPrimary() : modalType === 'maintenance' ? handleMaintenanceWizardPrimary() : modalType === 'close-order' ? intentarCerrar() : emit('submit')"
           >
             {{
               modalType === 'create-order' ? 'Crear OT' : modalType === "maintenance"
@@ -1402,7 +1405,7 @@ import { useMaintenanceTypeCatalog } from "../../composables/maintenance/useMain
 
 import { formatOrderDetailDate as formatDetailDate } from "../../utils/maintenance/maintenanceOrderDetail.js"
 import CampoNumero from "../ui/CampoNumero.vue"
-import { conUnidad, redondear } from "../../utils/numeros/numeroChileno.js"
+import { conUnidad, formatearNumero, leerNumero, redondear } from "../../utils/numeros/numeroChileno.js"
 
 const props = defineProps({
   canEditPlans: { type: Boolean, default: false },
@@ -1583,13 +1586,105 @@ watch(
   },
   { immediate: true },
 )
-const automaticNextCycleLabel = computed(() =>
-  String(draft.value.nextCycle || "")
-    .toLowerCase()
-    .includes("generar")
-    ? "Se calculara desde el plan"
-    : "No se generara",
-)
+// ── EL CIERRE NUNCA QUEDA SIN RESPUESTA (23-11-2026) ─────────────────
+// Antes el boton se deshabilitaba sin decir por que, y una validacion del
+// orquestador escribia su mensaje arriba del formulario, fuera de la vista y
+// en verde: «Cerrar OT» parecia no hacer nada. Ahora se valida al apretar,
+// cada campo dice lo suyo en rojo, y el formulario sube hasta el primero.
+const unidadDeCierre = computed(() => (draft.value.fuenteDeCierre === "Horometro" ? "h" : "km"))
+// La lectura se GUARDA en el borrador en formato chileno («78.644,1»): su
+// orquestador la lee con `parseNumber`, que borra los puntos, y un numero de
+// JavaScript (78644.1) le llegaria como 786.441.
+const lecturaDeCierre = computed(() => leerNumero(draft.value.closingReading))
+const lecturaDeCierreEscrita = computed({
+  get: () => lecturaDeCierre.value ?? "",
+  set: (v) => { draft.value.closingReading = v === "" ? "" : formatearNumero(v, { decimales: 1 }) },
+})
+const erroresDeCierre = computed(() => {
+  if (props.modalType !== "close-order") return {}
+  const e = {}
+  if (!String(draft.value.workPerformed || "").trim()) e.workPerformed = "Describe el trabajo realizado."
+  if (!String(draft.value.closedBy || "").trim()) e.closedBy = "Indica quien cierra la OT."
+  const lectura = lecturaDeCierre.value
+  const apertura = draft.value.lecturaApertura
+  if (lectura === null || !Number.isFinite(lectura)) e.closingReading = "Indica la lectura final del vehiculo."
+  else if (apertura != null && lectura < Number(apertura)) {
+    e.closingReading = `No puede ser menor que la lectura al iniciar la OT (${conUnidad(apertura, unidadDeCierre.value, { decimales: 1 })}).`
+  }
+  if (props.closingPlanPreview && draft.value.updatePlanCycle) {
+    const proximo = draft.value.nextDueValue
+    if (props.closingPlanPreview.source === "Fecha/Hora") {
+      if (!proximo) e.nextDueValue = "Indica la fecha del proximo vencimiento, o elige «Definir despues»."
+      else if (proximo <= props.closingPlanPreview.min) e.nextDueValue = "La fecha del proximo vencimiento tiene que ser posterior a hoy."
+    } else if (proximo === "" || proximo == null) {
+      e.nextDueValue = "Indica el proximo vencimiento, o elige «Definir despues»."
+    } else if (lectura !== null && Number(proximo) <= lectura) {
+      e.nextDueValue = `Tiene que ser mayor que la lectura de cierre (${conUnidad(lectura, unidadDeCierre.value, { decimales: 1 })}).`
+    }
+  }
+  return e
+})
+const intentoDeCierre = ref(false)
+const erroresVisibles = computed(() => (intentoDeCierre.value ? erroresDeCierre.value : {}))
+// MUY DISTINTA DE LA ACTUAL: avisa, no bloquea (el vehiculo pudo andar desde
+// que se leyo). Mas de un 10 % o de 1.000 km (100 h) de diferencia.
+const avisoDeLectura = computed(() => {
+  const lectura = lecturaDeCierre.value
+  const actual = draft.value.lecturaActual
+  if (lectura === null || actual == null || !Number.isFinite(Number(actual))) return ""
+  const tolerancia = Math.max(unidadDeCierre.value === "h" ? 100 : 1000, Math.abs(Number(actual)) * 0.1)
+  const diferencia = lectura - Number(actual)
+  if (Math.abs(diferencia) <= tolerancia) return ""
+  const u = unidadDeCierre.value
+  return `${conUnidad(lectura, u, { decimales: 1 })} es mucho ${diferencia > 0 ? "mayor" : "menor"} que la lectura actual, ${conUnidad(actual, u, { decimales: 1 })}. Revisa que este bien escrita.`
+})
+const intentarCerrar = async () => {
+  intentoDeCierre.value = true
+  const primero = Object.keys(erroresDeCierre.value)[0]
+  if (!primero) {
+    emit("submit")
+    return
+  }
+  await nextTick()
+  const campo = document.querySelector(`[data-campo-cierre="${primero}"]`)
+  campo?.scrollIntoView({ block: "center", behavior: "smooth" })
+  campo?.querySelector("input, textarea")?.focus({ preventScroll: true })
+}
+// EL PROXIMO VENCIMIENTO, explicado: por que se genera o no, y que hacer.
+const proximoDelCierre = computed(() => {
+  const preview = props.closingPlanPreview
+  if (!preview) return "No aplica: esta OT no esta asociada a un plan de mantencion."
+  if (!draft.value.updatePlanCycle) {
+    return "Queda pendiente: despues de cerrar, confirmalo con «Renovar plan» en la flota."
+  }
+  const v = draft.value.nextDueValue
+  if (v === "" || v == null || erroresDeCierre.value.nextDueValue) return "Falta indicarlo arriba, en «Proxima mantencion»."
+  return preview.source === "Fecha/Hora"
+    ? String(v).split("-").reverse().join("-")
+    : conUnidad(v, unidadDeCierre.value, { decimales: 1 })
+})
+// Lo que el orquestador rechaza tambien se ve: el mensaje sube a la vista.
+watch(() => props.modalActionMessage, async (m) => {
+  if (!m || props.modalType !== "close-order") return
+  await nextTick()
+  document.querySelector('[data-prueba="mensaje-del-formulario"]')?.scrollIntoView({ block: "center", behavior: "smooth" })
+})
+// Al abrir el cierre, el proximo vencimiento se PROPONE: la lectura actual
+// mas el intervalo del plan (o hoy mas sus dias, en un plan por fecha).
+watch(() => [props.modalType, draft.value.orderId], () => {
+  intentoDeCierre.value = false
+  if (props.modalType !== "close-order" || !props.closingPlanPreview) return
+  if (draft.value.nextDueValue !== "" && draft.value.nextDueValue != null) return
+  const intervalo = Number(draft.value.intervaloDelPlan)
+  if (!intervalo) return
+  if (props.closingPlanPreview.source === "Fecha/Hora") {
+    const d = new Date(`${props.closingPlanPreview.min}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + intervalo)
+    draft.value.nextDueValue = d.toISOString().slice(0, 10)
+  } else if (lecturaDeCierre.value !== null) {
+    draft.value.nextDueValue = redondear(lecturaDeCierre.value + intervalo, 1)
+  }
+}, { immediate: true })
 const evidenceError = ref("")
 const isUploadingEvidence = ref(false)
 let evidenceSessionClosed = false

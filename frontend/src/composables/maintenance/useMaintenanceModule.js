@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, ref, watch } from "vue"
+import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
 import { readMaintenanceHours } from '../../utils/maintenance/maintenanceTelemetryReading.js'
 import { maintenanceTargetDate } from '../../utils/maintenance/maintenanceDateTarget.js'
 import { validateMaintenanceOrderStep } from '../../utils/maintenance/maintenanceOrderWizard.js'
@@ -1249,11 +1250,11 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       intervalLabel: plan?.intervalLabel || vehicle?.intervalLabel || "Sin configurar",
       job: plan?.name || vehicle?.nextJob || "Trabajo de mantencion",
       maintenancePlanId: plan?.id || "",
-      owner: vehicle?.responsible || "Tecnico asignado",
+      owner: vehicle?.responsible || "",
       readingSourceLabel: plan?.readingSourceLabel || vehicle?.readingSourceLabel || "Odometro",
       type: plan?.type || vehicle?.type || getDefaultMaintenanceType(),
       vehicleId: vehicle?.id || "",
-      workshop: vehicle?.workshop || "Taller asignado",
+      workshop: vehicle?.workshop || "",
     }
   }
 
@@ -1326,15 +1327,27 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     }
 
     if (type === "close-order") {
+      // LA LECTURA DE CIERRE SE PROPONE CON LA ACTUAL DEL VEHICULO (23-11-2026),
+      // en la fuente del plan (horometro u odometro), y viajan la de apertura y
+      // el intervalo del plan para que el formulario avise y proponga el
+      // proximo vencimiento.
+      const vehiculoDeLaOT = getVehicleById(orderDraft.vehicleId)
+      const planDeLaOT = getVehicleMaintenancePlans(vehiculoDeLaOT).find((item) => item.id === orderDraft.maintenancePlanId)
+      const fuenteDeCierre = planDeLaOT?.readingSourceLabel === "Horometro" ? "Horometro" : "Odometro"
+      const lecturaActualDeCierre = fuenteDeCierre === "Horometro" ? vehiculoDeLaOT?.hourMeterHours : vehiculoDeLaOT?.odometer
+      const manualDeLaOT = manualMaintenancePlans.value.find((item) => item.id === orderDraft.maintenancePlanId)
       return {
+        lecturaActual: lecturaActualDeCierre ?? null,
+        lecturaApertura: orderDraft.openingReadingValue ?? null,
+        fuenteDeCierre,
+        intervaloDelPlan: manualDeLaOT ? Number(manualDeLaOT.intervalValue) || null : null,
         assetName: orderDraft.type || "",
         // SIN DATOS DE EJEMPLO (etapa 5): su prototipo ponia «Usuario
         // actual», una factura «FAC-13…», una observacion y una lista de
         // repuestos, y se guardaban como si alguien los hubiera escrito.
         closedBy: orderDraft.owner || "",
-        closingReading: /^[\d.]+\s*(km|h)$/i.test(String(orderDraft.odometerLabel || "").trim())
-          ? String(orderDraft.odometerLabel).replace(/[^\d]/g, "")
-          : "",
+        // En formato chileno, que es lo que `parseNumber` sabe leer.
+        closingReading: lecturaActualDeCierre == null ? "" : formatearNumero(lecturaActualDeCierre, { decimales: 1 }),
         evidence: [...(orderDraft.evidence || [])],
         invoice: "",
         updatePlanCycle: Boolean(canEditOrders.value && selectedOrder.value?.maintenancePlanId),
@@ -1354,8 +1367,10 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
 
     if (type === "cost") {
       return {
-        date: "2026-08-24",
-        invoice: `F-${String(12600 + extraCostRows.value.length).padStart(5, "0")}`,
+        // Hoy, y sin factura de ejemplo (23-11-2026): su prototipo ponia el
+        // 24-08-2026 y una «F-126…» que se guardaban como si fueran reales.
+        date: new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" }).format(new Date()),
+        invoice: "",
         labor: "$ 0",
         other: "$ 0",
         parts: "$ 0",
@@ -1367,7 +1382,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         type: "Mantencion preventiva",
         status: orderDraft.status,
         vehicleId: orderDraft.vehicleId || vehicle?.id || "",
-        workshop: orderDraft.workshop || vehicle?.workshop || "Taller asignado",
+        workshop: orderDraft.workshop || vehicle?.workshop || "",
       }
     }
 
