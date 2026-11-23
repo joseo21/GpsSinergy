@@ -14,10 +14,10 @@ test("sus funciones se preguntan como `maintenance-manage`, y su «editar» pide
   assert.equal(soloEdita("maintenance-plans", "company-001", "edit"), false, "sin crear ni borrar, la API rechazaria la mitad")
 })
 
-test("etapa 4: tipos, planes y ordenes conectados; el cierre todavia no", () => {
+test("etapa 5: tipos, planes, ordenes y su cierre conectados", () => {
   const p = permisosDeMantenciones(() => true)
   assert.equal(p("maintenance-plans", "company-001", "edit"), true)
   assert.equal(p("maintenance-orders", "company-001", "edit"), true)
-  assert.equal(CIERRE_CONECTADO, false, "cerrar y costos son la etapa 5")
+  assert.equal(CIERRE_CONECTADO, true, "cerrar y costos, desde la etapa 5")
   assert.equal(p("maintenance-view", "company-001", "view"), true)
 })

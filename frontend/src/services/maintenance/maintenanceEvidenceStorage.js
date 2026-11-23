@@ -1,67 +1,43 @@
-let databasePromise
-
-const openDatabase = () => {
-  if (!databasePromise) {
-    databasePromise = new Promise((resolve, reject) => {
-      if (typeof indexedDB === "undefined") {
-        reject(new Error("IndexedDB no esta disponible."))
-        return
-      }
-      const request = indexedDB.open("maintenance-documents", 1)
-      request.onupgradeneeded = () => request.result.createObjectStore("evidence")
-      request.onsuccess = () => {
-        const database = request.result
-        database.onversionchange = () => {
-          database.close()
-          databasePromise = undefined
-        }
-        resolve(database)
-      }
-      request.onerror = () => reject(request.error)
-      request.onblocked = () => reject(new Error("El almacenamiento de documentos esta bloqueado."))
-    }).catch((error) => {
-      databasePromise = undefined
-      throw error
-    })
-  }
-  return databasePromise
-}
-
-export const putMaintenanceEvidence = async (id, blob) => {
-  const database = await openDatabase()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction("evidence", "readwrite")
-    transaction.objectStore("evidence").put(blob, id)
-    transaction.oncomplete = () => resolve()
-    transaction.onabort = () => reject(transaction.error || new Error("No se guardo el documento."))
-    transaction.onerror = () => reject(transaction.error)
-  })
-}
-
-export const getMaintenanceEvidence = async (id) => {
-  const database = await openDatabase()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction("evidence", "readonly")
-    const request = transaction.objectStore("evidence").get(id)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-    transaction.onabort = () => reject(transaction.error)
-  })
-}
-
-export const deleteMaintenanceEvidence = async (id) => {
-  const database = await openDatabase()
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction("evidence", "readwrite")
-    transaction.objectStore("evidence").delete(id)
-    transaction.oncomplete = () => resolve()
-    transaction.onabort = () => reject(transaction.error || new Error("No se elimino el documento."))
-    transaction.onerror = () => reject(transaction.error)
-  })
-}
+/*
+ * LAS EVIDENCIAS DE UNA OT, EN S3 (etapa 5, 23-11-2026). NUESTRO, con su
+ * interfaz.
+ *
+ * Su modulo guardaba las fotos y documentos del cierre en el IndexedDB del
+ * navegador: solo los veia quien cerraba. Ahora cada archivo se sube a la
+ * API al elegirlo (queda «en espera»), se adjunta a la OT en la misma
+ * transaccion que la cierra, y si se descarta se BORRA de S3 (decision del
+ * usuario: borrado real). Se lee con un enlace firmado de 5 minutos.
+ *
+ *   saveMaintenanceEvidenceFile   sube el archivo; devuelve su storageId
+ *   deleteMaintenanceEvidence     lo borra de S3 y de la base
+ *   enlaceDeEvidencia             el enlace firmado para descargarlo
+ *   putMaintenanceEvidence        su guardado de fondo: aca no hay
+ *
+ * El archivo viaja CRUDO (el cuerpo es el archivo), como las fotos de una
+ * licencia, y el servidor decide el tipo por los primeros bytes.
+ */
+import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { datosCargados } from "./estadoDeMantencionesApi.js"
 
 export const saveMaintenanceEvidenceFile = async (file) => {
-  const storageId = crypto.randomUUID()
-  await putMaintenanceEvidence(storageId, file)
-  return { storageId, name: file.name, size: file.size, type: file.type || "application/octet-stream" }
+  const empresa = datosCargados().empresa
+  const r = await pedirAutenticado(
+    `/api/maintenance-evidence?companyId=${encodeURIComponent(empresa)}&nombre=${encodeURIComponent(file.name || "Archivo")}`,
+    { method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" } },
+  )
+  return { storageId: r.storageId, name: r.name, size: r.size, type: r.type }
 }
+
+export const deleteMaintenanceEvidence = (storageId) =>
+  pedirAutenticado(`/api/maintenance-evidence/${encodeURIComponent(storageId)}`, { method: "DELETE" })
+
+export const enlaceDeEvidencia = async (storageId) =>
+  (await pedirAutenticado(`/api/maintenance-evidence/${encodeURIComponent(storageId)}/enlace`))?.url || ""
+
+// Su almacenamiento de fondo copiaba los archivos al guardar el estado; con
+// la API el archivo ya esta en S3 desde que se eligio.
+export const putMaintenanceEvidence = async () => {}
+
+// Su lectura devolvia el archivo; con S3 se descarga por el enlace firmado
+// (`enlaceDeEvidencia`), que no pasa el archivo por la memoria del navegador.
+export const getMaintenanceEvidence = async () => null

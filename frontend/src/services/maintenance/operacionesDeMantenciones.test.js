@@ -160,14 +160,71 @@ test("eliminar una OT sin uso va por DELETE con su version; con su plan, la elim
     [["plan-borrar", "7", true]])
 })
 
-test("lo que la etapa 4 no conecta (cerrar, costos, renovar) se devuelve como pendiente, no se pierde", () => {
-  const cerrar = clonar(conOrden())
-  suya(cerrar).status = "finished"
-  assert.deepEqual(operacionesDeMantenciones(conOrden(), cerrar, ctx).pendiente, ["cierre"])
-  const costo = clonar(conOrden())
-  costo.extraCostRows = [{ id: "cost-extra-1" }]
-  assert.deepEqual(operacionesDeMantenciones(conOrden(), costo, ctx).pendiente, ["extraCostRows"])
-  const renovar = clonar(conOrden())
-  renovar.maintenancePlanOrderStates = { 7: { status: "pending-renewal" } }
-  assert.deepEqual(operacionesDeMantenciones(conOrden(), renovar, ctx).pendiente, ["maintenancePlanOrderStates"])
+// ── EL CIERRE, LOS COSTOS Y LA RENOVACION (etapa 5) ──────────────────
+const enProceso = () => {
+  const e = estadoComoSuyo({ empresa: "company-001", tipos: TIPOS, planes: PLANES,
+    ordenes: [{ ...ORDEN, status: "en-proceso", version: 5 }] })
+  return e
+}
+
+test("cerrar es UN cierre con lo que su pantalla dejo: trabajo, quien, lectura, archivos y su fila de costo", () => {
+  const despues = clonar(enProceso())
+  Object.assign(suya(despues), { status: "finished", workPerformed: "Cambio de correa", closedBy: "Pedro",
+    closingReading: "1350", description: "Cambio de correa. Sin novedad", evidence: [{ storageId: "e-1", name: "f.pdf" }] })
+  despues.extraCostRows = [{ id: "cost-extra-1", orderId: "OT-12", labor: "$ 45.000", parts: "$ 0", other: "$ 0", invoice: "F-9" }]
+  despues.maintenancePlanOrderStates = { 7: { status: "pending-renewal", proposedPlan: {} } }
+  const { ops, pendiente } = operacionesDeMantenciones(enProceso(), despues, ctx)
+  assert.deepEqual(pendiente, [])
+  assert.deepEqual(ops, [{ tipo: "orden-cerrar", id: "41", nombre: "OT-12", cuerpo: {
+    version: 5, workPerformed: "Cambio de correa", closedBy: "Pedro", closingReading: "1350",
+    observations: "Sin novedad", invoice: "F-9", laborCost: "$ 45.000", partsCost: "$ 0", otherCost: "$ 0",
+    evidence: ["e-1"], nextDue: null } }], "la renovacion queda pendiente: la decide la API, no viaja")
+})
+
+test("cerrar actualizando el ciclo lleva el proximo vencimiento, y el plan no sale ademas como edicion", () => {
+  const despues = clonar(enProceso())
+  Object.assign(suya(despues), { status: "finished", workPerformed: "Correa", closedBy: "Pedro", closingReading: "1350" })
+  const plan = despues.manualMaintenancePlans.find((p) => p.id === "7")
+  Object.assign(plan, { lastReading: "1350", nextDueReading: 1800 })
+  const { ops } = operacionesDeMantenciones(enProceso(), despues, ctx)
+  assert.deepEqual(ops.map((o) => o.tipo), ["orden-cerrar"])
+  assert.equal(ops[0].cuerpo.nextDue, "1800")
+})
+
+test("un costo en una OT que no se cierra son sus items, sin los montos en cero", () => {
+  const despues = clonar(enProceso())
+  despues.extraCostRows = [{ id: "cost-extra-1", orderId: "OT-12", labor: "$ 20.000", parts: "$ 0", other: "$ 5.000",
+    invoice: "Sin factura", date: "2026-11-23", workshop: "Taller Norte" }]
+  const { ops, pendiente } = operacionesDeMantenciones(enProceso(), despues, ctx)
+  assert.deepEqual(pendiente, [])
+  assert.deepEqual(ops, [{ tipo: "costo-crear", id: "41", nombre: "OT-12", items: [
+    { tipo: "mano-obra", descripcion: "Mano de obra", cantidad: 1, precioUnitario: 20000, documento: null, fecha: "2026-11-23", proveedor: "Taller Norte" },
+    { tipo: "otro", descripcion: "Otros costos", cantidad: 1, precioUnitario: 5000, documento: null, fecha: "2026-11-23", proveedor: "Taller Norte" },
+  ] }])
+})
+
+test("la renovacion pendiente viene de la API con su plan propuesto, y «Renovar plan» es UNA renovacion", () => {
+  const planes = PLANES.map((p) => (p.id === "7" ? { ...p, cycle: 3, renewalPendingSince: "2026-11-23T15:00:00+00:00",
+    lastExecution: { orderId: "41", number: 12, closedAt: "2026-11-23T15:00:00+00:00", reading: 1350 } } : p))
+  const antes = estadoComoSuyo({ empresa: "company-001", tipos: TIPOS, planes, ordenes: [] })
+  const pendiente = antes.maintenancePlanOrderStates["7"]
+  assert.equal(pendiente.status, "pending-renewal")
+  assert.equal(pendiente.orderId, "OT-12")
+  assert.equal(pendiente.proposedPlan.lastReading, 1350, "el ciclo nuevo arranca en la lectura del cierre")
+  assert.equal(pendiente.proposedPlan.nextLabel, "1.750 h")
+  const despues = clonar(antes)
+  despues.manualMaintenancePlans = despues.manualMaintenancePlans.map((p) => (p.id === "7" ? clonar(pendiente.proposedPlan) : p))
+  delete despues.maintenancePlanOrderStates["7"]
+  const ctxR = { ...ctx, crudo: { ...ctx.crudo, planes } }
+  const { ops, pendiente: falta } = operacionesDeMantenciones(antes, despues, ctxR)
+  assert.deepEqual(falta, [])
+  assert.deepEqual(ops, [{ tipo: "plan-renovar", id: "7", cuerpo: { cycle: 3 }, nombre: "Correa" }])
+})
+
+test("cambiar o borrar un costo ya registrado no tiene operacion: queda pendiente, no se pierde", () => {
+  const antes = estadoComoSuyo({ empresa: "company-001", tipos: TIPOS, planes: PLANES,
+    ordenes: [{ ...ORDEN, itemCount: 1 }], itemsPorOrden: new Map([["41", [{ type: "mano-obra", total: 1000 }]]]) })
+  const despues = clonar(antes)
+  despues.extraCostRows[0].labor = "$ 2.000"
+  assert.deepEqual(operacionesDeMantenciones(antes, despues, ctx).pendiente, ["extraCostRows"])
 })

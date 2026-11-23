@@ -1328,17 +1328,22 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     if (type === "close-order") {
       return {
         assetName: orderDraft.type || "",
-        closedBy: orderDraft.owner || "Usuario actual",
-        closingReading: orderDraft.odometerLabel || orderDraft.openingReading || "",
+        // SIN DATOS DE EJEMPLO (etapa 5): su prototipo ponia «Usuario
+        // actual», una factura «FAC-13…», una observacion y una lista de
+        // repuestos, y se guardaban como si alguien los hubiera escrito.
+        closedBy: orderDraft.owner || "",
+        closingReading: /^[\d.]+\s*(km|h)$/i.test(String(orderDraft.odometerLabel || "").trim())
+          ? String(orderDraft.odometerLabel).replace(/[^\d]/g, "")
+          : "",
         evidence: [...(orderDraft.evidence || [])],
-        invoice: `FAC-${String(13000 + extraCostRows.value.length).padStart(5, "0")}`,
+        invoice: "",
         updatePlanCycle: Boolean(canEditOrders.value && selectedOrder.value?.maintenancePlanId),
         nextDueValue: '',
-        observations: "Cierre registrado desde el prototipo visual.",
+        observations: "",
         orderId: orderDraft.orderId,
         job: orderDraft.job,
         plate: orderDraft.plate,
-        parts: "Filtro de aceite, aceite motor y revision general",
+        parts: "",
         laborCost: orderDraft.laborCost || orderDraft.estimatedLabor || formatCurrency(0),
         partsCost: orderDraft.partsCost || orderDraft.estimatedParts || formatCurrency(0),
         otherCost: orderDraft.otherCost || orderDraft.estimatedOther || formatCurrency(0),

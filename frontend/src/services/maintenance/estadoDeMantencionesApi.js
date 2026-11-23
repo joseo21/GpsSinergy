@@ -42,6 +42,16 @@ export const FUENTE_EN_PALABRAS = {
 export const fuenteEnPalabras = (origen, fuente) => FUENTE_EN_PALABRAS[origen]?.[fuente] || ""
 
 const dia = (iso) => (iso ? String(iso).slice(0, 10) : "")
+// «155.200 km», «5.062 h» o «28-11-2026»: como su pantalla nombra una lectura.
+const lecturaEnPalabras = (criterio, valor) => {
+  if (valor == null || valor === "") return "-"
+  if (criterio === "fecha") {
+    const [a, m, d] = String(valor).slice(0, 10).split("-")
+    return d ? `${d}-${m}-${a}` : String(valor)
+  }
+  const n = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(Number(valor))
+  return criterio === "horometro" ? `${n} h` : `${n} km`
+}
 const pesos = (n) => `$ ${new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(Number(n) || 0)}`
 const sumarDias = (yyyyMmDd, dias) => {
   if (!yyyyMmDd || !Number.isFinite(Number(dias))) return null
@@ -159,7 +169,11 @@ export const ordenComoSuya = (o, plan = null) => {
     version: o.version ?? 1,
     startedAt: o.startedAt || undefined,
     closedAt: o.closedAt || undefined,
-    closingReading: cierre ?? undefined,
+    closingReading: o.closingReading ?? cierre ?? undefined,
+    // ETAPA 5: lo que se registro al cerrar, y sus archivos en S3.
+    closedBy: o.closedBy || undefined,
+    workPerformed: o.workPerformed || undefined,
+    evidence: (o.evidence || []).map((e) => ({ storageId: e.storageId, name: e.name, size: e.size, type: e.type })),
     // Lo que se escribio al crearla, o nada: su orquestador inventaba montos.
     estimatedCost: conEstimado ? pesos(estimados.reduce((t, n) => t + (Number(n) || 0), 0)) : "",
     estimatedLabor: montoOVacio(o.estimatedLabor),
@@ -185,7 +199,7 @@ export const costoComoSuyo = (orden, items = []) => {
     id: `costo-${orden.id}`,
     orderId: `OT-${orden.number}`,
     vehicleId: orden.assetId,
-    date: dia(orden.closedAt) || "Sin fecha",
+    date: dia(orden.closedAt) || items.map((i) => i.date).filter(Boolean).sort().at(-1) || "Sin fecha",
     invoice: items.map((i) => i.document).filter(Boolean).join(", ") || "Sin factura",
     labor: pesos(labor),
     parts: pesos(parts),
@@ -208,12 +222,36 @@ export const estadoComoSuyo = ({ empresa = "", tipos = [], planes = [], ordenes 
   for (const o of ordenes) {
     if (o.planId && ABIERTAS.has(o.status)) abiertasPorPlan[String(o.planId)] = "active"
   }
+  // LA RENOVACION PENDIENTE (etapa 5): un plan cuya OT se cerro sin
+  // actualizar el ciclo. Su pantalla la muestra con el plan PROPUESTO --el
+  // que arranca desde la lectura del cierre-- y «Renovar plan» lo confirma.
+  for (const p of planes) {
+    const x = p.lastExecution
+    if (!p.renewalPendingSince || !x) continue
+    const propuesto = planComoSuyo({
+      companyId: empresa, ...p, cycle: (p.cycle ?? 1) + 1, baseDate: x.closedAt,
+      baseValue: p.criterion === "fecha" ? p.baseValue : x.reading,
+    }, nombreDeTipo)
+    abiertasPorPlan[String(p.id)] = {
+      status: "pending-renewal",
+      completedAt: x.closedAt,
+      orderId: `OT-${x.number}`,
+      lastReading: lecturaEnPalabras(p.criterion, p.criterion === "fecha" ? dia(x.closedAt) : x.reading),
+      proposedPlan: {
+        ...propuesto,
+        lastLabel: lecturaEnPalabras(p.criterion, propuesto.lastReading),
+        nextLabel: lecturaEnPalabras(p.criterion, propuesto.nextDueDate ?? propuesto.nextDueReading),
+      },
+    }
+  }
   return {
     ...tiposComoSuyos(tipos),
     manualMaintenancePlans: susPlanes,
     extraWorkOrders: ordenes.map((o) => ordenComoSuya({ companyId: empresa, ...o }, planPorId.get(String(o.planId)))),
+    // Los costos de CUALQUIER OT: desde la etapa 5 se registran tambien en
+    // una OT en proceso, no solo al cerrarla.
     extraCostRows: ordenes
-      .filter((o) => o.status === "finalizada" && (itemsPorOrden.get(String(o.id)) || []).length)
+      .filter((o) => (itemsPorOrden.get(String(o.id)) || []).length)
       .map((o) => costoComoSuyo(o, itemsPorOrden.get(String(o.id)))),
     maintenancePlanOrderStates: abiertasPorPlan,
     workOrderOverrides: {},
@@ -238,7 +276,7 @@ export const cargarEstadoDeMantenciones = async (empresa) => {
     json(`/api/maintenance-plans?${q}`),
     json(`/api/maintenance-work-orders?${q}`),
   ])
-  const conCosto = (ordenes || []).filter((o) => o.status === "finalizada" && o.itemCount > 0)
+  const conCosto = (ordenes || []).filter((o) => o.itemCount > 0)
   const itemsPorOrden = new Map(
     await Promise.all(conCosto.map(async (o) => [String(o.id), await json(`/api/maintenance-work-orders/${o.id}/items`)])),
   )

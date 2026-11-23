@@ -25,7 +25,7 @@ import { cargarEstadoDeMantenciones, datosCargados } from "./estadoDeMantencione
 import { operacionesDeMantenciones } from "./operacionesDeMantenciones.js"
 
 const PENDIENTE =
-  "Esta acción todavía no está conectada: el cierre de la OT, sus costos y la renovación llegan en la próxima etapa."
+  "Este cambio no se puede guardar: un costo ya registrado no se modifica ni se borra desde aquí."
 
 const conMotivo = (error) => {
   const e = error instanceof Error ? error : new Error(String(error))
@@ -59,6 +59,22 @@ const ejecutar = async (op, idDeTipo) => {
     const ruta = `/api/maintenance-work-orders/${encodeURIComponent(op.id)}`
     if (op.tipo === "orden-editar") return pedirAutenticado(ruta, { method: "PATCH", body: cuerpo(op.cambios) })
     return pedirAutenticado(`${ruta}?version=${encodeURIComponent(op.version ?? "")}`, { method: "DELETE" })
+  }
+  // EL CIERRE, LA RENOVACION Y LOS COSTOS (etapa 5).
+  if (op.tipo === "orden-cerrar") {
+    if (!op.id) throw new Error(`No se encontró la orden ${op.nombre}. Recarga la página.`)
+    return pedirAutenticado(`/api/maintenance-work-orders/${encodeURIComponent(op.id)}/cierre`, { method: "POST", body: cuerpo(op.cuerpo) })
+  }
+  if (op.tipo === "plan-renovar") {
+    return pedirAutenticado(`/api/maintenance-plans/${encodeURIComponent(op.id)}/renovacion`, { method: "POST", body: cuerpo(op.cuerpo) })
+  }
+  if (op.tipo === "costo-crear") {
+    if (!op.id) throw new Error(`No se encontró la orden ${op.nombre}. Recarga la página.`)
+    let ultimo
+    for (const item of op.items) {
+      ultimo = await pedirAutenticado(`/api/maintenance-work-orders/${encodeURIComponent(op.id)}/items`, { method: "POST", body: cuerpo(item) })
+    }
+    return ultimo
   }
   throw new Error(PENDIENTE)
 }

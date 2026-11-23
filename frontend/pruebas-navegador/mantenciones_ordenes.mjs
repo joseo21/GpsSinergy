@@ -9,9 +9,8 @@
  *   editar la planificacion, anular (con motivo), crear desde la flota (con
  *   lo escrito y nada inventado) y eliminar una sin uso
  *
- * y que lo que todavia no se conecta --cerrar y costos, etapa 5-- se vea
- * DESHABILITADO con su motivo. Si otra persona cambio la OT (409), la
- * pantalla lo dice.
+ * Si otra persona cambio la OT (409), la pantalla lo dice. Cerrar y los
+ * costos (etapa 5) los prueba mantenciones_cierre.mjs.
  *
  *     SPEC=mantenciones_ordenes.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
@@ -136,12 +135,11 @@ await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
 await esperar()
 await captura("1-ordenes")
 
-// ── 1 · Cerrar todavia no: deshabilitado con su motivo ─────────────
+// ── 1 · Cerrar: desde la etapa 5 lo prueba mantenciones_cierre.mjs ─
 const cerrar = p.locator('[data-prueba="accion-ot-OT-13"]')
 assert.equal((await cerrar.innerText()).trim(), "Cerrar OT")
-assert.ok(await cerrar.isDisabled(), "«Cerrar OT» deshabilitado")
-assert.match(await cerrar.getAttribute("title"), /próximamente/, "con su motivo")
-console.log("  cerrar: deshabilitado con su motivo")
+assert.ok(!(await cerrar.isDisabled()), "«Cerrar OT» habilitado (etapa 5)")
+console.log("  cerrar: habilitado")
 
 // ── 2 · Iniciar desde el detalle ───────────────────────────────────
 const verOT = async (id) => {
@@ -149,7 +147,7 @@ const verOT = async (id) => {
   await esperar()
 }
 await verOT("OT-12")
-assert.ok(await p.locator('[data-prueba="agregar-costos-ot"]').isDisabled(), "«Agregar costos» deshabilitado")
+assert.ok(!(await p.locator('[data-prueba="agregar-costos-ot"]').isDisabled()), "«Agregar costos» habilitado (etapa 5)")
 await captura("2-detalle")
 await boton("Iniciar OT").click()
 await esperar(1500)

@@ -11,9 +11,17 @@
  * puede equivocar en silencio es mandar de mas (un plan sin cambios que se
  * «edita») o de menos (un cambio que no llega).
  *
- * Lo que todavia no se conecta --costos, cierres y renovaciones, etapa 5--
- * se devuelve como `pendiente`, y quien guarda se niega con ese motivo en
- * vez de perderlo en silencio.
+ * Lo que no tiene operacion --cambiar o borrar un costo ya registrado-- se
+ * devuelve como `pendiente`, y quien guarda se niega con ese motivo en vez
+ * de perderlo en silencio.
+ *
+ * EL CIERRE (etapa 5): una OT que pasa a «finished» es UN cierre, que lleva
+ * lo que su «Cerrar OT» dejo en el estado: el trabajo, quien, la lectura,
+ * los archivos, la fila de costo que agrego, y --si eligio actualizar el
+ * ciclo-- el proximo vencimiento del plan que renovo en el acto. Un costo
+ * nuevo en una OT que NO se cierra son items de esa OT. Y su «Renovar plan»
+ * (el plan reemplazado por el propuesto, y su estado pendiente que se va) es
+ * UNA renovacion con el ciclo que se vio.
  *
  * LAS ORDENES (etapa 4): una OT nueva es un alta; una que cambio de estado
  * o de planificacion es UN PATCH con su version, y la API decide que accion
@@ -102,8 +110,87 @@ export const ordenComoNuestra = (o, empresa = "") => ({
 })
 
 const ultimaAccion = (o) => String((o.audit || []).at(-1)?.action || "")
+// «155.200» es ciento cincuenta y cinco mil doscientos: los puntos de miles
+// se van, y la coma decimal pasa a punto, antes de que la API la lea.
+const lecturaNumerica = (v) => {
+  const t = texto(v).replace(/\s|km|h/gi, "")
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return t.replace(/\./g, "").replace(",", ".")
+  return t.replace(",", ".")
+}
+const factura = (v) => (texto(v) && texto(v) !== "Sin factura" ? texto(v) : "")
+const pendienteDeRenovar = (estado) => estado?.status === "pending-renewal"
 
-const operacionesDeOrdenes = (antes, despues, empresa, ops, pendiente) => {
+/**
+ * Los cierres, las renovaciones y los costos nuevos. Devuelve tambien los
+ * planes y las filas de costo que ya quedaron explicadas, para que no
+ * salgan ademas como una edicion.
+ */
+const cierresYRenovaciones = (antes, despues, ops) => {
+  const planesA = new Map((antes.manualMaintenancePlans || []).map((p) => [String(p.id), p]))
+  const planesB = new Map((despues.manualMaintenancePlans || []).map((p) => [String(p.id), p]))
+  const ordenesA = new Map((antes.extraWorkOrders || []).map((o) => [String(o.id), o]))
+  const costosA = new Set((antes.extraCostRows || []).map((c) => String(c.id)))
+  const costosNuevos = (despues.extraCostRows || []).filter((c) => !costosA.has(String(c.id)) && !c.deletedAt)
+  const estadosA = antes.maintenancePlanOrderStates || {}
+  const estadosB = despues.maintenancePlanOrderStates || {}
+  const planes = new Set()
+  const costos = new Set()
+  const cierres = new Set()
+
+  for (const o of despues.extraWorkOrders || []) {
+    const previa = ordenesA.get(String(o.id))
+    if (!previa || o.status !== "finished" || previa.status === "finished") continue
+    const costo = costosNuevos.find((c) => String(c.orderId) === String(o.id))
+    if (costo) costos.add(String(costo.id))
+    const planId = String(o.maintenancePlanId || "")
+    const planB = planesB.get(planId)
+    // Renovado EN EL ACTO: el plan cambio y no quedo pendiente.
+    let nextDue = null
+    if (planId && planB && !iguales(planesA.get(planId), planB) && !pendienteDeRenovar(estadosB[planId])) {
+      nextDue = planB.nextDueDate || (planB.nextDueReading != null ? String(planB.nextDueReading) : null)
+      planes.add(planId)
+    }
+    const trabajo = texto(o.workPerformed)
+    const descripcion = texto(o.description)
+    cierres.add(String(o.id))
+    ops.push({ tipo: "orden-cerrar", id: o.dbId, nombre: o.id, cuerpo: {
+      version: o.version,
+      workPerformed: trabajo,
+      closedBy: texto(o.closedBy),
+      closingReading: lecturaNumerica(o.closingReading),
+      // Su cierre escribe «trabajo. observaciones» en la descripcion.
+      observations: descripcion.startsWith(`${trabajo}. `) ? descripcion.slice(trabajo.length + 2).trim() : "",
+      invoice: factura(costo?.invoice),
+      laborCost: texto(costo?.labor), partsCost: texto(costo?.parts), otherCost: texto(costo?.other),
+      evidence: (o.evidence || []).map((e) => e.storageId).filter(Boolean),
+      nextDue,
+    } })
+  }
+
+  // Su «Renovar plan»: estaba pendiente, ya no, y el plan es el propuesto.
+  for (const [id, estado] of Object.entries(estadosA)) {
+    if (!pendienteDeRenovar(estado) || pendienteDeRenovar(estadosB[id]) || !planesB.has(id)) continue
+    if (iguales(planesA.get(id), planesB.get(id))) continue
+    planes.add(id)
+    ops.push({ tipo: "plan-renovar", id, cuerpo: { cycle: planesA.get(id)?.cycle ?? 1 }, nombre: planesB.get(id).name })
+  }
+
+  // Un costo nuevo en una OT que no se cierra: sus items.
+  const porId = new Map((despues.extraWorkOrders || []).map((o) => [String(o.id), o]))
+  for (const c of costosNuevos) {
+    if (costos.has(String(c.id))) continue
+    const orden = porId.get(String(c.orderId))
+    costos.add(String(c.id))
+    const items = [["mano-obra", "Mano de obra", c.labor], ["repuesto", "Repuestos", c.parts], ["otro", "Otros costos", c.other]]
+      .map(([tipo, descripcion, v]) => ({ tipo, descripcion, cantidad: 1, precioUnitario: pesos(v),
+        documento: factura(c.invoice) || null, fecha: fechaOVacio(c.date), proveedor: texto(c.workshop) && texto(c.workshop) !== "Sin taller" ? texto(c.workshop) : null }))
+      .filter((i) => i.precioUnitario)
+    ops.push({ tipo: "costo-crear", id: orden?.dbId, nombre: c.orderId, items })
+  }
+  return { planes, costos, cierres }
+}
+
+const operacionesDeOrdenes = (antes, despues, empresa, ops, pendiente, cierres = new Set()) => {
   const A = new Map((antes.extraWorkOrders || []).map((o) => [String(o.id), o]))
   for (const o of despues.extraWorkOrders || []) {
     const previa = A.get(String(o.id))
@@ -113,6 +200,7 @@ const operacionesDeOrdenes = (antes, despues, empresa, ops, pendiente) => {
     }
     // Se van con su plan: las elimina el borrado del plan.
     if (o.deletedWithPlanId && !previa.deletedWithPlanId) continue
+    if (cierres.has(String(o.id))) continue
     if (o.deletedAt && !previa.deletedAt && /eliminada/i.test(ultimaAccion(o))) {
       ops.push({ tipo: "orden-borrar", id: o.dbId, version: o.version, nombre: o.id })
       continue
@@ -121,6 +209,7 @@ const operacionesDeOrdenes = (antes, despues, empresa, ops, pendiente) => {
     const estado = ESTADO[o.status]
     if (o.status !== previa.status) {
       if (estado === "finalizada") {
+        // Finalizar sin pasar por su cierre no existe en su pantalla.
         pendiente.push("cierre")
         continue
       }
@@ -137,11 +226,6 @@ const operacionesDeOrdenes = (antes, despues, empresa, ops, pendiente) => {
   }
 }
 
-// El estado de cada plan respecto de sus OT: «active» lo deriva la API de
-// las OT abiertas. Lo demas (renovacion pendiente, completado) es etapa 5.
-const sinActivas = (estados = {}) =>
-  Object.fromEntries(Object.entries(estados).filter(([, v]) => !(v === "active" || v?.status === "active")))
-
 const CAMPOS_EDITABLES = ["typeId", "name", "criterion", "interval", "warning", "baseValue", "baseDate", "notes"]
 
 /**
@@ -155,11 +239,17 @@ export const operacionesDeMantenciones = (antes, despues, { empresa = "", crudo 
   const tipoPorNombre = new Map(tiposCrudos.map((t) => [t.name, t]))
 
   // ── LO QUE TODAVIA NO SE CONECTA ──────────────────────────────────
-  for (const seccion of ["workOrderOverrides", "extraCostRows"]) {
-    if (!iguales(antes[seccion] ?? null, despues[seccion] ?? null)) pendiente.push(seccion)
-  }
-  if (!iguales(sinActivas(antes.maintenancePlanOrderStates), sinActivas(despues.maintenancePlanOrderStates))) {
-    pendiente.push("maintenancePlanOrderStates")
+  if (!iguales(antes.workOrderOverrides ?? null, despues.workOrderOverrides ?? null)) pendiente.push("workOrderOverrides")
+  // El estado de cada plan respecto de sus OT («active», «pending-renewal»)
+  // lo deriva la API: no se escribe, se explica con las OT y las renovaciones.
+  const explicado = cierresYRenovaciones(antes, despues, ops)
+  // Un costo YA registrado que cambia o se borra no tiene operacion; los que
+  // se van con su plan los elimina el borrado del plan.
+  const costosB = new Map((despues.extraCostRows || []).map((c) => [String(c.id), c]))
+  for (const c of antes.extraCostRows || []) {
+    const b = costosB.get(String(c.id))
+    if (b?.deletedWithPlanId) continue
+    if (!iguales(c, b ?? null)) pendiente.push("extraCostRows")
   }
 
   // ── LOS TIPOS ─────────────────────────────────────────────────────
@@ -205,6 +295,7 @@ export const operacionesDeMantenciones = (antes, despues, { empresa = "", crudo 
   // El tipo se resuelve al EJECUTAR: un tipo recien creado todavia no tiene id.
   const idDeTipo = (nombre) => ({ porNombre: nombre })
   for (const [id, plan] of planesB) {
+    if (explicado.planes.has(id)) continue
     const nuestro = planComoNuestro(plan, idDeTipo)
     if (!planesA.has(id)) {
       ops.push({ tipo: "plan-crear", cuerpo: { companyId: empresa, ...nuestro, clientKey: id }, nombre: nuestro.name })
@@ -226,7 +317,7 @@ export const operacionesDeMantenciones = (antes, despues, { empresa = "", crudo 
   }
 
   // Las OT van DESPUES de los planes: una OT nueva puede ser de un plan nuevo.
-  operacionesDeOrdenes(antes, despues, empresa, ops, pendiente)
+  operacionesDeOrdenes(antes, despues, empresa, ops, pendiente, explicado.cierres)
 
   return { ops, pendiente: [...new Set(pendiente)] }
 }

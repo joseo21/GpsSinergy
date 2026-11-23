@@ -1360,7 +1360,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
-import { descargarArchivo } from "../../utils/descargarArchivo.js"
+import { descargarArchivo, descargarDesdeUrl } from "../../utils/descargarArchivo.js"
 import { CIERRE_CONECTADO, MOTIVO_CIERRE } from "../../utils/maintenance/permisosDeMantenciones.js"
 import { validateMaintenanceOrderStep } from '../../utils/maintenance/maintenanceOrderWizard.js'
 import { getMaintenanceTypeSelection } from '../../utils/maintenance/maintenanceTypeSelection.js'
@@ -1372,7 +1372,7 @@ import SvgIcon from "../icons/SvgIcon.vue"
 import vehicleBlueCar from "../../assets/map/vehicle-blue-car.png"
 import { getAssetImageMarkerVariant } from "../../composables/activos/map/assetMarkers/assetMarkerIcons.js"
 import vehicleBlueTruck from "../../assets/map/vehicle-blue-truck.png"
-import { getMaintenanceEvidence, saveMaintenanceEvidenceFile } from "../../services/maintenance/maintenanceEvidenceStorage.js"
+import { enlaceDeEvidencia, saveMaintenanceEvidenceFile } from "../../services/maintenance/maintenanceEvidenceStorage.js"
 import { createMaintenanceEvidenceSession } from "../../services/maintenance/maintenanceEvidenceSession.js"
 import { useMaintenanceTypeCatalog } from "../../composables/maintenance/useMaintenanceTypeCatalog.js"
 
@@ -1588,13 +1588,15 @@ const formatFileSize = (size = 0) =>
 const downloadEvidence = async (file) => {
   evidenceError.value = ""
   try {
-    const blob = file.dataUrl
-      ? await (await fetch(file.dataUrl)).blob()
-      : await getMaintenanceEvidence(file.storageId)
-    if (!blob) throw new Error("Documento no encontrado.")
-    descargarArchivo(blob, file.name)
+    if (file.dataUrl) {
+      descargarArchivo(await (await fetch(file.dataUrl)).blob(), file.name)
+      return
+    }
+    const url = await enlaceDeEvidencia(file.storageId)
+    if (!url) throw new Error("Documento no encontrado.")
+    descargarDesdeUrl(url, file.name)
   } catch {
-    evidenceError.value = "No fue posible recuperar el documento del almacenamiento local."
+    evidenceError.value = "No fue posible descargar el documento."
   }
 }
 const addEvidenceFiles = async (event) => {
@@ -1620,7 +1622,7 @@ const addEvidenceFiles = async (event) => {
     if (evidenceSessionClosed) return
     draft.value.evidence = [...(draft.value.evidence || []), ...newFiles]
   } catch {
-    evidenceError.value = "No fue posible guardar los archivos seleccionados en el almacenamiento local."
+    evidenceError.value = "No fue posible subir los archivos seleccionados: revisa que sean fotos, PDF, Word o Excel de hasta 750 KB."
   } finally {
     isUploadingEvidence.value = false
     event.target.value = ""
