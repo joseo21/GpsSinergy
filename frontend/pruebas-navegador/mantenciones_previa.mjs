@@ -161,7 +161,9 @@ const solapa = async (p, nombre) => {
   assert.deepEqual(inventados, [], "nada inventado por su prototipo")
   await solapa(p, "Flota")
   const escritura = (await botonesVisibles(p)).filter((t) => ESCRITURA.test(t))
-  assert.deepEqual(escritura, [], "ninguna accion sobre ordenes de trabajo todavia")
+  // Desde la etapa 4 las OT se crean y se mueven, pero desde «Ver planes» y
+  // su detalle: la vista de la flota no tiene botones que escriban.
+  assert.deepEqual(escritura, [], "la vista de la flota no escribe por si sola")
   assert.deepEqual(escrituras, [], "y ninguna escritura a la API")
   assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 

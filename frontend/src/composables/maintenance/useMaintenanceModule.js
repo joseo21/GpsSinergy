@@ -941,22 +941,25 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       ...order,
       canDeleteOrder: canDeleteWorkOrder(order),
       description: order?.description || "",
-      estimatedCost: order?.estimatedCost || formatCurrency(0),
+      // LO QUE LA OT NO TIENE QUEDA VACIO (etapa 4): rellenarlo con un
+      // responsable, un taller, una fecha y una hora de ejemplo los mostraba
+      // en el detalle como si fueran de la OT, y viajaban al guardar.
+      estimatedCost: order?.estimatedCost || "",
       intervalLabel: order?.intervalLabel || vehicle?.intervalLabel || "Sin configurar",
-      job: order?.job || "Cambio de aceite y filtros",
+      job: order?.job || "",
       maintenancePlanId: order?.maintenancePlanId || "",
       orderId: order?.id || "",
       plate: order?.plate || vehicle?.plate || "",
-      owner: order?.owner || vehicle?.responsible || "Tecnico asignado",
+      owner: order?.owner || vehicle?.responsible || "",
       priority: order?.priority || "Media",
       readingSourceLabel:
         order?.readingSourceLabel || vehicle?.readingSourceLabel || "Odometro",
-      scheduledDate: order?.scheduledDate || "15/08/2026",
-      scheduledTime: order?.scheduledTime || "09:00",
+      scheduledDate: order?.scheduledDate || "",
+      scheduledTime: order?.scheduledTime || "",
       status: order?.status || "scheduled",
       type: order?.type || getDefaultMaintenanceType(),
       vehicleId: order?.vehicleId || vehicle?.id || "",
-      workshop: order?.workshop || vehicle?.workshop || "Taller asignado",
+      workshop: order?.workshop || vehicle?.workshop || "",
     }
   }
 
@@ -1286,27 +1289,29 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         description: plan
           ? `OT creada para ejecutar ${plan.name}. ${plan.summaryLabel}.`
           : "Orden de trabajo creada manualmente.",
-        estimatedCost: "$ 0",
-        estimatedLabor: "0",
-        estimatedOther: "0",
-        estimatedParts: "0",
+        // Sin montos ni responsable ni taller inventados: el formulario los
+        // pide, y lo que no se escriba queda vacio (etapa 4).
+        estimatedCost: "",
+        estimatedLabor: "",
+        estimatedOther: "",
+        estimatedParts: "",
         internalReference: getNextWorkOrderId(),
         intervalLabel: plan?.intervalLabel || vehicle?.intervalLabel || "Sin configurar",
         job: plan?.name || vehicle?.nextJob || "Trabajo de mantencion",
         maintenancePlanId: plan?.id || "",
         orderId: getNextWorkOrderId(),
-        owner: vehicle?.responsible || "Tecnico asignado",
+        owner: vehicle?.responsible || "",
         priority: "Media",
         plannedStartDate: new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" }).format(new Date()),
         readingSourceLabel:
           plan?.readingSourceLabel || vehicle?.readingSourceLabel || "Odometro",
         scheduledDate: "",
-        scheduledTime: "09:00",
+        scheduledTime: "",
         type: plan?.type || vehicle?.type || getDefaultMaintenanceType(),
         observations: "",
         status: "scheduled",
         vehicleId: vehicle?.id || "",
-        workshop: vehicle?.workshop || "Taller asignado",
+        workshop: vehicle?.workshop || "",
       }
     }
 

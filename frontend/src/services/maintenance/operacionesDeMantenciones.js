@@ -11,9 +11,16 @@
  * puede equivocar en silencio es mandar de mas (un plan sin cambios que se
  * «edita») o de menos (un cambio que no llega).
  *
- * Lo que la etapa 3 todavia no conecta --ordenes de trabajo, costos,
- * cierres y renovaciones-- se devuelve como `pendiente`, y quien guarda
- * se niega con ese motivo en vez de perderlo en silencio.
+ * Lo que todavia no se conecta --costos, cierres y renovaciones, etapa 5--
+ * se devuelve como `pendiente`, y quien guarda se niega con ese motivo en
+ * vez de perderlo en silencio.
+ *
+ * LAS ORDENES (etapa 4): una OT nueva es un alta; una que cambio de estado
+ * o de planificacion es UN PATCH con su version, y la API decide que accion
+ * fue por la transicion (iniciar, poner en espera, reanudar, deshacer el
+ * inicio, anular). Eliminar es su «anular» con `deleteMode`, que deja como
+ * ultima accion «OT eliminada»: va por DELETE. Las que se van junto con su
+ * plan las elimina el borrado del plan (`conOrdenes`).
  */
 import { idDesnudo } from "../../utils/ids.js"
 
@@ -55,6 +62,86 @@ export const planComoNuestro = (plan, idDeTipo = () => null) => {
   }
 }
 
+// ── LAS ORDENES ─────────────────────────────────────────────────────
+const ESTADO = { scheduled: "programada", "in-progress": "en-proceso", waiting: "en-espera", finished: "finalizada", cancelled: "cancelada" }
+const PRIORIDAD = { Alta: "alta", Media: "media", Baja: "baja" }
+// Su alta formatea un monto vacio como «$ 0»: un estimado en cero no dice
+// nada, asi que viaja vacio.
+const pesos = (v) => {
+  const t = String(v ?? "").replace(/[^\d]/g, "")
+  return Number(t) > 0 ? Number(t) : null
+}
+const texto = (v) => String(v ?? "").trim()
+const fechaOVacio = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null)
+
+/** La planificacion de una OT suya, en los campos de nuestra API. */
+const planificacionDeOrden = (o) => ({
+  title: texto(o.job),
+  description: texto(o.description),
+  priority: PRIORIDAD[o.priority] || "media",
+  assignedTo: texto(o.owner),
+  workshop: texto(o.workshop),
+  scheduledFor: fechaOVacio(o.plannedStartDate),
+  dueDate: fechaOVacio(o.scheduledDate),
+  scheduledTime: texto(o.scheduledTime) || null,
+  notes: texto(o.observations),
+})
+
+/** Una OT nueva de su asistente, como alta de nuestra API. */
+export const ordenComoNuestra = (o, empresa = "") => ({
+  companyId: empresa,
+  assetId: idDesnudo(o.vehicleId),
+  planId: o.maintenancePlanId ? idDesnudo(o.maintenancePlanId) : null,
+  ...planificacionDeOrden(o),
+  estimatedLabor: pesos(o.estimatedLabor),
+  estimatedParts: pesos(o.estimatedParts),
+  estimatedOther: pesos(o.estimatedOther),
+  // Su id de alta («OT-901») se repite entre sesiones: la clave lleva ademas
+  // el instante en que la creo. Un reintento de la MISMA alta no duplica.
+  clientKey: `${o.id}-${o.createdAt || ""}`.slice(0, 120),
+})
+
+const ultimaAccion = (o) => String((o.audit || []).at(-1)?.action || "")
+
+const operacionesDeOrdenes = (antes, despues, empresa, ops, pendiente) => {
+  const A = new Map((antes.extraWorkOrders || []).map((o) => [String(o.id), o]))
+  for (const o of despues.extraWorkOrders || []) {
+    const previa = A.get(String(o.id))
+    if (!previa) {
+      ops.push({ tipo: "orden-crear", cuerpo: ordenComoNuestra(o, empresa), nombre: o.job })
+      continue
+    }
+    // Se van con su plan: las elimina el borrado del plan.
+    if (o.deletedWithPlanId && !previa.deletedWithPlanId) continue
+    if (o.deletedAt && !previa.deletedAt && /eliminada/i.test(ultimaAccion(o))) {
+      ops.push({ tipo: "orden-borrar", id: o.dbId, version: o.version, nombre: o.id })
+      continue
+    }
+    const cambios = {}
+    const estado = ESTADO[o.status]
+    if (o.status !== previa.status) {
+      if (estado === "finalizada") {
+        pendiente.push("cierre")
+        continue
+      }
+      cambios.status = estado
+      if (estado === "en-espera") cambios.waitingReason = texto(o.waitingReason)
+      if (estado === "cancelada") cambios.cancellationReason = texto(o.cancellationReason)
+    }
+    const a = planificacionDeOrden(previa)
+    const b = planificacionDeOrden(o)
+    for (const campo of Object.keys(b)) if (!iguales(a[campo], b[campo])) cambios[campo] = b[campo]
+    if (Object.keys(cambios).length) {
+      ops.push({ tipo: "orden-editar", id: o.dbId, cambios: { ...cambios, version: o.version }, nombre: o.id })
+    }
+  }
+}
+
+// El estado de cada plan respecto de sus OT: «active» lo deriva la API de
+// las OT abiertas. Lo demas (renovacion pendiente, completado) es etapa 5.
+const sinActivas = (estados = {}) =>
+  Object.fromEntries(Object.entries(estados).filter(([, v]) => !(v === "active" || v?.status === "active")))
+
 const CAMPOS_EDITABLES = ["typeId", "name", "criterion", "interval", "warning", "baseValue", "baseDate", "notes"]
 
 /**
@@ -68,8 +155,11 @@ export const operacionesDeMantenciones = (antes, despues, { empresa = "", crudo 
   const tipoPorNombre = new Map(tiposCrudos.map((t) => [t.name, t]))
 
   // ── LO QUE TODAVIA NO SE CONECTA ──────────────────────────────────
-  for (const seccion of ["extraWorkOrders", "workOrderOverrides", "extraCostRows", "maintenancePlanOrderStates"]) {
+  for (const seccion of ["workOrderOverrides", "extraCostRows"]) {
     if (!iguales(antes[seccion] ?? null, despues[seccion] ?? null)) pendiente.push(seccion)
+  }
+  if (!iguales(sinActivas(antes.maintenancePlanOrderStates), sinActivas(despues.maintenancePlanOrderStates))) {
+    pendiente.push("maintenancePlanOrderStates")
   }
 
   // ── LOS TIPOS ─────────────────────────────────────────────────────
@@ -130,8 +220,13 @@ export const operacionesDeMantenciones = (antes, despues, { empresa = "", crudo 
     }
   }
   for (const [id, plan] of planesA) {
-    if (!planesB.has(id)) ops.push({ tipo: "plan-borrar", id, nombre: plan.name })
+    if (planesB.has(id)) continue
+    const conOrdenes = (despues.extraWorkOrders || []).some((o) => String(o.deletedWithPlanId || "") === id)
+    ops.push({ tipo: "plan-borrar", id, nombre: plan.name, conOrdenes })
   }
 
-  return { ops, pendiente }
+  // Las OT van DESPUES de los planes: una OT nueva puede ser de un plan nuevo.
+  operacionesDeOrdenes(antes, despues, empresa, ops, pendiente)
+
+  return { ops, pendiente: [...new Set(pendiente)] }
 }

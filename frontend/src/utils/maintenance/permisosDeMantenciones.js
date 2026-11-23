@@ -18,7 +18,16 @@
  */
 const SUYAS = { "maintenance-plans": "maintenance-manage", "maintenance-orders": "maintenance-manage" }
 
-export const CONECTADAS = new Set(["maintenance-plans"])
+export const CONECTADAS = new Set(["maintenance-plans", "maintenance-orders"])
+
+/*
+ * EL CIERRE DE UNA OT Y SUS COSTOS SON LA ETAPA 5. Hasta entonces su
+ * «Cerrar OT» y «Agregar costos» se ven DESHABILITADOS con el motivo: son
+ * el paso siguiente natural de una OT en proceso, y esconderlos se leeria
+ * como que la OT no se puede terminar.
+ */
+export const CIERRE_CONECTADO = false
+export const MOTIVO_CIERRE = "Cerrar la OT y registrar sus costos estará disponible próximamente."
 
 export const permisosDeMantenciones = (canAccessFunction, { conectadas = CONECTADAS } = {}) =>
   (funcion, empresa, accion = "view") => {

@@ -126,6 +126,9 @@
                   v-if="canEditOrders && getWorkOrderNextAction(order.status)"
                   type="button"
                   class="order-next-action"
+                  :disabled="esCierre(order)"
+                  :title="esCierre(order) ? MOTIVO_CIERRE : undefined"
+                  :data-prueba="`accion-ot-${order.id}`"
                   @click="runNextOrderAction(order)"
                 >{{ getWorkOrderNextAction(order.status).label }}</button>
               </div>
@@ -162,6 +165,7 @@ import { parseMaintenanceOrderDate as parseOrderDate, summarizeMaintenanceOrders
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import { getWorkOrderNextAction } from "./workOrderNextAction.js"
+import { CIERRE_CONECTADO, MOTIVO_CIERRE } from "../../utils/maintenance/permisosDeMantenciones.js"
 import { matchesWorkOrderList } from "./workOrderList.js"
 import { getWorkOrderPage } from "./workOrderPagination.js"
 
@@ -337,7 +341,10 @@ const clearLocalFilters = () => {
 }
 const openWorkOrderActionModal = (orderId, modalType, status = "") =>
   emit("open-work-order-action-modal", orderId, modalType, status)
+// Cerrar una OT es la etapa 5: hasta entonces el boton queda con su motivo.
+const esCierre = (order) => !CIERRE_CONECTADO && getWorkOrderNextAction(order.status)?.modal === "close-order"
 const runNextOrderAction = (order) => {
+  if (esCierre(order)) return
   const action = getWorkOrderNextAction(order.status)
   if (action) openWorkOrderActionModal(order.id, action.modal, action.status)
 }
@@ -618,6 +625,7 @@ watch(
 }
 .row-actions .order-next-action { min-width: 120px; white-space: nowrap; border-color: #c8d7f5; background: #eef4ff; font-weight: 700; }
 .row-actions .order-next-action:hover { background: #e1ebff; }
+.row-actions .order-next-action:disabled { cursor: not-allowed; opacity: .55; background: #f1f5f9; }
 .row-actions select {
   min-width: 118px;
 }

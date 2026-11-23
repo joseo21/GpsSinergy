@@ -99,8 +99,36 @@ export const planComoSuyo = (p, nombreDeTipo = new Map()) => {
 }
 
 /** Una OT de nuestra API, con los campos que su orquestador lee. */
+// Su historial dice la accion con sus palabras; la API guarda la clave.
+const ACCION_OT = {
+  creada: "OT creada",
+  planificacion: "Planificacion actualizada",
+  iniciada: "Trabajo iniciado",
+  en_espera: "OT puesta en espera",
+  reanudada: "Trabajo reanudado",
+  inicio_deshecho: "Inicio deshecho",
+  anulada: "OT anulada",
+  eliminada: "OT eliminada",
+  editada: "OT actualizada",
+  finalizada: "OT cerrada",
+}
+// Los campos de la planificacion, como los nombra su pantalla.
+const CAMPO_OT = {
+  assignedTo: "responsable", workshop: "taller", priority: "prioridad", scheduledFor: "inicio planificado",
+  dueDate: "fecha limite", scheduledTime: "hora", title: "titulo", description: "descripcion", notes: "observaciones",
+}
+const detalleDeAccion = (h) =>
+  h.action === "planificacion" && h.detail
+    ? `Cambio: ${h.detail.split(",").map((c) => CAMPO_OT[c.trim()] || c.trim()).join(", ")}.`
+    : h.detail || ""
+const montoOVacio = (n) => (n == null ? "" : pesos(n))
+
 export const ordenComoSuya = (o, plan = null) => {
   const cierre = o.odometerClose ?? o.hourmeterClose
+  const historial = o.history || []
+  const anulada = [...historial].reverse().find((h) => h.action === "anulada")
+  const estimados = [o.estimatedLabor, o.estimatedParts, o.estimatedOther]
+  const conEstimado = estimados.some((n) => n != null)
   return {
     // Su pantalla MUESTRA el id de la OT: va el numero de la empresa, con su
     // forma «OT-12». El id de la base viaja aparte para las escrituras.
@@ -132,10 +160,18 @@ export const ordenComoSuya = (o, plan = null) => {
     startedAt: o.startedAt || undefined,
     closedAt: o.closedAt || undefined,
     closingReading: cierre ?? undefined,
-    estimatedCost: "",
+    // Lo que se escribio al crearla, o nada: su orquestador inventaba montos.
+    estimatedCost: conEstimado ? pesos(estimados.reduce((t, n) => t + (Number(n) || 0), 0)) : "",
+    estimatedLabor: montoOVacio(o.estimatedLabor),
+    estimatedParts: montoOVacio(o.estimatedParts),
+    estimatedOther: montoOVacio(o.estimatedOther),
     observations: o.notes || "",
+    cancellationReason: o.cancellationReason || "",
+    cancelledAt: o.status === "cancelada" ? o.closedAt || undefined : undefined,
+    cancelledBy: anulada?.by || undefined,
     tasks: [],
-    audit: [],
+    // EL HISTORIAL DE LA API (0071): una fila por accion, con quien y cuando.
+    audit: historial.map((h) => ({ action: ACCION_OT[h.action] || h.action, at: h.at, detail: detalleDeAccion(h), user: h.by || "" })),
   }
 }
 

@@ -10,7 +10,7 @@
  *   planes  editar manda SOLO lo que cambio y la version que se vio; si otra
  *           persona lo cambio (409) la pantalla lo dice y conserva el borrador;
  *           borrar manda el DELETE
- *   OT      ningun boton de ordenes: la etapa 4 todavia no esta
+ *   OT      se prueban aparte (mantenciones_ordenes.mjs, etapa 4)
  *
  *     SPEC=mantenciones_tipos_planes.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
@@ -129,7 +129,8 @@ await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 const textos = await p.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => b.offsetParent).map((b) => b.innerText.trim()))
 assert.ok(textos.some((t) => /Tipos de mantención/.test(t)), "se ofrecen los tipos")
 assert.ok(textos.some((t) => /Nuevo plan de mantención/.test(t)), "y el plan nuevo")
-assert.ok(!textos.some((t) => /^(Crear OT|Nueva OT|Programar)/.test(t)), "pero ninguna orden de trabajo")
+// Las OT (etapa 4) se crean desde «Ver planes»: las prueba mantenciones_ordenes.mjs.
+assert.ok(!textos.some((t) => /^(Crear OT|Nueva OT|Programar)/.test(t)), "la barra no crea OT: eso es desde el plan")
 
 // ── 2 · Tipos: fabrica se copia, la empresa se renombra ────────────
 await p.getByRole("button", { name: /Tipos de mantención/ }).click()

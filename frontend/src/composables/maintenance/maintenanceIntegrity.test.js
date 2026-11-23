@@ -53,6 +53,7 @@ test('closing a date plan accepts next year instead of repeating its twenty-day 
     const vehicle = module.maintenanceItems.value.find(item => item.id === 'a')
     const plan = module.getVehicleMaintenancePlans(vehicle).find(item => item.name === 'Plan A')
     module.openCreateWorkOrder('a', plan.id, plan.name)
+    Object.assign(module.modalDraft.value, { owner: 'Tecnico de prueba', workshop: 'Taller de prueba' })
     module.submitMaintenanceModal()
     const order = module.workOrders.value.find(item => item.maintenancePlanId === plan.id)
     module.openWorkOrderActionModal(order.id, 'close-order')

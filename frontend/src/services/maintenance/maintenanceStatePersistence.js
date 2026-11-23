@@ -25,7 +25,7 @@ import { cargarEstadoDeMantenciones, datosCargados } from "./estadoDeMantencione
 import { operacionesDeMantenciones } from "./operacionesDeMantenciones.js"
 
 const PENDIENTE =
-  "Esta acción todavía no está conectada: las órdenes de trabajo, sus costos, el cierre y la renovación llegan en las próximas etapas."
+  "Esta acción todavía no está conectada: el cierre de la OT, sus costos y la renovación llegan en la próxima etapa."
 
 const conMotivo = (error) => {
   const e = error instanceof Error ? error : new Error(String(error))
@@ -47,7 +47,19 @@ const ejecutar = async (op, idDeTipo) => {
   }
   if (op.tipo === "plan-crear") return pedirAutenticado("/api/maintenance-plans", { method: "POST", body: cuerpo(conTipo(op.cuerpo)) })
   if (op.tipo === "plan-editar") return pedirAutenticado(`/api/maintenance-plans/${encodeURIComponent(op.id)}`, { method: "PATCH", body: cuerpo(conTipo(op.cambios)) })
-  if (op.tipo === "plan-borrar") return pedirAutenticado(`/api/maintenance-plans/${encodeURIComponent(op.id)}`, { method: "DELETE" })
+  if (op.tipo === "plan-borrar") {
+    const q = op.conOrdenes ? "?conOrdenes=true" : ""
+    return pedirAutenticado(`/api/maintenance-plans/${encodeURIComponent(op.id)}${q}`, { method: "DELETE" })
+  }
+  // LAS ORDENES (etapa 4). Viajan con el id de la BASE (`dbId`), no con el
+  // «OT-12» que muestra su pantalla.
+  if (op.tipo === "orden-crear") return pedirAutenticado("/api/maintenance-work-orders", { method: "POST", body: cuerpo(op.cuerpo) })
+  if (op.tipo === "orden-editar" || op.tipo === "orden-borrar") {
+    if (!op.id) throw new Error(`No se encontró la orden ${op.nombre}. Recarga la página.`)
+    const ruta = `/api/maintenance-work-orders/${encodeURIComponent(op.id)}`
+    if (op.tipo === "orden-editar") return pedirAutenticado(ruta, { method: "PATCH", body: cuerpo(op.cambios) })
+    return pedirAutenticado(`${ruta}?version=${encodeURIComponent(op.version ?? "")}`, { method: "DELETE" })
+  }
   throw new Error(PENDIENTE)
 }
 

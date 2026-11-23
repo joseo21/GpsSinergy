@@ -1216,7 +1216,7 @@
                     <section class="order-detail-costs">
                       <div class="order-detail-cost-heading">
                         <h3>Costos</h3>
-                        <button v-if="canEditOrders && !['finished', 'cancelled'].includes(draft.status)" type="button" @click="emit('manage-work-order-cost', draft.orderId)">Agregar costos</button>
+                        <button v-if="canEditOrders && !['finished', 'cancelled'].includes(draft.status)" type="button" :disabled="!CIERRE_CONECTADO" :title="CIERRE_CONECTADO ? undefined : MOTIVO_CIERRE" data-prueba="agregar-costos-ot" @click="emit('manage-work-order-cost', draft.orderId)">Agregar costos</button>
                       </div>
                       <dl class="order-cost-facts">
                         <div><dt>Presupuesto estimado</dt><dd>{{ draft.estimatedCost || '$ 0' }}</dd></div>
@@ -1361,6 +1361,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { descargarArchivo } from "../../utils/descargarArchivo.js"
+import { CIERRE_CONECTADO, MOTIVO_CIERRE } from "../../utils/maintenance/permisosDeMantenciones.js"
 import { validateMaintenanceOrderStep } from '../../utils/maintenance/maintenanceOrderWizard.js'
 import { getMaintenanceTypeSelection } from '../../utils/maintenance/maintenanceTypeSelection.js'
 import { maintenanceDay } from '../../utils/maintenance/maintenanceHistoricalReading.js'

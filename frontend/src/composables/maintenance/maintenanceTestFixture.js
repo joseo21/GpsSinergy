@@ -11,6 +11,8 @@ export const createMaintenanceTestFixture = (module, vehicleId = 'a', withOrder 
   const plan = module.getVehicleMaintenancePlans(vehicle).find((item) => item.name === name)
   if (!withOrder) return { plan }
   module.openCreateWorkOrder(vehicleId, plan.id, plan.name)
+  // El responsable y el taller se escriben: el formulario ya no los inventa.
+  Object.assign(module.modalDraft.value, { owner: 'Tecnico de prueba', workshop: 'Taller de prueba' })
   module.submitMaintenanceModal()
   return { plan, order: module.workOrders.value.find((item) => item.maintenancePlanId === plan.id) }
 }

@@ -67,6 +67,7 @@ test('cancelled orders disappear and are not listed in the plan deletion warning
     module.submitMaintenanceModal()
     assert.equal(module.workOrders.value.some(row => row.id === order.id), false)
     module.openCreateWorkOrder('a', plan.id)
+    Object.assign(module.modalDraft.value, { owner: 'Tecnico de prueba', workshop: 'Taller de prueba' })
     module.submitMaintenanceModal()
     const newOrder = module.workOrders.value.find(row => row.maintenancePlanId === plan.id)
     assert.ok(newOrder)
