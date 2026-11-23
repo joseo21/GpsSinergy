@@ -1,4 +1,5 @@
 import { ref, shallowRef } from "vue"
+import { empresasACargar } from "../reports/empresasACargar.js"
 
 import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 import { recargarAcceso } from "../access/apiAccessAdapter.js"
@@ -69,13 +70,8 @@ const reemplazar = (id, etiqueta) => {
  * sola dejaba el selector de etiquetas vacio para todas.
  */
 export const recargarEtiquetas = async () => {
-  const empresas = [
-    ...new Set(
-      (usuario.value?.accesses || [])
-        .map((acceso) => normalizeKey(acceso?.companyId))
-        .filter(Boolean),
-    ),
-  ]
+  // La empresa de la DIRECCION, no todas (23-11-2026): ver empresasACargar.js.
+  const empresas = empresasACargar(usuario.value?.accesses)
 
   if (!empresas.length) {
     assetTags.value = []

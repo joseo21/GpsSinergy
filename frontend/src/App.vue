@@ -26,6 +26,9 @@ import AppHeader from "./components/Layout/AppHeader.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
 import ImpersonationBanner from "./components/auth/ImpersonationBanner.vue"
 import { useAuthSession } from "./composables/auth/useAuthSession.js"
+import { recargarEtiquetas } from "./services/activos/apiAssetTagsAdapter.js"
+import { recargarGeocercas } from "./services/activos/apiGeofencesAdapter.js"
+import { recargarReportes } from "./services/reports/apiReportsAdapter.js"
 import { preloadPrivateRouteViews } from "./router"
 
 const route = useRoute()
@@ -70,6 +73,17 @@ watch(
 // a la API se corta y la puerta de sesion anota la suspension. En vez de
 // dejar a la persona en una pantalla que ya no carga nada, se la lleva al
 // ingreso, que muestra el aviso.
+// LOS CATALOGOS SON DE LA EMPRESA DE LA DIRECCION (23-11-2026): al cambiar
+// de empresa --o al llegar a una despues del ingreso-- se piden los suyos.
+// No al recargar la pagina en la misma empresa: eso ya lo hace la sesion.
+watch(
+  () => route.params.empresaId,
+  (empresa, anterior) => {
+    if (!isAuthenticated.value || !empresa || empresa === anterior) return
+    Promise.all([recargarEtiquetas(), recargarGeocercas(), recargarReportes()]).catch(() => {})
+  },
+)
+
 watch(cuentaSuspendida, (suspension) => {
   if (suspension && !isPublicRoute.value) router.replace({ name: "Login" })
 })

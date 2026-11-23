@@ -104,13 +104,11 @@ const login = async ({ identifier, password } = {}) => {
   try {
     await loginApi(identifier, password)
     // Al entrar cambia el universo de datos visible: hay que recargarlo.
-    await Promise.all([
-      recargarAcceso(),
-      recargarUsuarios(),
-      recargarEtiquetas(),
-      recargarGeocercas(),
-      recargarReportes(),
-    ])
+    // Las etiquetas, las geocercas y los informes NO: son por empresa, y la
+    // empresa la dice la direccion a la que se va despues del ingreso. Los
+    // pide App.vue al llegar ahi (23-11-2026); pedirlos aca seria pedirlos
+    // de todas las empresas y despues otra vez de una.
+    await Promise.all([recargarAcceso(), recargarUsuarios()])
     return { ok: true }
   } catch (error) {
     return { ok: false, message: error.message || "Usuario o contraseña incorrectos." }

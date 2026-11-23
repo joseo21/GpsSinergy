@@ -51,102 +51,58 @@ test("reverse geocoding can be disabled without mutating source rows", async () 
   assert.equal(resolvedRows[0].resolvedAddress, undefined)
 })
 
-test("reverse geocoding export limit controls missing address fetches", async () => {
+test("lo que falta se pregunta a NUESTRA API hasta que llega, nunca a un proveedor externo", async () => {
+  /*
+   * Hasta el 23-11-2026 lo que el cache no tenia se le pedia directo a
+   * nominatim.openstreetmap.org: 66 pedidos por carga de Flota. Ahora la API
+   * lo encola para nuestro Nominatim y el navegador vuelve a preguntar EN
+   * LOTE hasta que llega. El limite sigue acotando cuantas se esperan.
+   */
   const originalWindow = globalThis.window
   const originalFetch = globalThis.fetch
   const storageValues = new Map()
-  let fetchCalls = 0
+  const urls = []
+  let lookupCalls = 0
 
   globalThis.window = {
     setTimeout: globalThis.setTimeout,
-    location: {
-      origin: "http://localhost",
-    },
+    location: { origin: "http://localhost" },
     localStorage: {
       getItem: (key) => storageValues.get(key) || null,
-      setItem: (key, value) => {
-        storageValues.set(key, value)
-      },
-      removeItem: (key) => {
-        storageValues.delete(key)
-      },
+      setItem: (key, value) => storageValues.set(key, value),
+      removeItem: (key) => storageValues.delete(key),
     },
   }
-  let lookupCalls = 0
 
   globalThis.fetch = async (url) => {
-    /*
-     * El cache compartido se consulta UNA vez por lote, antes de salir al
-     * proveedor. Se cuenta aparte: lo que el limite controla son los
-     * pedidos al proveedor, que son los caros -- uno por segundo -- y no
-     * esta consulta, que es una sola por muchas coordenadas.
-     */
-    if (String(url).includes("/api/geocode/")) {
-      // El alta va aparte y sin esperar: guardar es un favor para el
-      // proximo, no algo de lo que dependa esta pantalla, asi que
-      // contarla haria la prueba dependiente de cuando termine.
-      if (String(url).includes("/lookup")) lookupCalls += 1
-
-      return { ok: true, status: 204, json: async () => ({}) }
+    urls.push(String(url))
+    if (String(url).includes("/api/geocode/lookup")) {
+      lookupCalls += 1
+      // La primera vez (la siembra) no esta; despues el worker ya la resolvio.
+      const cuerpo = lookupCalls === 1 ? {} : { "-334481,-706701": "Calle 1, Santiago, RM" }
+      return { ok: true, status: 200, json: async () => cuerpo }
     }
-
-    fetchCalls += 1
-
-    return {
-      ok: true,
-      json: async () => ({
-        address: {
-          road: `Calle ${fetchCalls}`,
-          city: "Santiago",
-          state: "RM",
-        },
-      }),
-    }
+    return { ok: false, status: 404, json: async () => ({}) }
   }
 
   try {
     const resolvedRows = await resolveReverseGeocodedSources(
       [
-        {
-          id: "row-1",
-          values: {
-            address: "Sin direccion",
-          },
-          lat: -33.4481,
-          lng: -70.6701,
-        },
-        {
-          id: "row-2",
-          values: {
-            address: "Sin direccion",
-          },
-          lat: -33.4492,
-          lng: -70.6703,
-        },
+        { id: "row-1", values: { address: "Sin direccion" }, lat: -33.4481, lng: -70.6701 },
+        { id: "row-2", values: { address: "Sin direccion" }, lat: -33.4492, lng: -70.6703 },
       ],
-      {
-        limit: 1,
-        resolveAddresses: true,
-      },
+      { limit: 1, resolveAddresses: true },
     )
 
-    assert.equal(fetchCalls, 1)
-    // Una sola consulta al cache para las dos coordenadas, no una por fila.
-    assert.equal(lookupCalls, 1)
-    assert.equal(resolvedRows[0].values.address, "Calle 1, Santiago, RM")
-    assert.equal(resolvedRows[1].values.address, "Coordenadas -33.4492, -70.6703")
+    assert.equal(resolvedRows[0].values.address, "Calle 1, Santiago, RM", "llega desde nuestra API")
+    assert.equal(resolvedRows[1].values.address, "Coordenadas -33.4492, -70.6703", "la que pasa el limite no se espera")
+    assert.ok(lookupCalls >= 2, "volvio a preguntar por la que faltaba")
+    assert.deepEqual(urls.filter((u) => !u.includes("/api/geocode/")), [], `ningun pedido fuera de nuestra API: ${urls}`)
+    assert.ok(!urls.some((u) => /nominatim|openstreetmap/i.test(u)), "nunca a nominatim.openstreetmap.org")
   } finally {
-    if (originalWindow === undefined) {
-      delete globalThis.window
-    } else {
-      globalThis.window = originalWindow
-    }
-
-    if (originalFetch === undefined) {
-      delete globalThis.fetch
-    } else {
-      globalThis.fetch = originalFetch
-    }
+    if (originalWindow === undefined) delete globalThis.window
+    else globalThis.window = originalWindow
+    globalThis.fetch = originalFetch
   }
 })
 
@@ -186,7 +142,7 @@ test("route trip endpoints can be resolved from their own coordinates", async ()
   assert.equal(resolvedRows[0].address, undefined)
 })
 
-test("lo que el cache compartido ya tiene no vuelve a pedirse al proveedor", async () => {
+test("lo que el cache compartido ya tiene no se vuelve a preguntar", async () => {
   /*
    * Es el punto del cache: dos personas mirando la misma flota resolvian
    * las mismas coordenadas dos veces, a un pedido por segundo contra
@@ -253,7 +209,7 @@ test("lo que el cache compartido ya tiene no vuelve a pedirse al proveedor", asy
      * por horas al que esta esperando su informe.
      */
     assert.equal(prioridadPedida, "urgent")
-    assert.equal(proveedorCalls, 0, "salio al proveedor teniendo la direccion en cache")
+    assert.equal(proveedorCalls, 0, "pidio fuera de nuestra API teniendo la direccion en cache")
     assert.equal(filas[0].values.address, "Avenida cacheada 123")
   } finally {
     if (originalWindow === undefined) delete globalThis.window

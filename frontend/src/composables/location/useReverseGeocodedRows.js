@@ -248,7 +248,10 @@ export function useReverseGeocodedRows(
       ...Object.fromEntries(candidates.map(({ key }) => [key, true])),
     }
 
-    for (const { key, coordinates } of candidates) {
+    // TODAS A LA VEZ (23-11-2026): las direcciones las resuelve nuestra API
+    // en lote, y cada fila se completa cuando llega la suya. En fila, una
+    // coordenada sin calle hacia esperar a todas las de abajo.
+    await Promise.all(candidates.map(async ({ key, coordinates }) => {
       const address = await reverseGeocodeCoordinates(coordinates)
 
       const nextPending = { ...pendingAddressByKey.value }
@@ -262,7 +265,7 @@ export function useReverseGeocodedRows(
         }
         scheduleFailedRetry()
 
-        continue
+        return
       }
 
       resolvedAddressByKey.value = {
@@ -274,7 +277,7 @@ export function useReverseGeocodedRows(
       delete nextFailed[key]
       failedAddressByKey.value = nextFailed
       scheduleFailedRetry()
-    }
+    }))
   }
 
   watch(

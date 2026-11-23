@@ -1,4 +1,5 @@
 import { ref, shallowRef } from "vue"
+import { empresasACargar } from "./empresasACargar.js"
 
 import { createApiAuthAdapter } from "../auth/apiAuthAdapter.js"
 
@@ -31,16 +32,6 @@ const error = ref(null)
 
 const normalizeKey = (value) => String(value ?? "")
 
-const empresasDelUsuario = () => {
-  return [
-    ...new Set(
-      (usuario.value?.accesses || [])
-        .map((acceso) => normalizeKey(acceso?.companyId))
-        .filter(Boolean),
-    ),
-  ]
-}
-
 const consulta = (companyId) => `?companyId=${encodeURIComponent(companyId)}`
 
 const RECURSOS = [
@@ -56,7 +47,8 @@ const RECURSOS = [
  * pantalla en vez de dejar el modulo en blanco.
  */
 export const recargarReportes = async () => {
-  const empresas = empresasDelUsuario()
+  // La empresa de la DIRECCION, no todas (23-11-2026): ver empresasACargar.js.
+  const empresas = empresasACargar(usuario.value?.accesses)
 
   if (!empresas.length) {
     RECURSOS.forEach(([, lista]) => {

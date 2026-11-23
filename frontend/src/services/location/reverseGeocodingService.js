@@ -1,14 +1,28 @@
-import { readJsonStorage, readStorageValue, writeJsonStorage } from "../storage/browserStorage.js"
+import { readJsonStorage, writeJsonStorage } from "../storage/browserStorage.js"
 import {
   buscarEnCacheCompartido,
   claveCompartida,
-  guardarEnCacheCompartido,
 } from "./sharedGeocodeCache.js"
 
+/*
+ * LAS DIRECCIONES SALEN SOLO DE NUESTRA API (23-11-2026).
+ *
+ * Hasta esa fecha, lo que el cache compartido no tenia el navegador se lo
+ * pedia DIRECTO a nominatim.openstreetmap.org, de a una por segundo: 66
+ * pedidos por cada carga de Flota, medido. Era lento, podia bloquearnos, y
+ * mandaba las posiciones de los clientes a un tercero.
+ *
+ * Ahora lo que falta se pregunta a `/api/geocode/lookup`, que lo ENCOLA con
+ * prioridad para nuestro Nominatim (gps-geo, 20 consultas por segundo) y lo
+ * guarda en el cache compartido. El navegador vuelve a preguntar por lo que
+ * sigue faltando, en LOTE, cada `REPREGUNTA_MS`, hasta `ESPERA_MAX_MS`: la
+ * pantalla nunca espera, muestra «Buscando dirección…» y la completa cuando
+ * llega. Ningun proveedor externo, ninguna URL configurable desde el
+ * navegador.
+ */
 const CACHE_KEY = "sinergy-reverse-geocoding-cache-v1"
-const PROVIDER_OVERRIDE_KEY = "sinergy-reverse-geocoding-url"
-const DEFAULT_PROVIDER_URL = "https://nominatim.openstreetmap.org/reverse"
-const REQUEST_INTERVAL_MS = 1100
+const REPREGUNTA_MS = 1500
+const ESPERA_MAX_MS = 20000
 const MAX_CACHE_ENTRIES = 800
 const COORDINATE_CACHE_DECIMALS = 4
 const DEFAULT_SOURCE_RESOLVE_LIMIT = 60
@@ -16,15 +30,7 @@ const DEFAULT_SOURCE_RESOLVE_LIMIT = 60
 export const REVERSE_GEOCODING_ATTRIBUTION = "Direcciones por OpenStreetMap"
 
 let memoryCache = null
-let lastRequestAt = 0
-let requestQueue = Promise.resolve()
 const pendingRequests = new Map()
-
-const wait = (milliseconds) => {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, milliseconds)
-  })
-}
 
 const readCache = () => {
   if (memoryCache) return memoryCache
@@ -42,17 +48,6 @@ const persistCache = () => {
   }
 
   writeJsonStorage(CACHE_KEY, memoryCache || {})
-}
-
-const getRuntimeProviderUrl = () => {
-  if (typeof window === "undefined") return DEFAULT_PROVIDER_URL
-
-  return (
-    window.__SINERGY_REVERSE_GEOCODING_URL__ ||
-    readStorageValue(PROVIDER_OVERRIDE_KEY) ||
-    import.meta.env?.VITE_REVERSE_GEOCODING_URL ||
-    DEFAULT_PROVIDER_URL
-  )
 }
 
 export const isReverseGeocodingEnabled = () => {
@@ -374,66 +369,52 @@ export const shouldResolveReverseGeocode = (source = {}) => {
   return Boolean(getReverseGeocodeCoordinates(source))
 }
 
-const buildProviderUrl = (coordinates) => {
-  const providerUrl = getRuntimeProviderUrl()
-  const baseUrl = typeof window === "undefined" ? DEFAULT_PROVIDER_URL : window.location.origin
-  const url = new URL(providerUrl, baseUrl)
+// ── LO QUE FALTA, A NUESTRA API, EN LOTE ─────────────────────────────
+// Cada coordenada que falta espera en `esperando` (clave local -> sus datos
+// y quienes la esperan). Un solo ciclo pregunta por TODAS a la vez.
+const esperando = new Map()
+let ciclo = null
 
-  url.searchParams.set("format", "jsonv2")
-  url.searchParams.set("lat", String(coordinates.lat))
-  url.searchParams.set("lon", String(coordinates.lng))
-  url.searchParams.set("zoom", "18")
-  url.searchParams.set("addressdetails", "1")
-  url.searchParams.set("accept-language", "es")
-
-  return url
+const preguntarPorLasQueFaltan = async () => {
+  ciclo = null
+  if (!esperando.size) return
+  const ahora = Date.now()
+  const lote = Array.from(esperando.values())
+  const encontradas = await buscarEnCacheCompartido(lote.map(({ lat, lng }) => ({ lat, lng })), { priority: "urgent" })
+  const nuevas = {}
+  for (const item of lote) {
+    const direccion = encontradas.get(claveCompartida(item.lat, item.lng))
+    if (direccion) {
+      nuevas[item.claveLocal] = direccion
+      esperando.delete(item.claveLocal)
+      item.resolver(direccion)
+    } else if (ahora - item.desde >= ESPERA_MAX_MS) {
+      // No llego a tiempo (o la coordenada no tiene calle): la pantalla deja
+      // de esperar. El servidor la sigue teniendo en cola.
+      esperando.delete(item.claveLocal)
+      item.resolver(null)
+    }
+  }
+  if (Object.keys(nuevas).length) {
+    memoryCache = { ...readCache(), ...nuevas }
+    persistCache()
+  }
+  if (esperando.size) programar(REPREGUNTA_MS)
 }
 
-const buildAddressLabel = (payload = {}) => {
-  const address = payload.address || {}
-  const road = address.road || address.pedestrian || address.footway || address.path
-  const houseNumber = address.house_number
-  const street = [road, houseNumber].filter(Boolean).join(" ")
-  const locality =
-    address.neighbourhood ||
-    address.suburb ||
-    address.city_district ||
-    address.city ||
-    address.town ||
-    address.village ||
-    address.municipality
-  const region = address.state || address.region || address.county
-  const label = [street, locality, region].filter(Boolean).join(", ")
-
-  return label || payload.display_name || ""
-}
-
-const runQueuedRequest = async (request) => {
-  requestQueue = requestQueue
-    .catch(() => null)
-    .then(async () => {
-      const elapsed = Date.now() - lastRequestAt
-
-      if (elapsed < REQUEST_INTERVAL_MS) {
-        await wait(REQUEST_INTERVAL_MS - elapsed)
-      }
-
-      lastRequestAt = Date.now()
-
-      return request()
+const programar = (ms) => {
+  if (ciclo !== null || typeof setTimeout !== "function") return
+  ciclo = setTimeout(() => {
+    preguntarPorLasQueFaltan().catch(() => {
+      // Sin respuesta de la API se vuelve a intentar en el ciclo siguiente.
+      ciclo = null
+      if (esperando.size) programar(REPREGUNTA_MS)
     })
-
-  return requestQueue
+  }, ms)
 }
 
 export const reverseGeocodeCoordinates = async (coordinates) => {
-  if (
-    !isReverseGeocodingEnabled() ||
-    typeof window === "undefined" ||
-    typeof fetch !== "function"
-  ) {
-    return null
-  }
+  if (!isReverseGeocodingEnabled()) return null
 
   const key = getReverseGeocodeKey(coordinates)
 
@@ -444,36 +425,15 @@ export const reverseGeocodeCoordinates = async (coordinates) => {
   if (cache[key]) return cache[key]
   if (pendingRequests.has(key)) return pendingRequests.get(key)
 
-  const request = runQueuedRequest(async () => {
-    try {
-      const response = await fetch(buildProviderUrl(coordinates), {
-        headers: {
-          Accept: "application/json",
-        },
-      })
-
-      if (!response.ok) return null
-
-      const payload = await response.json()
-      const address = buildAddressLabel(payload)
-
-      if (!address) return null
-
-      memoryCache = {
-        ...readCache(),
-        [key]: address,
-      }
-      persistCache()
-
-      return address
-    } catch {
-      return null
-    } finally {
-      pendingRequests.delete(key)
-    }
-  })
+  const lat = parseCoordinate(coordinates.lat)
+  const lng = parseCoordinate(coordinates.lng)
+  const request = new Promise((resolve) => {
+    esperando.set(key, { claveLocal: key, lat, lng, desde: Date.now(), resolver: resolve })
+  }).finally(() => pendingRequests.delete(key))
 
   pendingRequests.set(key, request)
+  // La primera pregunta sale enseguida, juntando las que lleguen en ese rato.
+  programar(50)
 
   return request
 }
@@ -569,8 +529,6 @@ export const resolveReverseGeocodedSources = async (
   const resolvedAddressByKey = new Map()
   const resolveLimit = Math.max(0, Number(limit) || 0)
   let resolvedMissingCount = 0
-  /* Lo que resuelva ESTE navegador, para dejarselo a los demas. */
-  const resueltasAhora = []
 
   const resolveAddress = async ({ existingAddress = "", coordinates = null } = {}) => {
     if (!isResolvableAddressPlaceholder(existingAddress)) {
@@ -597,7 +555,6 @@ export const resolveReverseGeocodedSources = async (
 
       if (address) {
         resolvedAddressByKey.set(key, address)
-        resueltasAhora.push({ lat: coordinates.lat, lng: coordinates.lng, address })
 
         return address
       }
@@ -623,9 +580,10 @@ export const resolveReverseGeocodedSources = async (
     resolveTripEndpoints,
   })
 
-  const resolvedRows = []
-
-  for (const source of rows) {
+  // TODAS LAS FILAS A LA VEZ (23-11-2026): cada direccion que falta espera
+  // a nuestra API, y en fila una coordenada sin calle hacia esperar a las de
+  // atras. En paralelo la espera total es la de la mas lenta, no la suma.
+  const resolverFila = async (source) => {
     let resolvedRow = source
 
     if (resolveAddresses) {
@@ -653,14 +611,10 @@ export const resolveReverseGeocodedSources = async (
       })
     }
 
-    resolvedRows.push(resolvedRow)
+    return resolvedRow
   }
 
-  // Sin await: guardar es un favor para el proximo, no algo de lo que
-  // dependa esta pantalla.
-  if (resueltasAhora.length) {
-    guardarEnCacheCompartido(resueltasAhora).catch(() => {})
-  }
-
-  return resolvedRows
+  // Lo resuelto ya lo guardo el servidor en el cache compartido: no hay nada
+  // que devolverle.
+  return Promise.all(rows.map(resolverFila))
 }
