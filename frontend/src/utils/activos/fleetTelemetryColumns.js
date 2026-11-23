@@ -10,6 +10,7 @@
  */
 
 import { DEVICE_TELEMETRY_COLUMNS } from "./deviceTelemetryColumns.js"
+import { estaOffline } from "./velocidadVigente.js"
 export const FLEET_TELEMETRY_COLUMNS = [
   /*
    * Las del equipo salen del catalogo compartido: estaban repetidas aca y
@@ -264,6 +265,8 @@ export const getCellValue = (activo, column) => {
   if (column.key === "coordinates") return formatCoordinates(activo)
 
   if (column.key === "velocidad") {
+    // Offline: la ultima velocidad no es la de ahora (utils/activos/velocidadVigente.js).
+    if (estaOffline(activo)) return "—"
     const value = getFirstDefined(activo.velocidad, activo.velocidad_kmh, activo.speed)
     const numberValue = parseTelemetryNumber(value)
 

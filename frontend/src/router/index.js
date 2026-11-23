@@ -1,4 +1,5 @@
 import { START_LOCATION, createRouter, createWebHistory } from "vue-router"
+import { RED_OCUPADA_MS, redLibre } from "../utils/red/redLibre.js"
 import { versionServidaEsOtra } from "../services/app/staleBuildReload.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession, sesionLista } from "../composables/auth/useAuthSession.js"
@@ -53,19 +54,7 @@ const routeViewLoaders = {
  */
 const PRIVATE_ROUTE_VIEW_KEYS = ["activos", "alertas", "reports", "offline"]
 
-// La red esta libre si no termino ninguna descarga en los ultimos 2 s y la
-// persona no pidio ahorrar datos. Es aproximado a proposito: alcanza para no
-// pisar la carga de la pantalla que se esta viendo.
-const RED_OCUPADA_MS = 2000
-const redLibre = () => {
-  if (typeof window === "undefined") return false
-  if (window.navigator?.connection?.saveData) return false
-  if (/(^|-)2g$/.test(window.navigator?.connection?.effectiveType || "")) return false
-  if (document.visibilityState === "hidden") return false
-  const descargas = window.performance?.getEntriesByType?.("resource") || []
-  const ultima = descargas.reduce((max, d) => Math.max(max, d.responseEnd || 0), 0)
-  return window.performance.now() - ultima > RED_OCUPADA_MS
-}
+// La regla de «red libre» vive en utils/red/redLibre.js.
 const preloadedRouteViewKeys = new Set()
 
 export const preloadPrivateRouteViews = ({

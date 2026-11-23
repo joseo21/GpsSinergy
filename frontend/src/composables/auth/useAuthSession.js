@@ -1,4 +1,6 @@
 import { computed, ref } from "vue"
+import { empresaActiva } from "../../services/reports/empresaActiva.js"
+import { marcarCatalogosDe } from "../../services/reports/empresasACargar.js"
 
 import { createApiAuthAdapter } from "../../services/auth/apiAuthAdapter.js"
 import { recargarAcceso } from "../../services/access/apiAccessAdapter.js"
@@ -54,14 +56,23 @@ export const sesionLista = restaurar()
     // Las etiquetas pueden ir en paralelo: se piden por empresa y esa
     // lista sale de los accesos del usuario, que restaurar() ya dejo
     // puestos, no del catalogo que trae recargarAcceso().
+    //
+    // LA PANTALLA ESPERA SOLO LO QUE DECIDE LOS PERMISOS (23-11-2026): el
+    // guardia del router espera esta promesa, y esperaba TAMBIEN usuarios,
+    // etiquetas, geocercas e informes --unos 25 pedidos--, asi que Flota no
+    // empezaba a dibujarse hasta que llegaban todos (medido desde la oficina:
+    // 2,3 s solo en eso). Ahora se espera el acceso (catalogo y empresas) y
+    // lo demas se pide detras. Los catalogos son de la empresa de la
+    // direccion: si la pagina no es de una empresa («/», el ingreso), los
+    // pide App.vue al llegar a una, y no se piden los de todas.
     if (usuario.value) {
-      await Promise.all([
-        recargarAcceso(),
+      await recargarAcceso()
+      const enUnaEmpresa = Boolean(empresaActiva())
+      if (enUnaEmpresa) marcarCatalogosDe(empresaActiva())
+      Promise.all([
         recargarUsuarios(),
-        recargarEtiquetas(),
-        recargarGeocercas(),
-        recargarReportes(),
-      ])
+        ...(enUnaEmpresa ? [recargarEtiquetas(), recargarGeocercas(), recargarReportes()] : []),
+      ]).catch(() => {})
     }
   })
   .finally(() => {
@@ -102,6 +113,8 @@ const defaultAuthenticatedRoute = computed(() => {
 
 const login = async ({ identifier, password } = {}) => {
   try {
+    // Otra cuenta, otros catalogos: se vuelven a pedir al llegar a la empresa.
+    marcarCatalogosDe("")
     await loginApi(identifier, password)
     // Al entrar cambia el universo de datos visible: hay que recargarlo.
     // Las etiquetas, las geocercas y los informes NO: son por empresa, y la
@@ -116,6 +129,7 @@ const login = async ({ identifier, password } = {}) => {
 }
 
 const logout = async () => {
+  marcarCatalogosDe("")
   await logoutApi()
 }
 

@@ -81,6 +81,7 @@
 </template>
 
 <script setup>
+import { cuandoLaRedEsteLibre } from "../../../utils/red/redLibre.js"
 import { defineAsyncComponent, h, onBeforeUnmount, onMounted, watch } from "vue"
 
 import FleetTable from "./FleetTable.vue"
@@ -292,8 +293,15 @@ const preloadAllowedSections = () => {
   })
 }
 
+let cancelarEsperaDeRed = null
+
 const cancelScheduledPreload = () => {
   if (typeof window === "undefined") return
+
+  if (cancelarEsperaDeRed) {
+    cancelarEsperaDeRed()
+    cancelarEsperaDeRed = null
+  }
 
   if (idlePreloadId !== null && typeof window.cancelIdleCallback === "function") {
     window.cancelIdleCallback(idlePreloadId)
@@ -312,6 +320,15 @@ const scheduleAllowedSectionPreload = () => {
 
   if (typeof window === "undefined") return
 
+  // Las secciones que no se ven esperan a que la RED este libre, no solo el
+  // procesador (23-11-2026): ver utils/red/redLibre.js.
+  cancelarEsperaDeRed = cuandoLaRedEsteLibre(() => {
+    cancelarEsperaDeRed = null
+    programarConElProcesadorLibre()
+  })
+}
+
+const programarConElProcesadorLibre = () => {
   if (typeof window.requestIdleCallback === "function") {
     idlePreloadId = window.requestIdleCallback(
       () => {

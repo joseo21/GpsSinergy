@@ -29,6 +29,7 @@ import { useAuthSession } from "./composables/auth/useAuthSession.js"
 import { recargarEtiquetas } from "./services/activos/apiAssetTagsAdapter.js"
 import { recargarGeocercas } from "./services/activos/apiGeofencesAdapter.js"
 import { recargarReportes } from "./services/reports/apiReportsAdapter.js"
+import { catalogosSonDe, marcarCatalogosDe } from "./services/reports/empresasACargar.js"
 import { preloadPrivateRouteViews } from "./router"
 
 const route = useRoute()
@@ -79,7 +80,8 @@ watch(
 watch(
   () => route.params.empresaId,
   (empresa, anterior) => {
-    if (!isAuthenticated.value || !empresa || empresa === anterior) return
+    if (!isAuthenticated.value || !empresa || empresa === anterior || catalogosSonDe(empresa)) return
+    marcarCatalogosDe(empresa)
     Promise.all([recargarEtiquetas(), recargarGeocercas(), recargarReportes()]).catch(() => {})
   },
 )

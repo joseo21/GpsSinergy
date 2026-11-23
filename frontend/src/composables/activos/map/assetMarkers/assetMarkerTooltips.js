@@ -1,4 +1,5 @@
 import { patenteDeVehiculo } from "../../../../utils/activos/nombreDeVehiculo.js"
+import { estaOffline } from "../../../../utils/activos/velocidadVigente.js"
 import { normalizeSignatureValue } from "../../../../utils/mapSignatureUtils.js"
 import {
   getGeofenceLocationLabelForAsset,
@@ -141,7 +142,12 @@ const getActivoTooltipContent = (
   // La patente SOLO si esta cargada (20-11-2026): nunca «Sin patente».
   const patent = escapeTooltipHtml(patenteDeVehiculo(activo))
   const status = escapeTooltipHtml(getActivoStatusLabel(activo.estado))
-  const speed = escapeTooltipHtml(getActivoSpeedLabel(activo))
+  // Offline: la velocidad va con la fecha del ultimo reporte, nunca sola.
+  const speed = escapeTooltipHtml(
+    estaOffline(activo)
+      ? `— (${getActivoSpeedLabel(activo)} el ${getActivoLastReportLabel(activo)})`
+      : getActivoSpeedLabel(activo),
+  )
   const lastReport = escapeTooltipHtml(getActivoLastReportLabel(activo))
   const address = escapeTooltipHtml(
     getActivoAddressLabel(activo, geofences, {

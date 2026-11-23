@@ -19,3 +19,10 @@ export const empresasACargar = (accesos = []) => {
   const activa = empresaActiva()
   return activa && todas.includes(activa) ? [activa] : todas
 }
+
+// DE QUE EMPRESA SON LOS CATALOGOS YA PEDIDOS: la sesion los pide al cargar
+// la pagina y App.vue al cambiar de empresa; sin esto, entrar directo a una
+// direccion de empresa los pedia dos veces.
+let catalogosDe = ""
+export const marcarCatalogosDe = (empresa) => { catalogosDe = String(empresa || "") }
+export const catalogosSonDe = (empresa) => Boolean(empresa) && catalogosDe === String(empresa)
