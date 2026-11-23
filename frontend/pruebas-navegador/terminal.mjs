@@ -70,7 +70,9 @@ ok((await entrada.count()) > 0, "el menú del vehículo ofrece Terminal")
 await entrada.click()
 await p.waitForTimeout(2000)
 
-const modal = p.locator("[data-terminal-input]").first()
+// El campo de comandos ya no se muestra desde el 20-11-2026 («Comandos» no
+// esta conectado): el terminal abierto se reconoce por su ventana.
+const modal = p.locator('[data-prueba="terminal"]').first()
 ok((await modal.count()) > 0, "el terminal quedó abierto")
 
 await captura("1-abierto")

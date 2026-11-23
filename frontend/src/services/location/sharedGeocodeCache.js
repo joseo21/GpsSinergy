@@ -25,8 +25,25 @@ const GRILLA = 10000
 /* El tope que acepta la API. Lotes mas grandes se parten. */
 const MAX_LOTE = 500
 
+/*
+ * REDONDEAR COMO EL SERVIDOR (23-11-2026). La API arma la clave con
+ * `round()` de Python, que lleva un ,5 exacto al PAR (−707.151,5 → −707.152),
+ * y `Math.round` lo lleva hacia arriba (→ −707.151). Una coordenada con cinco
+ * decimales terminada en 5 (−70,71515) quedaba con otra clave: estaba en el
+ * cache y el navegador no la reconocia, y la esperaba hasta el tope. Los dos
+ * hacen la misma multiplicacion en punto flotante, asi que redondeando igual
+ * dan la misma clave.
+ */
+export const redondearComoElServidor = (x) => {
+  const piso = Math.floor(x)
+  const resto = x - piso
+  if (resto < 0.5) return piso
+  if (resto > 0.5) return piso + 1
+  return piso % 2 === 0 ? piso : piso + 1
+}
+
 const claveDeServidor = (lat, lng) => {
-  return `${Math.round(lat * GRILLA)},${Math.round(lng * GRILLA)}`
+  return `${redondearComoElServidor(lat * GRILLA)},${redondearComoElServidor(lng * GRILLA)}`
 }
 
 const enPedazos = (lista, tamano) => {

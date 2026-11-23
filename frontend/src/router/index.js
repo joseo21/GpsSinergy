@@ -42,15 +42,30 @@ const routeViewLoaders = {
  * Informes o Usuarios no descargue el modulo entero; esto no es ese
  * caso.
  */
-const PRIVATE_ROUTE_VIEW_KEYS = [
-  "activos",
-  "offline",
-  "reports",
-  "maintenance",
-  "audit",
-  "users",
-  "companies",
-]
+/*
+ * SOLO LAS PANTALLAS DE OPERACION MAS USADAS, Y SOLO CON LA RED LIBRE
+ * (23-11-2026, pedido del usuario). Antes se bajaban siete pantallas a los
+ * 1,8 s de cargar --las de administracion incluidas, que abre una persona
+ * cada tanto--, compitiendo con lo que se estaba viendo en una conexion
+ * lenta. Y nunca `vendor-excel` ni `vendor-pdf`: ninguna de estas pantallas
+ * los importa al abrirse (ver `advancedChunks` en vite.config.js), se bajan
+ * al exportar.
+ */
+const PRIVATE_ROUTE_VIEW_KEYS = ["activos", "alertas", "reports", "offline"]
+
+// La red esta libre si no termino ninguna descarga en los ultimos 2 s y la
+// persona no pidio ahorrar datos. Es aproximado a proposito: alcanza para no
+// pisar la carga de la pantalla que se esta viendo.
+const RED_OCUPADA_MS = 2000
+const redLibre = () => {
+  if (typeof window === "undefined") return false
+  if (window.navigator?.connection?.saveData) return false
+  if (/(^|-)2g$/.test(window.navigator?.connection?.effectiveType || "")) return false
+  if (document.visibilityState === "hidden") return false
+  const descargas = window.performance?.getEntriesByType?.("resource") || []
+  const ultima = descargas.reduce((max, d) => Math.max(max, d.responseEnd || 0), 0)
+  return window.performance.now() - ultima > RED_OCUPADA_MS
+}
 const preloadedRouteViewKeys = new Set()
 
 export const preloadPrivateRouteViews = ({
@@ -105,6 +120,12 @@ export const preloadPrivateRouteViews = ({
 
     idleId = null
     timeoutId = null
+
+    // Con la red ocupada se espera, sin bajar nada.
+    if (!redLibre()) {
+      timeoutId = window.setTimeout(scheduleNextLoad, RED_OCUPADA_MS)
+      return
+    }
 
     const key = pendingKeys.shift()
     const loadView = routeViewLoaders[key]

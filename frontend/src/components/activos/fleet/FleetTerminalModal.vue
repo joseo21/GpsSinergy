@@ -7,6 +7,7 @@
     >
       <section
         ref="modalRef"
+        data-prueba="terminal"
         class="fixed flex flex-col overflow-hidden rounded-2xl bg-white shadow-[0_28px_80px_rgba(15,23,42,0.35)] ring-1 ring-[#102372]/15"
         :class="isInteracting ? 'select-none' : ''"
         :style="modalFrameStyle"

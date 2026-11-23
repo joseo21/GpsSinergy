@@ -52,6 +52,15 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: getVendorChunk,
+        // EL AYUDANTE DE PRECARGA DE VITE VA EN SU PROPIO TROZO (23-11-2026).
+        // El empaquetador lo metia en `vendor-pdf`, y como toda pantalla con
+        // un import diferido lo usa, TODAS importaban los 431 KB de jsPDF
+        // --Flota incluida-- para usar unas pocas lineas. `manualChunks` no
+        // alcanza a los modulos virtuales (`\0vite/preload-helper.js`); el
+        // grupo de rolldown si.
+        advancedChunks: {
+          groups: [{ name: "vite-precarga", test: /vite\/preload-helper/, priority: 100 }],
+        },
       },
     },
   },
