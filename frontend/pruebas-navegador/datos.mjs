@@ -1114,8 +1114,15 @@ const EQUIPOS_SIN_REPORTE = [
  * --uno de dos dias, para el filtro de duracion--, y uno (la grua) que hoy
  * NO esta sin reportar. Con 90 dias la respuesta viene recortada.
  */
+// EL HISTORIAL SE CUENTA DESDE EL RELOJ REAL (23-11-2026). La pantalla
+// filtra «los ultimos 30 dias» contra la hora de hoy, asi que un silencio
+// anclado a una fecha fija se iba cayendo de la ventana con los dias: «la
+// Rampla 329» termino 400 h antes del 11-11 y desde el 23-11 ya no entraba,
+// y la prueba fallaba sola, sin que nada cambiara. «Hace 400 horas» es desde
+// ahora, que es lo que la pantalla mide.
+const AHORA_HISTORIAL = Date.now()
 const silencio = (i, nombre, patente, finHaceH, duracionS) => {
-  const fin = AHORA_SR - finHaceH * 3600 * 1000
+  const fin = AHORA_HISTORIAL - finHaceH * 3600 * 1000
   return { id: `asset-${200 + i}`, dbId: 200 + i, nombre, patente, imei: `86812345${String(6000000 + i).padStart(7, "0")}`,
            inicio: new Date(fin - duracionS * 1000).toISOString(), fin: new Date(fin).toISOString(), duracionS }
 }
@@ -1132,7 +1139,7 @@ const historialSinReporte = (url) => {
   return {
     desde: "2026-10-13", hasta: "2026-11-12", diasPedidos: dias, pisoMinutos: 30,
     recorte: dias === 90 ? { diasPedidos: 90, diasMedidos: 41, puntos: 4900000, puntosDeLaVentanaCompleta: 10600000, tope: 5000000 } : null,
-    episodios: dias === 7 ? HISTORIAL_SIN_REPORTE.filter((e) => Date.parse(e.fin) > AHORA_SR - 7 * D * 1000) : HISTORIAL_SIN_REPORTE,
+    episodios: dias === 7 ? HISTORIAL_SIN_REPORTE.filter((e) => Date.parse(e.fin) > AHORA_HISTORIAL - 7 * D * 1000) : HISTORIAL_SIN_REPORTE,
   }
 }
 
