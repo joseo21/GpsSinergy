@@ -21,9 +21,9 @@ trap limpiar EXIT INT TERM PIPE
 
 docker run --rm --name "$MARCA" --env-file "$CRED" \
   -v "$AQUI":/prueba:ro -v "$SALIDA":/salida -w /trabajo --tmpfs /trabajo \
-  -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 -e TZ=America/Santiago \
+  -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 -e TZ=America/Santiago -e BASE_URL="${BASE_URL:-}" \
   mcr.microsoft.com/playwright:v1.56.0-noble \
-  sh -c "set -e; cp /prueba/verificar.mjs . \
+  sh -c "set -e; cp /prueba/${GUION:-verificar.mjs} . \
     && npm install --no-audit --no-fund --loglevel=error playwright@1.56.0 >/dev/null \
-    && node verificar.mjs"
+    && node ${GUION:-verificar.mjs}"
 echo "Capturas en $SALIDA"
