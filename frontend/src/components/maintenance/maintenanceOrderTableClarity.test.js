@@ -6,9 +6,10 @@ import { parse, compileScript, compileTemplate } from "@vue/compiler-sfc"
 test("orders shows operational KPI and fixed columns without duplicating maintenance under plate", () => {
   const source = readFileSync(new URL("./MaintenanceWorkOrdersTab.vue", import.meta.url), "utf8")
   assert.doesNotMatch(source, /order.type|Estimado:|getCostDeviation|metric.detail/)
-  assert.match(source, /<th>Costo real<\/th>/)
+  // La capa responsiva (24-11-2026) les puso clase a las columnas que se pliegan.
+  assert.match(source, /<th( class="[^"]*")?>Costo real<\/th>/)
   assert.doesNotMatch(source, /showPriority|orders-column-menu|closeColumnsOnBlur/)
-  assert.match(source, /<th>Prioridad<\/th>/)
+  assert.match(source, /<th( class="[^"]*")?>Prioridad<\/th>/)
   assert.match(source, /getPriorityClass\(order.priority\)/)
   assert.match(source, /class="expand-table-button"/)
   const metrics = source.slice(source.indexOf("const summaryMetrics"), source.indexOf("const getDeadlineStatus"))

@@ -105,7 +105,7 @@
         class="min-h-0 flex-1"
         :class="
           activeTab === 'overview'
-            ? 'overflow-hidden p-0'
+            ? 'overflow-hidden p-0 maintenance-overview-main'
             : [
                 'overflow-y-auto px-4 py-4 sm:px-6',
                 {
@@ -960,5 +960,11 @@ watch([() => route.params.empresaId, () => route.query.orderId, workOrders], asy
   }
   .maintenance-context-toolbar, .maintenance-context-header { padding: 12px; }
   .maintenance-context-actions { width: 100%; }
+}
+
+/* Con poco alto (zoom 150 % en un notebook: 512 px) se desplaza la pagina y
+   no la tabla de Flota, que quedaba en una fila visible (24-11-2026). */
+@media (max-height: 640px) {
+  .maintenance-overview-main { overflow-y: auto !important; }
 }
 </style>

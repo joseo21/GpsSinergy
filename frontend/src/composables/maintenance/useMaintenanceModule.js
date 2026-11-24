@@ -517,8 +517,13 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     // vacio. Lo del vehiculo que si existe (patente, nombre, lecturas) viene
     // del activo.
     const baseType = ""
-    const rawOdometer = asset.odometro ?? asset.odometer
-    const odometer = rawOdometer == null || String(rawOdometer).trim() === "" ? null : parseNumber(rawOdometer)
+    // EL NUMERO PRIMERO (24-11-2026): `odometro` es el texto «151.234,5 km»
+    // y para un equipo sin odometro es «-», que `parseNumber` leia como 0 km.
+    // `odometer` es el numero (o null); un punto ahi es DECIMAL, asi que
+    // tampoco puede pasar por `parseNumber`, que quita los puntos.
+    const odometer = typeof asset.odometer === "number" && Number.isFinite(asset.odometer)
+      ? asset.odometer
+      : asset.odometer == null && /\d/.test(String(asset.odometro ?? "")) ? parseNumber(asset.odometro) : null
     const hasHourMeter = index % 5 !== 4
     const hourMeterHours = readMaintenanceHours(asset)
     const manualPlan = sortFleetPlansByPriority(getVehicleMaintenancePlans({

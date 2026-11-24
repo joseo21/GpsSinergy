@@ -1,6 +1,17 @@
 <template>
-  <section class="overview-layout">
-    <aside class="filter-panel">
+  <!-- RESPONSIVO (24-11-2026): por debajo de 1.400 px los filtros se pliegan
+       en el boton «Filtros» de la tabla y se abren ENCIMA de ella, como en
+       Sin reporte; la tabla conserva todo el ancho. -->
+  <section class="overview-layout" :class="{ 'filtros-abiertos': filtrosAbiertos }" @keydown.esc="filtrosAbiertos = false">
+    <button
+      v-if="filtrosAbiertos"
+      type="button"
+      class="filtros-fondo"
+      aria-label="Cerrar filtros"
+      tabindex="-1"
+      @click="filtrosAbiertos = false"
+    />
+    <aside class="filter-panel" :class="{ 'filtros-desplegados': filtrosAbiertos }" data-prueba="filtros-flota">
       <header>
         <h2><SvgIcon name="filter-main" /> Filtros</h2>
         <button type="button" class="clear-header" title="Limpiar filtros" @click="clearLocalFilters">
@@ -49,6 +60,16 @@
           <div ref="columnMenuRoot" class="table-controls">
             <button
               type="button"
+              class="columns-button filtros-boton"
+              :class="{ 'filtros-boton--activo': filtrosAbiertos }"
+              :aria-expanded="filtrosAbiertos"
+              data-prueba="abrir-filtros-flota"
+              @click="filtrosAbiertos = !filtrosAbiertos"
+            >
+              <SvgIcon name="filter-main" /> Filtros
+            </button>
+            <button
+              type="button"
               class="columns-button"
               :aria-expanded="showColumnMenu"
               @click="toggleColumnMenu"
@@ -83,7 +104,7 @@
             </colgroup>
             <thead>
               <tr>
-                <th v-for="column in visibleSortableColumns" :key="column.key" :aria-sort="fleetSort.key === column.key ? (fleetSort.direction === 1 ? 'ascending' : 'descending') : 'none'">
+                <th v-for="column in visibleSortableColumns" :key="column.key" :class="`columna-${column.key}`" :aria-sort="fleetSort.key === column.key ? (fleetSort.direction === 1 ? 'ascending' : 'descending') : 'none'">
                   <button type="button" class="fleet-sort-button" @click="sortFleet(column.key)">
                     {{ column.label }}
                     <SvgIcon :name="fleetSort.key === column.key && fleetSort.direction === 1 ? 'chevron-up' : 'chevron-down'" />
@@ -112,7 +133,7 @@
                         <strong>{{ item.plate }}</strong
                         ><b v-if="item.assetName || item.vehicleTypeLabel">{{
                           [item.assetName, item.vehicleTypeLabel].filter(Boolean).join(" · ")
-                        }}</b>
+                        }}</b><small v-if="isColumnVisible('mileage')" class="lectura-en-vehiculo">{{ item.odometerLabel }}</small>
                       </div>
                     </div>
                   </td>
@@ -139,7 +160,7 @@
                       </small>
                     </div>
                   </td>
-                  <td v-if="isColumnVisible('mileage')">
+                  <td v-if="isColumnVisible('mileage')" class="columna-mileage">
                     <div class="mileage-cell">
                       <div>
                         <strong>{{ item.odometerLabel }}</strong
@@ -288,6 +309,7 @@
 
 <script setup>
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, ref, watch } from "vue"
+const filtrosAbiertos = ref(false)
 import SvgIcon from "../icons/SvgIcon.vue"
 import vehicleBlueCar from "../../assets/map/vehicle-blue-car.png"
 import { getAssetImageMarkerVariant } from "../../composables/activos/map/assetMarkers/assetMarkerIcons.js"
@@ -1626,6 +1648,114 @@ tbody tr:hover {
   .overview-heading > div:last-child {
     flex-wrap: wrap;
     justify-content: flex-end;
+  }
+}
+
+/*
+ * RESPONSIVO (etapa 6, 24-11-2026). A 1.920 nada cambia.
+ *
+ * 1. Los filtros se pliegan por debajo de 1.400 px en «Filtros» y se abren
+ *    encima de la tabla (mismo criterio que Sin reporte).
+ * 2. La tabla de vehiculos no tiene ancho minimo fijo: sus pisos bajan y el
+ *    texto baja de linea; con el CONTENEDOR angosto, «Planes» y «Lectura
+ *    actual» pasan a la celda del vehiculo (`@container`).
+ * 3. La tabla de planes de un vehiculo tampoco: con `table-layout: fixed`
+ *    sus columnas se reparten el ancho y el texto baja de linea.
+ */
+.filtros-boton,
+.filtros-fondo {
+  display: none;
+}
+.filtros-boton--activo {
+  border-color: #102372;
+  background: #eaf2ff;
+}
+@media (max-width: 1399px) {
+  .overview-layout {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filtros-boton {
+    display: inline-flex;
+  }
+  .filter-panel {
+    display: none;
+  }
+  .filter-panel.filtros-desplegados {
+    position: absolute;
+    top: 12px;
+    bottom: 16px;
+    left: 16px;
+    z-index: 30;
+    display: block;
+    width: min(280px, calc(100% - 32px));
+    overflow: auto;
+    box-shadow: 0 18px 40px rgb(15 35 80 / 22%);
+  }
+  .filtros-fondo {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: block;
+    border: 0;
+    background: rgb(15 35 80 / 18%);
+    cursor: pointer;
+  }
+}
+.maintenance-table {
+  container: tabla-flota / inline-size;
+}
+table {
+  min-width: 0;
+}
+.vehicle-plans-table {
+  min-width: 0;
+}
+.vehicle-plans-table th,
+.vehicle-plans-table td {
+  overflow-wrap: anywhere;
+}
+.lectura-en-vehiculo {
+  display: none;
+}
+@container tabla-flota (max-width: 900px) {
+  .columna-mileage,
+  .columna-odometer,
+  col.col-mileage {
+    display: none;
+  }
+  .lectura-en-vehiculo {
+    display: block;
+  }
+}
+/*
+ * 4. CON POCO ALTO SE DESPLAZA LA PAGINA (zoom 150 % en un notebook son
+ *    512 px): la tabla con su alto propio quedaba en una fila visible.
+ */
+@media (max-height: 640px) {
+  .overview-layout {
+    height: auto;
+  }
+  .table-scroll {
+    max-height: none;
+  }
+}
+@container tabla-flota (max-width: 900px) {
+  .status-pill {
+    width: auto;
+    max-width: 100%;
+    padding: 0.35rem 0.55rem;
+    white-space: normal;
+    text-align: center;
+  }
+}
+/* En el telefono la tabla se desplaza dentro de su caja y nada se aprieta. */
+@media (max-width: 760px) {
+  table {
+    min-width: 720px;
+  }
+  .vehicle-plans-table {
+    min-width: 760px;
   }
 }
 </style>

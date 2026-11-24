@@ -456,7 +456,11 @@ watch(noOrderPageCount, (count) => { noOrderPage.value = Math.min(noOrderPage.va
 .analysis-view .pending-table-statuses button.active span { min-width: 22px; margin: 0; padding: 2px 6px; border-radius: 5px; background: #eef3fa; color: #52658c; font-size: 11px; }
 .analysis-view .pending-table-statuses button.active span { background: #102372; color: #fff; }
 .pending-table-statuses button:focus-visible { outline: 2px solid #086cff; outline-offset: 2px; }
-.pending-table-only .table-wrap table { min-width: 900px; }
+/* RESPONSIVO (etapa 6, 24-11-2026): sin piso de 900 px --a 1.024 «Crear OT»
+   quedaba fuera--; el texto baja de linea. En el telefono se desplaza. */
+.pending-table-only .table-wrap table { min-width: 0; }
+.pending-table-only .table-wrap td { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .pending-table-only .table-wrap table { min-width: 760px; } .cost-ranking-wrap table { min-width: 640px; } }
 .pending-table-only .table-wrap th { padding: 12px 10px; }
 .pending-table-only .table-wrap td { padding: 10px; font-size: 12px; }
 .pending-table-only .table-wrap td:first-child { width: 23%; border-left: 3px solid transparent; }
@@ -766,7 +770,8 @@ watch(noOrderPageCount, (count) => { noOrderPage.value = Math.min(noOrderPage.va
 }
 .cost-ranking-wrap table {
   width: 100%;
-  min-width: 860px;
+  /* sin piso de 860 px (etapa 6): con zoom 150 % salia barra horizontal */
+  min-width: 0;
   border-collapse: collapse;
   font-size: 11px;
 }

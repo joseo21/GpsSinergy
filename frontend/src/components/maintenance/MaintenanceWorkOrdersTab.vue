@@ -67,11 +67,11 @@
             <th>OT</th>
             <th>Activo</th>
             <th>Mantencion</th>
-            <th>Responsable</th>
+            <th class="col-responsable">Responsable</th>
             <th>{{ isHistory ? 'Fecha de cierre' : 'Fecha limite de ejecucion' }}</th>
             <th>Estado</th>
-            <th>Prioridad</th>
-            <th>Costo real</th>
+            <th class="col-prioridad">Prioridad</th>
+            <th class="col-costo">Costo real</th>
             <th>Acciones</th>
           </tr>
         </thead>
@@ -91,8 +91,9 @@
             </td>
             <td class="maintenance-copy">
               <strong>{{ order.job }}</strong>
+              <small class="dentro-angosto">{{ [order.owner, order.workshop].filter(Boolean).join(" · ") }}</small>
             </td>
-            <td>
+            <td class="col-responsable">
               <strong>{{ order.owner }}</strong
               ><small>{{ order.workshop }}</small>
             </td>
@@ -107,11 +108,12 @@
               <span class="status" :class="getOrderStatusClass(order.status)">{{
                 getOrderStatusLabel(order.status)
               }}</span>
+              <small class="dentro-angosto">Prioridad {{ String(order.priority || "").toLowerCase() }} · {{ order.actualCost || '$ 0' }}</small>
             </td>
-            <td>
+            <td class="col-prioridad">
               <span class="priority" :class="getPriorityClass(order.priority)">{{ order.priority }}</span>
             </td>
-            <td>
+            <td class="col-costo">
               <strong>{{ order.actualCost || '$ 0' }}</strong>
             </td>
             <td>
@@ -710,6 +712,51 @@ watch(
   }
   .orders-controls nav {
     min-width: max-content;
+  }
+}
+
+/*
+ * RESPONSIVO (etapa 6, 24-11-2026). A 1.920 nada cambia. La tabla no tiene
+ * ancho minimo fijo (era 1.280 px: barra horizontal desde 1.366 y «Ver OT»
+ * fuera de la pantalla); con el CONTENEDOR angosto Prioridad y Costo pasan
+ * debajo del estado, y Responsable debajo de la mantencion. En el telefono
+ * la tabla se desplaza dentro de su caja.
+ */
+.orders-table-wrap {
+  container: tabla-ordenes / inline-size;
+}
+.orders-table-wrap table {
+  min-width: 0;
+}
+.orders-table-wrap td {
+  overflow-wrap: anywhere;
+}
+.dentro-angosto {
+  display: none !important;
+}
+@container tabla-ordenes (max-width: 1180px) {
+  .col-prioridad,
+  .col-costo {
+    display: none;
+  }
+  td .dentro-angosto {
+    display: block !important;
+  }
+  .maintenance-copy .dentro-angosto {
+    display: none !important;
+  }
+}
+@container tabla-ordenes (max-width: 960px) {
+  .col-responsable {
+    display: none;
+  }
+  .maintenance-copy .dentro-angosto {
+    display: block !important;
+  }
+}
+@media (max-width: 760px) {
+  .orders-table-wrap table {
+    min-width: 900px;
   }
 }
 </style>
