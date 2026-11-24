@@ -80,6 +80,11 @@ import {
 import { useMaintenanceRouteTarget } from "./useMaintenanceRouteTarget.js"
 import { getAssetTypeLabel } from "../../utils/activos/assetTypeOptions.js"
 
+
+/** Cuanto suman los costos que la OT YA tiene registrados (0 si ninguno). */
+const costosYaRegistrados = (orden = {}) =>
+  ["laborCost", "partsCost", "otherCost"].reduce((t, k) => t + (parseNumber(orden?.[k]) || 0), 0)
+
 export const useMaintenanceModule = ({ assets, companies, route, canAccessFunction = () => false, allowDemo = false }) => {
   const storageKey = "maintenance-module-state-v1"
   const stateStorage = createMaintenanceStateStorage({
@@ -1357,9 +1362,16 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         job: orderDraft.job,
         plate: orderDraft.plate,
         parts: "",
-        laborCost: orderDraft.laborCost || orderDraft.estimatedLabor || formatCurrency(0),
-        partsCost: orderDraft.partsCost || orderDraft.estimatedParts || formatCurrency(0),
-        otherCost: orderDraft.otherCost || orderDraft.estimatedOther || formatCurrency(0),
+        // LOS COSTOS YA REGISTRADOS NO SE VUELVEN A PROPONER (24-11-2026): su
+        // cierre graba lo de estos campos como un costo NUEVO, y proponia los
+        // que la OT ya tenia de «Agregar costos», asi que se duplicaban (la
+        // OT-2 de produccion quedo con $42.000 por $21.000). Con costos
+        // registrados los campos arrancan en cero y el formulario dice cuanto
+        // hay; sin ninguno, se proponen los estimados, como en su diseño.
+        costosRegistrados: costosYaRegistrados(orderDraft),
+        laborCost: costosYaRegistrados(orderDraft) ? formatCurrency(0) : orderDraft.estimatedLabor || formatCurrency(0),
+        partsCost: costosYaRegistrados(orderDraft) ? formatCurrency(0) : orderDraft.estimatedParts || formatCurrency(0),
+        otherCost: costosYaRegistrados(orderDraft) ? formatCurrency(0) : orderDraft.estimatedOther || formatCurrency(0),
         totalCost: String(parseNumber(orderDraft.estimatedCost)),
         workPerformed: orderDraft.job,
       }

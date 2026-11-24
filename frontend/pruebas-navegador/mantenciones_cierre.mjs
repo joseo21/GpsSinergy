@@ -48,7 +48,10 @@ const estado = {
     companyId: null, system: true, version: 1, copyOf: null, customOrder: 1 }],
   planes: [plan("71", "asset-1", "Cambio de aceite y filtros"), plan("72", "asset-2", "Cambio de aceite y filtros"),
     plan("73", "asset-2", "Revision de frenos", { typeId: "cambio-aceite" })],
-  ordenes: [orden("41", 12, "asset-2", "72", "programada"), orden("42", 13, "asset-2", "73", "en-proceso")],
+  ordenes: [orden("41", 12, "asset-2", "72", "programada"), orden("42", 13, "asset-2", "73", "en-proceso"),
+    // Con costos YA registrados («Agregar costos»): el cierre no los repite.
+    orden("43", 14, "asset-1", "71", "en-proceso", { assetName: "BHVR49 - 25 - TF", total: 21000, itemCount: 2,
+      estimatedLabor: 5000 })],
 }
 const escrituras = []
 const evidencias = []
@@ -119,6 +122,9 @@ await ctx.route("**/api/**", async (r) => {
     return json(p)
   }
   if (/\/items$/.test(ruta) && metodo === "POST") return json({ id: "1" }, 201)
+  if (ruta === "/api/maintenance-work-orders/43/items") return json([
+    { id: "1", type: "mano-obra", description: "Mano de obra", quantity: 1, unitPrice: 20000, total: 20000, document: "F-9", date: "2026-11-23" },
+    { id: "2", type: "otro", description: "Otros costos", quantity: 1, unitPrice: 1000, total: 1000, document: "F-9", date: "2026-11-23" }])
   if (/\/items$/.test(ruta)) return json([])
   const m = ruta.match(/^\/api\/maintenance-work-orders\/([^/]+)$/)
   if (m) {
@@ -233,6 +239,23 @@ assert.deepEqual([cerro.cuerpo.version, cerro.cuerpo.workPerformed, cerro.cuerpo
 assert.equal(cerro.cuerpo.observations, "", "sin la observacion de ejemplo del prototipo")
 assert.match(cerro.cuerpo.laborCost, /45/)
 console.log(`  cierre: ${JSON.stringify(cerro.cuerpo)}`)
+
+// ── 3b · Una OT con costos ya registrados: el cierre no los repite ──
+// La OT-2 de produccion (23-11-2026) quedo con $42.000 por $21.000: el
+// formulario proponia los costos registrados y el cierre los volvia a grabar.
+await ir("/app/company-001/mantenciones-previa")
+await aOrdenes()
+await p.locator('[data-prueba="accion-ot-OT-14"]').click()
+await esperar()
+const nota = modal().locator('[data-prueba="cierre-costos-registrados"]')
+assert.ok(await nota.isVisible(), "dice que ya hay costos registrados")
+assert.match(await nota.innerText(), /21\.000/, `con su total (${await nota.innerText()})`)
+const montos = await Promise.all(["Mano de obra", "Costo de repuestos", "Otros costos"].map((n) => modal().getByLabel(new RegExp(`^${n}`)).inputValue()))
+assert.ok(montos.every((v) => !/[1-9]/.test(v)), `los campos arrancan en cero, no en lo registrado ni en lo estimado (${montos})`)
+await captura("3b-cierre-con-costos")
+await modal().getByRole("button", { name: /^Cancelar$/ }).click()
+await esperar()
+console.log(`  cierre con costos registrados: nota «${(await nota.count()) ? "" : "ok"}», campos ${montos.join(" / ")}`)
 
 // ── 4 · Renovar el plan ────────────────────────────────────────────
 await ir("/app/company-001/mantenciones-previa")

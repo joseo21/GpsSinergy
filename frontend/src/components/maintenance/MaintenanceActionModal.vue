@@ -309,7 +309,7 @@
                             : "Avisar con (km)"
                       }}</span
                       ><CampoNumero v-model="draft.alertValue" :decimales="draft.readingSourceLabel === 'Fecha/Hora' ? 0 : 1" data-prueba="plan-aviso"
-                    /><small class="maintenance-field-message" aria-hidden="true"></small></label>
+                    /><small class="maintenance-field-message" :class="{ advertencia: avisoMayorQueElIntervalo }" data-prueba="plan-aviso-mensaje">{{ avisoMayorQueElIntervalo }}</small></label>
                   </div>
                   <details class="maintenance-config-extra">
                     <summary>Notas <small>(opcional)</small></summary>
@@ -411,6 +411,7 @@
                       : "Avisar con (km)"
                 }}</span>
                 <CampoNumero v-model="draft.alertValue" :decimales="draft.readingSourceLabel === 'Fecha/Hora' ? 0 : 1" data-prueba="plan-aviso" />
+                <small v-if="avisoMayorQueElIntervalo" class="maintenance-field-message advertencia" data-prueba="plan-aviso-mensaje">{{ avisoMayorQueElIntervalo }}</small>
               </label>
 
               <label v-if="draft.readingSourceLabel === 'Fecha/Hora'" class="maintenance-modal-field">
@@ -986,6 +987,10 @@
                     /><em v-if="erroresVisibles.closingReading" class="close-field-message" role="alert">{{ erroresVisibles.closingReading }}</em
                     ><em v-else-if="avisoDeLectura" class="close-field-warning" role="status" data-prueba="cierre-lectura-aviso">{{ avisoDeLectura }}</em
                     ><small v-else-if="draft.lecturaActual != null" class="close-field-hint">Lectura actual del vehiculo: {{ conUnidad(draft.lecturaActual, unidadDeCierre, { decimales: 1 }) }}</small></label>
+                  <p v-if="draft.costosRegistrados" class="full close-field-hint" data-prueba="cierre-costos-registrados">
+                    Esta OT ya tiene {{ formatearPesos(draft.costosRegistrados) }} en costos registrados. Escribe aqui solo los costos que
+                    falten: lo que indiques se suma a esos.
+                  </p>
                   <label
                     ><span>Mano de obra</span>
                     <div class="close-money">
@@ -1406,6 +1411,7 @@ import { useMaintenanceTypeCatalog } from "../../composables/maintenance/useMain
 import { formatOrderDetailDate as formatDetailDate } from "../../utils/maintenance/maintenanceOrderDetail.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { conUnidad, formatearNumero, leerNumero, redondear } from "../../utils/numeros/numeroChileno.js"
+const formatearPesos = (v) => `$ ${formatearNumero(v, { decimales: 0 })}`
 
 const props = defineProps({
   canEditPlans: { type: Boolean, default: false },
@@ -1902,6 +1908,17 @@ const mensajeDelObjetivo = computed(() => {
   return ''
 })
 const isMaintenanceTargetValid = computed(() => mensajeDelObjetivo.value === '')
+
+// UN AVISO MAYOR QUE EL INTERVALO (24-11-2026): el plan de prueba de
+// produccion quedo con aviso de 1.000 km e intervalo de 355, asi que figura
+// «proximo» desde el dia en que nace. No se impide --puede ser a proposito--
+// pero se dice.
+const avisoMayorQueElIntervalo = computed(() => {
+  const aviso = Number(draft.value.alertValue)
+  const intervalo = Number(draft.value.intervalValue)
+  if (!(aviso > 0) || !(intervalo > 0) || aviso < intervalo) return ''
+  return `El aviso (${conUnidad(aviso, maintenanceValueUnit.value, { decimales: 1 })}) es mayor o igual que el intervalo (${conUnidad(intervalo, maintenanceValueUnit.value, { decimales: 1 })}): el plan quedara «proximo» desde que se crea.`
+})
 
 // «CADA 10.000 KM» (23-11-2026): el intervalo se escribe y la proxima se
 // calcula desde la lectura de inicio. En un plan por tiempo, en dias o meses.
