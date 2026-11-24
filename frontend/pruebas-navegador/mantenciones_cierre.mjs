@@ -172,7 +172,7 @@ const boton = (nombre) => p.getByRole("button", { name: nombre, exact: true })
 const esperar = (ms = 900) => p.waitForTimeout(ms)
 
 
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 const aOrdenes = async () => {
   await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
@@ -199,7 +199,7 @@ assert.deepEqual(costo.map((e) => [e.ruta, e.cuerpo.tipo, e.cuerpo.precioUnitari
 console.log("  costo: un item, sin montos en cero")
 
 // ── 2 · Adjuntar y descartar: el archivo se borra de S3 ────────────
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await aOrdenes()
 const cerrarBtn = p.locator('[data-prueba="accion-ot-OT-13"]')
 assert.ok(!(await cerrarBtn.isDisabled()), "«Cerrar OT» habilitado")
@@ -243,7 +243,7 @@ console.log(`  cierre: ${JSON.stringify(cerro.cuerpo)}`)
 // ── 3b · Una OT con costos ya registrados: el cierre no los repite ──
 // La OT-2 de produccion (23-11-2026) quedo con $42.000 por $21.000: el
 // formulario proponia los costos registrados y el cierre los volvia a grabar.
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await aOrdenes()
 await p.locator('[data-prueba="accion-ot-OT-14"]').click()
 await esperar()
@@ -258,7 +258,7 @@ await esperar()
 console.log(`  cierre con costos registrados: nota «${(await nota.count()) ? "" : "ok"}», campos ${montos.join(" / ")}`)
 
 // ── 4 · Renovar el plan ────────────────────────────────────────────
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator("tr", { hasText: "KXSG70" }).getByRole("button", { name: /Ver planes/ }).click()
 await esperar(600)
 await captura("3-pendiente")

@@ -47,7 +47,7 @@ const descargar = async (accion, nombre) => {
 const textoDePdf = (bytes) => [...Buffer.from(bytes).toString("latin1").matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)]
   .map((m) => m[1].replace(/\\(.)/g, "$1")).join(" ")
 
-const go = () => p.goto(`${BASE}/app/company-001/mantenciones-previa`, { waitUntil: "networkidle" })
+const go = () => p.goto(`${BASE}/app/company-001/mantenciones`, { waitUntil: "networkidle" })
 await go().catch(go)
 await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 await esperar(1500)

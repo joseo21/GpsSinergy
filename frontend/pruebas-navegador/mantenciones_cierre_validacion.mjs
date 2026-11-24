@@ -164,7 +164,7 @@ const boton = (nombre) => p.getByRole("button", { name: nombre, exact: true })
 const esperar = (ms = 900) => p.waitForTimeout(ms)
 
 
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
 await esperar()

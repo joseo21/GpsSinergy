@@ -131,7 +131,7 @@ const mensaje = () => campo("plan-mensaje").innerText()
 const basura = /\d[.,]\d*9{5,}\d|\d[.,]\d*0{5,}[1-9]/
 
 const abrirPlan = async (tipo) => {
-  await ir("/app/company-001/mantenciones-previa")
+  await ir("/app/company-001/mantenciones")
   await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
   await p.getByRole("button", { name: /Nuevo plan de mantención/ }).click()
   await esperar(800)

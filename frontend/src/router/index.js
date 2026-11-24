@@ -24,9 +24,8 @@ const routeViewLoaders = {
   alertas: () => import("../views/AlertasView.vue"),
   configuracion: () => import("../views/ConfiguracionView.vue"),
   conductores: () => import("../views/ConductoresView.vue"),
-  mantencionesPrevia: () => import("../views/MantencionesPreviaView.vue"),
   login: () => import("../views/LoginView.vue"),
-  maintenance: () => import("../views/MantencionesActualView.vue"),
+  maintenance: () => import("../views/MantencionesView.vue"),
   noAccess: () => import("../views/NoAccessView.vue"),
   // Desde el 17-11-2026 es la pantalla de Sebastian copiada tal cual, con
   // nuestros datos (ver services/unreported/unreportedLifecycleStore.js).
@@ -442,19 +441,11 @@ const routes = [
     },
   },
 
-  // MANTENCIONES DE SEBASTIAN, en vista previa (20-11-2026): solo
-  // plataforma, mientras se construye su backend por etapas.
+  // La vista previa de Mantenciones (20 al 24-11-2026) es ahora la pantalla:
+  // la direccion vieja lleva a la definitiva, con su consulta.
   {
     path: "/app/:empresaId/mantenciones-previa",
-    name: "AppMantencionesPrevia",
-    component: routeViewLoaders.mantencionesPrevia,
-    meta: {
-      requiresPlatformAdmin: true,
-      requiresFunction: {
-        id: "maintenance-view",
-        permission: "view",
-      },
-    },
+    redirect: (to) => ({ path: `/app/${to.params.empresaId}/mantenciones`, query: to.query }),
   },
 
   // ==================

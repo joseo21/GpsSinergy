@@ -1,5 +1,7 @@
 <!--
-  MANTENCIONES DE SEBASTIAN, EN VISTA PREVIA (etapa 1, 20-11-2026).
+  MANTENCIONES ES LA PANTALLA DE SEBASTIAN DESDE EL 24-11-2026 (etapa 6). Fue
+  vista previa desde el 20-11-2026 (`/mantenciones-previa`, que ahora redirige)
+  mientras se construia su backend por etapas.
 
   Su `MaintenanceView` (copiado tal cual de su commit 501a6db) lee su estado
   UNA vez, al montar (`useMaintenanceModule` -> `createMaintenanceStateStorage`).
@@ -8,7 +10,7 @@
   montar con los datos de esa empresa. Lo que la API no tiene no se inventa.
 -->
 <template>
-  <div class="h-full min-h-0" data-prueba="mantenciones-previa">
+  <div class="h-full min-h-0" data-prueba="mantenciones">
     <div
       v-if="estado === 'cargando'"
       class="flex h-full items-center justify-center text-[12px] font-bold text-slate-500"

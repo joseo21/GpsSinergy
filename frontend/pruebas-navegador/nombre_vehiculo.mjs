@@ -89,11 +89,13 @@ assert.match(ventana, /BHVR49 - 25 - TF/, "con el nombre de Flota")
 await p.screenshot({ path: `${SALIDA}/ejecutar.png` })
 await p.keyboard.press("Escape")
 
-// ── 4 · La Mantenciones actual ─────────────────────────────────────
+// ── 4 · Mantenciones (la de Sebastian desde el 24-11-2026) ─────────
 await ir("/app/company-001/mantenciones")
-const mant = await sinPatente("Mantenciones actual", "main")
+await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
+await p.waitForTimeout(800)
+const mant = await sinPatente("Mantenciones", "main")
 assert.match(mant, /863719067362203/, "el IMEI entero, como en Flota")
-assert.match(mant, /BHVR49 - 25 - TF[\s\S]{0,80}BHVR49/, "el nombre arriba y la patente debajo")
+assert.match(mant, /BHVR49 - 25 - TF\s+BHVR49/, "el nombre arriba y la patente debajo")
 await p.screenshot({ path: `${SALIDA}/mantenciones.png` })
 
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)

@@ -9,9 +9,9 @@
  *                 de demostracion que la API no mando
  *   solo lectura  ningun boton de crear, editar, cerrar o renovar: la API
  *                 todavia no tiene esas operaciones
- *   el resto      «Licencias de conducir» lleva a Conductores, la pantalla
- *                 actual de Mantenciones sigue igual, y quien no es de
- *                 plataforma no entra a la vista previa
+ *   el resto      «Licencias de conducir» lleva a Conductores; desde el
+ *                 24-11-2026 es LA pantalla: `/mantenciones-previa` redirige
+ *                 y un Visualizador entra sin ver acciones de escritura
  *   anchos        1.920 a telefono sin desborde
  *
  *     SPEC=mantenciones_previa.mjs ./pruebas-navegador/correr_descarga_firefox.sh
@@ -23,7 +23,7 @@ import { firefox } from "playwright"
 import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
-const SALIDA = "/salida/mantenciones-previa"
+const SALIDA = "/salida/mantenciones-pantalla"
 mkdirSync(SALIDA, { recursive: true })
 
 const TIPOS = [
@@ -100,7 +100,7 @@ const ir = async (p, url) => {
   await go().catch(go)
   await p.waitForTimeout(1500)
 }
-const vista = (p) => p.locator("[data-prueba='mantenciones-previa']")
+const vista = (p) => p.locator("[data-prueba='mantenciones']")
 const botonesVisibles = (p) => p.evaluate(() => [...document.querySelectorAll("main button, main a[href], main [role='button']")]
   .filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
   .map((b) => (b.innerText || b.getAttribute("aria-label") || b.title || "").replace(/\s+/g, " ").trim()))
@@ -112,7 +112,7 @@ const solapa = async (p, nombre) => {
 // ── 1 · Flota, Ordenes y Analisis con nuestros datos ──────────────
 {
   const { ctx, p, errores, escrituras } = await abrir()
-  await ir(p, "/app/company-001/mantenciones-previa")
+  await ir(p, "/app/company-001/mantenciones")
   await vista(p).locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
   const pestanas = (await p.locator(".maintenance-navigation-bar button").allInnerTexts()).map((t) => t.trim())
   console.log(`  pestañas: ${pestanas.join(" | ")}`)
@@ -174,11 +174,14 @@ const solapa = async (p, nombre) => {
   console.log("  Flota, Ordenes y Analisis con los datos de la API; nada inventado; solo lectura; Licencias -> Conductores")
 }
 
-// ── 2 · La pantalla actual sigue, y la previa es solo de plataforma ─
+// ── 2 · Es LA pantalla: la direccion vieja redirige y un cliente entra ─
+// (24-11-2026: la vista previa reemplazo a la pantalla anterior.)
 {
   const { ctx, p, errores } = await abrir()
-  await ir(p, "/app/company-001/mantenciones")
-  assert.equal(await vista(p).count(), 0, "/mantenciones sigue siendo la pantalla actual")
+  await ir(p, "/app/company-001/mantenciones-previa?seccion=x")
+  assert.match(new URL(p.url()).pathname, /\/app\/company-001\/mantenciones$/, `la previa lleva a la definitiva (${p.url()})`)
+  assert.equal(new URL(p.url()).searchParams.get("seccion"), "x", "con su consulta")
+  assert.equal(await vista(p).count(), 1, "/mantenciones es la pantalla de Sebastian")
   assert.deepEqual(errores, [])
   await ctx.close()
 
@@ -193,17 +196,21 @@ const solapa = async (p, nombre) => {
       scope: { type: "all-assets", assetIds: [], assetTagIds: [] }, permissions: funciones }],
   }
   const b = await abrir({ usuario: cliente })
-  await ir(b.p, "/app/company-001/mantenciones-previa")
-  assert.equal(await vista(b.p).count(), 0, "un cliente no entra a la vista previa")
+  await ir(b.p, "/app/company-001/mantenciones")
+  await vista(b.p).locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
+  // Quien solo ve, ve: y no se le ofrece nada que la API le rechazaria.
+  const ofrecidas = (await botonesVisibles(b.p)).filter((t) => /Nuevo plan|Tipos de mantenci|Crear OT|Cerrar OT|Agregar costos/i.test(t))
+  assert.deepEqual(ofrecidas, [], `un Visualizador no ve acciones de escritura (${ofrecidas})`)
+  assert.deepEqual(b.errores, [])
   await b.ctx.close()
-  console.log("  /mantenciones sigue igual; la vista previa es solo de plataforma")
+  console.log("  /mantenciones es la pantalla nueva; la previa redirige con su consulta; un Visualizador entra y no ve escrituras")
 }
 
 // ── 3 · Anchos ─────────────────────────────────────────────────────
 for (const [n, w, h] of [["1920", 1920, 1080], ["1366", 1366, 768], ["1280", 1280, 800], ["1024", 1024, 768],
                          ["1366-zoom150", 911, 512], ["telefono", 390, 844]]) {
   const { ctx, p, errores } = await abrir({ ancho: w, alto: h })
-  await ir(p, "/app/company-001/mantenciones-previa")
+  await ir(p, "/app/company-001/mantenciones")
   await vista(p).locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
   const m = await p.evaluate(() => {
     const ancho = document.documentElement.clientWidth

@@ -110,7 +110,7 @@ for (const a of ANCHOS) {
   const errores = []
   p.on("pageerror", (e) => errores.push(String(e)))
   await instalarApiDeMantenciones(ctx, BASE)
-  const go = () => p.goto(`${BASE}/app/company-001/mantenciones-previa`, { waitUntil: "networkidle" })
+  const go = () => p.goto(`${BASE}/app/company-001/mantenciones`, { waitUntil: "networkidle" })
   await go().catch(go)
   await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
   await p.waitForTimeout(1200)

@@ -122,7 +122,7 @@ const ir = async (url) => {
 const captura = (n) => p.screenshot({ path: `${SALIDA}/${n}.png` })
 const ultimas = (n) => escrituras.slice(-n)
 
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 
 // ── 1 · Sin ordenes todavia ────────────────────────────────────────
@@ -176,7 +176,7 @@ await p.keyboard.press("Escape")
 await p.waitForTimeout(400)
 
 // ── 3 · Planes: editar con version, el 409, borrar ─────────────────
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 // Despues de guardar los planes quedan desplegados («Ocultar planes»).
 const abrirPlanes = async () => {

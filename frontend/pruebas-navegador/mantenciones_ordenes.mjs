@@ -129,7 +129,7 @@ const modal = () => p.locator(".maintenance-modal, [role='dialog']").last()
 const boton = (nombre) => p.getByRole("button", { name: nombre, exact: true })
 const esperar = (ms = 900) => p.waitForTimeout(ms)
 
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator(".maintenance-navigation-bar").waitFor({ timeout: 20000 })
 await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
 await esperar()
@@ -209,7 +209,7 @@ await esperar(500)
 // ── 6 · Recargar: lo guardado vuelve de la API ─────────────────────
 // (su historial no se dibuja en el detalle: lo lleva la exportacion de la
 // OT, y su forma la prueba `operacionesDeMantenciones.test.js`)
-await ir("/app/company-001/mantenciones-previa")
+await ir("/app/company-001/mantenciones")
 await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
 await esperar()
 await verOT("OT-12")
