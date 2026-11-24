@@ -3,15 +3,20 @@ import assert from "node:assert/strict"
 import { createMaintenanceHistoryWorkbook, createMaintenanceHistoryPdf } from "./maintenanceHistoryExportService.js"
 
 test("history workbook preserves selected executions and numeric costs", async () => {
-  const workbook = await createMaintenanceHistoryWorkbook([{ id: "OT-1", job: "Frenos", actualCost: 100, estimatedCost: 200, closedAt: "2026-10-08T14:35:05.875Z", scheduledDate: "2026-09-30" }], { plate: "ABC123" })
+  const workbook = await createMaintenanceHistoryWorkbook([{ id: "OT-1", job: "Frenos", actualCost: 100, estimatedCost: 200, closedAt: "2026-10-08T14:35:05.875Z", scheduledDate: "2026-09-30", closingReading: 155200, readingSourceLabel: "Odometro", status: "finished" }], { plate: "ABC123" }, { getStatusLabel: (s) => (s === "finished" ? "Finalizada" : s) })
   const buffer = await workbook.xlsx.writeBuffer()
   const loaded = new workbook.constructor()
   await loaded.xlsx.load(buffer)
   const sheet = loaded.getWorksheet("Historial")
   assert.equal(sheet.getCell("B10").value, "OT-1")
   assert.equal(sheet.getCell("J10").value, 100)
-  assert.equal(sheet.getColumn(1).width, sheet.getColumn(12).width)
+  assert.equal(sheet.getColumn(1).width, sheet.getColumn(13).width)
   assert.equal(sheet.getCell("K10").value, "30-09-2026")
+  // La hora de Chile en 24 h (14:35 UTC = 11:35 en octubre) y el estado al final.
+  assert.equal(sheet.getCell("D10").value, "08-10-2026 11:35")
+  assert.equal(sheet.getCell("L9").value, "Estado")
+  assert.equal(sheet.getCell("L10").value, "Finalizada")
+  assert.equal(sheet.getCell("E10").value, "155.200 km")
   assert.ok(!sheet.getCell("D10").value.includes("T14:"))
   assert.equal(sheet.getCell("C1").value, "HISTORIAL DE MANTENCIONES DEL VEHICULO")
   assert.match(sheet.getCell("F3").value, /^Generado: /)

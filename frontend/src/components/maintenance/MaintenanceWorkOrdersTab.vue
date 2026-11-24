@@ -45,6 +45,22 @@
         </button>
       </nav>
       <div class="orders-table-tools">
+      <!-- EL HISTORIAL COMPLETO DE UN VEHICULO (24-11-2026): todas sus OT
+           finalizadas y anuladas, sin los filtros de fecha. Se elige el
+           vehiculo en «Activos»; sin elegir, los botones dicen por que no. -->
+      <template v-if="isHistory">
+        <button
+          v-for="formato in ['excel', 'pdf']"
+          :key="formato"
+          type="button"
+          class="history-export-button"
+          :disabled="selectedAsset === 'all' || Boolean(exportandoHistorial)"
+          :title="selectedAsset === 'all' ? 'Elige un activo en «Activos» para exportar su historial' : undefined"
+          :data-prueba="`exportar-historial-${formato}`"
+          @click="exportarHistorial(formato)"
+        >{{ exportandoHistorial === formato ? 'Generando...' : `Historial en ${formato === 'pdf' ? 'PDF' : 'Excel'}` }}</button>
+        <span v-if="errorDeHistorial" class="history-export-error" role="alert">{{ errorDeHistorial }}</span>
+      </template>
       <button
         ref="expandTableButton"
         type="button"
@@ -191,6 +207,26 @@ const emit = defineEmits([
   "update:selected-order-status",
 ])
 const activeList = ref("open")
+const exportandoHistorial = ref("")
+const errorDeHistorial = ref("")
+const exportarHistorial = async (formato) => {
+  if (selectedAsset.value === "all" || exportandoHistorial.value) return
+  exportandoHistorial.value = formato
+  errorDeHistorial.value = ""
+  try {
+    const ordenes = props.workOrders
+      .filter((order) => order.plate === selectedAsset.value && matchesWorkOrderList(order.status, "finished"))
+      .sort((a, b) => String(b.closedAt || "").localeCompare(String(a.closedAt || "")))
+    const muestra = ordenes[0] || {}
+    const { exportMaintenanceHistory } = await import("../../services/maintenance/maintenanceHistoryExportService.js")
+    await exportMaintenanceHistory(ordenes, { plate: selectedAsset.value, assetName: muestra.assetName || "", companyName: muestra.companyName || "" },
+      formato, { getStatusLabel: props.getOrderStatusLabel, reportWidthPx: Math.max(1000, Math.min(2560, (window.screen?.availWidth || window.innerWidth) - 24)) })
+  } catch (error) {
+    errorDeHistorial.value = `No se pudo exportar el historial: ${error?.message || "error desconocido"}`
+  } finally {
+    exportandoHistorial.value = ""
+  }
+}
 const isHistory = computed(() => activeList.value === "finished")
 const selectOrderList = (list) => {
   activeList.value = list
@@ -759,4 +795,18 @@ watch(
     min-width: 900px;
   }
 }
+
+.history-export-button {
+  height: 32px;
+  border: 1px solid #cfd8e6;
+  border-radius: 6px;
+  background: #fff;
+  padding: 0 12px;
+  color: #102372;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.history-export-button:disabled { cursor: not-allowed; opacity: .5; }
+.history-export-error { color: #be123c; font-size: 11px; font-weight: 700; }
 </style>

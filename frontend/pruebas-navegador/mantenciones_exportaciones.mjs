@@ -166,6 +166,36 @@ else await p.keyboard.press("Escape")
 await esperar()
 await p.screenshot({ path: `${SALIDA}/despues-de-la-ot.png` })
 
+// ── 4b · El historial completo de un vehiculo, en Excel y en PDF ───
+await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
+await esperar()
+await p.getByRole("button", { name: /^Historial$/ }).first().click()
+await esperar()
+const exportarXlsx = p.locator('[data-prueba="exportar-historial-excel"]')
+assert.ok(await exportarXlsx.isDisabled(), "sin elegir un activo, el boton del historial esta deshabilitado")
+assert.match(await exportarXlsx.getAttribute("title"), /Elige un activo/, "y dice por que")
+await p.locator(".orders-filters select").first().selectOption("BHVR49 - 25 - TF")
+await esperar()
+const filaHist = limpio(await p.locator("tr", { hasText: "OT-11" }).first().innerText())
+const xh = await descargar(() => exportarXlsx.click(), "historial.xlsx")
+const hojaH = leerXlsx(xh.bytes).hojas.Historial
+const cabH = hojaH.findIndex((r) => r.includes("OT"))
+const colH = (n) => hojaH[cabH].indexOf(n)
+const filaX = hojaH.find((r) => r[colH("OT")] === "OT-11")
+assert.ok(filaX, "la OT-11 esta en el Excel del historial")
+for (const [col, esperado] of [["Fecha de cierre", "21-11-2026 15:30"], ["Lectura de cierre", "150.000 km"], ["Costo real", "85000"],
+  ["Responsable", "Pedro Soto"], ["Estado", "Finalizada"]]) {
+  assert.equal(limpio(filaX[colH(col)]), esperado, `historial en Excel: «${col}» (fila ${JSON.stringify(filaX)})`)
+}
+assert.ok(filaHist.includes("21-11-2026") && filaHist.includes("85.000"), `y la pantalla dice lo mismo (${filaHist})`)
+const ph = await descargar(() => p.locator('[data-prueba="exportar-historial-pdf"]').click(), "historial.pdf")
+const tPh = textoDePdf(ph.bytes)
+for (const t of ["OT-11", "21-11-2026 15:30", "150.000 km", "$ 85.000", "Finalizada", "BHVR49 - 25 - TF"]) {
+  assert.ok(tPh.includes(t), `el PDF del historial trae «${t}»: ${tPh.slice(0, 800)}`)
+}
+for (const t of ["a. m.", "p. m.", "150000"]) assert.ok(!tPh.includes(t), `el PDF del historial no trae «${t}»`)
+console.log(`  historial de BHVR49: Excel y PDF con la OT-11 como en la pantalla`)
+
 // ── 5 · CSV del analisis de costos ─────────────────────────────────
 await p.locator(".maintenance-module-nav button", { hasText: /nalisis/ }).click()
 await esperar(1500)
