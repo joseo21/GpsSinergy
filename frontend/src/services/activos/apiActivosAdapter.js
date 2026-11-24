@@ -1,6 +1,6 @@
 import { ref, shallowRef } from "vue"
 
-import { recargarAcceso } from "../access/apiAccessAdapter.js"
+import { activosRecientesDe, recargarAcceso } from "../access/apiAccessAdapter.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { empresaActiva } from "../reports/empresaActiva.js"
 import { aplanarVariablesDeEquipo } from "../../data/apiTelemetryStream.js"
@@ -74,13 +74,16 @@ let pedidoVigente = 0
 const rutaDeActivos = (empresa) =>
   empresa ? `/api/assets?companyId=${encodeURIComponent(empresa)}` : "/api/assets"
 
-const recargar = async (empresa = empresaActiva()) => {
+const recargar = async (empresa = empresaActiva(), { reusar = false } = {}) => {
   const este = ++pedidoVigente
   empresaCargada = empresa
   cargando.value = true
   error.value = null
   try {
-    const lista = conVariables(await pedir(rutaDeActivos(empresa)))
+    // La primera carga reusa el pedido que la sesion acaba de hacer de la
+    // misma empresa (apiAccessAdapter.activosRecientesDe): es la misma lista.
+    const reciente = reusar ? activosRecientesDe(empresa) : null
+    const lista = conVariables(await (reciente || pedir(rutaDeActivos(empresa))))
     if (este === pedidoVigente) activos.value = lista
   } catch (e) {
     if (este === pedidoVigente) error.value = e.message
@@ -93,7 +96,9 @@ const recargar = async (empresa = empresaActiva()) => {
 
 /** Recarga solo si la empresa pedida no es la que ya esta cargada. */
 export const asegurarFlotaDe = (empresa = empresaActiva()) =>
-  empresa && empresa !== empresaCargada ? recargar(empresa) : Promise.resolve(activos.value)
+  empresa && empresa !== empresaCargada
+    ? recargar(empresa, { reusar: true })
+    : Promise.resolve(activos.value)
 
 /** Reemplaza el activo en la lista sin recargarla entera. */
 const reemplazar = (crudo) => {
@@ -107,7 +112,7 @@ const reemplazar = (crudo) => {
 export const createApiActivosAdapter = () => {
   // Una sola carga inicial aunque varios componentes pidan el adaptador; y
   // si la ruta ya es de otra empresa, la lista se vuelve a pedir.
-  if (!cargaInicial) cargaInicial = recargar()
+  if (!cargaInicial) cargaInicial = recargar(empresaActiva(), { reusar: true })
   else asegurarFlotaDe()
 
   const createActivo = async ({ activo, companyId }) => {

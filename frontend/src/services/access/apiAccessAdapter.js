@@ -65,10 +65,36 @@ const pedir = (ruta) => pedirAutenticado(ruta)
 let empresaDeActivos = null
 let pedidoDeActivos = 0
 
+// EL ULTIMO PEDIDO DE ACTIVOS, para que Flota lo reuse (24-11-2026): la
+// sesion pide /api/assets de la empresa al cargar la pagina y Flota lo volvia
+// a pedir segundos despues, la misma lista dos veces. En una red que pierde
+// paquetes son ~15 KB que compiten con todo lo demas.
+let ultimoPedidoDeActivos = null
+export const REUSO_DE_ACTIVOS_MS = 15000
+
+/**
+ * La promesa del pedido de activos de `empresa` si salio hace menos de
+ * `REUSO_DE_ACTIVOS_MS` (en curso o ya contestado), o `null`. Solo para una
+ * PRIMERA carga: despues de crear o editar un activo se pide de nuevo.
+ */
+export const activosRecientesDe = (empresa, ahora = Date.now()) => {
+  const u = ultimoPedidoDeActivos
+  if (!u || u.empresa !== (empresa || null)) return null
+  return ahora - u.en < REUSO_DE_ACTIVOS_MS ? u.promesa : null
+}
+
 const pedirActivos = (empresa) => {
   empresaDeActivos = empresa || null
   pedidoDeActivos += 1
-  return pedir(empresa ? `/api/assets?companyId=${encodeURIComponent(empresa)}` : "/api/assets")
+  const promesa = pedir(
+    empresa ? `/api/assets?companyId=${encodeURIComponent(empresa)}` : "/api/assets",
+  )
+  ultimoPedidoDeActivos = { empresa: empresa || null, promesa, en: Date.now() }
+  // Un pedido que fallo no se reusa: el siguiente vuelve a intentar.
+  promesa.catch(() => {
+    if (ultimoPedidoDeActivos?.promesa === promesa) ultimoPedidoDeActivos = null
+  })
+  return promesa
 }
 
 /** Vuelve a pedir los activos si la empresa no es la que ya esta cargada. */

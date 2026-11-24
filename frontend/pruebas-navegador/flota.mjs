@@ -114,7 +114,17 @@ const visible = (p, sel) => p.locator(sel).first().isVisible().catch(() => false
 // ── 1 · Administrador de plataforma, 1.440 ─────────────────────────
 {
   const { ctx, p, errores } = await abrir()
+  // Los pedidos de la carga, para contar los de cada recurso (24-11-2026).
+  const pedidos = []
+  p.on("request", (q) => pedidos.push(new URL(q.url()).pathname))
   await ir(p, "/app/company-001/activos")
+  const deCatalogos = (r) => pedidos.filter((x) => x === r).length
+  // La sesion y Flota piden la MISMA lista: una sola vez por carga.
+  assert.equal(deCatalogos("/api/assets"), 1, `/api/assets una vez por carga (${deCatalogos("/api/assets")})`)
+  // Los catalogos de la empresa tampoco se piden dos veces (sesion + App.vue).
+  for (const r of ["/api/asset-tags", "/api/geofences", "/api/report-templates"])
+    assert.ok(deCatalogos(r) <= 1, `${r} una vez por carga (${deCatalogos(r)})`)
+  console.log(`  pedidos de la carga: ${pedidos.filter((x) => x.startsWith("/api/")).length} a la API, /api/assets ${deCatalogos("/api/assets")}`)
 
   const pie = await p.evaluate(() => {
     const f = document.querySelector("[data-prueba='pie-tabla-flota']")
