@@ -88,11 +88,11 @@ const registroDesdeApi = (fila, indice, ayudasDeNombre = ayudas.value) => {
     timestamp: fila.timestamp,
     actorId: fila.actorId || "anonymous",
     actorName: fila.actorId === "anonymous" ? "Sin sesión" : fila.actorName || "Sin sesión",
-    // El servidor ya acoto los registros a lo que el usuario puede ver,
-    // asi que no se marca empresa: si se marcara, el filtro por empresa
-    // de la vista volveria a esconder los eventos globales (un login no
-    // pertenece a ninguna empresa).
-    companyId: "",
+    // La empresa de la fila, que la API manda desde el 01-12-2026 (la vista
+    // global «Todas las empresas» la muestra); vacia para un evento de
+    // plataforma --un login no pertenece a ninguna empresa--, que el filtro
+    // por empresa de la vista deja pasar siempre.
+    companyId: fila.companyId || "",
     companyName: "",
 
     module: modulo,

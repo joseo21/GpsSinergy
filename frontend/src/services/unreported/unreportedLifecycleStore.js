@@ -103,18 +103,26 @@ const lecturaDe = (equipo) => ({
 
 export const useUnreportedLifecycleStore = () => {
   const route = useRoute()
-  const { accessibleCompanies } = useAccessControl()
-  // `/offline` (sin empresa en la ruta) es la entrada de plataforma: la API
-  // contesta con la PRIMERA empresa del usuario (`tenant_de`), y las filas
-  // tienen que llevar esa misma, o su `allowed` las esconde a todas.
-  const empresa = computed(() =>
-    String(route?.params?.empresaId || accessibleCompanies.value?.[0]?.id || ""),
-  )
+  const { accessibleCompanies, canAccessModule } = useAccessControl()
+  // LA VISTA GLOBAL (01-12-2026): `/offline` sin empresa en la ruta es
+  // «Todas las empresas» de la cuenta de plataforma. Hasta esa fecha pedia la
+  // PRIMERA empresa de la lista --«Empresa de prueba Sinergy», sin
+  // vehiculos-- y mostraba cero. Ahora pide a CADA empresa con flota y junta;
+  // cada fila lleva su empresa, que es la que la pantalla muestra y filtra.
+  const empresas = computed(() => {
+    const deLaRuta = String(route?.params?.empresaId || "")
+    if (deLaRuta) return [deLaRuta]
+    return (accessibleCompanies.value || [])
+      .filter((c) => canAccessModule("assets", c.id))
+      .map((c) => String(c.id))
+  })
+  const claveDeEmpresas = computed(() => empresas.value.join(","))
+  const empresaDe = (row) => String(row?.companyId || row?.equipment?.companyId || empresas.value[0] || "")
   const { activos } = useActivosService()
 
   const sinReportar = shallowRef([])
   const episodios = shallowRef([])
-  const registros = shallowRef({ permisos: {}, contacto: {}, consultas: [], notas: [] })
+  const registros = shallowRef({ permisos: {}, permisosPorEmpresa: {}, contacto: {}, consultas: [], notas: [] })
   const umbralHoras = ref(6)
   const ahora = ref(Date.now())
   let ultimaCarga = 0
@@ -124,19 +132,32 @@ export const useUnreportedLifecycleStore = () => {
   // mas largo: la vista muestra «cargando» y no un cero.
   const historialCargando = ref(true)
 
+  // Lo de cada empresa, marcado con su empresa (`_empresa`).
+  const deCadaEmpresa = (pedir) =>
+    Promise.all(empresas.value.map(async (id) => ({ id, datos: await pedir(id) })))
   const cargarRegistros = async () => {
-    registros.value = await traerRegistrosSinReporte(empresa.value)
+    const lista = await deCadaEmpresa(traerRegistrosSinReporte)
+    // Las consultas y notas NO se marcan con la empresa: viajan de vuelta
+    // en el cuerpo al editarlas, y se encuentran por el equipo.
+    registros.value = {
+      permisos: lista[0]?.datos?.permisos || {},
+      permisosPorEmpresa: Object.fromEntries(lista.map(({ id, datos }) => [id, datos?.permisos || {}])),
+      contacto: lista[0]?.datos?.contacto || {},
+      consultas: lista.flatMap(({ datos }) => datos?.consultas || []),
+      notas: lista.flatMap(({ datos }) => datos?.notas || []),
+    }
   }
   const cargarAhora = async () => {
-    const [datos] = await Promise.all([traerEquiposSinReporte(empresa.value), cargarRegistros()])
-    sinReportar.value = datos.equipos || []
+    const [lista] = await Promise.all([deCadaEmpresa(traerEquiposSinReporte), cargarRegistros()])
+    sinReportar.value = lista.flatMap(({ id, datos }) => (datos?.equipos || []).map((e) => ({ ...e, _empresa: id })))
     ahora.value = Date.now()
   }
   const cargarHistorial = async () => {
     const dias = diasHistorial.value
     try {
-      const datos = await traerHistorialSinReporte(empresa.value, dias)
-      if (dias === diasHistorial.value) episodios.value = datos.episodios || []
+      const lista = await deCadaEmpresa((id) => traerHistorialSinReporte(id, dias))
+      if (dias === diasHistorial.value)
+        episodios.value = lista.flatMap(({ id, datos }) => (datos?.episodios || []).map((e) => ({ ...e, _empresa: id })))
     } finally {
       if (dias === diasHistorial.value) historialCargando.value = false
     }
@@ -172,7 +193,7 @@ export const useUnreportedLifecycleStore = () => {
       const activo = ficha(e.id)
       porId.set(e.id, {
         id: e.id,
-        companyId: empresa.value,
+        companyId: e._empresa,
         imei: e.imei,
         nombrePantalla: e.nombre,
         patente: e.patente,
@@ -188,7 +209,7 @@ export const useUnreportedLifecycleStore = () => {
       const activo = ficha(e.id)
       porId.set(e.id, {
         id: e.id,
-        companyId: empresa.value,
+        companyId: e._empresa,
         imei: e.imei,
         nombrePantalla: e.nombre,
         patente: e.patente,
@@ -215,7 +236,8 @@ export const useUnreportedLifecycleStore = () => {
 
   const records = computed(() => {
     const umbralMs = umbralHoras.value * 3600000
-    const puedeRegistrar = Boolean(registros.value.permisos?.registrar)
+    // El permiso de registrar es POR EMPRESA (lo decide la API de cada una).
+    const puedeRegistrar = (asset) => Boolean(registros.value.permisosPorEmpresa?.[String(asset.companyId)]?.registrar)
     const callados = new Map(sinReportar.value.map((e) => [e.imei, e]))
     const terminadas = new Map()
     for (const e of episodios.value) {
@@ -255,7 +277,7 @@ export const useUnreportedLifecycleStore = () => {
         ...(falla ? { fault: falla.text, faultAt: falla.createdAt, faultBy: falla.author } : {}),
         // Lo decide la API: el boton «Registrar consulta» se ofrece solo
         // a quien la API se lo va a aceptar.
-        canRegister: puedeRegistrar,
+        canRegister: puedeRegistrar(asset),
         ...(lectura ? { telemetry: lectura } : {}),
         interruptions: [
           ...cerradas,
@@ -331,19 +353,19 @@ export const useUnreportedLifecycleStore = () => {
     await cargarRegistros()
   }
   const addConsultation = (row, data) =>
-    escribir(registrarConsultaSinReporte(empresa.value, dbIdDe(row), data))
+    escribir(registrarConsultaSinReporte(empresaDe(row), dbIdDe(row), data))
   const editConsultation = (_row, id, data) => {
     if (!id) throw new Error("Selecciona una consulta.")
     return escribir(editarConsultaSinReporte(id, data))
   }
   const deleteConsultation = (_row, id) => escribir(borrarConsultaSinReporte(id))
-  const addNote = (row, text) => escribir(registrarNotaSinReporte(empresa.value, dbIdDe(row), "nota", text))
+  const addNote = (row, text) => escribir(registrarNotaSinReporte(empresaDe(row), dbIdDe(row), "nota", text))
   const editNote = (_row, id, text) => escribir(editarNotaSinReporte(id, text))
   const deleteNote = (_row, id) => escribir(borrarNotaSinReporte(id))
   const saveFault = (row, reason) =>
-    escribir(registrarNotaSinReporte(empresa.value, dbIdDe(row), "falla", reason))
+    escribir(registrarNotaSinReporte(empresaDe(row), dbIdDe(row), "falla", reason))
 
-  watch(empresa, cargar)
+  watch(claveDeEmpresas, cargar)
 
   return {
     assets,

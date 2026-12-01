@@ -145,7 +145,7 @@
             />
           </button>
           <p v-if="grupo.global && categoriaAbierta === grupo.id" class="menu-grupo-nota">
-            Sin empresa elegida: lo de todas las empresas a la vez.
+            Vista global: datos de todas las empresas juntas.
           </p>
           <ul v-show="categoriaAbierta === grupo.id" :id="`menu-${grupo.id}`" class="space-y-1">
             <li v-for="item in grupo.items" :key="item.to">
