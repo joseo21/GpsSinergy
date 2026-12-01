@@ -36,7 +36,23 @@ for (const [nombre, w, h, dpr] of [["1440", 1440, 900, 1], ["1024", 1024, 768, 1
   const p = await ctx.newPage()
   const errores = []
   p.on("pageerror", (e) => errores.push(e.message))
-  p.on("console", (m) => { if (m.type() === "error") errores.push(`consola: ${m.text().slice(0, 200)}`) })
+  // DIAGNOSTICO (01-12-2026): cada error de consola va con los pedidos que
+  // fallaron en los 3 s anteriores --cual archivo o pedido, con su codigo o
+  // su motivo-- y si fue un CORTE DE NAVEGACION (NS_BINDING_ABORTED: la
+  // prueba cambio de pantalla o recargo con el pedido en vuelo).
+  const fallidos = []
+  const corto = (u) => { try { const x = new URL(u); return x.pathname + (x.search ? x.search.slice(0, 40) : "") } catch { return u } }
+  p.on("requestfailed", (q) => fallidos.push({ t: Date.now(), que: corto(q.url()), motivo: q.failure()?.errorText || "?" }))
+  p.on("response", (r) => {
+    if (r.status() >= 400 && /\/api\/|\/assets\//.test(r.url())) fallidos.push({ t: Date.now(), que: corto(r.url()), motivo: `HTTP ${r.status()}` })
+  })
+  p.on("console", (m) => {
+    if (m.type() !== "error") return
+    const cerca = fallidos.filter((f) => Date.now() - f.t < 3000)
+    const corte = cerca.some((f) => /ABORT/i.test(f.motivo))
+    const detalle = cerca.length ? cerca.map((f) => `${f.que} (${f.motivo})`).join(", ") : "sin pedido fallido cerca"
+    errores.push(`consola: ${m.text().slice(0, 160)} -> ${detalle}${corte ? " [CORTE DE NAVEGACION]" : ""}`)
+  })
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" })
   await p.fill("input[autocomplete='username']", process.env.VERIFICADOR_USUARIO)
   await p.fill("input[autocomplete='current-password']", process.env.VERIFICADOR_CLAVE)

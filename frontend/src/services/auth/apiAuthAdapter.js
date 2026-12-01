@@ -88,7 +88,14 @@ const refrescar = async () => {
 const respuestaAutenticada = async (ruta, opciones = {}) => {
   ;({ ruta, opciones } = revisarIdDeSalida(ruta, opciones))
 
-  let r = await bruto(ruta, opciones)
+  let r
+  try {
+    r = await bruto(ruta, opciones)
+  } catch (e) {
+    // La ruta viaja en el error: sin ella el aviso no dice QUE pedido fallo.
+    e.ruta = ruta
+    throw e
+  }
 
   if (r.status === 401 && !ruta.startsWith("/api/auth/")) {
     try {
@@ -108,6 +115,7 @@ const respuestaAutenticada = async (ruta, opciones = {}) => {
     // esta mirando la pantalla.
     const error = new Error(await detalleDeError(r))
     error.status = r.status
+    error.ruta = ruta
     throw error
   }
 
@@ -125,6 +133,9 @@ export const pedirAutenticado = async (ruta, opciones = {}) => {
  * puerta --sesion, refresco, el control de ids-- pero devuelve el Blob en
  * vez de leer JSON.
  */
+/** El usuario de la sesion (o null), para quien necesite sus accesos sin componente. */
+export const usuarioActual = () => usuario.value
+
 export const pedirArchivoAutenticado = async (ruta) => (await respuestaAutenticada(ruta)).blob()
 
 export const createApiAuthAdapter = () => {

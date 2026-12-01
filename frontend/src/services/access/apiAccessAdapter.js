@@ -1,7 +1,8 @@
 import { ref, shallowRef } from "vue"
 
-import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { pedirAutenticado, usuarioActual } from "../auth/apiAuthAdapter.js"
 import { empresaActiva } from "../reports/empresaActiva.js"
+import { causaDeError, esPedidoCortado } from "../../utils/red/pedidoCortado.js"
 
 /**
  * Adaptador de acceso contra la API.
@@ -105,7 +106,7 @@ export const asegurarActivosDe = async (empresa) => {
     const lista = await pedirActivos(empresa)
     if (este === pedidoDeActivos) assets.value = lista || []
   } catch (e) {
-    console.error("[acceso] no se pudieron cargar los activos:", e)
+    if (!esPedidoCortado(e)) console.error(`[acceso] no se pudieron cargar los activos: ${causaDeError(e)}`)
   }
   return assets.value
 }
@@ -114,14 +115,33 @@ export const recargarAcceso = async () => {
   cargando.value = true
   error.value = null
 
+  // SOLO DE UNA EMPRESA CON ACCESO (01-12-2026): con una direccion de una
+  // empresa sin permiso (`/app/company-999/...`) se pedia /api/assets de esa
+  // empresa ANTES de que el router redirigiera, y la API contestaba 403 en
+  // la consola. Ahora, si la empresa de la direccion no es de los accesos del
+  // usuario --o, para la cuenta de plataforma, no esta entre las empresas--,
+  // se piden los activos sin empresa, como fuera de una pagina de empresa.
+  const usuario = usuarioActual()
+  const propias = new Set((usuario?.accesses || []).map((a) => String(a?.companyId ?? "")))
+  const deLaDireccion = empresaActiva()
+  const promesaDeEmpresas = pedir("/api/companies")
   // El numero del pedido de activos: si otra empresa se pide mientras esta
   // carga, la respuesta que llega tarde no pisa a la vigente.
-  const promesaDeActivos = pedirActivos(empresaActiva())
-  const esteDeActivos = pedidoDeActivos
+  let esteDeActivos = 0
+  const promesaDeActivos = (async () => {
+    let empresa = deLaDireccion
+    if (empresa && !propias.has(empresa)) {
+      const empresas = usuario?.isPlatformAdmin ? await promesaDeEmpresas.catch(() => []) : []
+      if (!(empresas || []).some((c) => String(c?.id) === empresa)) empresa = ""
+    }
+    const promesa = pedirActivos(empresa)
+    esteDeActivos = pedidoDeActivos
+    return promesa
+  })()
 
   const [catalogo, listaEmpresas, listaActivos] = await Promise.allSettled([
     pedir("/api/catalog"),
-    pedir("/api/companies"),
+    promesaDeEmpresas,
     promesaDeActivos,
   ])
 
@@ -134,19 +154,19 @@ export const recargarAcceso = async () => {
     applications.value = datos.applications || []
     roles.value = datos.roles || []
   } else {
-    fallos.push(`/api/catalog: ${catalogo.reason?.message || catalogo.reason}`)
+    if (!esPedidoCortado(catalogo.reason)) fallos.push(`/api/catalog: ${causaDeError(catalogo.reason)}`)
   }
 
   if (listaEmpresas.status === "fulfilled") {
     companies.value = listaEmpresas.value || []
   } else {
-    fallos.push(`/api/companies: ${listaEmpresas.reason?.message || listaEmpresas.reason}`)
+    if (!esPedidoCortado(listaEmpresas.reason)) fallos.push(`/api/companies: ${causaDeError(listaEmpresas.reason)}`)
   }
 
   if (listaActivos.status === "fulfilled") {
     if (esteDeActivos === pedidoDeActivos) assets.value = listaActivos.value || []
   } else {
-    fallos.push(`/api/assets: ${listaActivos.reason?.message || listaActivos.reason}`)
+    if (!esPedidoCortado(listaActivos.reason)) fallos.push(`/api/assets: ${causaDeError(listaActivos.reason)}`)
   }
 
   if (fallos.length) {

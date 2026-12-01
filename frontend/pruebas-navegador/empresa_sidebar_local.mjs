@@ -48,7 +48,7 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
   p.on("pageerror", (e) => errores.push(String(e)))
   // Un error en el setup de la barra no es un «pageerror»: Vue lo atrapa y lo
   // deja en la consola, y el menu queda vacio sin que nada falle (01-12-2026).
-  p.on("console", (m) => { if (m.type() === "error" && /setup function|lexical declaration|before initialization/i.test(m.text())) errores.push(m.text().slice(0, 200)) })
+  p.on("console", (m) => { if (m.type() === "error" && /setup function|lexical declaration|before initialization|^\[(acceso|sin reporte|version)\]/i.test(m.text())) errores.push(m.text().slice(0, 200)) })
   await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
   await ctx.route("**/api/**", (r) => {
     const q = r.request()

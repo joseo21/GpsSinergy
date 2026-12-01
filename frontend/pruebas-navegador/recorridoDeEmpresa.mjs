@@ -163,6 +163,10 @@ export const recorrerElMenu = async ({ p, BASE, empresa, nombre, salida, elegir 
   // UNA EMPRESA SIN PERMISO por la direccion: a la de por defecto, con aviso,
   // y sin pantalla en blanco. Solo donde se puede probar sin tocar nada.
   if (sinPermiso) {
+    // Ningun pedido a la API de la empresa sin permiso: primero se redirige.
+    const aLaProhibida = []
+    const mirar = (q) => { if (/\/api\//.test(q.url()) && q.url().includes(sinPermiso)) aLaProhibida.push(new URL(q.url()).pathname + new URL(q.url()).search) }
+    p.on("request", mirar)
     await ir(`/app/${sinPermiso}/alertas`)
     await esperar()
     await p.screenshot({ path: `${salida}/sin-permiso.png` })
@@ -172,6 +176,9 @@ export const recorrerElMenu = async ({ p, BASE, empresa, nombre, salida, elegir 
     const bien = /No tienes acceso/.test(aviso || "") && !url.pathname.includes(sinPermiso) && !url.search.includes("sinAccesoA") && dibuja
     lineas.push(`  ${bien ? "ok   " : "FALLA"} sin permiso (${sinPermiso})`.padEnd(38) + ` ${url.pathname.padEnd(40)} aviso «${(aviso || "").trim().slice(0, 60)}»`)
     if (!bien) fallas.push(`sin permiso: ${url.pathname}${url.search}, aviso «${aviso}», dibuja ${dibuja}`)
+    p.off("request", mirar)
+    lineas.push(`  ${aLaProhibida.length ? "FALLA" : "ok   "} sin pedidos a la API de ${sinPermiso}${aLaProhibida.length ? ": " + aLaProhibida.join(", ") : ""}`)
+    if (aLaProhibida.length) fallas.push(`pidio datos de ${sinPermiso}: ${aLaProhibida.join(", ")}`)
   }
   return { lineas, fallas }
 }

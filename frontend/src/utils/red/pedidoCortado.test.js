@@ -1,0 +1,14 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+
+import { causaDeError, esPedidoCortado } from "./pedidoCortado.js"
+
+test("un pedido cancelado no es un error; uno de la API si, con su causa", () => {
+  assert.equal(esPedidoCortado({ name: "AbortError", message: "The operation was aborted." }), true)
+  const api = Object.assign(new Error("Sin acceso a esa empresa"), { status: 403, ruta: "/api/offline?companyId=company-999" })
+  assert.equal(esPedidoCortado(api), false)
+  assert.equal(causaDeError(api), "HTTP 403 en /api/offline?companyId=company-999: Sin acceso a esa empresa")
+  // Sin una pagina que se este yendo, un error de red SI se informa.
+  assert.equal(esPedidoCortado(new TypeError("NetworkError when attempting to fetch resource.")), false)
+  assert.equal(causaDeError(new TypeError("NetworkError when attempting to fetch resource.")), "TypeError: NetworkError when attempting to fetch resource.")
+})

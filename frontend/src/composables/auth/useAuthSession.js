@@ -67,7 +67,10 @@ export const sesionLista = restaurar()
     // pide App.vue al llegar a una, y no se piden los de todas.
     if (usuario.value) {
       await recargarAcceso()
-      const enUnaEmpresa = Boolean(empresaActiva())
+      // Solo si la empresa de la direccion es de sus accesos: si no, el router
+      // la redirige con su aviso y los catalogos se piden al llegar.
+      const propia = (usuario.value?.accesses || []).some((a) => String(a?.companyId) === empresaActiva())
+      const enUnaEmpresa = Boolean(empresaActiva()) && propia
       if (enUnaEmpresa) marcarCatalogosDe(empresaActiva())
       Promise.all([
         recargarUsuarios(),

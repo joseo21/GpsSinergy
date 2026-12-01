@@ -26,6 +26,7 @@
  * `equipmentKey` y `parseUnreportedTimestamp` son los suyos, sin cambios.
  */
 import { computed, ref, shallowRef, watch } from "vue"
+import { causaDeError, esPedidoCortado } from "../../utils/red/pedidoCortado.js"
 import { useRoute } from "vue-router"
 
 import {
@@ -148,7 +149,12 @@ export const useUnreportedLifecycleStore = () => {
     ultimoHistorial = Date.now()
     cargarHistorial().catch(avisar)
   }
-  const avisar = (e) => console.error("[sin reporte] no se pudo traer la lista:", e)
+  // Con la causa real (codigo y mensaje), y nada si el pedido se corto
+  // porque la persona cambio de pantalla o recargo (01-12-2026).
+  const avisar = (e) => {
+    if (esPedidoCortado(e)) return
+    console.error(`[sin reporte] no se pudo traer la lista: ${causaDeError(e)}`)
+  }
   const cargar = () => {
     ultimaCarga = ultimoHistorial = Date.now()
     return Promise.all([cargarAhora(), cargarHistorial()]).catch(avisar)

@@ -1,3 +1,4 @@
+import { paginaSaliendo } from "../../utils/red/pedidoCortado.js"
 /**
  * Recuperarse de un despliegue con la pestana abierta.
  *
@@ -38,6 +39,9 @@ export const esTrozoQueYaNoExiste = (motivo) => {
  * y no habria forma de leer el error.
  */
 const recargarUnaVez = () => {
+  // Si la pagina ya se esta yendo (recarga o cambio de direccion), el trozo
+  // no cargo porque se corto: no hay version nueva ni nada que avisar.
+  if (paginaSaliendo()) return false
   try {
     if (window.sessionStorage.getItem(MARCA)) {
       console.error("[version] el trozo sigue sin cargar despues de recargar")
