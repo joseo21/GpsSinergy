@@ -213,6 +213,7 @@
         <MaintenanceCostsTab
           v-else-if="activeTab === 'orders' && orderSection === 'without-order'"
           key="without-order"
+          :can-edit-orders="canEditOrders"
           :maintenance-items="maintenanceItems"
           :maintenance-types="maintenanceTypes"
           :get-vehicle-maintenance-plans="getVehicleMaintenancePlans"

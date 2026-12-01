@@ -245,16 +245,18 @@
                               </td>
                               <td>
                                 <div class="fleet-plan-actions">
+                                <!-- Lo que no puede hacer no se le muestra (01-12-2026):
+                                     «Crear OT», «Configurar plan» y «Renovar plan» solo
+                                     con permiso; «Ver OT» siempre. -->
                                 <span
-                                  v-if="nextPlanAction(plan).type === 'none'"
+                                  v-if="nextPlanAction(plan).type === 'none' || !puedeAccionDelPlan(plan)"
                                   class="plan-no-action"
                                 >
-                                  Sin acción
+                                  {{ nextPlanAction(plan).type === 'none' ? 'Sin acción' : '—' }}
                                 </span>
                                 <button
                                   v-else
                                   type="button"
-                                  :disabled="nextPlanAction(plan).type === 'create-order' ? !canEditOrders : nextPlanAction(plan).type !== 'order' && !canEditPlans"
                                   class="plan-action-button"
                                   :class="{ primary: nextPlanAction(plan).primary }"
                                   @click="runPlanAction(item, plan)"
@@ -630,6 +632,11 @@ const nextPlanAction = (plan) => {
     return { label: "Crear OT", primary: true, type: "create-order" }
   }
   return { label: "Sin acción requerida", primary: false, type: "none" }
+}
+const puedeAccionDelPlan = (plan) => {
+  const tipo = nextPlanAction(plan).type
+  if (tipo === "order") return true
+  return tipo === "create-order" ? props.canEditOrders : props.canEditPlans
 }
 const runPlanAction = (item, plan) => {
   const action = nextPlanAction(plan)

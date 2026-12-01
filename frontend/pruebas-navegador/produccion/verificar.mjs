@@ -66,6 +66,26 @@ const contexto = async (ancho, alto, densidad = 1) => {
 }
 
 const anota = (texto) => { informe.push(texto); console.log(texto) }
+
+/**
+ * Los botones de escritura que se le OFRECEN: visibles y habilitados, o
+ * deshabilitados sin decir por que. Un boton deshabilitado con su motivo
+ * --`title`, `aria-describedby` o `aria-label` que lo explique-- no cuenta.
+ */
+const accionesOfrecidas = (p, patron) => p.evaluate((fuente) => {
+  const re = new RegExp(fuente, "i")
+  return [...document.querySelectorAll("main button")]
+    .filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 })
+    .map((b) => ({ b, texto: (b.innerText || b.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim() }))
+    .filter(({ texto }) => re.test(texto))
+    .filter(({ b }) => {
+      if (!b.disabled) return true
+      const descrito = b.getAttribute("aria-describedby")
+      const motivo = (b.title || (descrito && document.getElementById(descrito)?.textContent) || "").trim()
+      return !motivo
+    })
+    .map(({ b, texto }) => `${texto}${b.disabled ? " (deshabilitado SIN motivo)" : ""}`)
+}, patron.source)
 /*
  * IR A UNA PANTALLA Y COMPROBAR QUE SE LLEGO. Justo despues del login la
  * app todavia esta cargando, y un `goto` en ese momento lo aborta Firefox
@@ -367,9 +387,11 @@ const medirMapa = (p) =>
   const nombres = Array.isArray(planesApi) ? planesApi.map((x) => x.name) : []
   const faltan = nombres.filter((n) => !textoMantenciones.includes(n))
   // Quien solo ve no recibe acciones que la API le rechazaria.
-  const escriturasMant = (await p.locator("main button:visible").allInnerTexts())
-    .filter((t) => /Nuevo plan|Tipos de mantenci|Crear OT|Cerrar OT|Agregar costos/i.test(t))
-  anota(`escritorio · Mantenciones (por el menu): acciones de escritura ofrecidas ${escriturasMant.length}`)
+  // Un boton de escritura VISIBLE y habilitado es una accion ofrecida. Uno
+  // deshabilitado con su motivo visible (title o texto asociado) no cuenta;
+  // uno deshabilitado SIN motivo es una falla igual (01-12-2026).
+  const escriturasMant = await accionesOfrecidas(p, /Nuevo plan|Tipos de mantenci|Crear OT|Cerrar OT|Agregar costos|Renovar plan|Configurar plan|Agregar primer plan|Editar plan|Eliminar/i)
+  anota(`escritorio · Mantenciones (por el menu): acciones de escritura ofrecidas ${escriturasMant.length}${escriturasMant.length ? ": " + escriturasMant.join(" ; ") : ""}`)
   assert.deepEqual(escriturasMant, [], "escritorio: Mantenciones no le ofrece escrituras a quien solo ve")
   anota(`escritorio · Mantenciones: la API dice ${Array.isArray(planesApi) ? planesApi.length : JSON.stringify(planesApi)} planes (${Array.isArray(planesApi) ? planesApi.map((x) => `${x.name}: ${x.status}, fuente ${x.readingOrigin}`).join("; ") : "-"}); en pantalla faltan ${faltan.length}`)
   assert.ok(Array.isArray(planesApi), "escritorio: /api/maintenance-plans contesta")

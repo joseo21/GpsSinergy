@@ -72,6 +72,13 @@ export const ACCIONES = {
   verRecorrido: ["assets-itinerary", "view"],
   // DELETE /api/assets/{id}: el menu contextual de Flota.
   activoBorrar: ["assets-manage", "delete"],
+  // MANTENCIONES (01-12-2026): la API pide `maintenance-manage` con create
+  // (tipos, planes, OT y costos), edit (editar, iniciar, cerrar, renovar,
+  // evidencias) y delete (borrar planes y OT). Su pantalla escribe con flujos
+  // que usan las tres, asi que ofrece escribir solo con las tres.
+  mantencionCrear: ["maintenance-manage", "create"],
+  mantencionEditar: ["maintenance-manage", "edit"],
+  mantencionBorrar: ["maintenance-manage", "delete"],
 }
 
 /**

@@ -49,6 +49,10 @@ test("cada accion mira EXACTAMENTE el permiso que pide la API", () => {
     empresaContactoEditar: ["companies-manage", "edit"],
     verRecorrido: ["assets-itinerary", "view"],
     activoBorrar: ["assets-manage", "delete"],
+    // POST/PATCH/DELETE de /api/maintenance-* (`exigir_permiso` en main.py).
+    mantencionCrear: ["maintenance-manage", "create"],
+    mantencionEditar: ["maintenance-manage", "edit"],
+    mantencionBorrar: ["maintenance-manage", "delete"],
   })
 })
 

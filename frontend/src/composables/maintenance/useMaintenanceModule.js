@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, ref, watch } from "vue"
+import { accionesPermitidas } from "../../utils/auth/accionesPermitidas.js"
 import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
 import { readMaintenanceHours } from '../../utils/maintenance/maintenanceTelemetryReading.js'
 import { maintenanceTargetDate } from '../../utils/maintenance/maintenanceDateTarget.js'
@@ -233,8 +234,15 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       route,
     })
 
-  const canEditPlans = computed(() => canAccessFunction('maintenance-plans', routeCompanyId.value, 'edit'))
-  const canEditOrders = computed(() => canAccessFunction('maintenance-orders', routeCompanyId.value, 'edit'))
+  // QUIEN PUEDE ESCRIBIR, de la tabla UNICA de acciones (01-12-2026): el
+  // mismo permiso que exige la API (`maintenance-manage`), con sus tres
+  // acciones porque los flujos de su pantalla las usan juntas; y solo lo que
+  // ya esta conectado a la API (`permisosDeMantenciones`).
+  const permitidas = computed(() => accionesPermitidas(canAccessFunction, routeCompanyId.value))
+  const escribe = (funcion) => canAccessFunction(funcion, routeCompanyId.value, 'edit')
+    && permitidas.value.mantencionCrear && permitidas.value.mantencionEditar && permitidas.value.mantencionBorrar
+  const canEditPlans = computed(() => escribe('maintenance-plans'))
+  const canEditOrders = computed(() => escribe('maintenance-orders'))
   const denyEdit = () => {
     modalActionMessage.value = 'No tienes permiso para realizar esta accion.'
     return false

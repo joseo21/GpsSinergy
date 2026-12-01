@@ -8,7 +8,7 @@ test('plans without OT shows only real actionable plans without samples or expor
   assert.doesNotMatch(source, /class="kpis no-order-kpis"|class="no-order-insights"/)
   assert.doesNotMatch(source, /pending-plan-summary|pending-type-breakdown|sampleTypeChartRows|previewTypeChart/)
   assert.doesNotMatch(source, /Datos de muestra|pendingSamples|showPendingSamples|isSample|pending-table-export/)
-  assert.match(source, /v-if="\['due', 'overdue'\].includes\(item.status\)"/)
+  assert.match(source, /v-if="(canEditOrders && )?\['due', 'overdue'\].includes\(item.status\)"/)
   assert.match(source, /class="card table-card pending-table-only"/)
   assert.match(source, /class="filters pending-table-filters"/)
   assert.match(source, /class="pending-table-statuses" aria-label="Estado del plan"/)

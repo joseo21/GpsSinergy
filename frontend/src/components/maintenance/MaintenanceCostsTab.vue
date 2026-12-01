@@ -112,7 +112,7 @@
               </td>
               <td>
                 <button
-                  v-if="['due', 'overdue'].includes(item.status)"
+                  v-if="canEditOrders && ['due', 'overdue'].includes(item.status)"
                   title="Crear OT"
                   :class="{ 'pending-create-urgent': ['overdue', 'due'].includes(item.status) }"
                   @click="
@@ -172,6 +172,8 @@ const props = defineProps({
   periodMode: { type: String, default: '' },
   dateFrom: { type: String, default: '' },
   dateTo: { type: String, default: '' },
+  // Sin permiso no se ofrece «Crear OT» (01-12-2026): estaba para todos.
+  canEditOrders: { type: Boolean, default: false },
 })
 const emit = defineEmits([
   "create-work-order",
