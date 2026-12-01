@@ -35,6 +35,7 @@ assert.ok(USUARIO && CLAVE, "faltan las credenciales del verificador")
 const PERMITIDAS = /\/api\/auth\/(login|refresh|logout)|\/api\/geocode\/lookup$/
 const nav = await firefox.launch()
 const errores = []
+const erroresDeConsola = []
 const bloqueadas = []
 const fallas = []
 const informe = []
@@ -51,6 +52,9 @@ const contexto = async (ancho, alto, densidad = 1) => {
   })
   const p = await ctx.newPage()
   p.on("pageerror", (e) => errores.push(`${ancho}x${alto}: ${e.message}`))
+  // Los errores de CONSOLA se anotan aparte (01-12-2026): un error en el setup
+  // de un componente no es un «pageerror», Vue lo deja en la consola.
+  p.on("console", (m) => { if (m.type() === "error") erroresDeConsola.push(`${ancho}x${alto}: ${m.text().slice(0, 200)}`) })
   p.on("response", (res) => {
     if (res.url().includes("/api/") && res.status() >= 500) fallas.push(`${res.status()} ${new URL(res.url()).pathname}`)
   })
@@ -651,6 +655,7 @@ const medirMapa = (p) =>
 await nav.close()
 anota(`escrituras bloqueadas: ${bloqueadas.length ? bloqueadas.join(", ") : "ninguna"}`)
 anota(`respuestas 5xx de la API: ${fallas.length ? fallas.join(", ") : "ninguna"}`)
+anota(`errores de consola: ${erroresDeConsola.length ? erroresDeConsola.join(" | ") : "ninguno"}`)
 assert.deepEqual(errores, [], `errores de pagina: ${errores.join(" | ")}`)
 assert.deepEqual(fallas, [], "la API no devolvio 5xx")
 // ENTRAR Y MIRAR NO ESCRIBE NADA (11-11-2026): hasta esa fecha el primer

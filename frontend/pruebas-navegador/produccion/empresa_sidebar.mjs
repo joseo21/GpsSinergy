@@ -36,6 +36,7 @@ for (const [nombre, w, h, dpr] of [["1440", 1440, 900, 1], ["1024", 1024, 768, 1
   const p = await ctx.newPage()
   const errores = []
   p.on("pageerror", (e) => errores.push(e.message))
+  p.on("console", (m) => { if (m.type() === "error") errores.push(`consola: ${m.text().slice(0, 200)}`) })
   await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" })
   await p.fill("input[autocomplete='username']", process.env.VERIFICADOR_USUARIO)
   await p.fill("input[autocomplete='current-password']", process.env.VERIFICADOR_CLAVE)
@@ -58,7 +59,8 @@ for (const [nombre, w, h, dpr] of [["1440", 1440, 900, 1], ["1024", 1024, 768, 1
   console.log(`\n== ${nombre}`)
   for (const l of r.lineas) console.log(l)
   fallas.push(...r.fallas.map((f) => `${nombre}: ${f}`))
-  if (errores.length) fallas.push(`${nombre}: errores de pagina ${errores.join(" | ")}`)
+  console.log(`  errores de consola (${nombre}): ${errores.length ? errores.join(" | ") : "ninguno"}`)
+  if (errores.length) fallas.push(`${nombre}: errores de pagina o consola ${errores.join(" | ")}`)
   await ctx.close()
 }
 await nav.close()
