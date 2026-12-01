@@ -474,6 +474,7 @@ import ConfirmDialog from "../ui/ConfirmDialog.vue"
 import MisAvisosCorreoModal from "../correo/MisAvisosCorreoModal.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import { rotuloDeContexto, tituloDelModulo } from "../../utils/layout/ubicacionActual.js"
+import { mismaPantallaEnOtraEmpresa } from "../../composables/empresa/empresaElegida.js"
 
 const emit = defineEmits(["toggle-sidebar"])
 
@@ -881,7 +882,26 @@ const {
   currentViewSettings: currentWorkspaceViewSettings,
 })
 
+// CAMBIAR DE EMPRESA DESDE EL BUSCADOR CONSERVA EL MODULO (01-12-2026): si la
+// pantalla actual es de empresa y la otra empresa la puede abrir, se va a la
+// misma pantalla de la otra; si no, a su entrada de siempre.
+const FUNCION_DEL_MODULO = {
+  activos: ["module", "assets"], offline: ["module", "assets"], alertas: ["function", "assets-view"],
+  informes: ["function", "reports-view"], mantenciones: ["function", "maintenance-view"],
+  conductores: ["function", "drivers-view"], auditoria: ["function", "audit-view"],
+  usuarios: ["function", "users-view"], configuracion: ["module", "assets"],
+}
+const mismaPantallaSiPuede = (company) => {
+  const destino = mismaPantallaEnOtraEmpresa(route.path, company.id)
+  const modulo = (destino.match(/^\/app\/[^/]+\/([^/]+)/) || [])[1]
+  const regla = FUNCION_DEL_MODULO[modulo]
+  if (!destino || !regla) return ""
+  const puede = regla[0] === "module" ? canAccessModule(regla[1], company.id) : canAccessFunction(regla[1], company.id, "view")
+  return puede ? destino : ""
+}
 const getAccessibleCompanyEntryPath = (company) => {
+  const misma = mismaPantallaSiPuede(company)
+  if (misma) return misma
   if (canAccessModule("assets", company.id)) return getCompanyWorkspacePath(company)
   if (canAccessFunction("reports-view", company.id, "view")) {
     return `/app/${company.id}/informes`

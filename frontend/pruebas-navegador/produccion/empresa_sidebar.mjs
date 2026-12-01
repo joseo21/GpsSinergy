@@ -1,0 +1,64 @@
+/*
+ * LA EMPRESA ELEGIDA SE MANTIENE AL NAVEGAR POR EL MENU, EN PRODUCCION
+ * (01-12-2026). Con el verificador, de SOLO LECTURA (todo lo que no sea GET a
+ * /api/ se aborta, como en verificar.mjs). Elige EMPRESA (por defecto la de
+ * VERIFICADOR_EMPRESA) por la direccion y recorre el menu con F5 y
+ * atras/adelante, a 1.440, 1.024, zoom 125/150 % y telefono.
+ *
+ *     GUION=empresa_sidebar.mjs ./pruebas-navegador/produccion/verificar.sh
+ *     EMPRESA=company-035 GUION=empresa_sidebar.mjs ./pruebas-navegador/produccion/verificar.sh
+ *
+ * Solo prueba de verdad si el verificador tiene MAS DE UNA empresa: con una
+ * sola, «la primera de la lista» y «la elegida» son la misma y el defecto no
+ * se ve. Lo dice al empezar.
+ */
+import { strict as assert } from "node:assert"
+import { firefox } from "playwright"
+
+import { recorrerElMenu } from "./recorridoDeEmpresa.mjs"
+
+const BASE = process.env.BASE_URL || "https://gps.sinergychile.cl"
+const EMPRESA = process.env.EMPRESA || process.env.VERIFICADOR_EMPRESA || "company-001"
+const PERMITIDAS = /\/api\/auth\/(login|refresh|logout)|\/api\/geocode\/lookup$/
+const SALIDA = "/salida/empresa_sidebar"
+
+const nav = await firefox.launch()
+const fallas = []
+const bloqueadas = []
+for (const [nombre, w, h, dpr] of [["1440", 1440, 900, 1], ["1024", 1024, 768, 1], ["zoom125", 1229, 691, 1.25],
+  ["zoom150", 1024, 576, 1.5], ["telefono", 390, 844, 3]]) {
+  const ctx = await nav.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr })
+  await ctx.route("**/api/**", (r) => {
+    const q = r.request()
+    if (q.method() !== "GET" && !PERMITIDAS.test(q.url())) { bloqueadas.push(`${q.method()} ${new URL(q.url()).pathname}`); return r.abort() }
+    return r.continue()
+  })
+  const p = await ctx.newPage()
+  const errores = []
+  p.on("pageerror", (e) => errores.push(e.message))
+  await p.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" })
+  await p.fill("input[autocomplete='username']", process.env.VERIFICADOR_USUARIO)
+  await p.fill("input[autocomplete='current-password']", process.env.VERIFICADOR_CLAVE)
+  await Promise.all([p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60000 }), p.click("button[type='submit']")])
+  await p.waitForLoadState("networkidle").catch(() => {})
+  const empresas = await p.evaluate(async () => {
+    const r = await fetch("/api/companies", { credentials: "include" })
+    return r.ok ? r.json() : []
+  })
+  const elegida = empresas.find((e) => e.id === EMPRESA)
+  if (nombre === "1440") console.log(`  el verificador ve ${empresas.length} empresa(s): ${empresas.map((e) => e.id).join(", ")}${empresas.length < 2 ? "  -> con UNA el defecto no se puede ver" : ""}`)
+  assert.ok(elegida, `el verificador no tiene acceso a ${EMPRESA}`)
+  const r = await recorrerElMenu({ p, BASE, empresa: EMPRESA, nombre: elegida.name, salida: `${SALIDA}/${nombre}`, elegir: "url",
+    // Una empresa que no existe: debe llevar a la de por defecto con el aviso.
+    sinPermiso: nombre === "1440" ? "company-999" : "" })
+  console.log(`\n== ${nombre}`)
+  for (const l of r.lineas) console.log(l)
+  fallas.push(...r.fallas.map((f) => `${nombre}: ${f}`))
+  if (errores.length) fallas.push(`${nombre}: errores de pagina ${errores.join(" | ")}`)
+  await ctx.close()
+}
+await nav.close()
+console.log(`  escrituras bloqueadas: ${bloqueadas.length ? bloqueadas.join(", ") : "ninguna"}`)
+assert.deepEqual(fallas, [], `\n${fallas.join("\n")}`)
+assert.deepEqual(bloqueadas, [], "no intento escribir")
+console.log("  OK: la empresa elegida se mantiene en todo el menu")

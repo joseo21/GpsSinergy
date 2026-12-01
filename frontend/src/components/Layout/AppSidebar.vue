@@ -232,6 +232,7 @@ import {
   detenerContadores,
 } from "../../services/offline/apiOfflineService.js"
 import { readStorageValue, writeStorageValue } from "../../services/storage/browserStorage.js"
+import { empresaElegidaDe } from "../../composables/empresa/empresaElegida.js"
 import SvgIcon from "../icons/SvgIcon.vue"
 
 const route = useRoute()
@@ -260,7 +261,10 @@ const ICONOS = {
   auditoria: "auditoria",
 }
 
-const empresaDeLaRuta = computed(() => String(route.params.empresaId || ""))
+// LA EMPRESA ELEGIDA (01-12-2026): la de la direccion, y en una pantalla sin
+// empresa la ultima elegida, NUNCA «la primera de la lista». Ver
+// `composables/empresa/empresaElegida.js`.
+const empresaDeLaRuta = computed(() => empresaElegidaDe(route))
 
 /** Las empresas con el modulo de flota, que es de donde cuelga todo lo demas. */
 const empresasConFlota = computed(() => {
@@ -293,7 +297,8 @@ const empresaPara = (funcion) => {
 
 const flotaItems = computed(() => {
   if (isPlatformAdmin.value) {
-    return [{ to: "/activos", label: "Flota", icono: "flota", prueba: "menu-flota" }]
+    const elegida = empresaElegidaCon((company) => canAccessModule("assets", company.id))
+    return [{ to: elegida ? `/app/${elegida.id}/activos` : "/activos", label: "Flota", icono: "flota", prueba: "menu-flota" }]
   }
 
   // Con UNA empresa la entrada se llama «Flota», como la de plataforma:
@@ -318,7 +323,9 @@ const flotaItems = computed(() => {
  */
 const offlineItems = computed(() => {
   if (isPlatformAdmin.value) {
-    return [{ to: "/offline", label: "Sin reporte", icono: "sinReporte", companyId: "", prueba: "menu-sin-reporte" }]
+    const elegida = empresaElegidaCon((company) => canAccessModule("assets", company.id))
+    return [{ to: elegida ? `/app/${elegida.id}/offline` : "/offline", label: "Sin reporte", icono: "sinReporte",
+      companyId: elegida ? idDeEmpresaParaContador(elegida.id) : "", prueba: "menu-sin-reporte" }]
   }
 
   const varias = empresasConFlota.value.length > 1
@@ -355,9 +362,17 @@ const cuentaOffline = (item) => Number(contadoresOffline.value[String(item.compa
 
 onBeforeUnmount(() => detenerContadores())
 
+/** La empresa elegida, si cumple `puede`; si no hay elegida o no puede, null. */
+const empresaElegidaCon = (puede) => {
+  return accessibleCompanies.value.find((company) => String(company.id) === empresaDeLaRuta.value && puede(company)) || null
+}
+
 const itemDeFuncion = ({ funcion, rutaDePlataforma, label, icono, prueba }) => {
+  // La cuenta de plataforma tambien va a la pantalla DE LA EMPRESA ELEGIDA;
+  // la vista sin empresa queda para cuando no hay ninguna elegida.
   if (isPlatformAdmin.value) {
-    return [{ to: rutaDePlataforma, label, icono, prueba }]
+    const elegida = empresaElegidaCon((company) => canAccessFunction(funcion, company.id, "view"))
+    return [{ to: elegida ? `/app/${elegida.id}/${rutaDePlataforma.replace(/^\//, "")}` : rutaDePlataforma, label, icono, prueba }]
   }
 
   const empresa = empresaPara(funcion)
@@ -511,8 +526,9 @@ const administracionItems = computed(() => {
   const items = []
 
   if (isPlatformAdmin.value) {
+    const elegida = empresaElegidaCon(() => true)
     items.push({
-      to: "/empresas",
+      to: elegida ? `/app/${elegida.id}/empresas` : "/empresas",
       label: "Empresas",
       icono: "empresas",
       soloPlataforma: true,
@@ -524,7 +540,7 @@ const administracionItems = computed(() => {
     const empresa = empresaPara("users-view")
 
     items.push({
-      to: isPlatformAdmin.value || !empresa ? "/usuarios" : `/app/${empresa.id}/usuarios`,
+      to: !empresa ? "/usuarios" : `/app/${empresa.id}/usuarios`,
       label: "Usuarios",
       icono: "usuarios",
       prueba: "menu-usuarios",

@@ -12,6 +12,15 @@
         class="min-h-0 flex-1 overflow-hidden bg-[#f3f3f3]"
         :class="{ 'module-readable': !isAssetsRoute }"
       >
+        <div
+          v-if="avisoDeEmpresa"
+          role="alert"
+          data-prueba="aviso-sin-acceso-empresa"
+          class="mx-4 mt-3 flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-[12px] font-semibold text-amber-900"
+        >
+          <span>{{ avisoDeEmpresa }}</span>
+          <button type="button" class="shrink-0 font-bold underline" @click="avisoDeEmpresa = ''">Cerrar</button>
+        </div>
         <router-view :app-sidebar-open="showSidebar" />
       </main>
     </div>
@@ -34,6 +43,21 @@ import { preloadPrivateRouteViews } from "./router"
 
 const route = useRoute()
 const router = useRouter()
+
+// EL AVISO DE UNA EMPRESA SIN PERMISO (01-12-2026): el router manda a la
+// empresa por defecto con `?sinAccesoA=<la pedida>`; se muestra una vez y se
+// saca de la direccion, para que F5 no lo repita.
+const avisoDeEmpresa = ref("")
+watch(
+  () => route.query.sinAccesoA,
+  (pedida) => {
+    if (!pedida) return
+    avisoDeEmpresa.value = `No tienes acceso a la empresa «${pedida}». Te llevamos a tu empresa por defecto.`
+    const { sinAccesoA: _quitar, ...resto } = route.query
+    router.replace({ path: route.path, query: resto }).catch(() => {})
+  },
+  { immediate: true },
+)
 const { isAuthenticated, cuentaSuspendida } = useAuthSession()
 const showSidebar = ref(false)
 let cancelRouteViewPreload = null

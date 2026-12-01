@@ -1,5 +1,6 @@
 import { START_LOCATION, createRouter, createWebHistory } from "vue-router"
 import { RED_OCUPADA_MS, redLibre } from "../utils/red/redLibre.js"
+import { recordarEmpresa, ultimaEmpresaElegida } from "../composables/empresa/empresaElegida.js"
 import { versionServidaEsOtra } from "../services/app/staleBuildReload.js"
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { useAuthSession, sesionLista } from "../composables/auth/useAuthSession.js"
@@ -8,11 +9,6 @@ import {
   seccionDeConfiguracion,
   seccionesPermitidas,
 } from "../composables/configuracion/useConfiguracionSections.js"
-import {
-  readStorageValue,
-  removeStorageValue,
-  writeStorageValue,
-} from "../services/storage/browserStorage.js"
 
 // ==================
 // VISTAS
@@ -147,20 +143,10 @@ export const preloadPrivateRouteViews = ({
   }
 }
 
-const LAST_COMPANY_CACHE_KEY = "sinergy-last-company-id"
-
-const readLastCompanyId = () => {
-  return readStorageValue(LAST_COMPANY_CACHE_KEY)
-}
-
-const persistLastCompanyId = (companyId) => {
-  if (companyId) {
-    writeStorageValue(LAST_COMPANY_CACHE_KEY, companyId)
-    return
-  }
-
-  removeStorageValue(LAST_COMPANY_CACHE_KEY)
-}
+// La ultima empresa elegida vive en `composables/empresa/empresaElegida.js`,
+// que es la fuente que usan tambien el menu y el buscador (01-12-2026).
+const readLastCompanyId = () => ultimaEmpresaElegida.value
+const persistLastCompanyId = (companyId) => recordarEmpresa(companyId)
 
 const getLastAccessibleCompany = ({ accessibleCompanies, canAccess }) => {
   const companies = accessibleCompanies.value || []
@@ -859,12 +845,16 @@ router.beforeEach(async (to, from) => {
 
   const companyId = to.params.empresaId
 
+  // UNA EMPRESA SIN PERMISO (01-12-2026): a la de por defecto, CON UN AVISO
+  // que nombra la pedida (App.vue lo muestra y lo saca de la direccion). Sin
+  // el aviso, alguien que abre un enlace de otra empresa veia otra flota
+  // creyendo que era la pedida.
   if (companyId && !canAccessCompany(companyId)) {
     return defaultAuthenticatedRoute.value === to.fullPath
       ? {
           name: "NoAccess",
         }
-      : defaultAuthenticatedRoute.value
+      : { path: defaultAuthenticatedRoute.value, query: { sinAccesoA: String(companyId) } }
   }
 
   if (to.meta.requiresModule && !canAccessModule(to.meta.requiresModule, companyId)) {
