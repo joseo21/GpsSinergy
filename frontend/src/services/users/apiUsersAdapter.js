@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -133,7 +134,7 @@ export const recargarUsuarios = async () => {
     // Un 403 aca es lo esperado para quien no tiene users-view: la lista
     // queda vacia y la UI de usuarios no se dibuja. No es una falla.
     error.value = e.message
-    console.warn("[usuarios] lista no disponible:", e.message)
+    avisarPedido("[usuarios] lista no disponible:", e, "warn")
   } finally {
     cargando.value = false
   }
@@ -260,7 +261,7 @@ export const createApiUsersAdapter = () => {
       .then(recargarUsuarios)
       .catch((e) => {
         error.value = e.message
-        console.error("[usuarios] no se pudieron guardar los permisos:", e)
+        avisarPedido("[usuarios] no se pudieron guardar los permisos:", e)
         throw e
       })
   }

@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { mapearPosicion } from "../../data/apiTelemetryStream.js"
 
@@ -66,7 +67,7 @@ export const traerUltimasLecturas = async ({ activo, limite = TERMINAL_LECTURAS 
       error: null,
     }
   } catch (e) {
-    console.error(`[terminal] ${activoId}: no se pudieron cargar las lecturas:`, e.message)
+    avisarPedido(`[terminal] ${activoId}: no se pudieron cargar las lecturas:`, e)
 
     return { lecturas: [], ultimoReporte: null, hayLectura: null, error: e }
   }

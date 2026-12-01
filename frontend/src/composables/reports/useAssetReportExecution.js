@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref, shallowRef, watch } from "vue"
 
 /* Estatico y no dinamico: un import dinamico mete un microtask entre el
@@ -567,7 +568,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       )
       opcionesDeEventos.value = await traerOpcionesDeEventos()
     } catch (error) {
-      console.warn("[informes] no se pudieron traer las reglas", error)
+      avisarPedido("[informes] no se pudieron traer las reglas", error, "warn")
       opcionesDeEventos.value = { reglas: [], vehiculos: [] }
     }
   }
@@ -620,7 +621,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       )
       opcionesDeVisitas.value = await traerOpcionesDeVisitas()
     } catch (error) {
-      console.warn("[informes] no se pudieron traer las geocercas", error)
+      avisarPedido("[informes] no se pudieron traer las geocercas", error, "warn")
       opcionesDeVisitas.value = { geocercas: [], grupos: [], vehiculos: [] }
     }
   }
@@ -720,7 +721,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       sondasSinRango.value = await contarSondasSinRango()
     } catch (error) {
       sondasSinRango.value = null
-      console.warn("[informes] no se pudo contar las sondas sin rango", error)
+      avisarPedido("[informes] no se pudo contar las sondas sin rango", error, "warn")
     }
   }
 
@@ -735,7 +736,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     } catch (error) {
       // Que no haya precio guardado no puede impedir generar el informe:
       // sin el, sale con litros y sin costo.
-      console.warn("[informe] no se pudo leer el precio del combustible:", error)
+      avisarPedido("[informe] no se pudo leer el precio del combustible:", error, "warn")
     }
   }
 
@@ -1454,7 +1455,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     } catch (error) {
       if (!vigente()) return reportRows.value
 
-      console.error("[informe] lectura del servidor:", error)
+      avisarPedido("[informe] lectura del servidor:", error)
       vistaDedicada.value = null
       reportRows.value = []
       executedAt.value = new Date().toISOString()

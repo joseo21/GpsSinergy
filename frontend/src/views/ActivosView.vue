@@ -190,6 +190,7 @@
 </template>
 
 <script setup>
+import { avisarPedido } from "../utils/red/pedidoCortado.js"
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 import { idDeEquipo } from "../utils/ids.js"
@@ -698,7 +699,7 @@ const {
       activo,
       companyId: activeCompanyId.value,
     }).catch((error) => {
-      console.error("[activos] no se pudo crear:", error.message)
+      avisarPedido("[activos] no se pudo crear:", error)
 
       return null
     })
@@ -722,7 +723,7 @@ const {
     if (!canManageAssets.value) return
 
     const updatedActivo = await updateActivoRecord(assetId, changes).catch((error) => {
-      console.error("[activos] no se pudo actualizar:", error.message)
+      avisarPedido("[activos] no se pudo actualizar:", error)
 
       return null
     })
@@ -750,7 +751,7 @@ const {
     })
 
     const eliminado = await deleteActivoRecord(assetId).catch((error) => {
-      console.error("[activos] no se pudo eliminar:", error.message)
+      avisarPedido("[activos] no se pudo eliminar:", error)
 
       return false
     })

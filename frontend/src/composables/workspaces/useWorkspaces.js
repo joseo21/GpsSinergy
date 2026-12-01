@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref, unref, watch } from "vue"
 
 import {
@@ -125,7 +126,7 @@ export function useWorkspaces({
     // Cual quedo abierto es preferencia de pantalla, no parte del
     // espacio: por eso viaja por el mismo camino que el resto.
     guardarPreferencia(ACTIVE_WORKSPACE_PREFERENCE, activeWorkspaceId.value).catch((e) => {
-      console.error("[espacios] no se pudo recordar el espacio activo:", e)
+      avisarPedido("[espacios] no se pudo recordar el espacio activo:", e)
     })
   }
 
@@ -170,7 +171,7 @@ export function useWorkspaces({
 
       return aEspacioDePantalla(creado)
     } catch (e) {
-      console.error("[espacios] no se pudo crear:", e)
+      avisarPedido("[espacios] no se pudo crear:", e)
 
       return null
     }
@@ -184,7 +185,7 @@ export function useWorkspaces({
     try {
       return aEspacioDePantalla(await actualizarEspacio(espacio.id, cambios))
     } catch (e) {
-      console.error("[espacios] no se pudo guardar:", e)
+      avisarPedido("[espacios] no se pudo guardar:", e)
 
       return null
     }
@@ -229,7 +230,7 @@ export function useWorkspaces({
     try {
       await borrarEspacio(espacio.id)
     } catch (e) {
-      console.error("[espacios] no se pudo borrar:", e)
+      avisarPedido("[espacios] no se pudo borrar:", e)
 
       return null
     }
@@ -274,7 +275,7 @@ export function useWorkspaces({
           state: aEstadoGuardable(viejo),
         })
       } catch (e) {
-        console.error("[espacios] no se pudo migrar uno del navegador:", e)
+        avisarPedido("[espacios] no se pudo migrar uno del navegador:", e)
       }
     }
 

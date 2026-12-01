@@ -1939,6 +1939,7 @@
 </template>
 
 <script setup>
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { onBeforeRouteLeave } from "vue-router"
@@ -2431,7 +2432,7 @@ const traerEstadoRetro = async () => {
       relojRetro = null
     }
   } catch (e) {
-    console.error("[regla] estado del pase retroactivo:", e)
+    avisarPedido("[regla] estado del pase retroactivo:", e)
   }
 }
 
@@ -2439,7 +2440,7 @@ const cancelarElPase = async () => {
   try {
     trabajoRetro.value = await cancelarRetroactivo(borrador.id)
   } catch (e) {
-    console.error("[regla] cancelar el pase:", e)
+    avisarPedido("[regla] cancelar el pase:", e)
   }
 }
 

@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref } from "vue"
 
 import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
@@ -137,7 +138,7 @@ export function useScheduledReportRuns() {
         generadas.push({ ...corrida, scheduleId: programacion.id })
       } catch (e) {
         ultimoError.value = e.message
-        console.error(`[reportes] la programacion ${programacion.id} fallo:`, e)
+        avisarPedido(`[reportes] la programacion ${programacion.id} fallo:`, e)
       } finally {
         enCurso.delete(programacion.id)
       }

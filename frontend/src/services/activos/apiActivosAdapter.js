@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 
 import { activosRecientesDe, recargarAcceso } from "../access/apiAccessAdapter.js"
@@ -87,7 +88,7 @@ const recargar = async (empresa = empresaActiva(), { reusar = false } = {}) => {
     if (este === pedidoVigente) activos.value = lista
   } catch (e) {
     if (este === pedidoVigente) error.value = e.message
-    console.error("[activos] no se pudieron cargar:", e)
+    avisarPedido("[activos] no se pudieron cargar:", e)
   } finally {
     if (este === pedidoVigente) cargando.value = false
   }

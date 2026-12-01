@@ -17,6 +17,7 @@
  * lentas, no rotas.
  */
 
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 
 /* La misma grilla que usa la clave local, para que coincidan. */
@@ -87,7 +88,7 @@ export const buscarEnCacheCompartido = async (coordenadas = [], { priority = "ur
       })
     } catch (error) {
       // Sin cache se sigue resolviendo como antes: lento, no roto.
-      console.warn("[geocodificacion] no se pudo consultar el cache compartido:", error)
+      avisarPedido("[geocodificacion] no se pudo consultar el cache compartido:", error, "warn")
 
       return encontradas
     }
@@ -121,7 +122,7 @@ export const guardarEnCacheCompartido = async (direcciones = []) => {
         }),
       })
     } catch (error) {
-      console.warn("[geocodificacion] no se pudo guardar en el cache compartido:", error)
+      avisarPedido("[geocodificacion] no se pudo guardar en el cache compartido:", error, "warn")
 
       return
     }

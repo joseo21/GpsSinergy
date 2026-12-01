@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref, shallowRef } from "vue"
 
 import {
@@ -91,7 +92,7 @@ export const cargarResumenDeAlertas = async () => {
     // La campana no puede romper el encabezado: sin resumen se muestra
     // sin contador, que es lo mismo que no tener alertas pendientes para
     // quien mira.
-    console.error("[alertas] resumen:", e)
+    avisarPedido("[alertas] resumen:", e)
   }
 
   return resumen.value
@@ -152,7 +153,7 @@ export const cargarAlertas = async (estado = "pendientes", opciones = {}) => {
         equipo: opciones.equipo,
       })) || []
   } catch (e) {
-    console.error("[alertas] lista:", e)
+    avisarPedido("[alertas] lista:", e)
     error.value = e?.message || "No se pudieron cargar las alertas"
     alertas.value = []
   } finally {
@@ -172,7 +173,7 @@ export const cargarAccionesDeAtencion = async () => {
       // Sin el catálogo la pantalla sigue andando: los botones se
       // dibujan igual y lo que se pierde es la frase de la
       // consecuencia. Peor sería no poder atender nada.
-      console.error("[alertas] acciones:", e)
+      avisarPedido("[alertas] acciones:", e)
       acciones.value = []
     }
     return acciones.value
@@ -218,7 +219,7 @@ export const cargarGruposDeAlertas = async (
       pagina,
     }
   } catch (e) {
-    console.error("[alertas] grupos:", e)
+    avisarPedido("[alertas] grupos:", e)
     error.value = e?.message || "No se pudieron cargar las alertas"
     if (pagina === 0) {
       grupos.value = []

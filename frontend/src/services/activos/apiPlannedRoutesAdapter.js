@@ -10,6 +10,7 @@
  * ve y las edita, como las geocercas.
  */
 
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -40,7 +41,7 @@ export const recargarRutasPlanificadas = async (companyId = "") => {
     error.value = null
   } catch (e) {
     error.value = e.message
-    console.error("[rutas esperadas] no se pudieron cargar:", e)
+    avisarPedido("[rutas esperadas] no se pudieron cargar:", e)
   } finally {
     cargando.value = false
   }
@@ -107,7 +108,7 @@ export const migrarRutasDelNavegador = async (companyId = "") => {
         }),
       )
     } catch (e) {
-      console.error(`[rutas esperadas] no se pudo subir «${rutaLocal.name}»:`, e)
+      avisarPedido(`[rutas esperadas] no se pudo subir «${rutaLocal.name}»:`, e)
     }
   }
 

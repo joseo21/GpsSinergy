@@ -16,6 +16,7 @@
  * dice que no las pudo traer. Calcularlas aca seria volver a tener dos.
  */
 
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { idDeEquipo } from "../../utils/ids.js"
 
@@ -58,7 +59,7 @@ export const precargarViajes = async ({ assets = [], desde, hasta }) => {
       })
     }
   } catch (error) {
-    console.error("[viajes] no se pudieron traer:", error?.message || error)
+    avisarPedido("[viajes] no se pudieron traer:", error)
     for (const e of equipos) cache.set(clave(e, d1, d2), null)
   }
 }

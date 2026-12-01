@@ -1,3 +1,4 @@
+import { avisarPedido, causaDeError, esPedidoCortado } from "../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 import { empresasACargar } from "../reports/empresasACargar.js"
 
@@ -64,6 +65,8 @@ export const recargarGeocercas = async () => {
   const proximasGeocercas = []
   const proximosGrupos = []
   const fallos = []
+  // Los pedidos CORTADOS (se cambio de pantalla o se recargo) no son fallas.
+  let cortados = 0
 
   empresas.forEach((companyId, indice) => {
     const listaGeocercas = respuestas[indice * 2]
@@ -72,7 +75,8 @@ export const recargarGeocercas = async () => {
     if (listaGeocercas.status === "fulfilled") {
       proximasGeocercas.push(...(listaGeocercas.value || []))
     } else {
-      fallos.push(`${companyId}: ${listaGeocercas.reason?.message || listaGeocercas.reason}`)
+      if (esPedidoCortado(listaGeocercas.reason)) cortados += 1
+      else fallos.push(`${companyId}: ${causaDeError(listaGeocercas.reason)}`)
     }
 
     if (listaGrupos.status === "fulfilled") {
@@ -82,11 +86,14 @@ export const recargarGeocercas = async () => {
     }
   })
 
-  if (fallos.length === empresas.length) {
-    error.value = fallos.join(" | ")
-    console.error("[geocercas] no se pudieron cargar:", error.value)
+  if (fallos.length + cortados === empresas.length) {
+    // Todos fallaron: si fue por un corte no hay nada que avisar.
+    if (fallos.length) {
+      error.value = fallos.join(" | ")
+      console.error(`[geocercas] no se pudieron cargar: ${error.value}`)
+    }
   } else {
-    if (fallos.length) console.warn("[geocercas] empresas sin cargar:", fallos.join(" | "))
+    if (fallos.length) console.warn(`[geocercas] empresas sin cargar: ${fallos.join(" | ")}`)
     geocercas.value = proximasGeocercas
     grupos.value = proximosGrupos
   }
@@ -143,7 +150,7 @@ const reemplazar = (id, geocerca) => {
 
 const fallar = (accion, e) => {
   error.value = e.message
-  console.error(`[geocercas] no se pudo ${accion}:`, e)
+  avisarPedido(`[geocercas] no se pudo ${accion}:`, e)
 
   return null
 }

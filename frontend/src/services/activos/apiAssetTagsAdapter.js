@@ -1,3 +1,4 @@
+import { avisarPedido, causaDeError, esPedidoCortado } from "../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 import { empresasACargar } from "../reports/empresasACargar.js"
 
@@ -89,21 +90,27 @@ export const recargarEtiquetas = async () => {
   )
 
   const fallos = []
+  // Los pedidos CORTADOS (se cambio de pantalla o se recargo) no son fallas.
+  let cortados = 0
   const etiquetas = []
 
   respuestas.forEach((respuesta, indice) => {
     if (respuesta.status === "fulfilled") {
       etiquetas.push(...(respuesta.value || []).map(normalizarEtiqueta))
     } else {
-      fallos.push(`${empresas[indice]}: ${respuesta.reason?.message || respuesta.reason}`)
+      if (esPedidoCortado(respuesta.reason)) cortados += 1
+      else fallos.push(`${empresas[indice]}: ${causaDeError(respuesta.reason)}`)
     }
   })
 
-  if (fallos.length === empresas.length) {
-    error.value = fallos.join(" | ")
-    console.error("[etiquetas] no se pudieron cargar:", error.value)
+  if (fallos.length + cortados === empresas.length) {
+    // Todos fallaron: si fue por un corte no hay nada que avisar.
+    if (fallos.length) {
+      error.value = fallos.join(" | ")
+      console.error(`[etiquetas] no se pudieron cargar: ${error.value}`)
+    }
   } else {
-    if (fallos.length) console.warn("[etiquetas] empresas sin catalogo:", fallos.join(" | "))
+    if (fallos.length) console.warn(`[etiquetas] empresas sin catalogo: ${fallos.join(" | ")}`)
     assetTags.value = ordenarPorNombre(etiquetas)
   }
 
@@ -131,7 +138,7 @@ export const createApiAssetTagsAdapter = () => {
       return reemplazar(creada.id, creada)
     } catch (e) {
       error.value = e.message
-      console.error("[etiquetas] no se pudo crear:", e)
+      avisarPedido("[etiquetas] no se pudo crear:", e)
 
       return null
     }
@@ -164,7 +171,7 @@ export const createApiAssetTagsAdapter = () => {
       return reemplazar(actualizada.id, actualizada)
     } catch (e) {
       error.value = e.message
-      console.error("[etiquetas] no se pudo actualizar:", e)
+      avisarPedido("[etiquetas] no se pudo actualizar:", e)
 
       return null
     }
@@ -184,7 +191,7 @@ export const createApiAssetTagsAdapter = () => {
       return true
     } catch (e) {
       error.value = e.message
-      console.error("[etiquetas] no se pudo eliminar:", e)
+      avisarPedido("[etiquetas] no se pudo eliminar:", e)
 
       return false
     }

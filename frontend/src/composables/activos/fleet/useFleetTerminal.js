@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, ref, shallowRef } from "vue"
 import { formatLastReportTitle } from "../../../utils/activos/lastReportLabel.js"
 import { formatearFecha, horaDeAhora } from "../../../utils/formatoHora.js"
@@ -264,7 +265,7 @@ export function useFleetTerminal() {
     } catch (e) {
       // Nadie espera esta promesa --el modal ya se abrio-- asi que un
       // error que escapara quedaria como un rechazo sin manejar.
-      console.error("[terminal] no se pudo precargar:", e?.message || e)
+      avisarPedido("[terminal] no se pudo precargar:", e)
     } finally {
       // Solo si sigue siendo el mismo equipo: entre la peticion y la
       // respuesta alguien pudo cerrar y abrir otro.

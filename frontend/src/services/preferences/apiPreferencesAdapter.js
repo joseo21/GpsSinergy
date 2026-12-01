@@ -11,6 +11,7 @@
  * los costos", que no le sirve al de al lado.
  */
 
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -24,7 +25,7 @@ export const cargarPreferencias = async () => {
   } catch (e) {
     // Sin preferencias la pantalla sale como viene de fabrica, que es un
     // resultado perfectamente valido: no vale la pena romper por esto.
-    console.error("[preferencias] no se pudieron cargar:", e)
+    avisarPedido("[preferencias] no se pudieron cargar:", e)
     preferencias.value = {}
   }
 

@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { mapearPosicion } from "../../data/apiTelemetryStream.js"
 
@@ -127,7 +128,7 @@ export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
 
     return puntos
   } catch (e) {
-    console.error(`[historial] ${imei}: no se pudo cargar:`, e.message)
+    avisarPedido(`[historial] ${imei}: no se pudo cargar:`, e)
     // El motivo se guarda aparte: devolver [] y callarse hace que un
     // archivo ocupado se vea igual que un vehiculo que no reporto nada.
     fallos.set(imei, e)

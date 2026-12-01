@@ -15,6 +15,7 @@
  * es la administracion.
  */
 
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed } from "vue"
 
 import { useAccessControl } from "../../auth/useAccessControl.js"
@@ -122,7 +123,7 @@ export function useAssetTagsAdmin({ activeCompanyId, canManageAssetTags }) {
 
         if (updatedActivo) updatedAssetIds.push(activoId)
       } catch (error) {
-        console.error(`[etiquetas] ${activoId}: no se pudo asignar:`, error.message)
+        avisarPedido(`[etiquetas] ${activoId}: no se pudo asignar:`, error)
         fallidos.push(activo)
       }
     }

@@ -40,3 +40,14 @@ export const causaDeError = (e) => {
   const nombre = e.name && e.name !== "Error" ? `${e.name}: ` : ""
   return `${nombre}${e.message || String(e)}${donde}`
 }
+
+/**
+ * El aviso de un pedido que fallo: nada si se corto, y con su causa si no.
+ * `nivel` es "error" o "warn", como el aviso que reemplaza.
+ */
+export const avisarPedido = (prefijo, e, nivel = "error") => {
+  if (esPedidoCortado(e)) return
+  const texto = `${String(prefijo).replace(/:\s*$/, "")}: ${causaDeError(e)}`
+  if (nivel === "warn") console.warn(texto)
+  else console.error(texto)
+}

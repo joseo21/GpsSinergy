@@ -22,6 +22,7 @@
  *   VITE_API_BASE=https://gps.sinergychile.cl
  */
 
+import { avisarPedido } from "../utils/red/pedidoCortado.js"
 import { crearAvisoDeAlcance } from "../utils/activos/alcanceDelMapa.js"
 
 const DEFAULT_INTERVAL_MS = 1000
@@ -386,7 +387,7 @@ export const createApiTelemetryStream = ({
 
       return true
     } catch (error) {
-      console.warn("[telemetria] carga inicial fallo:", error)
+      avisarPedido("[telemetria] carga inicial fallo:", error, "warn")
 
       return false
     }
@@ -417,7 +418,7 @@ export const createApiTelemetryStream = ({
     try {
       socket = new WebSocket(wsUrl())
     } catch (error) {
-      console.warn("[telemetria] no se pudo abrir el socket:", error)
+      avisarPedido("[telemetria] no se pudo abrir el socket:", error, "warn")
       programarReconexion()
       return
     }
@@ -432,7 +433,7 @@ export const createApiTelemetryStream = ({
       try {
         registrar(JSON.parse(evento.data))
       } catch (error) {
-        console.warn("[telemetria] mensaje ilegible:", error)
+        avisarPedido("[telemetria] mensaje ilegible:", error, "warn")
       }
     }
     socket.onclose = (evento) => {

@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, ref, shallowRef } from "vue"
 
 import { traerAlertas } from "../../../services/alertas/alertasService.js"
@@ -76,7 +77,7 @@ export function useItineraryAlertas() {
        * que la persona pidio; las alertas son un agregado. Se avisa en la
        * fila de controles y el mapa dibuja igual.
        */
-      console.error("[itinerario] alertas:", e)
+      avisarPedido("[itinerario] alertas:", e)
       error.value = e?.message || "No se pudieron cargar las alertas del período"
       alertas.value = []
     } finally {

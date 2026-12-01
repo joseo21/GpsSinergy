@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, unref, watch } from "vue"
 
 import {
@@ -301,7 +302,7 @@ export const usePlannedRouteCatalog = ({ companyId = "" } = {}) => {
     if (!empresa) return
 
     recargarRutasPlanificadas(empresa).catch((e) => {
-      console.error("[rutas esperadas] no se pudieron recargar:", e)
+      avisarPedido("[rutas esperadas] no se pudieron recargar:", e)
     })
   })
 

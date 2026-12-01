@@ -1,3 +1,4 @@
+import { avisarPedido } from "../red/pedidoCortado.js"
 /**
  * El rectangulo visible del mapa, avisado al servidor con rebote.
  *
@@ -71,7 +72,7 @@ export const crearAvisoDeAlcance = ({
 
       return true
     } catch (error) {
-      console.warn("[telemetria] no se pudo enviar el alcance:", error)
+      avisarPedido("[telemetria] no se pudo enviar el alcance:", error, "warn")
 
       return false
     }

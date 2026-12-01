@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, ref, unref, watch } from "vue"
 
 import { pedirAutenticado } from "../../../services/auth/apiAuthAdapter.js"
@@ -108,7 +109,7 @@ export function useFleetFuelConsumption({ companyId, activos } = {}) {
       error.value = null
     } catch (e) {
       error.value = e.message
-      console.error("[consumo] no se pudo traer el consumo de la flota:", e)
+      avisarPedido("[consumo] no se pudo traer el consumo de la flota:", e)
     } finally {
       cargando.value = false
     }

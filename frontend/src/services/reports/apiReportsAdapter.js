@@ -1,3 +1,4 @@
+import { avisarPedido, causaDeError, esPedidoCortado } from "../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 import { empresasACargar } from "./empresasACargar.js"
 
@@ -68,6 +69,8 @@ export const recargarReportes = async () => {
   const respuestas = await Promise.allSettled(peticiones)
   const acumulado = RECURSOS.map(() => [])
   const fallos = []
+  // Los pedidos CORTADOS (se cambio de pantalla o se recargo) no son fallas.
+  let cortados = 0
 
   empresas.forEach((companyId, indiceEmpresa) => {
     RECURSOS.forEach(([ruta], indiceRecurso) => {
@@ -76,16 +79,20 @@ export const recargarReportes = async () => {
       if (respuesta.status === "fulfilled") {
         acumulado[indiceRecurso].push(...(respuesta.value || []))
       } else {
-        fallos.push(`${companyId} ${ruta}: ${respuesta.reason?.message || respuesta.reason}`)
+        if (esPedidoCortado(respuesta.reason)) cortados += 1
+      else fallos.push(`${companyId} ${ruta}: ${causaDeError(respuesta.reason)}`)
       }
     })
   })
 
-  if (fallos.length === peticiones.length) {
-    error.value = fallos.join(" | ")
-    console.error("[reportes] no se pudieron cargar:", error.value)
+  if (fallos.length + cortados === peticiones.length) {
+    // Todos fallaron: si fue por un corte no hay nada que avisar.
+    if (fallos.length) {
+      error.value = fallos.join(" | ")
+      console.error(`[reportes] no se pudieron cargar: ${error.value}`)
+    }
   } else {
-    if (fallos.length) console.warn("[reportes] recursos sin cargar:", fallos.join(" | "))
+    if (fallos.length) console.warn(`[reportes] recursos sin cargar: ${fallos.join(" | ")}`)
     RECURSOS.forEach(([, lista], indice) => {
       lista.value = acumulado[indice]
     })
@@ -105,7 +112,7 @@ const reemplazar = (lista, id, item) => {
 
 const fallar = (accion, e) => {
   error.value = e.message
-  console.error(`[reportes] no se pudo ${accion}:`, e)
+  avisarPedido(`[reportes] no se pudo ${accion}:`, e)
 
   return null
 }

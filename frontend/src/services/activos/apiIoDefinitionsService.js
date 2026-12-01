@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -47,7 +48,7 @@ export const cargarDefinicionesIo = async () => {
     })
     .catch((e) => {
       error.value = e.message
-      console.warn("[variables] catalogo no disponible:", e.message)
+      avisarPedido("[variables] catalogo no disponible:", e, "warn")
       // Se limpia para que un fallo de red no deje el catalogo vacio
       // para siempre: el proximo intento vuelve a pedirlo.
       carga = null

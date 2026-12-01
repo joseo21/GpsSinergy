@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 
 import { construirHistorialDeGeocerca } from "../../../utils/activos/geofenceEventUtils.js"
@@ -91,7 +92,7 @@ export function useGeofenceHistory() {
       })
     } catch (e) {
       error.value = e.message
-      console.error("[geocercas] no se pudo armar el historial:", e)
+      avisarPedido("[geocercas] no se pudo armar el historial:", e)
       eventos.value = []
     } finally {
       cargando.value = false

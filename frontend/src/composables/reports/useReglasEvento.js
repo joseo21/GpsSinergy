@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref } from "vue"
 
 import {
@@ -80,7 +81,7 @@ export const cargarTiposDeRegla = async () => {
       gravedades.value = datos?.gravedades || []
       combinada.value = datos?.combinada || {}
     } catch (e) {
-      console.error("[reglas] tipos:", e)
+      avisarPedido("[reglas] tipos:", e)
       tipos.value = []
     }
     return tipos.value
@@ -98,7 +99,7 @@ export const cargarReglasDeEvento = async () => {
   } catch (e) {
     // Sin reglas la pantalla sigue andando: lo que se pierde es una
     // lista, no el modulo.
-    console.error("[reglas] lista:", e)
+    avisarPedido("[reglas] lista:", e)
     error.value = e?.message || "No se pudieron cargar las reglas"
     reglas.value = []
   } finally {

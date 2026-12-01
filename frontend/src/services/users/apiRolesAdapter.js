@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -45,7 +46,7 @@ export const recargarRoles = async () => {
     roles.value = ((await pedirAutenticado("/api/roles")) || []).map(normalizarRol)
   } catch (e) {
     error.value = e.message
-    console.error("[roles] no se pudieron cargar:", e)
+    avisarPedido("[roles] no se pudieron cargar:", e)
   } finally {
     cargando.value = false
   }

@@ -570,6 +570,7 @@
 </template>
 
 <script setup>
+import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
@@ -620,7 +621,7 @@ const { plannedRoutes, savePlannedRoutes, cargarRutasPlanificadas } = usePlanned
 // llamada daria 401 antes de que nadie mire una ruta.
 onMounted(() => {
   cargarRutasPlanificadas().catch((e) => {
-    console.error("[rutas esperadas] no se pudieron cargar:", e)
+    avisarPedido("[rutas esperadas] no se pudieron cargar:", e)
   })
 })
 
@@ -1121,7 +1122,7 @@ const handleSavePlannedRoutes = async (routes) => {
     // Guardar contra la base puede fallar; en localStorage no podia. Si
     // se calla, quien acomodo diez paradas cree que quedaron guardadas.
     formError.value = "No se pudieron guardar las rutas esperadas. Revisá la conexión."
-    console.error("[rutas esperadas] no se pudieron guardar:", e)
+    avisarPedido("[rutas esperadas] no se pudieron guardar:", e)
   }
 }
 

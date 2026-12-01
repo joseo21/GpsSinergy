@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref, shallowRef } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -150,7 +151,7 @@ export const recargarAuditoria = async ({ companyId = "", limite = LIMITE_DE_AUD
     // Un 403 aca es lo esperado para quien no tiene audit-view.
     error.value = e.message
     filasCrudas.value = []
-    console.warn("[auditoria] no disponible:", e.message)
+    avisarPedido("[auditoria] no disponible:", e, "warn")
   } finally {
     cargando.value = false
   }

@@ -171,7 +171,7 @@ export const recargarAcceso = async () => {
 
   if (fallos.length) {
     error.value = fallos.join(" | ")
-    console.error("[acceso] no se pudo cargar:", error.value)
+    console.error(`[acceso] no se pudo cargar: ${error.value}`)
   }
 
   cargando.value = false

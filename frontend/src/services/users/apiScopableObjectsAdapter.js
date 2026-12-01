@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -28,7 +29,7 @@ export const recargarObjetosAcotables = async () => {
     scopableObjects.value = (await pedirAutenticado("/api/scopable-objects")) || []
   } catch (e) {
     error.value = e.message
-    console.error("[alcance] no se pudo cargar que es acotable:", e)
+    avisarPedido("[alcance] no se pudo cargar que es acotable:", e)
   }
 
   return scopableObjects.value

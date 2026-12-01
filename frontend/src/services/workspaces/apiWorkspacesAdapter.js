@@ -10,6 +10,7 @@
  * de pantalla del usuario, asi que viaja por `user_preferences`.
  */
 
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -30,7 +31,7 @@ export const recargarEspacios = async () => {
     error.value = null
   } catch (e) {
     error.value = e.message
-    console.error("[espacios] no se pudieron cargar:", e)
+    avisarPedido("[espacios] no se pudieron cargar:", e)
   } finally {
     cargando.value = false
   }

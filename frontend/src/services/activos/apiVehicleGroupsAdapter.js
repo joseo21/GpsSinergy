@@ -1,3 +1,4 @@
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref } from "vue"
 
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
@@ -63,7 +64,7 @@ export const recargarGruposVehiculares = async (companyId) => {
     )
   } catch (e) {
     error.value = e.message
-    console.error("[grupos] no se pudieron cargar:", e)
+    avisarPedido("[grupos] no se pudieron cargar:", e)
   } finally {
     cargando.value = false
   }
@@ -112,7 +113,7 @@ const importarGruposLocales = async (companyId) => {
       // Un nombre repetido significa que otro ya lo subio: es el
       // resultado esperado, no una falla que valga interrumpir.
       if (!String(e.message || "").includes("Ya existe")) {
-        console.error(`[grupos] no se pudo importar "${nombre}":`, e)
+        avisarPedido(`[grupos] no se pudo importar "${nombre}":`, e)
       }
     }
   }
