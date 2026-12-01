@@ -270,6 +270,14 @@ const ICONOS = {
 // `composables/empresa/empresaElegida.js`.
 const empresaDeLaRuta = computed(() => empresaElegidaDe(route))
 
+// Declarada ANTES de los `computed` y del `watch` inmediato que la usan: si
+// no, el setup tira «can't access lexical declaration» y el menu queda vacio.
+/** La empresa elegida, si cumple `puede`; si no hay elegida o no puede, null. */
+const empresaElegidaCon = (puede) => {
+  return accessibleCompanies.value.find((company) => String(company.id) === empresaDeLaRuta.value && puede(company)) || null
+}
+
+
 /** Las empresas con el modulo de flota, que es de donde cuelga todo lo demas. */
 const empresasConFlota = computed(() => {
   return accessibleCompanies.value.filter((company) => {
@@ -305,22 +313,17 @@ const flotaItems = computed(() => {
     return [{ to: elegida ? `/app/${elegida.id}/activos` : "/activos", label: "Flota", icono: "flota", prueba: "menu-flota" }]
   }
 
-  // Con UNA empresa la entrada se llama «Flota», como la de plataforma:
-  // el nombre de la empresa ya esta en la cabecera, y una entrada de
-  // menu que dice «Sinergy Interno» no dice a que pantalla lleva (visto
-  // con el usuario verificador el 11-11-2026). Con varias, el nombre es
-  // lo que las distingue.
-  const varias = empresasConFlota.value.length > 1
-  return empresasConFlota.value.map((company) => ({
-    to: `/app/${company.id}/activos`,
-    label: varias ? company.name : "Flota",
-    icono: "flota",
-    prueba: "menu-flota",
-  }))
+  // UNA SOLA ENTRADA, LA DE LA EMPRESA ELEGIDA (01-12-2026). Hasta esa fecha
+  // habia una por empresa, en orden alfabetico, y en la barra compacta eran
+  // iconos iguales: apretar «Flota» llevaba a la PRIMERA empresa de la lista
+  // aunque se estuviera en otra. La empresa se cambia desde el buscador.
+  const elegida = empresaElegidaCon((company) => canAccessModule("assets", company.id)) || empresasConFlota.value[0]
+  if (!elegida) return []
+  return [{ to: `/app/${elegida.id}/activos`, label: "Flota", icono: "flota", prueba: "menu-flota" }]
 })
 
 /**
- * Equipos sin reporte, uno por empresa como la flota.
+ * Equipos sin reporte, de la empresa elegida, como la flota.
  *
  * El contador sale del resumen de la API -- un entero, no la lista -- y
  * se refresca cada minuto.
@@ -332,19 +335,19 @@ const offlineItems = computed(() => {
       companyId: elegida ? idDeEmpresaParaContador(elegida.id) : "", prueba: "menu-sin-reporte" }]
   }
 
-  const varias = empresasConFlota.value.length > 1
-  return empresasConFlota.value.map((company) => ({
-    to: `/app/${company.id}/offline`,
-    label: varias ? `Sin reporte · ${company.name}` : "Sin reporte",
+  // Una sola, la de la empresa elegida, por lo mismo que Flota.
+  const elegida = empresaElegidaCon((company) => canAccessModule("assets", company.id)) || empresasConFlota.value[0]
+  if (!elegida) return []
+  return [{
+    to: `/app/${elegida.id}/offline`,
+    label: "Sin reporte",
     icono: "sinReporte",
     prueba: "menu-sin-reporte",
     // `company.id` YA ES «company-001»: rellenarlo daba
     // «company-company-001», la API contestaba 403 y el `catch` del
-    // contador lo callaba, asi que ningun usuario de empresa vio nunca el
-    // numero de Sin reporte (encontrado el 11-11-2026 con el usuario
-    // verificador; el administrador de plataforma no pasa por aca).
-    companyId: idDeEmpresaParaContador(company.id),
-  }))
+    // contador lo callaba (encontrado el 11-11-2026 con el verificador).
+    companyId: idDeEmpresaParaContador(elegida.id),
+  }]
 })
 
 const idDeEmpresaParaContador = (id) => {
@@ -365,11 +368,6 @@ watch(
 const cuentaOffline = (item) => Number(contadoresOffline.value[String(item.companyId || "")] || 0)
 
 onBeforeUnmount(() => detenerContadores())
-
-/** La empresa elegida, si cumple `puede`; si no hay elegida o no puede, null. */
-const empresaElegidaCon = (puede) => {
-  return accessibleCompanies.value.find((company) => String(company.id) === empresaDeLaRuta.value && puede(company)) || null
-}
 
 const itemDeFuncion = ({ funcion, rutaDePlataforma, label, icono, prueba }) => {
   // La cuenta de plataforma tambien va a la pantalla DE LA EMPRESA ELEGIDA;
