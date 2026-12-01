@@ -19,6 +19,13 @@ export const ENTRADAS = [
   ["Administración", "empresas", "Empresas"], ["Configuración", "limites|etiquetas", "Configuración"],
 ]
 
+// «Todas las empresas» (solo plataforma): van SIN empresa, y volver a una
+// entrada normal tiene que seguir en la empresa elegida.
+export const GLOBALES = [
+  ["global-sin-reporte", "/offline"], ["global-informes", "/informes"],
+  ["global-auditoria", "/auditoria"], ["global-usuarios", "/usuarios"],
+]
+
 const empresaDeLaUrl = (url) => (new URL(url).pathname.match(/^\/app\/([^/]+)/) || [])[1] || "(sin empresa)"
 
 export const recorrerElMenu = async ({ p, BASE, empresa, nombre, salida, elegir = "url", sinPermiso = "" }) => {
@@ -77,7 +84,7 @@ export const recorrerElMenu = async ({ p, BASE, empresa, nombre, salida, elegir 
     let destino = p.locator(`${selectores(clave, "riel")}, ${selectores(clave, "menu")}`).first()
     if (!(await destino.count())) {
       // En el menu completo (telefono) los grupos van plegados.
-      const id = { "Operación": "operacion", "Configuración": "configuracion", "Administración": "administracion" }[grupo]
+      const id = { "Operación": "operacion", "Configuración": "configuracion", "Administración": "administracion", "Todas las empresas": "global" }[grupo]
       const grupoPlegado = p.locator(`button[aria-controls='menu-${id}']:visible`).first()
       if (await grupoPlegado.count()) {
         if ((await grupoPlegado.getAttribute("aria-expanded")) !== "true") await grupoPlegado.click()
@@ -107,6 +114,20 @@ export const recorrerElMenu = async ({ p, BASE, empresa, nombre, salida, elegir 
     visitadas.push([rotulo, clave, r.url])
   }
 
+  // Las vistas de TODAS las empresas: ida sin empresa, y vuelta a la elegida.
+  for (const [clave, ruta] of GLOBALES) {
+    if (!(await abrirEntrada("Todas las empresas", clave))) continue
+    await esperar()
+    const enGlobal = new URL(p.url()).pathname
+    const bienIda = enGlobal === ruta
+    lineas.push(`  ${bienIda ? "ok   " : "FALLA"} global · ${ruta.padEnd(21)} ${enGlobal.padEnd(40)} (sin empresa)`)
+    if (!bienIda) fallas.push(`global ${ruta}: fue a ${enGlobal}`)
+    await abrirEntrada("Operación", "flota")
+    await anotar(`  vuelta desde ${ruta}`)
+    await abrirEntrada("Operación", "alertas")
+    await anotar(`  vuelta desde ${ruta} (Bandeja)`)
+  }
+
   // F5 en cada modulo: la direccion manda.
   for (const [rotulo, clave, url] of visitadas) {
     if (clave === "empresas") continue
@@ -127,6 +148,18 @@ export const recorrerElMenu = async ({ p, BASE, empresa, nombre, salida, elegir 
     await p.goForward().catch(() => {})
     await anotar(`adelante ${i + 1}`)
   }
+  // Captura del menu completo con «Todas las empresas» abierta (para mirar).
+  if (await p.locator("button[aria-label='Abrir menú']:visible").count()) {
+    await p.locator("button[aria-label='Abrir menú']:visible").first().click().catch(() => {})
+    await p.waitForTimeout(400)
+    const g = p.locator("button[aria-controls='menu-global']:visible").first()
+    if (await g.count()) { await g.click(); await p.waitForTimeout(300) }
+    await p.screenshot({ path: `${salida}/menu-completo.png` })
+    const cerrar = p.locator("button[aria-label='Cerrar menú']:visible").first()
+    if (await cerrar.count()) await cerrar.click().catch(() => {})
+    await p.waitForTimeout(300)
+  }
+
   // UNA EMPRESA SIN PERMISO por la direccion: a la de por defecto, con aviso,
   // y sin pantalla en blanco. Solo donde se puede probar sin tocar nada.
   if (sinPermiso) {

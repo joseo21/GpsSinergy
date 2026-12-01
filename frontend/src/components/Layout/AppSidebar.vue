@@ -66,8 +66,9 @@
           v-for="grupo in grupos"
           :key="grupo.id"
           type="button"
-          :class="{ elegida: categoriaAbierta === grupo.id }"
+          :class="{ elegida: categoriaAbierta === grupo.id, 'categoria-global': grupo.global }"
           :aria-label="grupo.titulo"
+          :title="grupo.titulo"
           :aria-pressed="categoriaAbierta === grupo.id"
           @click="categoriaAbierta = grupo.id"
         >
@@ -127,7 +128,7 @@
       </header>
 
       <nav class="menu-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
-        <section v-for="grupo in grupos" :key="grupo.id" class="menu-grupo">
+        <section v-for="grupo in grupos" :key="grupo.id" class="menu-grupo" :class="{ 'menu-grupo-global': grupo.global }">
           <button
             type="button"
             class="flex w-full items-center"
@@ -143,6 +144,9 @@
               class="h-4 w-4"
             />
           </button>
+          <p v-if="grupo.global && categoriaAbierta === grupo.id" class="menu-grupo-nota">
+            Sin empresa elegida: lo de todas las empresas a la vez.
+          </p>
           <ul v-show="categoriaAbierta === grupo.id" :id="`menu-${grupo.id}`" class="space-y-1">
             <li v-for="item in grupo.items" :key="item.to">
               <RouterLink
@@ -550,6 +554,23 @@ const administracionItems = computed(() => {
   return [...items, ...auditoriaItems.value]
 })
 
+/*
+ * «TODAS LAS EMPRESAS» (01-12-2026, pedido del usuario): las vistas de
+ * plataforma SIN empresa --Sin reporte, Informes, Auditoria y Usuarios de
+ * todas a la vez--, solo para la cuenta de plataforma y en su propio grupo,
+ * separadas de las de la empresa elegida. Entrar no cambia la ultima empresa
+ * elegida: el router solo la anota en pantallas CON empresa.
+ */
+const globalesItems = computed(() => {
+  if (!isPlatformAdmin.value) return []
+  return [
+    { to: "/offline", label: "Sin reporte", icono: "sinReporte", prueba: "menu-global-sin-reporte" },
+    { to: "/informes", label: "Informes", icono: "informes", prueba: "menu-global-informes" },
+    { to: "/auditoria", label: "Auditoría", icono: "auditoria", prueba: "menu-global-auditoria" },
+    { to: "/usuarios", label: "Usuarios", icono: "usuarios", prueba: "menu-global-usuarios" },
+  ]
+})
+
 const grupos = computed(() => {
   return [
     {
@@ -579,6 +600,13 @@ const grupos = computed(() => {
       titulo: "Administración",
       icono: "usuarios",
       items: administracionItems.value,
+    },
+    {
+      id: "global",
+      titulo: "Todas las empresas",
+      icono: "todas-empresas",
+      global: true,
+      items: globalesItems.value,
     },
   ]
     .map((grupo) => ({
@@ -888,5 +916,24 @@ onBeforeUnmount(() => {
   .menu-enlace {
     transition: none;
   }
+}
+
+/* «Todas las empresas»: separada de las entradas de la empresa elegida por
+   una raya y su nota, en el menu completo y en la barra compacta. */
+.menu-grupo-global {
+  margin-top: 10px;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  padding-top: 10px;
+}
+.menu-grupo-nota {
+  margin: 2px 8px 6px 44px;
+  color: rgb(148 163 184);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.categoria-global {
+  margin-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 0.14) !important;
+  padding-top: 6px;
 }
 </style>

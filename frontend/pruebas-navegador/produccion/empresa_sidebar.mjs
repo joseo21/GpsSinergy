@@ -48,6 +48,10 @@ for (const [nombre, w, h, dpr] of [["1440", 1440, 900, 1], ["1024", 1024, 768, 1
   const elegida = empresas.find((e) => e.id === EMPRESA)
   if (nombre === "1440") console.log(`  el verificador ve ${empresas.length} empresa(s): ${empresas.map((e) => e.id).join(", ")}${empresas.length < 2 ? "  -> con UNA el defecto no se puede ver" : ""}`)
   assert.ok(elegida, `el verificador no tiene acceso a ${EMPRESA}`)
+  // «Todas las empresas» es solo de plataforma: el verificador no la ve.
+  const global = await p.locator("button[aria-label='Todas las empresas'], button[aria-controls='menu-global']").count()
+  if (nombre === "1440") console.log(`  seccion «Todas las empresas» visible para el verificador: ${global ? "SI" : "no"}`)
+  if (global) fallas.push(`${nombre}: el verificador ve «Todas las empresas»`)
   const r = await recorrerElMenu({ p, BASE, empresa: EMPRESA, nombre: elegida.name, salida: `${SALIDA}/${nombre}`, elegir: "url",
     // Una empresa que no existe: debe llevar a la de por defecto con el aviso.
     sinPermiso: nombre === "1440" ? "company-999" : "" })
