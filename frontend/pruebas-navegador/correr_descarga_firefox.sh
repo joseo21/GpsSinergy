@@ -58,7 +58,7 @@ docker run --rm --network "$RED" \
   -v "$RAIZ/src/utils/ids.js":/compartido/ids.js:ro \
   -e BASE_URL="http://web-$MARCA" -e SPEC="${SPEC:-}" \
   -e PRESUPUESTO_S="${PRESUPUESTO_S:-}" -e ESCALA="${ESCALA:-}" \
-  -e ESCALAS="${ESCALAS:-}" -e TECHO_S="${TECHO_S:-}" -e SOLO="${SOLO:-}" \
+  -e ESCALAS="${ESCALAS:-}" -e TECHO_S="${TECHO_S:-}" -e SOLO="${SOLO:-}" -e ANCHOS="${ANCHOS:-}" \
   -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
   mcr.microsoft.com/playwright:v1.56.0-noble \
   sh -c "set -e; cd /trabajo \

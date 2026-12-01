@@ -402,6 +402,43 @@ const medirMapa = (p) =>
   await ctx.close()
 }
 
+// ── UN INFORME CON 3 VEHICULOS TRAE 3 (01-12-2026) ─────────────────
+// Kilometraje diario eligiendo exactamente 3: el pedido lleva esos 3, la
+// API contesta solo esos y el PDF dice «3 vehículos». De solo lectura:
+// ejecutar un informe es un GET. Hasta esa fecha traia la flota entera.
+{
+  const { ctx, p } = await contexto(1440, 900)
+  const respuestas = []
+  p.on("response", async (r) => {
+    if (!/\/api\/informes\/resumen-diario\?/.test(r.url())) return
+    try { respuestas.push({ url: r.url(), cuerpo: await r.json() }) } catch { /* */ }
+  })
+  await ir(p, "informes")
+  const tarjeta = p.locator("article, div").filter({ has: p.getByText("Kilometraje diario", { exact: true }) })
+    .filter({ has: p.getByRole("button", { name: "Ejecutar" }) }).last()
+  await tarjeta.getByRole("button", { name: "Ejecutar" }).click()
+  await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 30000 })
+  await p.getByRole("button", { name: "Limpiar" }).click()
+  const casillas = p.locator('aside input[name="activo-del-informe"]')
+  await casillas.first().waitFor({ timeout: 30000 })
+  for (let i = 0; i < 3; i += 1) await casillas.nth(i).check()
+  await p.getByRole("button", { name: /^GENERAR$/i }).click()
+  await p.getByRole("button", { name: /^exportar/i }).first().waitFor({ timeout: 180000 })
+  await p.waitForTimeout(1500)
+  const ultima = respuestas.at(-1)
+  const pedidos = (new URL(ultima?.url || "http://x").searchParams.get("equipos") || "").split(",").filter(Boolean)
+  const traidos = new Set((ultima?.cuerpo?.dias || []).map((d) => d.device_id))
+  const src = await p.$eval('iframe[title="Vista previa del PDF"]', (f) => f.getAttribute("src")).catch(() => "")
+  const pdf = src ? Buffer.from(await p.evaluate(async (u) => [...new Uint8Array(await (await fetch(u.split("#")[0])).arrayBuffer())], src)).toString("latin1") : ""
+  const encabezado = (pdf.match(/\d+ veh(?:\\355|í|i)culos?/g) || []).filter((m) => /^3 /.test(m)).length > 0
+  anota(`escritorio · Kilometraje diario con 3 vehiculos: el pedido lleva ${pedidos.length} (${pedidos.join(",")}), la API trae ${traidos.size}, vehiculosDelInforme ${ultima?.cuerpo?.vehiculosDelInforme}, el PDF dice «3 vehículos»: ${encabezado ? "si" : "NO"}`)
+  assert.equal(pedidos.length, 3, "Kilometraje: el pedido lleva los 3 elegidos")
+  assert.ok(traidos.size <= 3 && [...traidos].every((d) => pedidos.includes(String(d))), "Kilometraje: la API trae solo los elegidos")
+  assert.equal(ultima?.cuerpo?.vehiculosDelInforme, 3, "Kilometraje: el informe cuenta 3 vehiculos")
+  assert.ok(encabezado, "Kilometraje: el encabezado del PDF dice «3 vehículos»")
+  await ctx.close()
+}
+
 // ── LO QUE LA API LE RECHAZARIA NO SE LE MUESTRA (11-11-2026) ─────
 // El verificador es Visualizador: solo «view». Cada accion de esta lista
 // pide un permiso que no tiene (ver `utils/auth/accionesPermitidas.js`),

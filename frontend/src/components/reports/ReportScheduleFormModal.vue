@@ -409,8 +409,8 @@
               </label>
             </div>
 
-            <!-- LOS VEHICULOS DE VIAJES Y DETENCIONES. Sin elegir, todos. -->
-            <div v-if="pideVehiculosDeViajes" class="space-y-2" data-prueba="programacion-viajes">
+            <!-- LOS VEHICULOS DEL INFORME (viajes, kilometraje, excesos, motor, consumo y temperatura). Sin elegir, todos. -->
+            <div v-if="pideListaDeVehiculos" class="space-y-2" data-prueba="programacion-viajes">
               <span class="text-[10px] font-black uppercase text-slate-400">
                 Vehículos del informe
               </span>
@@ -619,7 +619,7 @@
                 :objeto-id="schedule?.id || ''"
                 :empresa-id="companyId"
                 :equipos="pideVehiculos || pideVehiculosDeEventos || pideVehiculosDeVisitas
-                  || pideVehiculosDeViajes
+                  || pideListaDeVehiculos
                   ? draft.parametros?.vehiculos || [] : []"
               />
             </div>
@@ -848,6 +848,10 @@ const pideVehiculosDeEventos = pideParametro("vehiculosDeEventos")
 const pideGeocercasDeVisitas = pideParametro("geocercasDeVisitas")
 const pideVehiculosDeVisitas = pideParametro("vehiculosDeVisitas")
 const pideVehiculosDeViajes = pideParametro("vehiculosDeViajes")
+// Kilometraje, excesos, horas de motor, consumo y temperatura (01-12-2026):
+// la misma lista que viajes, los vehiculos que la persona ve.
+const pideVehiculosDelInforme = pideParametro("vehiculosDelInforme")
+const pideListaDeVehiculos = computed(() => pideVehiculosDeViajes.value || pideVehiculosDelInforme.value)
 
 const elegirPresentacion = (valor) => {
   presentacionElegida.value = true
@@ -904,7 +908,7 @@ watch(pideGeocercasDeVisitas, (pide) => {
 /* LOS VEHICULOS DE VIAJES Y DETENCIONES, los que la persona ve. */
 const opcionesDeViajes = ref({ vehiculos: [] })
 
-watch(pideVehiculosDeViajes, async (pide) => {
+watch(pideListaDeVehiculos, async (pide) => {
   if (!pide || opcionesDeViajes.value.vehiculos.length) return
   try {
     const { traerOpcionesDeViajes } = await import("../../services/reports/tripsStopsService.js")
@@ -1106,7 +1110,7 @@ function saveDraft() {
         ? { intervalo: Number(draft.value.parametros?.intervalo) || 60 }
         : {}),
       ...(pideVehiculos.value || pideVehiculosDeEventos.value || pideVehiculosDeVisitas.value
-          || pideVehiculosDeViajes.value
+          || pideListaDeVehiculos.value
         ? { vehiculos: [...(draft.value.parametros?.vehiculos || [])] }
         : {}),
       ...(pideReglasDeEvento.value

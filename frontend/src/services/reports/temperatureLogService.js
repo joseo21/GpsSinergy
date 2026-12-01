@@ -10,6 +10,7 @@
  * tiene que pasar.
  */
 
+import { conEquipos, periodoConVehiculos } from "../../utils/reports/vehiculosDelInforme.js"
 import { formatearEmision, formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 import {
   buildTemperatureLogModel,
@@ -160,7 +161,7 @@ export const buildTemperatureLogReport = async ({
     version: "registro",
     title: "Registro de temperatura",
     tipoLabel: TIPO_DE_REPORTE,
-    periodLabel: `${fechaDeDia(d.desde || desde)} al ${fechaDeDia(d.hasta || hasta)}`,
+    periodLabel: periodoConVehiculos(`${fechaDeDia(d.desde || desde)} al ${fechaDeDia(d.hasta || hasta)}`, d.vehiculosDelInforme),
     desdeLabel: `${fechaDeDia(d.desde || desde)} 00:00`,
     hastaLabel: `${fechaDeDia(d.hasta || hasta)} 23:59`,
     clientLabel,

@@ -1258,6 +1258,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
               // Vacio = los limites configurados por tipo de vehiculo.
               limite: Number(limiteVelocidad.value) || null,
               duracion: Number(duracionMinima.value),
+              // Los ELEGIDOS (01-12-2026): hasta esa fecha no viajaban y
+              // el informe traia la flota entera.
+              equipos: equiposDelPedido(),
             })
           },
           artefactos: async (informe) =>
@@ -1280,6 +1283,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
               precio: Number(precioLitro.value) || null,
               // El filtro aplicado, para el encabezado del profesional.
               grupo: selectedGroupLabel.value,
+              equipos: equiposDelPedido(),
             })
           },
           artefactos: async (informe) =>
@@ -1300,6 +1304,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
               // "sin precio", es un precio.
               precio: Number(precioLitro.value) || null,
               grupo: selectedGroupLabel.value,
+              equipos: equiposDelPedido(),
             })
           },
           artefactos: async (informe) =>
@@ -1323,6 +1328,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
               piso: Number(pisoExcursion.value) || 0,
               intervalo: Number(intervaloRegistro.value) || 60,
               grupo: selectedGroupLabel.value,
+              equipos: equiposDelPedido(),
             })
           },
           artefactos: async (informe) =>
@@ -1419,7 +1425,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
             const { buildDailyKmReport } = await import(
               "../../services/reports/dailyKmReportService.js"
             )
-            return buildDailyKmReport({ desde, hasta, version, clientLabel: empresa })
+            return buildDailyKmReport({
+              desde, hasta, version, clientLabel: empresa, equipos: equiposDelPedido(),
+            })
           },
           artefactos: async (informe) =>
             (await import("../../services/reports/dailyKmArtifacts.js"))

@@ -5,6 +5,7 @@
  * pantalla muestra esos bytes y la descarga entrega los mismos.
  */
 
+import { conEquipos, periodoConVehiculos } from "../../utils/reports/vehiculosDelInforme.js"
 import { formatearEmision, partesEnChile } from "../../utils/formatoHora.js"
 import {
   buildFuelObservations,
@@ -41,7 +42,7 @@ const soloFecha = (v) => {
   return String(v).slice(0, 10)
 }
 
-export const traerConsumo = async ({ desde, hasta, precio = null, empresa } = {}) => {
+export const traerConsumo = async ({ desde, hasta, precio = null, empresa, equipos = [] } = {}) => {
   const d1 = soloFecha(desde)
   const d2 = soloFecha(hasta)
   if (!d1 || !d2) throw new Error("El informe necesita un período con inicio y fin")
@@ -51,6 +52,7 @@ export const traerConsumo = async ({ desde, hasta, precio = null, empresa } = {}
   if (precio) query.set("precio", String(precio))
   const id = empresa || empresaActiva()
   if (id) query.set("empresa", id)
+  conEquipos(query, equipos)
 
   /*
    * Import DINAMICO: `apiAuthAdapter` arrastra Vue, y el generador de
@@ -64,12 +66,12 @@ export const traerConsumo = async ({ desde, hasta, precio = null, empresa } = {}
 }
 
 export const buildFuelReport = async ({
-  desde, hasta, precio = null, empresa,
+  desde, hasta, precio = null, empresa, equipos = [],
   grupo = "",
   clientLabel = "", version = VERSION_PROFESIONAL,
   respuesta = null, ahora = new Date(),
 } = {}) => {
-  const d = respuesta || (await traerConsumo({ desde, hasta, precio, empresa }))
+  const d = respuesta || (await traerConsumo({ desde, hasta, precio, empresa, equipos }))
 
   const model = buildFuelReportModel({
     dias: d.dias || [],
@@ -94,7 +96,7 @@ export const buildFuelReport = async ({
     version,
     incluyeDiaEnCurso,
     title: "Consumo de combustible",
-    periodLabel: etiquetaDePeriodo(d.desde || desde, d.hasta || hasta),
+    periodLabel: periodoConVehiculos(etiquetaDePeriodo(d.desde || desde, d.hasta || hasta), d.vehiculosDelInforme),
     clientLabel,
     issuedAtLabel: formatearEmision(ahora),
     issuedAt: ahora,

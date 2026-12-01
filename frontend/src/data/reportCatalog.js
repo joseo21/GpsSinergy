@@ -507,6 +507,7 @@ export const defaultReportTemplates = [
     description:
       "Listado por día y vehículo: fecha, dirección de inicio y de fin, y kilómetros. " +
       "Agrupado por vehículo, con subtotales y total general.",
+    parametros: ["vehiculosDelInforme"],
     filters: ["dateRange", "assetStatus"],
     columns: ["fecha", "vehiculo", "patente"],
     widgets: ["summaryCards", "table"],
@@ -526,6 +527,7 @@ export const defaultReportTemplates = [
     description:
       "El informe de cliente: indicadores, kilómetros por día de la flota, ranking de " +
       "vehículos, calendario de actividad, resumen por vehículo, detalle diario y hallazgos.",
+    parametros: ["vehiculosDelInforme"],
     filters: ["dateRange", "assetStatus"],
     columns: ["fecha", "vehiculo", "patente"],
     widgets: ["summaryCards", "table"],
@@ -543,7 +545,7 @@ export const defaultReportTemplates = [
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
     // El limite y la duracion minima los elige el cliente al pedirlo.
-    parametros: ["limiteVelocidad", "duracionMinima"],
+    parametros: ["limiteVelocidad", "duracionMinima", "vehiculosDelInforme"],
     description:
       "Listado de excesos con su gravedad, duración, dónde empezó y cuánto superó el límite. " +
       "Los graves primero.",
@@ -563,7 +565,7 @@ export const defaultReportTemplates = [
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
-    parametros: ["limiteVelocidad", "duracionMinima"],
+    parametros: ["limiteVelocidad", "duracionMinima", "vehiculosDelInforme"],
     description:
       "Indicadores por gravedad, excesos por día y distribución horaria, ranking de vehículos " +
       "ordenado por gravedad, detalle completo y observaciones.",
@@ -583,7 +585,7 @@ export const defaultReportTemplates = [
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
-    parametros: ["umbralRalenti"],
+    parametros: ["umbralRalenti", "vehiculosDelInforme"],
     description:
       "Por día y vehículo: motor encendido, motor en marcha, ralentí y qué proporción " +
       "del tiempo de motor fue ralentí. Agrupado por vehículo con subtotales y total.",
@@ -603,7 +605,7 @@ export const defaultReportTemplates = [
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
-    parametros: ["umbralRalenti"],
+    parametros: ["umbralRalenti", "vehiculosDelInforme"],
     description:
       "Indicadores de la flota, ralentí por día, ranking por horas y por proporción, " +
       "calendario y observaciones. La ignición pegada, los días sin motor y el tiempo " +
@@ -624,7 +626,7 @@ export const defaultReportTemplates = [
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
-    parametros: ["precioLitro"],
+    parametros: ["precioLitro", "vehiculosDelInforme"],
     description:
       "Una fila por vehículo y día: hora de la última lectura, kilometraje, litros, " +
       "rendimiento en km/L y el último nivel del estanque. Agrupado por vehículo con " +
@@ -645,7 +647,7 @@ export const defaultReportTemplates = [
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
-    parametros: ["precioLitro"],
+    parametros: ["precioLitro", "vehiculosDelInforme"],
     description:
       "Indicadores de la flota, consumo por día, ranking por rendimiento, comparación " +
       "con el período anterior, hallazgos, y las cargas de combustible y las caídas " +
@@ -667,7 +669,7 @@ export const defaultReportTemplates = [
     type: REPORT_TEMPLATE_TYPES.DEFAULT,
     status: REPORT_TEMPLATE_STATUS.ACTIVE,
     isDefault: true,
-    parametros: ["rangoTemperatura", "pisoExcursion", "intervaloRegistro"],
+    parametros: ["rangoTemperatura", "pisoExcursion", "intervaloRegistro", "vehiculosDelInforme"],
     description:
       "Control y trazabilidad de temperatura: resumen, un gráfico por vehículo con " +
       "una línea por sonda y eje de tiempo proporcional, y el registro con una fila " +
@@ -694,7 +696,7 @@ export const defaultReportTemplates = [
      * MISMA grilla que el registro del básico. Las dos versiones piden
      * los mismos parámetros porque son dos salidas del mismo cálculo.
      */
-    parametros: ["rangoTemperatura", "pisoExcursion", "intervaloRegistro"],
+    parametros: ["rangoTemperatura", "pisoExcursion", "intervaloRegistro", "vehiculosDelInforme"],
     description:
       "Indicadores, un gráfico de temperatura en el tiempo por vehículo con la banda " +
       "del rango, el tiempo dentro y fuera de rango por sonda, cada excursión con su " +

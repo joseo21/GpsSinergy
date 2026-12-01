@@ -5,6 +5,7 @@
  * pantalla muestra esos bytes y la descarga entrega los mismos.
  */
 
+import { conEquipos, periodoConVehiculos } from "../../utils/reports/vehiculosDelInforme.js"
 import {
   formatearEmision, formatearFechaHoraCorta, partesEnChile,
 } from "../../utils/formatoHora.js"
@@ -70,7 +71,7 @@ const soloFecha = (v) => {
 
 export const traerTemperatura = async ({
   desde, hasta, minimo = null, maximo = null, piso = PISO_POR_DEFECTO,
-  intervalo = INTERVALO_POR_DEFECTO, empresa,
+  intervalo = INTERVALO_POR_DEFECTO, empresa, equipos = [],
 } = {}) => {
   const d1 = soloFecha(desde)
   const d2 = soloFecha(hasta)
@@ -91,6 +92,7 @@ export const traerTemperatura = async ({
   }
   const id = empresa || empresaActiva()
   if (id) query.set("empresa", id)
+  conEquipos(query, equipos)
 
   const { pedirAutenticado } = await import("../auth/apiAuthAdapter.js")
 
@@ -99,14 +101,14 @@ export const traerTemperatura = async ({
 
 export const buildTemperatureReport = async ({
   desde, hasta, minimo = null, maximo = null, piso = PISO_POR_DEFECTO,
-  intervalo = INTERVALO_POR_DEFECTO, empresa,
+  intervalo = INTERVALO_POR_DEFECTO, empresa, equipos = [],
   grupo = "",
   clientLabel = "", version = VERSION_PROFESIONAL,
   respuesta = null, ahora = new Date(),
 } = {}) => {
   const d = respuesta
     || (await traerTemperatura({
-      desde, hasta, minimo, maximo, piso, intervalo, empresa,
+      desde, hasta, minimo, maximo, piso, intervalo, empresa, equipos,
     }))
 
   const model = buildTemperatureReportModel({
@@ -138,7 +140,7 @@ export const buildTemperatureReport = async ({
      * en UTC y en formato estadounidense, y media correccion --el
      * cuerpo en un formato y el encabezado en otro-- no es ninguna.
      */
-    periodLabel: `${fechaDeDia(d.desde || desde)} al ${fechaDeDia(d.hasta || hasta)}`,
+    periodLabel: periodoConVehiculos(`${fechaDeDia(d.desde || desde)} al ${fechaDeDia(d.hasta || hasta)}`, d.vehiculosDelInforme),
     clientLabel,
     issuedAtLabel: formatearEmision(ahora),
     /*

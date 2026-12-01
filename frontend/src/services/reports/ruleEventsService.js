@@ -7,6 +7,7 @@
  * traída por `/internal/`, así que sale idéntico al pedido a mano.
  */
 
+import { conEquipos, periodoConVehiculos } from "../../utils/reports/vehiculosDelInforme.js"
 import { formatearEmision } from "../../utils/formatoHora.js"
 import {
   buildRuleEventsModel,
@@ -77,7 +78,7 @@ export const buildRuleEventsReport = async ({
   return {
     version,
     title: "Eventos de reglas",
-    periodLabel: etiquetaDePeriodo(soloFecha(d.desde || desde), soloFecha(d.hasta || hasta)),
+    periodLabel: periodoConVehiculos(etiquetaDePeriodo(soloFecha(d.desde || desde), soloFecha(d.hasta || hasta)), d.vehiculosDelInforme),
     clientLabel,
     issuedAtLabel: formatearEmision(ahora),
     issuedAt: ahora,

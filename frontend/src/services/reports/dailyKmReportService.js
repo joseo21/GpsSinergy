@@ -13,6 +13,7 @@
  * la portada no coincidan.
  */
 
+import { periodoConVehiculos } from "../../utils/reports/vehiculosDelInforme.js"
 import {
   buildDailySummaryModel,
   buildObservations,
@@ -65,12 +66,16 @@ export const buildDailyKmReport = async ({
   clientLabel = "",
   version = VERSION_PROFESIONAL,
   resumenes = null,
+  // Los vehiculos ELEGIDOS (sin eleccion, todos los que se ven), y para el
+  // programado --que trae las filas por `/internal/`-- cuantos son.
+  equipos = [],
+  vehiculosDelInforme,
   assets = [],
   ahora = new Date(),
 } = {}) => {
   const datos = resumenes
-    ? { desde, hasta, filas: resumenes, calculadoAlVuelo: [] }
-    : await traerResumenDiario({ desde, hasta, empresa })
+    ? { desde, hasta, filas: resumenes, calculadoAlVuelo: [], vehiculosDelInforme }
+    : await traerResumenDiario({ desde, hasta, empresa, equipos })
 
   const model = buildDailySummaryModel({
     resumenes: datos.filas,
@@ -82,7 +87,7 @@ export const buildDailyKmReport = async ({
   return {
     version,
     title: "Kilometraje diario",
-    periodLabel: etiquetaDePeriodo(datos.desde, datos.hasta),
+    periodLabel: periodoConVehiculos(etiquetaDePeriodo(datos.desde, datos.hasta), datos.vehiculosDelInforme),
     clientLabel,
     issuedAtLabel: emitidoAhora(ahora),
     // La fecha de emision tambien como instante, no solo como texto: el

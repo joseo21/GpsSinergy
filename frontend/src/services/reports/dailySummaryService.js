@@ -12,6 +12,7 @@
  * guardada parece definitiva.
  */
 
+import { conEquipos } from "../../utils/reports/vehiculosDelInforme.js"
 import { empresaActiva } from "./empresaActiva.js"
 
 const soloFecha = (valor) => {
@@ -32,7 +33,7 @@ const soloFecha = (valor) => {
  * momento en vez de leerlos de la tabla. El informe lo dice, porque un
  * numero parcial presentado como cerrado es peor que no mostrarlo.
  */
-export const traerResumenDiario = async ({ desde, hasta, empresa } = {}) => {
+export const traerResumenDiario = async ({ desde, hasta, empresa, equipos = [] } = {}) => {
   const d1 = soloFecha(desde)
   const d2 = soloFecha(hasta)
 
@@ -43,6 +44,7 @@ export const traerResumenDiario = async ({ desde, hasta, empresa } = {}) => {
   const query = new URLSearchParams({ desde: d1, hasta: d2 })
   const id = empresa || empresaActiva()
   if (id) query.set("empresa", id)
+  conEquipos(query, equipos)
 
   /*
    * Import DINAMICO y no arriba del archivo. `apiAuthAdapter` arrastra Vue,
@@ -59,6 +61,7 @@ export const traerResumenDiario = async ({ desde, hasta, empresa } = {}) => {
     desde: d1,
     hasta: d2,
     filas: Array.isArray(respuesta?.dias) ? respuesta.dias : [],
+    vehiculosDelInforme: respuesta?.vehiculosDelInforme,
     calculadoAlVuelo: Array.isArray(respuesta?.calculado_al_vuelo)
       ? respuesta.calculado_al_vuelo
       : [],

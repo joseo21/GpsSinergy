@@ -141,6 +141,17 @@ test("las dos versiones de un informe leen lo MISMO", () => {
 test("el informe de excesos pide sus dos parametros al cliente", () => {
   for (const id of ["speeding-basic", "speeding-pro"]) {
     const p = defaultReportTemplates.find((x) => x.id === id)
-    assert.deepEqual(p.parametros, ["limiteVelocidad", "duracionMinima"])
+    assert.deepEqual(p.parametros, ["limiteVelocidad", "duracionMinima", "vehiculosDelInforme"])
+  }
+})
+
+// LOS VEHICULOS ELEGIDOS (01-12-2026): todo informe que se programa por
+// flota deja elegir sus vehiculos, y el generador los manda.
+test("todo informe programable deja elegir sus vehiculos", () => {
+  const DE_VEHICULOS = ["vehiculos", "vehiculosDeEventos", "vehiculosDeVisitas",
+    "vehiculosDeViajes", "vehiculosDelInforme"]
+  for (const p of defaultReportTemplates) {
+    assert.ok((p.parametros || []).some((x) => DE_VEHICULOS.includes(x)),
+      `${p.id}: la programacion no deja elegir vehiculos`)
   }
 })

@@ -5,6 +5,7 @@
  * muestra esos bytes y la descarga entrega los mismos.
  */
 
+import { conEquipos, periodoConVehiculos } from "../../utils/reports/vehiculosDelInforme.js"
 import { formatearEmision } from "../../utils/formatoHora.js"
 import {
   buildSpeedingModel,
@@ -34,7 +35,7 @@ const soloFecha = (v) => {
   return String(v).slice(0, 10)
 }
 
-export const traerExcesos = async ({ desde, hasta, limite, duracion = 30, empresa } = {}) => {
+export const traerExcesos = async ({ desde, hasta, limite, duracion = 30, empresa, equipos = [] } = {}) => {
   const d1 = soloFecha(desde)
   const d2 = soloFecha(hasta)
   if (!d1 || !d2) throw new Error("El informe necesita un período con inicio y fin")
@@ -44,6 +45,7 @@ export const traerExcesos = async ({ desde, hasta, limite, duracion = 30, empres
   if (limite) query.set("limite", String(limite))
   const id = empresa || empresaActiva()
   if (id) query.set("empresa", id)
+  conEquipos(query, equipos)
 
   /*
    * Import DINAMICO y no arriba del archivo. `apiAuthAdapter` arrastra Vue,
@@ -59,11 +61,11 @@ export const traerExcesos = async ({ desde, hasta, limite, duracion = 30, empres
 }
 
 export const buildSpeedingReport = async ({
-  desde, hasta, limite = null, duracion = 30, empresa,
+  desde, hasta, limite = null, duracion = 30, empresa, equipos = [],
   clientLabel = "", version = VERSION_PROFESIONAL,
   respuesta = null, ahora = new Date(),
 } = {}) => {
-  const d = respuesta || (await traerExcesos({ desde, hasta, limite, duracion, empresa }))
+  const d = respuesta || (await traerExcesos({ desde, hasta, limite, duracion, empresa, equipos }))
 
   const model = buildSpeedingModel({
     excesos: d.excesos || [],
@@ -78,7 +80,7 @@ export const buildSpeedingReport = async ({
   return {
     version,
     title: "Excesos de velocidad",
-    periodLabel: etiquetaDePeriodo(soloFecha(d.desde || desde), soloFecha(d.hasta || hasta)),
+    periodLabel: periodoConVehiculos(etiquetaDePeriodo(soloFecha(d.desde || desde), soloFecha(d.hasta || hasta)), d.vehiculosDelInforme),
     clientLabel,
     issuedAtLabel: formatearEmision(ahora),
     // La fecha de emision tambien como instante, no solo como texto: el
