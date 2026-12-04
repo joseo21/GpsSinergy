@@ -129,7 +129,16 @@ const describirVariablesFaltantes = (reportTypeId, activos, obtenerReportes) => 
   return `${partes.join(". ")}. No es que no haya ocurrido: el dato no llega desde el equipo.`
 }
 
-export function useAssetReportExecution({ template, assets, companies, geofences, groups }) {
+export function useAssetReportExecution({
+  template, assets, companies, geofences, groups,
+  /*
+   * «NINGUNO ELEGIDO ES TODOS» (diseño de dos pasos, 04-12-2026): el cuadro
+   * nuevo arranca sin ningun vehiculo marcado y eso significa todos los del
+   * informe (los del grupo, si se eligio uno). Sin esta opcion, el cuadro de
+   * siempre: arranca con todos marcados y sin ninguno no genera.
+   */
+  ningunoEsTodos = false,
+}) {
 
   const today = new Date()
   const weekAgo = new Date(today)
@@ -405,6 +414,11 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     return selectedAssets.value.length
   })
 
+  // Los vehiculos que entran al pedido: los elegidos, o --con
+  // `ningunoEsTodos` y ninguno elegido-- todos los del informe.
+  const vehiculosDelPedido = computed(() =>
+    selectedAssets.value.length || !ningunoEsTodos ? selectedAssets.value : assetsDelInforme.value)
+
   /*
    * Las columnas dependen tambien de los activos elegidos: patente y
    * conductor se caen si ninguno de ellos las tiene en su ficha. Ver
@@ -554,7 +568,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
   /* Los vehiculos elegidos, o NINGUNO si estan todos: «todos los que veo». */
   const equiposDelPedido = () => {
-    const ids = selectedAssets.value
+    const ids = vehiculosDelPedido.value
       .map((a) => a.dbId ?? String(a.id).replace(/^asset-/, ""))
       .filter(Boolean)
     return ids.length === (assets.value || []).length ? [] : ids
@@ -687,7 +701,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       const r = await estimarRegistroTemperatura({
         desde: dateFrom.value,
         hasta: dateTo.value,
-        equipos: selectedAssets.value
+        equipos: vehiculosDelPedido.value
           .map((a) => a.dbId ?? String(a.id).replace(/^asset-/, ""))
           .filter(Boolean),
       })
@@ -916,7 +930,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
     const esVisitas = ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer)
     if (ES_VIAJES.has(template.value?.pdfRenderer) && viajesNoEntran.value) return false
     return Boolean(
-      selectedAssets.value.length && !dateRangeError.value && !registroNoEntra.value
+      vehiculosDelPedido.value.length && !dateRangeError.value && !registroNoEntra.value
         && (!esEventos || (reglasElegidas.value.length && !eventosNoEntran.value))
         && (!esVisitas || !visitasNoEntran.value),
     )
@@ -963,7 +977,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     // Un informe de un solo vehiculo arranca con uno, no con la flota
     // entera marcada y un aviso de que casi todo se va a ignorar.
-    aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
+    aplicarSeleccion(ningunoEsTodos ? [] : groupFilteredAssets.value.map((asset) => asset.id))
 
     clearReportPreview()
   }
@@ -1349,7 +1363,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
               // informe que se pide por vehiculo: sin eleccion, el
               // servidor toma todos los que el usuario puede ver y el
               // tope de 250.000 lecturas hace el resto.
-              equipos: selectedAssets.value
+              equipos: vehiculosDelPedido.value
                 .map((a) => a.dbId ?? String(a.id).replace(/^asset-/, ""))
                 .filter(Boolean),
               minimo: temperaturaMinima.value === "" ? null : Number(temperaturaMinima.value),
@@ -1493,7 +1507,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
      * Se capturan los valores actuales para que la ejecución
      * no dependa de cambios reactivos durante la construcción.
      */
-    const selectedAssetsSnapshot = [...selectedAssets.value]
+    const selectedAssetsSnapshot = [...vehiculosDelPedido.value]
     const reportColumnsSnapshot = [...reportColumns.value]
     const companyNameByIdSnapshot = new Map(companyNameById.value)
     const templateSnapshot = { ...template.value }
@@ -1897,7 +1911,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   /* La estimacion de eventos, con cada cambio y con un respiro. */
   let relojDeEventos = null
   watch(
-    [dateFrom, dateTo, () => selectedAssets.value.length, () => reglasElegidas.value.join(","),
+    [dateFrom, dateTo, () => vehiculosDelPedido.value.length, () => reglasElegidas.value.join(","),
      () => template.value?.pdfRenderer],
     () => {
       if (!ES_EVENTOS_REGLAS.has(template.value?.pdfRenderer)) return
@@ -1910,7 +1924,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   /* La estimacion de visitas, igual. */
   let relojDeVisitas = null
   watch(
-    [dateFrom, dateTo, () => selectedAssets.value.length, () => geocercasElegidas.value.join(","),
+    [dateFrom, dateTo, () => vehiculosDelPedido.value.length, () => geocercasElegidas.value.join(","),
      () => gruposElegidos.value.join(","), () => template.value?.pdfRenderer],
     () => {
       if (!ES_VISITAS_GEOCERCAS.has(template.value?.pdfRenderer)) return
@@ -1933,7 +1947,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   /* La estimacion de viajes, igual. */
   let relojDeViajes = null
   watch(
-    [dateFrom, dateTo, () => selectedAssets.value.length, () => template.value?.pdfRenderer],
+    [dateFrom, dateTo, () => vehiculosDelPedido.value.length, () => template.value?.pdfRenderer],
     () => {
       if (!ES_VIAJES.has(template.value?.pdfRenderer)) return
       clearReportPreview()
@@ -1945,7 +1959,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   /* Y con cada cambio de fechas o de vehiculos, con un respiro. */
   let relojDeEstimacion = null
   watch(
-    [dateFrom, dateTo, () => selectedAssets.value.length,
+    [dateFrom, dateTo, () => vehiculosDelPedido.value.length,
      () => template.value?.pdfRenderer],
     () => {
       if (!ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer)) return
@@ -1969,7 +1983,7 @@ export function useAssetReportExecution({ template, assets, companies, geofences
       aplicarSeleccion(nextSelectedAssetIds)
     }
 
-    if (!selectedAssetIds.value.length && availableAssets.value.length) {
+    if (!ningunoEsTodos && !selectedAssetIds.value.length && availableAssets.value.length) {
       // Los del INFORME y no los del grupo: el registro ofrece solo los
       // que miden temperatura, y la preseleccion no puede traer los 103
       // por la puerta de atras.
@@ -1978,6 +1992,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
   })
 
   watch(selectedVehicleGroupId, () => {
+    // Con «ninguno es todos» el grupo FILTRA y la eleccion se conserva
+    // (`selectedAssets` ya deja solo los del grupo).
+    if (ningunoEsTodos) return
     aplicarSeleccion(groupFilteredAssets.value.map((asset) => asset.id))
   })
 
@@ -2011,6 +2028,9 @@ export function useAssetReportExecution({ template, assets, companies, geofences
 
     selectedAssetIds,
     selectedAssetIdSet,
+    vehiculosDelPedido,
+    assetsDelInforme,
+    aplicarSeleccion,
     groupOptions,
     groupNameById,
     groupAssetCount,

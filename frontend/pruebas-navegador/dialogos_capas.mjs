@@ -62,6 +62,8 @@ const DIALOGOS = [
     (p) => apretar(p.getByTitle("Expandir a pantalla completa").first())],
   ["Configuración · Información de ajustes (globo)", "/app/company-001/configuracion/avanzado", boton("Información sobre otros ajustes", true)],
   ["Informes · Generados", "/app/company-001/informes", boton("Generados", true)],
+  ["Informes (vista previa) · Ejecutar en dos pasos", "/app/company-001/informes-previa", boton("Ejecutar", true)],
+  ["Informes (vista previa) · Programar", "/app/company-001/informes-previa", boton("Programar", true)],
   ["Auditoría · Detalle", "/auditoria", (p) => p.locator("main").getByText("Inicio de sesión").first().click()],
 ]
 

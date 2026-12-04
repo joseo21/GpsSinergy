@@ -27,6 +27,7 @@ const routeViewLoaders = {
   // nuestros datos (ver services/unreported/unreportedLifecycleStore.js).
   offline: () => import("../views/UnreportedView.vue"),
   reports: () => import("../views/ReportsView.vue"),
+  reportsPrevia: () => import("../views/ReportsPreviaView.vue"),
   users: () => import("../views/UserManagementView.vue"),
 }
 
@@ -375,6 +376,19 @@ const routes = [
   // ==================
   // INFORMES EMPRESA
   // ==================
+  // VISTA PREVIA de «Ejecutar informe» en dos pasos (04-12-2026), hasta
+  // que el usuario la apruebe. El mismo permiso que Informes.
+  {
+    path: "/app/:empresaId/informes-previa",
+    name: "AppReportsPrevia",
+    component: routeViewLoaders.reportsPrevia,
+    meta: {
+      requiresFunction: {
+        id: "reports-view",
+        permission: "view",
+      },
+    },
+  },
   {
     path: "/app/:empresaId/informes",
     name: "AppReports",

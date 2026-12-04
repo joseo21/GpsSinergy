@@ -181,8 +181,20 @@
     </div>
   </Teleport>
 
+  <ProgramarInforme
+    v-if="previa && isFormOpen"
+    v-model="isFormOpen"
+    :schedule="editingSchedule"
+    :template="selectedTemplateForForm"
+    :templates="templates"
+    :groups="groups"
+    :company-id="companyId"
+    :assets="assets"
+    @delete="handleFormDelete"
+    @save="saveSchedule"
+  />
   <ReportScheduleFormModal
-    v-if="isFormOpen"
+    v-if="!previa && isFormOpen"
     v-model="isFormOpen"
     :schedule="editingSchedule"
     :template="selectedTemplateForForm"
@@ -212,6 +224,8 @@ import { fraseDeExcluidos, rotuloDeCorreo } from "../../utils/correo/correoTexto
 const loadReportScheduleFormModal = () => import("./ReportScheduleFormModal.vue")
 
 const ReportScheduleFormModal = defineAsyncComponent(loadReportScheduleFormModal)
+// «Programar» con el diseño de «Ejecutar informe», solo en /informes-previa.
+const ProgramarInforme = defineAsyncComponent(() => import("./ProgramarInforme.vue"))
 
 const props = defineProps({
   /*
@@ -237,6 +251,15 @@ const props = defineProps({
   companyId: {
     type: [String, Number],
     default: "",
+  },
+  /** La vista previa de «Programar» con el diseño nuevo. */
+  previa: {
+    type: Boolean,
+    default: false,
+  },
+  assets: {
+    type: Array,
+    default: () => [],
   },
   selectedTemplate: {
     type: Object,

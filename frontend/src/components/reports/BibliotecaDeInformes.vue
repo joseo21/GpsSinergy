@@ -441,8 +441,16 @@
       </section>
     </main>
 
+    <EjecutarInforme
+      v-if="previa && isExecutionModalOpen"
+      v-model="isExecutionModalOpen"
+      :template="executionTemplate"
+      :assets="reportAssets"
+      :companies="companyRecords"
+      :geofences="geofences"
+    />
     <ReportExecutionModal
-      v-if="isExecutionModalOpen"
+      v-if="!previa && isExecutionModalOpen"
       v-model="isExecutionModalOpen"
       :template="executionTemplate"
       :assets="reportAssets"
@@ -475,6 +483,8 @@
       :groups="[]"
       :company-id="currentCompanyId"
       :selected-template="scheduleTemplate"
+      :previa="previa"
+      :assets="reportAssets"
     />
   </section>
   </div>
@@ -516,6 +526,8 @@ const loadReportRunsModal = () => import("./ReportRunsModal.vue")
 const loadReportTemplateModal = () => import("./ReportTemplateModal.vue")
 
 const ReportExecutionModal = defineAsyncComponent(loadReportExecutionModal)
+// El cuadro en dos pasos, solo en /informes-previa (04-12-2026).
+const EjecutarInforme = defineAsyncComponent(() => import("./EjecutarInforme.vue"))
 const ReportSchedulesModal = defineAsyncComponent(loadReportSchedulesModal)
 const ReportRunsModal = defineAsyncComponent(loadReportRunsModal)
 const ReportTemplateModal = defineAsyncComponent(loadReportTemplateModal)
@@ -552,6 +564,8 @@ const props = defineProps({
   geofences: { type: Array, default: null },
   /** El texto del buscador de afuera (la cabecera de Flota). Con él, el propio no se muestra. */
   busqueda: { type: String, default: null },
+  /** La vista previa del cuadro en dos pasos (`/informes-previa`). */
+  previa: { type: Boolean, default: false },
 })
 
 const route = useRoute()
