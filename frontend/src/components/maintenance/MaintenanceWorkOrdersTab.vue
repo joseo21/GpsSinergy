@@ -437,7 +437,7 @@ watch(
 .orders-view.is-table-expanded {
   position: fixed;
   inset: 0;
-  z-index: 2000;
+  z-index: calc(var(--capa-dialogo) + 200);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   height: 100dvh;

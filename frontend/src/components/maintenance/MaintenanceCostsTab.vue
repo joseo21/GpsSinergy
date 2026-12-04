@@ -1126,14 +1126,14 @@ watch(noOrderPageCount, (count) => { noOrderPage.value = Math.min(noOrderPage.va
 }
 .chart-expand-backdrop {
   position: fixed;
-  z-index: 100;
+  z-index: var(--capa-dialogo);
   inset: 0;
   background: rgb(15 29 48 / 58%);
   backdrop-filter: blur(2px);
 }
 .analysis-view .card.chart-expanded {
   position: fixed;
-  z-index: 101;
+  z-index: calc(var(--capa-dialogo) + 1);
   inset: 6vh 6vw;
   width: auto;
   height: auto !important;

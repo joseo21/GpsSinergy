@@ -1,11 +1,12 @@
 <template>
   <div
     v-if="modelValue"
-    class="fixed inset-0 z-[940] flex items-end justify-center bg-slate-950/55 p-2 sm:items-center sm:p-4"
+    class="fixed inset-0 z-[2140] flex items-end justify-center bg-slate-950/55 p-2 sm:items-center sm:p-4"
     @click.self="closeModal"
   >
     <section
-      class="flex max-h-[calc(100%-16px)] w-full flex-col overflow-hidden rounded-xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:max-h-[calc(100%-32px)]"
+      class="flex max-h-[calc(100%-16px)] w-full flex-col overflow-y-auto overscroll-contain rounded-xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:max-h-[calc(100%-32px)] lg:overflow-hidden"
+      data-prueba="dialogo-ejecutar"
       :class="isExcelPreview && hasReport ? 'max-w-[1540px]' : 'max-w-[1080px]'"
     >
       <header class="shrink-0 border-b border-slate-200/80 bg-white px-5 py-3 sm:px-7">
@@ -53,8 +54,24 @@
           --el mismo tipo de campo-- midan lo mismo. GENERAR va en su
           propia columna `auto`, a la derecha y al final.
         -->
+        <!--
+          EN EL TELEFONO (04-12-2026) los filtros que no son esenciales van
+          plegados: quedan a la vista DESDE, HASTA y BUSCAR ACTIVO, y el resto
+          detras de «Más filtros». Desplegados, ocupaban la pantalla entera y la
+          lista de vehiculos quedaba sin alto (16 px en Temperatura).
+        -->
+        <button
+          type="button"
+          class="mb-3 inline-flex items-center gap-1.5 rounded-md border border-[#d8dee8] bg-white px-2.5 py-1.5 text-[10px] font-black text-[#102372] sm:hidden"
+          :aria-expanded="masFiltros ? 'true' : 'false'"
+          data-prueba="mas-filtros"
+          @click="masFiltros = !masFiltros"
+        >
+          {{ masFiltros ? "Menos filtros" : "Más filtros" }}
+        </button>
         <div
           class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-5"
+          :class="{ 'filtros-plegados': !masFiltros }"
           data-prueba="filtros"
         >
           <!-- DESDE y HASTA juntos: son el mismo campo y se leen de a par. -->
@@ -449,7 +466,7 @@
 
           <button
             type="button"
-            class="ml-auto h-9 rounded-lg bg-[#ff6600] px-7 text-[11px] font-black uppercase tracking-[0.08em] text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
+            class="ml-auto h-9 rounded-lg bg-[#ff6600] px-7 text-[11px] font-black uppercase tracking-[0.08em] text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300 max-lg:hidden"
             :disabled="!canExecuteReport || isExecutingReport"
             @click="handleExecuteReport"
           >
@@ -458,8 +475,13 @@
         </div>
       </div>
 
+      <!--
+        Debajo de `lg` el dialogo se desplaza ENTERO y la lista y la vista
+        previa tienen un alto minimo: antes la grilla se quedaba con lo que
+        sobraba de los filtros, y en el telefono eso era nada.
+      -->
       <div
-        class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)]"
+        class="grid grid-cols-1 lg:min-h-0 lg:flex-1 lg:grid-cols-[300px_minmax(0,1fr)] lg:overflow-hidden"
       >
         <aside
           class="flex min-h-0 flex-col border-b border-slate-200/80 bg-white lg:border-b-0 lg:border-r lg:border-slate-200/80"
@@ -499,7 +521,7 @@
             </div>
           </div>
 
-          <div class="min-h-0 flex-1 overflow-auto p-2">
+          <div class="min-h-0 flex-1 overflow-auto p-2 max-lg:h-[21rem] max-lg:flex-none" data-prueba="lista-de-vehiculos">
             <label
               v-for="asset in filteredAssets"
               :key="asset.id"
@@ -538,7 +560,7 @@
         </aside>
 
         <main
-          class="relative flex min-h-0 flex-col overflow-hidden bg-[#f6f8fb]"
+          class="relative flex min-h-0 flex-col overflow-hidden bg-[#f6f8fb] max-lg:min-h-[26rem]"
           :aria-busy="isReportBusy ? 'true' : 'false'"
         >
           <div class="shrink-0 border-b border-slate-200/80 bg-white px-3 py-2">
@@ -652,7 +674,7 @@
                 v-if="!isExcelPreview"
                 ref="visorPdf"
                 class="flex flex-col overflow-hidden rounded-lg border border-[#d8dee8] bg-white"
-                :class="aPantallaCompleta ? 'fixed inset-0 z-[980] rounded-none' : ''"
+                :class="aPantallaCompleta ? 'fixed inset-0 z-[2180] rounded-none' : ''"
                 :style="aPantallaCompleta ? {} : { height: altoDelVisor }"
               >
                 <div
@@ -1378,6 +1400,32 @@
           </div>
         </main>
       </div>
+
+      <!--
+        EJECUTAR Y CANCELAR SIEMPRE A LA VISTA debajo de `lg` (04-12-2026): el
+        dialogo se desplaza entero y esta barra queda pegada abajo. Desde `lg`
+        el GENERAR de siempre esta en la fila de los filtros.
+      -->
+      <div
+        class="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-slate-200/80 bg-white px-5 py-3 lg:hidden"
+        data-prueba="acciones-ejecutar"
+      >
+        <button
+          type="button"
+          class="h-9 rounded-lg border border-[#d8dee8] bg-white px-5 text-[11px] font-black text-[#102372] transition hover:border-[#ff6600]"
+          @click="closeModal"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="h-9 rounded-lg bg-[#ff6600] px-7 text-[11px] font-black uppercase tracking-[0.08em] text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
+          :disabled="!canExecuteReport || isExecutingReport"
+          @click="handleExecuteReport"
+        >
+          {{ isExecutingReport ? "Generando..." : "Generar" }}
+        </button>
+      </div>
     </section>
   </div>
 </template>
@@ -1953,6 +2001,8 @@ const pdfPreviewUrl = ref("")
  */
 const visorPdf = ref(null)
 const aPantallaCompleta = ref(false)
+// En el telefono los filtros que no son esenciales van plegados.
+const masFiltros = ref(false)
 
 /* `page-width` o un porcentaje. Arranca ajustado al ancho, que es como
  * se lee un informe. */
@@ -2655,3 +2705,15 @@ const closeModal = () => {
   emit("update:modelValue", false)
 }
 </script>
+
+<style scoped>
+/*
+ * «Más filtros» (04-12-2026): en el telefono quedan a la vista DESDE, HASTA
+ * (los dos primeros) y BUSCAR ACTIVO (el ultimo); el resto se pliega.
+ */
+@media (max-width: 639.98px) {
+  .filtros-plegados > :nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+}
+</style>

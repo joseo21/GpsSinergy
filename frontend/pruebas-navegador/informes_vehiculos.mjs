@@ -58,13 +58,6 @@ const ANCHOS = [["1440", 1440, 900, 1], ["1024", 1024, 768, 1], ["zoom125", 1229
 const LISTA = INFORMES.filter((n) => !process.env.SOLO || process.env.SOLO.split(",").includes(n))
 const nav = await firefox.launch()
 const fallas = []
-const tapadas = new Set()
-// Apretar, y si el boton queda fuera de alcance (ver las dos NOTAS), anotarlo
-// y apretarlo sin coordenadas para seguir midiendo lo que importa aca.
-const apretar = async (loc, donde) => {
-  try { await loc.click({ timeout: 3000 }) } catch { sinAlcance.add(donde); await loc.evaluate((b) => b.click()) }
-}
-const sinAlcance = new Set()
 for (const [ancho, w, h, dpr] of ANCHOS) {
   const ctx = await nav.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, acceptDownloads: true })
   const p = await ctx.newPage()
@@ -104,47 +97,38 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 20000 })
     await p.locator('input[type="date"]').first().fill(PERIODO.desde)
     await p.locator('input[type="date"]').nth(1).fill(PERIODO.hasta)
-    try {
-      await p.getByRole("button", { name: "Limpiar" }).click({ timeout: 3000 })
-    } catch {
-      // En el telefono, con muchos filtros, la lista queda sin alto y el
-      // dialogo no se desplaza: pendiente aparte (01-12-2026).
-      sinAlcance.add(`${ancho} · ${nombre}`)
-      await p.getByRole("button", { name: "Limpiar" }).evaluate((b) => b.click())
-    }
+    await p.getByRole("button", { name: "Limpiar" }).click()
     const casillas = p.locator('aside input[name="activo-del-informe"]')
     const cuantas = await casillas.count()
     // El registro de temperatura ofrece solo los que miden: se eligen los
     // que haya, hasta tres.
     const aElegir = Math.min(3, cuantas)
-    for (let i = 0; i < aElegir; i += 1) {
-      /*
-       * Debajo de ~1.100 px la BARRA LATERAL (capa 2000) tapa el borde
-       * izquierdo de los dialogos (capas 900-980) y las casillas quedan
-       * debajo: pendiente anotado el 01-12-2026, no es de este cambio. Se
-       * ANOTA y la casilla se marca sin pasar por el clic de coordenadas,
-       * que caeria en el enlace de la barra.
-       */
-      try {
-        await casillas.nth(i).check({ timeout: 3000 })
-      } catch {
-        if (ancho === "telefono") sinAlcance.add(`${ancho} · ${nombre}`)
-        else tapadas.add(ancho)
-        await casillas.nth(i).evaluate((c) => { if (!c.checked) c.click() })
+    // CON CLIC DE VERDAD en los cinco anchos (04-12-2026): hasta esa fecha
+    // la barra lateral tapaba las casillas a 1.024 y con zoom, y en el
+    // telefono la lista quedaba sin alto.
+    for (let i = 0; i < aElegir; i += 1) await casillas.nth(i).check()
+    if (ancho === "telefono") {
+      // Al menos 5 vehiculos a la vista en la lista, y Cancelar y Generar
+      // dentro de la pantalla sin buscarlos.
+      const medida = await p.evaluate(() => {
+        const lista = document.querySelector('[data-prueba="lista-de-vehiculos"]')
+        const fila = lista?.querySelector("label")
+        const acciones = document.querySelector('[data-prueba="acciones-ejecutar"]')?.getBoundingClientRect()
+        return { alto: lista?.clientHeight || 0, fila: fila ? fila.getBoundingClientRect().height + 4 : 1,
+          acciones: Boolean(acciones && acciones.height > 0 && acciones.top >= 0 && acciones.bottom <= innerHeight + 1) }
+      })
+      if (medida.alto < 5 * medida.fila - 4) falla(`la lista mide ${medida.alto} px: no entran 5 vehiculos (${medida.fila} px cada uno)`)
+      if (!medida.acciones) falla("Cancelar y Generar no estan a la vista")
+      for (const nombreBoton of ["Cancelar", "Generar"]) {
+        const b = p.locator('[data-prueba="acciones-ejecutar"]').getByRole("button", { name: nombreBoton, exact: true })
+        if (!(await b.isVisible())) falla(`no se ve «${nombreBoton}»`)
       }
     }
     const elegidos = (await p.locator("aside label span.block.truncate.text-\\[11px\\]").allInnerTexts()).slice(0, aElegir)
-    try {
-      await ANTES_DE_GENERAR[nombre]?.(p)
-    } catch {
-      // Las reglas, tapadas por la barra igual que las casillas.
-      tapadas.add(ancho)
-      for (const id of ["regla-90", "regla-91"])
-        await p.locator(`[data-prueba="${id}"]`).evaluate((c) => { if (!c.checked) c.click() })
-    }
+    await ANTES_DE_GENERAR[nombre]?.(p)
     pedidos.length = 0
     quitados.clear()
-    await apretar(p.getByRole("button", { name: /^GENERAR$/i }), `${ancho} · ${nombre}`)
+    await p.getByRole("button", { name: /^GENERAR$/i }).click()
     try {
       await p.getByRole("button", { name: /^exportar/i }).first().waitFor({ timeout: 90000 })
     } catch {
@@ -174,10 +158,10 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
 
     const verExcel = p.getByRole("button", { name: /^Excel$/ })
     if (await verExcel.count()) {
-      await apretar(verExcel.first(), `${ancho} · ${nombre}`)
+      await verExcel.first().click()
       await p.waitForTimeout(600)
       const espera = p.waitForEvent("download", { timeout: 60000 })
-      await apretar(p.getByRole("button", { name: /^exportar excel$/i }), `${ancho} · ${nombre}`)
+      await p.getByRole("button", { name: /^exportar excel$/i }).click()
       const d = await espera
       const texto = Object.values(leerXlsx(readFileSync(await d.path())).hojas).flat(2).join("\n")
       const nombradosXls = [...ajenos, ...deAca].filter((n) => texto.includes(n))
@@ -190,7 +174,5 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   await ctx.close()
 }
 await nav.close()
-if (sinAlcance.size) console.log(`  NOTA (pendiente aparte): en el telefono la lista de vehiculos no se alcanza en ${[...sinAlcance].join(", ")}`)
-if (tapadas.size) console.log(`  NOTA (pendiente aparte): la barra lateral tapa las casillas del dialogo a ${[...tapadas].join(", ")}`)
 assert.deepEqual(fallas, [], `\n${fallas.join("\n")}`)
 console.log(`OK informes_vehiculos (${LISTA.length} informes x ${ANCHOS.length} anchos)`)

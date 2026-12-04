@@ -32,11 +32,11 @@
 -->
 <template>
   <aside
-    class="relative z-[2000] h-full shrink-0"
+    class="relative h-full shrink-0"
     :class="compacta ? 'w-0 md:w-[76px]' : 'w-0'"
   >
     <div
-      class="menu-velo fixed inset-0 z-[1990] bg-slate-950"
+      class="menu-velo fixed inset-0 z-[var(--capa-menu-lateral)] bg-slate-950"
       :class="isOpen ? 'pointer-events-auto opacity-40' : 'pointer-events-none opacity-0'"
       aria-hidden="true"
       @click="cerrar"
@@ -51,7 +51,7 @@
     -->
     <nav
       v-if="compacta"
-      class="absolute inset-y-0 left-0 z-[2000] hidden w-[76px] flex-col border-r border-white/10 bg-[#1c2937] px-2 py-3 text-white md:flex"
+      class="absolute inset-y-0 left-0 z-[var(--capa-barra)] hidden w-[76px] flex-col border-r border-white/10 bg-[#1c2937] px-2 py-3 text-white md:flex"
       aria-label="Navegación compacta"
       data-prueba="menu-compacto"
       @mouseover="mostrarGlobo"
@@ -106,7 +106,7 @@
 
     <!-- EL MENU DESPLEGABLE: las tres categorias en acordeon, una abierta. -->
     <section
-      class="menu-panel fixed inset-y-0 left-0 z-[2000] flex w-[292px] max-w-[calc(100vw-20px)] flex-col border-r border-white/10 bg-[#1c2937] text-white"
+      class="menu-panel fixed inset-y-0 left-0 z-[calc(var(--capa-menu-lateral)_+_1)] flex w-[292px] max-w-[calc(100vw-20px)] flex-col border-r border-white/10 bg-[#1c2937] text-white"
       :class="isOpen ? 'menu-panel--abierto' : 'menu-panel--cerrado'"
       :aria-hidden="!isOpen"
       :inert="!isOpen"
@@ -881,7 +881,7 @@ onBeforeUnmount(() => {
 
 .menu-globo {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--capa-globo);
   pointer-events: none;
   transform: translateY(-50%);
   padding: 9px 12px;

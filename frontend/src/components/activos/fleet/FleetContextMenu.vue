@@ -3,7 +3,7 @@
     <div
       v-if="isOpen && activo"
       ref="contextMenuRef"
-      class="fixed z-[2147483647] w-[268px] overflow-visible rounded-md border border-[#d8dee8] bg-white py-1 shadow-[0_12px_30px_rgba(15,23,42,0.22)]"
+      class="fixed z-[var(--capa-menu-contextual)] w-[268px] overflow-visible rounded-md border border-[#d8dee8] bg-white py-1 shadow-[0_12px_30px_rgba(15,23,42,0.22)]"
       :style="menuStyle"
       @click.stop
       @pointerdown.stop
@@ -187,7 +187,7 @@
 
         <div
           v-if="action.children && activeSubmenuKey === action.key"
-          class="absolute left-full top-0 z-[2147483647] ml-1 w-[156px] overflow-hidden rounded-md border border-[#d8dee8] bg-white py-1 shadow-[0_12px_30px_rgba(15,23,42,0.18)]"
+          class="absolute left-full top-0 z-[var(--capa-menu-contextual)] ml-1 w-[156px] overflow-hidden rounded-md border border-[#d8dee8] bg-white py-1 shadow-[0_12px_30px_rgba(15,23,42,0.18)]"
         >
           <button
             v-for="child in action.children"

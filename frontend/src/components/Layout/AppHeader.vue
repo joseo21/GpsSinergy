@@ -3,7 +3,7 @@
     <header
       ref="headerRef"
       class="relative border-b border-white/10 bg-gradient-to-r from-[#182230] via-[#1f2937] to-[#182230] shadow-[0_8px_30px_rgba(0,0,0,0.18)]"
-      :class="showAnyDropdown ? 'z-[780]' : 'z-30'"
+      :class="showAnyDropdown ? 'z-[var(--capa-encabezado)]' : 'z-30'"
     >
       <div
         class="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-transparent via-[#ff6600]/70 to-transparent"

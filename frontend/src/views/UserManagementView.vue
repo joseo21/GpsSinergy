@@ -110,7 +110,7 @@
     <Teleport to="body">
       <div
         v-if="showUserDrawer"
-        class="users-management-readable fixed inset-0 z-[2147483000]"
+        class="users-management-readable fixed inset-0 z-[4100]"
         role="dialog"
         aria-modal="true"
       >

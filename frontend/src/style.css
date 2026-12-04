@@ -1,6 +1,44 @@
 @import "tailwindcss";
 
 /*
+ * LA ESCALA DE CAPAS (04-12-2026). UNA sola, para toda la plataforma.
+ *
+ * Hasta esa fecha cada componente elegia su numero: la barra lateral iba en
+ * 2000 y casi todos los dialogos entre 770 y 980, asi que por debajo de
+ * ~1.100 px la barra tapaba el borde izquierdo de los dialogos y un clic ahi
+ * abria un enlace. Ahora cada cosa va en su franja y la franja se usa por su
+ * nombre (`z-[var(--capa-dialogo)]`, `z-index: var(--capa-aviso)`):
+ *
+ *     1 – 599       el contenido de la pagina (el mapa y sus controles,
+ *                   500–599)
+ *     700           la barra lateral compacta
+ *     750           el encabezado con un desplegable abierto
+ *     1000          el menu lateral desplegado y su velo
+ *     2000 – 4499   los DIALOGOS y sus fondos. Uno que se abre sobre otro
+ *                   usa un numero mayor DENTRO de la franja
+ *     4500          las confirmaciones, sobre cualquier dialogo
+ *     4800          el menu contextual
+ *     5000          los avisos flotantes
+ *     5100          los globos de ayuda
+ *
+ * Un `<dialog>` con `showModal()` y un `popover` van a la capa superior del
+ * navegador y no necesitan numero. `dialogos_capas.mjs` abre cada dialogo a
+ * 1.024 y con zoom y exige que nada lo tape, y `capas.test.js` que ningun
+ * archivo use un numero fuera de la escala.
+ */
+:root {
+  --capa-mapa: 500;
+  --capa-barra: 700;
+  --capa-encabezado: 750;
+  --capa-menu-lateral: 1000;
+  --capa-dialogo: 2000;
+  --capa-confirmacion: 4500;
+  --capa-menu-contextual: 4800;
+  --capa-aviso: 5000;
+  --capa-globo: 5100;
+}
+
+/*
  * TELEFONO ACOSTADO (10-11-2026): poco alto y todavia debajo de `lg`.
  * Ahi la cabecera de tres filas se comia ~180 de 390 px; con esta
  * variante va en UNA. Va por el ALTO y no por el ancho: un telefono

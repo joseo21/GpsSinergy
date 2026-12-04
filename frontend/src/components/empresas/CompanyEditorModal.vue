@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="modelValue"
-    class="company-editor-overlay fixed inset-0 z-[780] flex items-center justify-center p-2 sm:p-4"
+    class="company-editor-overlay fixed inset-0 z-[2020] flex items-center justify-center p-2 sm:p-4"
     @click.self="$emit('close')"
   >
     <section

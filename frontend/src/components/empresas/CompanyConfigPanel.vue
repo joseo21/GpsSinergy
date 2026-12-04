@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="modelValue && company"
-    class="fixed inset-0 z-[770] flex items-center justify-center bg-black/35 p-2 sm:p-4"
+    class="fixed inset-0 z-[2010] flex items-center justify-center bg-black/35 p-2 sm:p-4"
     @click.self="$emit('close')"
   >
     <section

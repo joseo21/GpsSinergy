@@ -4,7 +4,7 @@
     class="min-h-0 overflow-hidden bg-[#dbe3ee] shadow-sm"
     :class="
       isFullscreen
-        ? 'fixed inset-0 z-[2147483600] h-screen w-screen rounded-none border-0'
+        ? 'fixed inset-0 z-[4200] h-screen w-screen rounded-none border-0'
         : 'relative h-full rounded-xl border border-[#d8dee8]'
     "
   >

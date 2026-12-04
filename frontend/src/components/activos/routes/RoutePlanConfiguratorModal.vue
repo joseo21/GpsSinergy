@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div
       v-if="modelValue && !isPlannedRoutePanelHidden"
-      class="pointer-events-none fixed bottom-4 right-4 top-[64px] z-[945] flex w-[calc(100vw-32px)] max-w-[430px]"
+      class="pointer-events-none fixed bottom-4 right-4 top-[64px] z-[2145] flex w-[calc(100vw-32px)] max-w-[430px]"
     >
       <section
         class="pointer-events-auto flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl bg-white shadow-2xl ring-1 ring-slate-200/80"

@@ -383,7 +383,7 @@
           <Teleport to="body" :disabled="!expandido">
             <div
               :class="expandido
-                ? 'fixed inset-0 z-[900] flex flex-col gap-2.5 bg-[#0b1020] p-3'
+                ? 'fixed inset-0 z-[2100] flex flex-col gap-2.5 bg-[#0b1020] p-3'
                 : 'contents'"
               @keydown.esc="expandir(false)"
             >

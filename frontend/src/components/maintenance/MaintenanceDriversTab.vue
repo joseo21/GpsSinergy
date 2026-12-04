@@ -2421,7 +2421,7 @@ textarea {
 .driver-management-history > div { padding: 12px 0; border-bottom: 1px solid #d8e0eb; }
 .driver-management-history small { display: block; margin-top: 4px; color: #63748e; }
 .driver-management-history p { margin: 6px 0 0; overflow-wrap: anywhere; }
-.driver-alert-toast { position: fixed; z-index: 10000; top: 88px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100vw - 32px)); display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #d8e0eb; border-top: 3px solid #102372; border-radius: 8px; background: #fff; color: #102372; box-shadow: 0 8px 24px #10237220; }
+.driver-alert-toast { position: fixed; z-index: var(--capa-aviso); top: 88px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100vw - 32px)); display: flex; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid #d8e0eb; border-top: 3px solid #102372; border-radius: 8px; background: #fff; color: #102372; box-shadow: 0 8px 24px #10237220; }
 .driver-alert-toast > .svg-icon-wrapper { flex: 0 0 22px; }
 .driver-alert-toast :deep(svg) { width: 20px; height: 20px; }
 .driver-alert-toast > div { flex: 1; min-width: 0; }

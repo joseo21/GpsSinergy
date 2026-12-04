@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[900] flex items-end justify-center overflow-hidden bg-slate-950/55 p-0 sm:items-center sm:p-4"
+      class="fixed inset-0 z-[2100] flex items-end justify-center overflow-hidden bg-slate-950/55 p-0 sm:items-center sm:p-4"
       @click.self="$emit('close')"
     >
       <section

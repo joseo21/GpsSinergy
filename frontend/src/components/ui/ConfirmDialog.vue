@@ -10,7 +10,7 @@
     >
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-[2147483646] flex items-center justify-center bg-slate-950/45 px-4 backdrop-blur-[2px]"
+        class="fixed inset-0 z-[var(--capa-confirmacion)] flex items-center justify-center bg-slate-950/45 px-4 backdrop-blur-[2px]"
         @click.self="handleCancel"
       >
         <transition

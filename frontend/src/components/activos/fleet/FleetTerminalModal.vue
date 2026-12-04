@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div
       v-if="modelValue && activo"
-      class="fixed inset-0 z-[2147483646] bg-slate-950/45"
+      class="fixed inset-0 z-[4400] bg-slate-950/45"
       @click.self="closeModal"
     >
       <section

@@ -127,7 +127,7 @@
 
       <div
         v-if="showGeofenceGroupsModal"
-        class="fixed inset-0 z-[920] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
+        class="fixed inset-0 z-[2120] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="geofence-groups-title"
@@ -328,7 +328,7 @@
 
       <div
         v-if="showGeofenceFileModal"
-        class="fixed inset-0 z-[920] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
+        class="fixed inset-0 z-[2120] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="geofence-file-title"
@@ -589,7 +589,7 @@
 
       <div
         v-if="showCreateGeofenceHelpModal"
-        class="fixed inset-0 z-[920] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
+        class="fixed inset-0 z-[2120] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-geofence-help-title"
