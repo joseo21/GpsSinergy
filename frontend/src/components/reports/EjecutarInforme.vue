@@ -1,12 +1,10 @@
 <!--
-  «EJECUTAR INFORME» EN DOS PASOS (diseño elegido por el usuario,
-  04-12-2026), en VISTA PREVIA en /app/<empresa>/informes-previa: la
-  pantalla de Informes sigue con `ReportExecutionModal` hasta que el usuario
-  lo apruebe.
+  «EJECUTAR INFORME» EN DOS PASOS (diseño elegido por el usuario; vista
+  previa el 04-12-2026, ES la pantalla desde el 10-12-2026, cuando reemplazo
+  a `ReportExecutionModal`).
 
-  Lo de adentro es EL MISMO cuadro: el mismo composable, los mismos filtros
-  de cada informe y la misma vista previa con sus exportaciones, copiados
-  tal cual. Lo nuevo es la forma:
+  Adentro, lo de siempre: el mismo composable, los mismos filtros de cada
+  informe y la misma vista previa con sus exportaciones. La forma:
 
     computador (desde 768 px)   1 Configurar: periodo y opciones a la
                                 izquierda, la tabla de vehiculos a la

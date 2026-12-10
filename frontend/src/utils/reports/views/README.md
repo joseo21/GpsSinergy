@@ -27,7 +27,7 @@ modal de creacion/modificacion.
 
 La ejecucion desde `ReportsView.vue` no debe duplicar logica de Fleet. La vista
 solo prepara la plantilla seleccionada con sus `eventRuleIds`, valida que este
-activa y abre `ReportExecutionModal` con activos ya autorizados, geocercas y
+activa y abre `EjecutarInforme` con activos ya autorizados, geocercas y
 reglas disponibles. El filtrado fino de activos, fechas, grupos y exportacion
 sigue viviendo en `useAssetReportExecution.js` y el modal de ejecucion.
 

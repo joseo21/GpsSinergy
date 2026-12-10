@@ -159,7 +159,7 @@ test("los kilometros viajan como NUMERO, para poder sumarlos en la planilla", as
  */
 test("la pantalla no arma la vista previa del kilometraje por su cuenta", () => {
   const modal = readFileSync(
-    resolve(RAIZ, "src/components/reports/ReportExecutionModal.vue"),
+    resolve(RAIZ, "src/components/reports/EjecutarInforme.vue"),
     "utf8",
   )
 
@@ -622,7 +622,7 @@ test("el camino de exportacion no importa nada pesado antes de descargar", () =>
   )
 
   const modal = readFileSync(
-    resolve(RAIZ, "src/components/reports/ReportExecutionModal.vue"),
+    resolve(RAIZ, "src/components/reports/EjecutarInforme.vue"),
     "utf8",
   )
   assert.ok(
@@ -647,7 +647,7 @@ test("todos los informes con artefactos muestran SU PDF en la vista previa", () 
    * informe que trae su archivo del servidor tiene que mostrarlo.
    */
   const modal = readFileSync(
-    resolve(RAIZ, "src/components/reports/ReportExecutionModal.vue"),
+    resolve(RAIZ, "src/components/reports/EjecutarInforme.vue"),
     "utf8",
   )
   const composable = readFileSync(

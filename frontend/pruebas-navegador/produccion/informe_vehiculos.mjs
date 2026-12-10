@@ -50,10 +50,9 @@ for (const nombre of INFORMES) {
   const tarjeta = p.locator("article, div").filter({ has: p.getByText(nombre, { exact: true }) }).filter({ has: p.getByRole("button", { name: "Ejecutar" }) }).last()
   await tarjeta.getByRole("button", { name: "Ejecutar" }).click()
   await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 30000 })
-  await p.getByRole("button", { name: "Limpiar" }).click()
-  const casillas = p.locator('aside input[name="activo-del-informe"]')
+  const casillas = p.locator('[data-prueba="casilla-vehiculo"]')
   await casillas.first().waitFor({ timeout: 30000 })
-  const etiquetas = await p.locator("aside label span.block.truncate.text-\\[11px\\]").allInnerTexts()
+  const etiquetas = await p.locator('[data-prueba="fila-vehiculo"] td:nth-child(2) span:first-child').allInnerTexts()
   // Una clave corta y estable de cada vehiculo: lo anterior al primer « - ».
   const clave = (t) => String(t).split(" - ")[0].trim()
   const todas = [...new Set(etiquetas.map(clave))].filter((k) => k.length >= 4)
@@ -65,8 +64,13 @@ for (const nombre of INFORMES) {
     elegidas.push(k)
   }
   respuestas.length = 0
-  await p.getByRole("button", { name: /^GENERAR$/i }).click()
-  await p.getByRole("button", { name: /^exportar/i }).first().waitFor({ timeout: 180000 })
+  await p.locator('[data-prueba="generar"]').click()
+  await p.waitForFunction(() => {
+    // «Exportar PDF» se ve desde que empieza el paso 2, DESHABILITADO hasta
+    // que el informe esta listo (Ejecutar informe en dos pasos, 10-12-2026).
+    const b = [...document.querySelectorAll("button")].find((x) => /^exportar pdf$/i.test(x.innerText.trim()))
+    return b && !b.disabled && b.offsetParent !== null
+  }, null, { timeout: 180000 })
   await p.waitForTimeout(1500)
   const pedido = respuestas.at(-1)
   const deApi = pedido ? idsDe(pedido.cuerpo).size : -1

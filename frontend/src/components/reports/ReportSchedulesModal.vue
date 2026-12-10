@@ -182,7 +182,7 @@
   </Teleport>
 
   <ProgramarInforme
-    v-if="previa && isFormOpen"
+    v-if="isFormOpen"
     v-model="isFormOpen"
     :schedule="editingSchedule"
     :template="selectedTemplateForForm"
@@ -190,17 +190,6 @@
     :groups="groups"
     :company-id="companyId"
     :assets="assets"
-    @delete="handleFormDelete"
-    @save="saveSchedule"
-  />
-  <ReportScheduleFormModal
-    v-if="!previa && isFormOpen"
-    v-model="isFormOpen"
-    :schedule="editingSchedule"
-    :template="selectedTemplateForForm"
-    :templates="templates"
-    :groups="groups"
-    :company-id="companyId"
     @delete="handleFormDelete"
     @save="saveSchedule"
   />
@@ -221,11 +210,10 @@ import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapte
 import { traerResumenDeCorreo } from "../../services/correo/correoService.js"
 import { fraseDeExcluidos, rotuloDeCorreo } from "../../utils/correo/correoTextos.js"
 
-const loadReportScheduleFormModal = () => import("./ReportScheduleFormModal.vue")
+// «Programar» con el diseño de «Ejecutar informe» (10-12-2026).
+const loadProgramarInforme = () => import("./ProgramarInforme.vue")
 
-const ReportScheduleFormModal = defineAsyncComponent(loadReportScheduleFormModal)
-// «Programar» con el diseño de «Ejecutar informe», solo en /informes-previa.
-const ProgramarInforme = defineAsyncComponent(() => import("./ProgramarInforme.vue"))
+const ProgramarInforme = defineAsyncComponent(loadProgramarInforme)
 
 const props = defineProps({
   /*
@@ -251,11 +239,6 @@ const props = defineProps({
   companyId: {
     type: [String, Number],
     default: "",
-  },
-  /** La vista previa de «Programar» con el diseño nuevo. */
-  previa: {
-    type: Boolean,
-    default: false,
   },
   assets: {
     type: Array,
@@ -568,7 +551,7 @@ function createVisualSchedule(payload) {
 }
 
 onMounted(() => {
-  preloadWhenIdle([loadReportScheduleFormModal])
+  preloadWhenIdle([loadProgramarInforme])
   cargarCorreos()
 })
 </script>

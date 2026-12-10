@@ -21,7 +21,7 @@ Pantallas principales conectadas al router.
   secundaria y paginacion sin cambiar los modales ni la logica de plantillas.
   Las cards deben mantenerse compactas y mostrar solo identidad, descripcion,
   evento, estado y acciones principales para editar o ejecutar. Al ejecutar
-  desde esta vista se debe reutilizar `ReportExecutionModal`, con activos
+  desde esta vista se debe reutilizar `EjecutarInforme`, con activos
   filtrados por permisos y por la empresa actual cuando exista `empresaId` en la
   ruta, para mantener el mismo comportamiento de ejecucion que Fleet sin tocar
   `FleetReportsPanel.vue`. Para aprovechar el espacio libre, aumentar

@@ -1,6 +1,6 @@
 <!--
-  «PROGRAMAR» CON EL DISEÑO DE «EJECUTAR INFORME» (04-12-2026), en VISTA
-  PREVIA en /app/<empresa>/informes-previa: la MISMA columna de periodo y
+  «PROGRAMAR» CON EL DISEÑO DE «EJECUTAR INFORME» (vista previa el
+  04-12-2026, la pantalla desde el 10-12-2026): la MISMA columna de periodo y
   opciones y la MISMA tabla de vehiculos (`ejecutar/TablaDeVehiculos.vue`,
   y en el celular `ejecutar/ElegirVehiculosMovil.vue`).
 
@@ -109,11 +109,7 @@
 
               <label class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Hora</span>
-                <input
-                  v-model="draft.time"
-                  type="time"
-                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-                />
+                <CampoHora v-model="draft.time" />
               </label>
 
               <label v-if="draft.frequency === 'weekly'" class="block">
@@ -957,11 +953,7 @@
 
               <label class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Hora</span>
-                <input
-                  v-model="draft.time"
-                  type="time"
-                  class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
-                />
+                <CampoHora v-model="draft.time" />
               </label>
 
               <label v-if="draft.frequency === 'weekly'" class="block">
@@ -1077,6 +1069,7 @@
 </template>
 
 <script setup>
+import CampoHora from "../ui/CampoHora.vue"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import ElegirVehiculosMovil from "./ejecutar/ElegirVehiculosMovil.vue"

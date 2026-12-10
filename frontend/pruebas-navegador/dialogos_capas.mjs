@@ -62,8 +62,6 @@ const DIALOGOS = [
     (p) => apretar(p.getByTitle("Expandir a pantalla completa").first())],
   ["Configuración · Información de ajustes (globo)", "/app/company-001/configuracion/avanzado", boton("Información sobre otros ajustes", true)],
   ["Informes · Generados", "/app/company-001/informes", boton("Generados", true)],
-  ["Informes (vista previa) · Ejecutar en dos pasos", "/app/company-001/informes-previa", boton("Ejecutar", true)],
-  ["Informes (vista previa) · Programar", "/app/company-001/informes-previa", boton("Programar", true)],
   ["Auditoría · Detalle", "/auditoria", (p) => p.locator("main").getByText("Inicio de sesión").first().click()],
 ]
 
@@ -152,15 +150,25 @@ const telefono = []
   await p.locator("article, div").filter({ has: p.getByText("Kilometraje diario", { exact: true }) })
     .filter({ has: p.getByRole("button", { name: "Programar" }) }).last().getByRole("button", { name: "Programar" }).click()
   await p.waitForTimeout(1200)
-  const m = await p.evaluate(() => {
+  const pieALaVista = await p.evaluate(() => {
     const pie = [...document.querySelectorAll("footer")].at(-1)?.getBoundingClientRect()
-    const lista = document.querySelector('[data-prueba="programacion-viajes"] .overflow-auto')
-    const fila = lista?.querySelector("label")
-    return { pie: Boolean(pie && pie.top >= 0 && pie.bottom <= innerHeight + 1),
-      alto: lista?.clientHeight || 0, fila: fila?.getBoundingClientRect().height || 0, filas: lista?.querySelectorAll("label").length || 0 }
+    return Boolean(pie && pie.top >= 0 && pie.bottom <= innerHeight + 1)
   })
   for (const b of ["Cancelar", "Guardar"])
     if (!(await p.getByRole("button", { name: b, exact: true }).last().isVisible())) telefono.push(`Programar: no se ve «${b}»`)
+  // Los vehiculos, en «Elegir vehículos» a pantalla completa (10-12-2026).
+  await p.locator('[data-prueba="tarjeta-vehiculos"]').click()
+  await p.waitForTimeout(500)
+  const m = await p.evaluate(() => {
+    const lista = document.querySelector('[data-prueba="lista-vehiculos-movil"]')
+    const fila = lista?.querySelector('[data-prueba="fila-vehiculo"]')
+    const listo = document.querySelector('[data-prueba="listo-vehiculos"]')?.getBoundingClientRect()
+    return { alto: lista?.clientHeight || 0, fila: fila?.getBoundingClientRect().height || 0,
+      filas: lista?.querySelectorAll('[data-prueba="fila-vehiculo"]').length || 0,
+      listo: Boolean(listo && listo.bottom <= innerHeight + 1) }
+  })
+  m.pie = pieALaVista
+  if (!m.listo) telefono.push("Programar: «Listo» no esta a la vista")
   if (!m.pie) telefono.push("Programar: el pie no esta a la vista")
   if (!m.filas || m.alto < 5 * m.fila) telefono.push(`Programar: la lista mide ${m.alto} px para filas de ${m.fila} px`)
   console.log(`  telefono · Programar: pie a la vista ${m.pie} · lista ${m.alto} px, ${Math.floor(m.alto / (m.fila || 1))} vehiculos a la vista de ${m.filas}`)

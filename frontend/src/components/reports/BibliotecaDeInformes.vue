@@ -442,22 +442,13 @@
     </main>
 
     <EjecutarInforme
-      v-if="previa && isExecutionModalOpen"
+      v-if="isExecutionModalOpen"
       v-model="isExecutionModalOpen"
       :template="executionTemplate"
       :assets="reportAssets"
       :companies="companyRecords"
       :geofences="geofences"
     />
-    <ReportExecutionModal
-      v-if="!previa && isExecutionModalOpen"
-      v-model="isExecutionModalOpen"
-      :template="executionTemplate"
-      :assets="reportAssets"
-      :companies="companyRecords"
-      :geofences="geofences"
-    />
-
     <ReportTemplateModal
       v-if="isReportModalOpen"
       :open="isReportModalOpen"
@@ -483,7 +474,6 @@
       :groups="[]"
       :company-id="currentCompanyId"
       :selected-template="scheduleTemplate"
-      :previa="previa"
       :assets="reportAssets"
     />
   </section>
@@ -520,14 +510,13 @@ import {
   filterReportsViewRows,
 } from "../../utils/reports/views/reportsViewUtils.js"
 
-const loadReportExecutionModal = () => import("./ReportExecutionModal.vue")
+// «Ejecutar informe» en dos pasos (aprobado por el usuario el 10-12-2026).
+const loadEjecutarInforme = () => import("./EjecutarInforme.vue")
 const loadReportSchedulesModal = () => import("./ReportSchedulesModal.vue")
 const loadReportRunsModal = () => import("./ReportRunsModal.vue")
 const loadReportTemplateModal = () => import("./ReportTemplateModal.vue")
 
-const ReportExecutionModal = defineAsyncComponent(loadReportExecutionModal)
-// El cuadro en dos pasos, solo en /informes-previa (04-12-2026).
-const EjecutarInforme = defineAsyncComponent(() => import("./EjecutarInforme.vue"))
+const EjecutarInforme = defineAsyncComponent(loadEjecutarInforme)
 const ReportSchedulesModal = defineAsyncComponent(loadReportSchedulesModal)
 const ReportRunsModal = defineAsyncComponent(loadReportRunsModal)
 const ReportTemplateModal = defineAsyncComponent(loadReportTemplateModal)
@@ -564,8 +553,6 @@ const props = defineProps({
   geofences: { type: Array, default: null },
   /** El texto del buscador de afuera (la cabecera de Flota). Con él, el propio no se muestra. */
   busqueda: { type: String, default: null },
-  /** La vista previa del cuadro en dos pasos (`/informes-previa`). */
-  previa: { type: Boolean, default: false },
 })
 
 const route = useRoute()
@@ -945,7 +932,7 @@ const deleteReport = (templateId) => {
 onMounted(() => {
   preloadWhenIdle([
     loadReportTemplateModal,
-    loadReportExecutionModal,
+    loadEjecutarInforme,
     loadReportSchedulesModal,
   ])
 })

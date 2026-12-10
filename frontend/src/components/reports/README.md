@@ -4,7 +4,7 @@ Componentes Vue del area de reportes.
 
 ## Archivos principales
 
-- `ReportExecutionModal.vue`: ejecuta reportes, muestra preview y dispara exportaciones. La vista previa usa el modelo comun de render de reportes para compartir con PDF/Excel los mismos titulos, datos generales, metricas, activos, columnas y filas base. Usa formato de hoja corporativa con logo, datos generales, resumen, mapa, graficos y tabla; diferencia el modo `PDF` compacto del modo `Excel` completo antes de descargar. El preview de mapa soporta viajes y detenciones.
+- `EjecutarInforme.vue` (en dos pasos): ejecuta reportes, muestra preview y dispara exportaciones. La vista previa usa el modelo comun de render de reportes para compartir con PDF/Excel los mismos titulos, datos generales, metricas, activos, columnas y filas base. Usa formato de hoja corporativa con logo, datos generales, resumen, mapa, graficos y tabla; diferencia el modo `PDF` compacto del modo `Excel` completo antes de descargar. El preview de mapa soporta viajes y detenciones.
 - `ReportTemplateModal.vue`: crea y modifica plantillas con un flujo guiado:
   `Tipo`, `Datos`, `Eventos`, `Vista`, `Exportacion` y `Resumen`. El tipo de
   reporte aplica presets recomendados de reglas, columnas, widgets,
@@ -40,7 +40,7 @@ Componentes Vue del area de reportes.
 - `ReportEventRulesModal.vue`: administra reglas de evento. El formulario interno se carga async y se monta solo cuando se crea o edita una regla.
 - `ReportEventRuleFormModal.vue`: modal de regla de evento; orquesta UI, guardado, eliminacion y auditoria. El estado editable vive en `../../composables/reports/useReportEventRuleFormDraft.js`.
 - `ReportSchedulesModal.vue`: lista y administra programaciones visuales. El formulario interno se carga async y se monta solo cuando se crea o edita una programacion.
-- `ReportScheduleFormModal.vue`: formulario de programacion.
+- `ProgramarInforme.vue`: formulario de programacion, con la misma tabla de vehiculos (`ejecutar/`).
 - `event-rules/`: secciones internas del formulario de reglas.
 
 ## Regla de mantenimiento
@@ -56,7 +56,7 @@ secundario. Las cards muestran tipo, categoria, nombre, descripcion, resumen de
 eventos, estado y acciones `Editar`/`Ejecutar` sin quitar los modales existentes
 de reglas, programados o creacion. La configuracion detallada se modifica desde
 el modal de creacion/edicion, no en paneles secundarios dentro de la biblioteca.
-La ejecucion debe abrir `ReportExecutionModal` igual que en Fleet, usando solo
+La ejecucion debe abrir `EjecutarInforme` igual que en Fleet, usando solo
 activos autorizados por `useAccessControl`, geocercas de la empresa actual y las
 reglas asociadas a la plantilla.
 Para aprovechar el espacio libre, mostrar mas reportes por pagina antes que

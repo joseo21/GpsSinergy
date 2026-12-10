@@ -2021,7 +2021,7 @@ export function useAssetReportExecution({
     assetSearch,
 
     /*
-     * Alias temporal para no romper ReportExecutionModal.vue.
+     * Alias que usa EjecutarInforme.vue.
      */
     selectedGroupId: selectedVehicleGroupId,
     selectedVehicleGroupId,

@@ -24,8 +24,13 @@ const tarjeta = p.locator("article, div")
   .last()
 await tarjeta.getByRole("button", { name: "Ejecutar" }).click()
 await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 20000 })
-await p.getByRole("button", { name: /^GENERAR$/i }).click()
-await p.getByRole("button", { name: /^exportar/i }).first().waitFor({ timeout: 90000 })
+await p.locator('[data-prueba="generar"]').click()
+await p.waitForFunction(() => {
+    // «Exportar PDF» se ve desde que empieza el paso 2, DESHABILITADO hasta
+    // que el informe esta listo (Ejecutar informe en dos pasos, 10-12-2026).
+    const b = [...document.querySelectorAll("button")].find((x) => /^exportar pdf$/i.test(x.innerText.trim()))
+    return b && !b.disabled && b.offsetParent !== null
+  }, null, { timeout: 90000 })
 await p.waitForTimeout(1500)
 
 mkdirSync("/salida/visor", { recursive: true })

@@ -98,7 +98,8 @@ const abrir = async (peor) => {
   await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 20000 })
   await p.locator('input[type="date"]').first().fill("2026-10-02")
   await p.locator('input[type="date"]').nth(1).fill("2026-10-09")
-  await p.getByRole("button", { name: "Seleccionar visibles" }).click()
+  // «Seleccionar visibles» es la casilla del encabezado de la tabla (10-12-2026).
+  await p.locator('[data-prueba="casilla-todos"]').check()
   // La estimación viaja con un respiro de 350 ms.
   await p.waitForTimeout(900)
 
@@ -110,8 +111,8 @@ const peor = registroPeorCaso()
 {
   const { ctx, p, errores, activos, conSonda } = await abrir(peor)
 
-  const cuenta = await p.locator("p", { hasText: /^\d+ de \d+$/ }).first().innerText()
-  const [elegidos, ofrecidos] = cuenta.match(/\d+/g).map(Number)
+  const cuenta = await p.locator('[data-prueba="pie-seleccion"]').innerText()
+  const [elegidos, ofrecidos] = cuenta.match(/(\d+) de (\d+)/).slice(1).map(Number)
   console.log(`  activos en la flota: ${activos.length} · ofrecidos: ${ofrecidos} · elegidos: ${elegidos}`)
   assert.equal(
     ofrecidos, conSonda.length,
@@ -135,7 +136,7 @@ const peor = registroPeorCaso()
   )
 
   /* Y EL FRENO: el botón no se puede apretar. */
-  const generar = p.getByRole("button", { name: /^GENERAR$/i })
+  const generar = p.locator('[data-prueba="generar"]')
   assert.equal(
     await generar.isDisabled(), true,
     "por arriba del tope, Generar tiene que estar deshabilitado: " +
@@ -154,9 +155,12 @@ const peor = registroPeorCaso()
   const { ctx, p, errores } = await abrir(cabe)
 
   const t0 = Date.now()
-  await p.getByRole("button", { name: /^GENERAR$/i }).click()
-  await p.getByRole("button", { name: /^exportar/i }).first()
-    .waitFor({ timeout: PRESUPUESTO_S * 1000 * 3 })
+  await p.locator('[data-prueba="generar"]').click()
+  // «Exportar PDF» se ve desde el paso 2 y se HABILITA al terminar (10-12-2026).
+  await p.waitForFunction(() => {
+    const b = [...document.querySelectorAll("button")].find((x) => /^exportar pdf$/i.test(x.innerText.trim()))
+    return b && !b.disabled && b.offsetParent !== null
+  }, null, { timeout: PRESUPUESTO_S * 1000 * 3 })
   const total = (Date.now() - t0) / 1000
 
   const hayVisor = await p.locator('iframe[title="Vista previa del PDF"]').count()

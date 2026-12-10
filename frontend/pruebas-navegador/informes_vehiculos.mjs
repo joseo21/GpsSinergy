@@ -1,7 +1,7 @@
 /*
  * CADA INFORME TRAE SOLO LOS 3 VEHICULOS ELEGIDOS, con el cuadro «Ejecutar
- * informe» EN DOS PASOS (diseño elegido por el usuario, 04-12-2026), en la
- * vista previa /app/<empresa>/informes-previa.
+ * informe» EN DOS PASOS (diseño elegido por el usuario; la pantalla de
+ * Informes desde el 10-12-2026).
  *
  * Para los 17 informes de la biblioteca y su «Programar», a 1.920, 1.440,
  * 1.024, zoom 125/150 %, telefono parado y acostado, se eligen 3 de 5
@@ -102,7 +102,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   })
   const irALaBiblioteca = async () => {
     for (let i = 1; ; i += 1) {
-      try { await p.goto(`${BASE}/app/company-001/informes-previa`, { waitUntil: "networkidle" }); return } catch (e) {
+      try { await p.goto(`${BASE}/app/company-001/informes`, { waitUntil: "networkidle" }); return } catch (e) {
         if (i === 3 || !/NS_BINDING_ABORTED/.test(String(e))) throw e
         await p.waitForTimeout(1500)
       }

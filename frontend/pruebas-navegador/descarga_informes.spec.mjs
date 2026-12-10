@@ -182,7 +182,7 @@ async function main() {
      */
     await ANTES_DE_GENERAR[informe]?.(pagina)
 
-    await pagina.getByRole("button", { name: /^GENERAR$/i }).click()
+    await pagina.locator('[data-prueba="generar"]').click()
     /*
      * `/^exportar/i`: el boton se VE como "EXPORTAR PDF" pero su texto en
      * el DOM es "Exportar PDF" -- las mayusculas las pone el CSS, y
