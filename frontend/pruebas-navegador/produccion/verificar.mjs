@@ -582,11 +582,14 @@ const medirMapa = (p) =>
   await p.locator("main article", { hasText: "Kilometraje diario" }).first()
     .locator("button", { hasText: "Ejecutar" }).click()
   await p.waitForTimeout(2500)
-  const generar = p.getByRole("button", { name: /^(Generar|Ejecutar)( informe)?$/i }).last()
-  if (await generar.count()) await generar.click().catch(() => {})
+  // «Generar · todos los vehículos (N)» del cuadro en dos pasos (10-12-2026).
+  await p.locator('[data-prueba="generar"]').click()
   // 104 vehiculos y una semana tardan: se espera a que aparezca la
   // exportacion, que es lo que dice que el documento se armo.
-  await p.getByRole("button", { name: /Exportar PDF/i }).first().waitFor({ timeout: 120000 }).catch(() => {})
+  await p.waitForFunction(() => {
+    const b = [...document.querySelectorAll("button")].find((x) => /^exportar pdf$/i.test(x.innerText.trim()))
+    return b && !b.disabled && b.offsetParent !== null
+  }, null, { timeout: 180000 }).catch(() => {})
   await p.waitForTimeout(1000)
   const previa = await p.evaluate(() => ({
     pdf: document.querySelectorAll("iframe, embed, object, canvas").length,
