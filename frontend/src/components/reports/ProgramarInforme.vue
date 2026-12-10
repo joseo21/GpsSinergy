@@ -537,6 +537,7 @@
               :grupos="[]"
               @update:seleccion="elegirVehiculos"
               @update:busqueda="busquedaDeVehiculos = $event"
+              @visibles="idsVisibles = $event"
             />
             <p v-if="pideAlgunaListaDeVehiculos" class="text-[12px] text-slate-600" data-prueba="pie-seleccion">
               {{ textoDelPie }}
@@ -1026,6 +1027,7 @@
           :busqueda="busquedaDeVehiculos"
           @update:seleccion="elegirVehiculos"
           @update:busqueda="busquedaDeVehiculos = $event"
+          @visibles="idsVisibles = $event"
           @cerrar="eligiendo = false"
         />
 
@@ -1076,6 +1078,8 @@ import ElegirVehiculosMovil from "./ejecutar/ElegirVehiculosMovil.vue"
 import TablaDeVehiculos from "./ejecutar/TablaDeVehiculos.vue"
 import { vehiculoEnUnaLinea } from "../../utils/activos/nombreDeVehiculo.js"
 import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
+import { lugarVisible } from "../../utils/activos/lugarDeVehiculo.js"
+import { useReverseGeocodedRows } from "../../composables/location/useReverseGeocodedRows.js"
 import { nombreCorto, tarjetaDeVehiculos, textoDeSeleccion } from "../../utils/reports/ejecutar/seleccionDeVehiculos.js"
 import CorreoDeObjeto from "../correo/CorreoDeObjeto.vue"
 import { DURACIONES } from "../../services/reports/speedingService.js"
@@ -1572,6 +1576,18 @@ const listaDeVehiculos = computed(() => {
 })
 const activoPorEquipo = computed(() =>
   new Map((props.assets || []).map((a) => [String(a.dbId ?? String(a.id).replace(/^asset-/, "")), a])))
+
+// LA COLUMNA «LUGAR» (10-12-2026): la direccion real de nuestro
+// geocodificador (/api/geocode/lookup, con su cache), pedida SOLO para las
+// filas que estan en pantalla; mientras no llega, o si no hay, «—».
+const idsVisibles = ref([])
+const filasAGeocodificar = computed(() => {
+  const vistas = new Set(idsVisibles.value.map(String))
+  return listaDeVehiculos.value.map((v) => ({ ...(activoPorEquipo.value.get(String(v.deviceId)) || {}), deviceId: v.deviceId })).filter((a) => vistas.has(String(a.deviceId)))
+    .map((a) => ({ id: String(a.deviceId), lat: a.lat, lng: a.lng, direccion: a.direccion }))
+})
+const { rowsWithResolvedAddresses: lugaresVisibles } = useReverseGeocodedRows(filasAGeocodificar)
+const lugarPorId = computed(() => new Map(lugaresVisibles.value.map((r) => [r.id, r.address])))
 const todasLasFilas = computed(() => listaDeVehiculos.value.map((v) => {
   const a = activoPorEquipo.value.get(String(v.deviceId)) || {}
   return {
@@ -1579,7 +1595,7 @@ const todasLasFilas = computed(() => listaDeVehiculos.value.map((v) => {
     titulo: v.vehiculo || vehiculoEnUnaLinea(a),
     grupo: a.grupo || a.groupName || "",
     ultimo: formatearFechaHoraCorta(a.lastReport || a.timestamp, "—"),
-    lugar: a.direccion || "",
+    lugar: lugarVisible(lugarPorId.value.get(String(v.deviceId))),
   }
 }))
 const filasDeVehiculos = computed(() => {

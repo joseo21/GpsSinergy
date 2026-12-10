@@ -39,7 +39,7 @@
       </select>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-auto rounded-xl border border-[#d8dee8] bg-white" data-prueba="tabla-vehiculos">
+    <div ref="caja" class="min-h-0 flex-1 overflow-auto rounded-xl border border-[#d8dee8] bg-white" data-prueba="tabla-vehiculos">
       <table class="w-full border-collapse text-left text-[12px]">
         <thead class="sticky top-0 z-[1] bg-[#f6f8fb] text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">
           <tr>
@@ -65,6 +65,7 @@
           <tr
             v-for="f in visibles"
             :key="f.id"
+            :data-id="f.id"
             class="cursor-pointer border-b border-[#eef1f6] last:border-b-0"
             :class="elegidos.has(String(f.id)) ? 'bg-[#fff4ea]' : 'hover:bg-[#f8fafc]'"
             data-prueba="fila-vehiculo"
@@ -87,7 +88,7 @@
             </td>
             <td class="px-3 py-2 text-slate-600 max-lg:hidden">{{ f.grupo }}</td>
             <td class="whitespace-nowrap px-3 py-2 text-slate-600">{{ f.ultimo }}</td>
-            <td class="max-w-[280px] truncate px-3 py-2 text-slate-600 max-xl:hidden" :title="f.lugar">{{ f.lugar }}</td>
+            <td class="max-w-[280px] truncate px-3 py-2 text-slate-600 max-xl:hidden" :title="f.lugar" data-prueba="lugar-vehiculo">{{ f.lugar }}</td>
           </tr>
           <tr v-if="!visibles.length">
             <td colspan="5" class="px-3 py-8 text-center text-[12px] font-semibold text-slate-500">
@@ -101,7 +102,9 @@
 </template>
 
 <script setup>
-import { computed, ref, watchEffect } from "vue"
+import { computed, ref, watch, watchEffect } from "vue"
+
+import { useFilasVisibles } from "../../../composables/ui/useFilasVisibles.js"
 
 const props = defineProps({
   /** [{ id, titulo, grupo, ultimo, lugar }], ya filtradas. */
@@ -114,7 +117,7 @@ const props = defineProps({
   /** Un informe de un solo vehiculo: elegir otro reemplaza. */
   unSolo: { type: Boolean, default: false },
 })
-const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo"])
+const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "visibles"])
 
 const mostrar = ref("todos")
 const casillaTodos = ref(null)
@@ -127,6 +130,11 @@ const algunoVisibleElegido = computed(() => visibles.value.some((f) => elegidos.
 watchEffect(() => {
   if (casillaTodos.value) casillaTodos.value.indeterminate = algunoVisibleElegido.value && !todosVisiblesElegidos.value
 })
+
+// Las filas en pantalla, para pedir solo sus direcciones.
+const caja = ref(null)
+const { observar } = useFilasVisibles(caja, (ids) => emit("visibles", ids))
+watch(() => visibles.value.map((f) => f.id).join(","), observar)
 
 const alternar = (id) => {
   const clave = String(id)

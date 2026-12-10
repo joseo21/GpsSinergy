@@ -60,12 +60,11 @@
         <span class="text-[9px] font-black uppercase tracking-[0.1em] text-slate-500">
           Hora del resumen
         </span>
-        <input
+        <CampoHora
           v-model="hora"
-          type="time"
-          step="900"
+          etiqueta="Hora del resumen"
           data-prueba="correo-hora"
-          class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-bold text-[#102372] outline-none focus:border-[#FF6600]"
+          clase-campo="h-8 w-[58px] rounded-lg border border-[#d8dee8] bg-white px-1 text-[11px] font-bold text-[#102372] outline-none focus:border-[#FF6600]"
         />
         <span class="text-[10px] font-semibold text-slate-500">hora de Chile</span>
       </label>
@@ -162,6 +161,7 @@
 </template>
 
 <script setup>
+import CampoHora from "../ui/CampoHora.vue"
 import { computed, onMounted, ref, watch } from "vue"
 
 import {

@@ -47,10 +47,11 @@
       </div>
     </div>
 
-    <ul class="min-h-0 flex-1 overflow-y-auto" data-prueba="lista-vehiculos-movil">
+    <ul ref="caja" class="min-h-0 flex-1 overflow-y-auto" data-prueba="lista-vehiculos-movil">
       <li
         v-for="f in filas"
         :key="f.id"
+        :data-id="f.id"
         class="flex h-14 items-center gap-3 border-b border-[#eef1f6] px-4"
         :class="elegidos.has(String(f.id)) ? 'bg-[#fff4ea]' : ''"
         data-prueba="fila-vehiculo"
@@ -68,7 +69,7 @@
         />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[14px] font-bold text-[#102372]">{{ f.titulo }}</span>
-          <span class="block truncate text-[12px] text-slate-500">{{ [f.lugar, f.ultimo].filter(Boolean).join(" · ") }}</span>
+          <span class="block truncate text-[12px] text-slate-500" data-prueba="lugar-vehiculo">{{ [f.lugar, f.ultimo].filter(Boolean).join(" · ") }}</span>
         </span>
       </li>
       <li v-if="!filas.length" class="px-4 py-8 text-center text-[13px] text-slate-500">No hay vehículos que coincidan.</li>
@@ -88,7 +89,9 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, ref, watch } from "vue"
+
+import { useFilasVisibles } from "../../../composables/ui/useFilasVisibles.js"
 
 import { textoDeListo } from "../../../utils/reports/ejecutar/seleccionDeVehiculos.js"
 
@@ -100,7 +103,12 @@ const props = defineProps({
   grupos: { type: Array, default: () => [] },
   unSolo: { type: Boolean, default: false },
 })
-const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "cerrar"])
+const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "cerrar", "visibles"])
+
+// Las filas en pantalla, para pedir solo sus direcciones.
+const caja = ref(null)
+const { observar } = useFilasVisibles(caja, (ids) => emit("visibles", ids))
+watch(() => props.filas.map((f) => f.id).join(","), observar)
 
 const elegidos = computed(() => new Set(props.seleccion.map(String)))
 const alternar = (id) => {

@@ -1324,11 +1324,11 @@
         <div class="flex flex-wrap items-end gap-3">
           <label class="block">
             <span class="sg-lbl">Desde</span>
-            <input v-model="borrador.horaDesde" type="time" class="sg-in w-[120px]" />
+            <CampoHora v-model="borrador.horaDesde" opcional etiqueta="Desde" clase-campo="sg-in w-[64px]" />
           </label>
           <label class="block">
             <span class="sg-lbl">Hasta</span>
-            <input v-model="borrador.horaHasta" type="time" class="sg-in w-[120px]" />
+            <CampoHora v-model="borrador.horaHasta" opcional etiqueta="Hasta" clase-campo="sg-in w-[64px]" />
           </label>
           <p class="m-0 pb-2 text-[10px] font-semibold text-slate-500">
             Las dos vacías = siempre.
@@ -1939,6 +1939,7 @@
 </template>
 
 <script setup>
+import CampoHora from "../ui/CampoHora.vue"
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"

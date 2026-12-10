@@ -851,7 +851,7 @@
                   <legend><SvgIcon name="maintenance-calendar" />Fechas</legend>
                   <label><span>Inicio planificado</span><input v-model="draft.plannedStartDate" type="date" :max="draft.scheduledDate || undefined" /></label>
                   <label><span>Fecha limite de ejecucion</span><input v-model="draft.scheduledDate" type="date" :min="draft.plannedStartDate || undefined" required /></label>
-                  <label><span>Hora limite</span><input v-model="draft.scheduledTime" type="time" /></label>
+                  <label><span>Hora limite</span><CampoHora v-model="draft.scheduledTime" opcional etiqueta="Hora limite" /></label>
                 </fieldset>
                 <fieldset>
                   <legend><SvgIcon name="user" />Asignacion</legend>
@@ -1391,6 +1391,7 @@
 </template>
 
 <script setup>
+import CampoHora from "../ui/CampoHora.vue"
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { descargarArchivo, descargarDesdeUrl } from "../../utils/descargarArchivo.js"
 import { CIERRE_CONECTADO, MOTIVO_CIERRE } from "../../utils/maintenance/permisosDeMantenciones.js"
