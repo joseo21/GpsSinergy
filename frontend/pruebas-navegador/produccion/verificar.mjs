@@ -460,7 +460,8 @@ const medirMapa = (p) =>
   await p.waitForTimeout(1200)
   await p.locator('[data-prueba="abrir-vehiculos"]').click()
   await p.waitForTimeout(600)
-  for (const marcado of await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: "✓" }).all()) await marcado.click()
+  // «Quitar» y despues HWFY29: el «✓» esta en el DOM aunque no este marcado.
+  await p.getByRole("button", { name: "Quitar", exact: true }).click()
   await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: /HWFY29/ }).first().click()
   await p.locator('[data-prueba="abrir-vehiculos"]').click()
   const kpi = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-prueba^='kpi-'] article")]
@@ -487,6 +488,9 @@ const medirMapa = (p) =>
     assert.equal(m.empresa, EMPRESA, `Itinerarios ${n}: /api/viajes lleva la empresa`)
     assert.ok(Math.abs(minutos(m.k.movimiento) - m.marcha) <= 1, `Itinerarios ${n}: Movimiento = la API`)
     assert.ok(Math.abs(minutos(m.k.detenido) - m.detenido) <= 1, `Itinerarios ${n}: Detenido = la API`)
+    // Con recorrido, la maxima no puede ser 0: los puntos de /api/history
+    // tienen fix (el servidor filtra por el) y antes salian «Sin fix».
+    if (!/^0(,0)? km$/.test(m.k.distancia || "")) assert.notEqual(m.k["velocidad máxima"], "0 km/h", `Itinerarios ${n}: la velocidad maxima no es 0 con recorrido`)
   }
   assert.notEqual(semana.desde, ayer.desde, "Itinerarios: el segundo periodo se pidio")
   assert.notDeepEqual(semana.k, ayer.k, "Itinerarios: los KPI cambian con el periodo")

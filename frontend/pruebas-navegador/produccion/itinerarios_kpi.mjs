@@ -38,7 +38,8 @@ await p.waitForTimeout(1200)
 // SOLO HWFY29: lo que ya viniera marcado se desmarca.
 await p.locator('[data-prueba="abrir-vehiculos"]').click()
 await p.waitForTimeout(600)
-for (const marcado of await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: "✓" }).all()) await marcado.click()
+// «Quitar» y despues HWFY29: el «✓» esta en el DOM aunque no este marcado.
+await p.getByRole("button", { name: "Quitar", exact: true }).click()
 await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: /HWFY29/ }).first().click()
 await p.locator('[data-prueba="abrir-vehiculos"]').click()
 await p.waitForTimeout(300)
@@ -89,6 +90,7 @@ for (const f of filas) {
   if (!f.coincide) fallas.push(`${f.etapa}: Movimiento/Detenido no coinciden con la API`)
   if (f.api.empresa !== "company-001") fallas.push(`${f.etapa}: /api/viajes sin la empresa (empresa=${f.api.empresa})`)
   if (/\d\.\d km/.test(f.k.distancia || "")) fallas.push(`${f.etapa}: la distancia con punto decimal («${f.k.distancia}»)`)
+  if (!/^0(,0)? km$/.test(f.k.distancia || "") && f.k["velocidad máxima"] === "0 km/h") fallas.push(`${f.etapa}: velocidad maxima 0 km/h con ${f.k.distancia} recorridos`)
 }
 if (rapido.api.desde !== ayer.api.desde || JSON.stringify(rapido.k) !== JSON.stringify(ayer.k)) fallas.push("rapido: no quedo el ultimo periodo («Ayer»)")
 console.log(fallas.length ? `  FALLAS:\n    ${fallas.join("\n    ")}` : "  OK: los KPI siguen al periodo y coinciden con la API")

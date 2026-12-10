@@ -117,8 +117,13 @@ export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
 
     // El IMEI se reinyecta porque /api/history no lo devuelve en cada
     // fila (se consulto por el) y mapearPosicion lo usa como deviceId.
+    //
+    // Y EL FIX (10-12-2026): /api/history FILTRA por `gps_valid` y saca la
+    // columna de la respuesta, asi que toda fila que llega TIENE fix. Sin
+    // decirlo, `mapearPosicion` la marcaba «Sin fix» y la velocidad maxima
+    // del itinerario descartaba el recorrido entero: decia 0 km/h.
     const puntos = filas.map((fila) => {
-      return mapearPosicion({ ...fila, imei, patente: activo?.patente }, activoId, {
+      return mapearPosicion({ ...fila, gps_valid: fila.gps_valid ?? true, imei, patente: activo?.patente }, activoId, {
         online: true,
       })
     })

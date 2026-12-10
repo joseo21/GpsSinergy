@@ -44,8 +44,9 @@ const puntos = (url) => {
   const n = diasDeIso(url)
   const t0 = Date.parse(q.get("desde")) + 12 * 3600e3
   // n*10 puntos, y la maxima es 50 + n: el KPI tiene que decir la del periodo.
+  // SIN `gps_valid`, como la API real: filtra por el y no lo devuelve.
   return Array.from({ length: n * 10 }, (_, i) => ({ ts: new Date(t0 + i * 60e3).toISOString(),
-    lat: -33.45 + i * 0.001, lon: -70.66, speed: i === 3 ? 50 + n : 20, angle: 90, gps_valid: true, ignition: true }))
+    lat: -33.45 + i * 0.001, lon: -70.66, speed: i === 3 ? 50 + n : 20, angle: 90, ignition: true }))
 }
 const viajes = (url) => {
   const q = new URL(url).searchParams
