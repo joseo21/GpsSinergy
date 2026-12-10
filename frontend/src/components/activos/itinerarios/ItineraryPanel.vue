@@ -376,7 +376,7 @@
     <!-- Contenido variable -->
     <main class="min-h-0 flex-1 overflow-auto p-2">
       <div v-if="routeResult && activePanelView === 'itinerarios'" class="space-y-2">
-        <ItinerarySummary :summary="routeResult.summary" />
+        <ItinerarySummary :summary="routeResult.summary" :cargando="cargandoRecorrido" />
 
         <ItineraryTramos :routes="routeResult.routes || [routeResult]" />
 
@@ -790,6 +790,7 @@ const {
 const {
   routeResult,
   selectedPointId,
+  cargando: cargandoRecorrido,
 
   handleGenerateRoute,
   handleRefreshRoute,
@@ -953,14 +954,31 @@ watch(
   { immediate: true },
 )
 
-const handleDateRangeSelection = async (range) => {
+const handleDateRangeSelection = (range) => {
+  // El atajo cambia Desde y Hasta; la busqueda la dispara el `watch` de abajo,
+  // el MISMO que sigue a las fechas escritas a mano y a los vehiculos.
   setDateRange(range)
-
-  if (!routeResult.value || range === "custom") return
-
-  await nextTick()
-  handleGenerateRoute()
 }
+
+/*
+ * LOS KPI SIGUEN AL PERIODO (10-12-2026). Hasta esa fecha solo los atajos
+ * volvian a buscar: escribir Desde o Hasta en «Fecha», o cambiar de vehiculo,
+ * dejaba los KPI --y la tabla-- del periodo anterior debajo de las fechas
+ * nuevas. Ahora todo cambio de periodo o de vehiculos vuelve a buscar, con un
+ * respiro para no pedir por cada tecla ni por cada casilla. Antes de la
+ * primera busqueda no se pide nada: eso lo decide «Buscar».
+ */
+let relojDeBusqueda = null
+watch(
+  () => [fromDate.value, toDate.value, selectedAssetIds.value.join(",")],
+  (ahora, antes) => {
+    if (!routeResult.value || String(ahora) === String(antes)) return
+    if (!fromDate.value || !toDate.value) return
+    clearTimeout(relojDeBusqueda)
+    relojDeBusqueda = setTimeout(() => handleRefreshRoute(), 350)
+  },
+)
+onBeforeUnmount(() => clearTimeout(relojDeBusqueda))
 
 const canRefreshItinerary = computed(() => {
   return Boolean(routeResult.value)

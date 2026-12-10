@@ -5,7 +5,11 @@
     esto decia `lg:grid-cols-4` y en un monitor grande se quedaba en
     cuatro por angosto que estuviera el panel.
   -->
-  <section class="grid grid-cols-2 gap-2 @max-[360px]/panel:grid-cols-1 @lg/panel:grid-cols-4">
+  <section
+    class="grid grid-cols-2 gap-2 @max-[360px]/panel:grid-cols-1 @lg/panel:grid-cols-4"
+    :aria-busy="cargando ? 'true' : 'false'"
+    :data-prueba="cargando ? 'kpi-cargando' : 'kpi-listos'"
+  >
     <article
       v-for="item in summaryItems"
       :key="item.label"
@@ -23,11 +27,11 @@
         class="mt-2 truncate text-[20px] font-black leading-none @max-md/panel:text-[16px]"
         :class="item.valueClass"
       >
-        {{ item.value }}
+        {{ cargando ? "…" : item.value }}
       </p>
 
       <p class="mt-1 truncate text-[10px] font-semibold text-slate-500">
-        {{ item.footer }}
+        {{ cargando ? "calculando el período" : item.footer }}
       </p>
     </article>
   </section>
@@ -41,6 +45,14 @@ const props = defineProps({
   summary: {
     type: Object,
     default: null,
+  },
+  /*
+   * Mientras se busca el periodo nuevo (10-12-2026): «…» y «calculando el
+   * período», nunca los numeros del anterior como si fueran los nuevos.
+   */
+  cargando: {
+    type: Boolean,
+    default: false,
   },
 })
 

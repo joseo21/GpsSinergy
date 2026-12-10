@@ -1,4 +1,5 @@
 import { ref, unref } from "vue"
+import { formatearNumero } from "../../../utils/numeros/numeroChileno.js"
 import { parseNumberFromLabel } from "../../../utils/numberUtils.js"
 import {
   crearProveedorDeHistorial,
@@ -28,7 +29,7 @@ const parseMinutesFromLabel = (label) => {
 }
 
 const formatDistance = (value) => {
-  return `${value.toFixed(1).replace(".", ",")} km`
+  return `${formatearNumero(value, { decimales: 1, minimo: 1 })} km`
 }
 
 const formatMinutes = (value) => {
@@ -555,13 +556,26 @@ export function useItineraryRoute({
         return dateA - dateB
       })
 
+    /*
+     * VARIOS VEHICULOS SE SUMAN (10-12-2026). Hasta esa fecha se sumaban la
+     * distancia y el movimiento --leyendo la ETIQUETA, que se rompe con el
+     * punto de miles-- y Detenido, las detenciones y la velocidad maxima eran
+     * las del PRIMER vehiculo. Ahora se suman los NUMEROS de cada resumen y
+     * la maxima es la mayor de todos.
+     */
+    const suma = (campo) => routes.reduce((total, route) => total + (Number(route.summary?.[campo]) || 0), 0)
     const totalDistance = routes.reduce((total, route) => {
-      return total + parseNumberFromLabel(route.summary?.distanceLabel)
+      const km = route.summary?.distanceKm
+      return total + (Number.isFinite(Number(km)) ? Number(km) : parseNumberFromLabel(route.summary?.distanceLabel))
     }, 0)
-
+    const conViajes = routes.every((route) => route.summary?.viajesDisponibles)
     const totalMovingMinutes = routes.reduce((total, route) => {
-      return total + parseMinutesFromLabel(route.summary?.movingLabel)
+      const m = route.summary?.movingMinutes
+      return total + (Number.isFinite(Number(m)) && m !== null ? Number(m) : parseMinutesFromLabel(route.summary?.movingLabel))
     }, 0)
+    const totalStoppedMinutes = suma("stoppedMinutes")
+    const maxima = routes.map((route) => route.summary?.maxSpeed).filter(Boolean)
+      .reduce((mayor, v) => (!mayor || v.speed > mayor.speed ? v : mayor), null)
 
     const primaryAsset = cleanAssets[0]
 
@@ -584,8 +598,15 @@ export function useItineraryRoute({
       rows,
       summary: {
         ...(routes[0]?.summary || {}),
+        distanceKm: totalDistance,
         distanceLabel: formatDistance(totalDistance),
-        movingLabel: formatMinutes(totalMovingMinutes),
+        movingMinutes: conViajes ? totalMovingMinutes : null,
+        movingLabel: conViajes ? formatMinutes(totalMovingMinutes) : "—",
+        stoppedMinutes: conViajes ? totalStoppedMinutes : null,
+        stoppedLabel: conViajes ? formatMinutes(totalStoppedMinutes) : "—",
+        stopsCount: suma("stopsCount"),
+        viajesDisponibles: conViajes,
+        maxSpeed: maxima,
         pointsCount: rows.length,
         assetsCount: cleanAssets.length,
       },
@@ -620,6 +641,15 @@ export function useItineraryRoute({
     emitRouteToMap()
   }
 
+  /*
+   * UNA BUSQUEDA VIGENTE (10-12-2026): cada busqueda lleva su numero y la
+   * que llega despues de otra mas nueva se DESCARTA; mientras se busca,
+   * `cargando` vale true y los KPI lo dicen en vez de mostrar el periodo
+   * anterior como si fuera el nuevo.
+   */
+  const cargando = ref(false)
+  let ultimaBusqueda = 0
+
   const handleGenerateRoute = async () => {
     applyDateRange()
 
@@ -634,11 +664,17 @@ export function useItineraryRoute({
       return
     }
 
-    await precargarRango(assetsSeleccionados())
-
-    rebuildRouteResult({
-      resetSelectedPoint: true,
-    })
+    const esta = (ultimaBusqueda += 1)
+    cargando.value = true
+    try {
+      await precargarRango(assetsSeleccionados())
+      if (esta !== ultimaBusqueda) return
+      rebuildRouteResult({
+        resetSelectedPoint: true,
+      })
+    } finally {
+      if (esta === ultimaBusqueda) cargando.value = false
+    }
   }
 
   const handleRefreshRoute = async () => {
@@ -648,9 +684,15 @@ export function useItineraryRoute({
       return
     }
 
-    await precargarRango(assetsSeleccionados())
-
-    rebuildRouteResult()
+    const esta = (ultimaBusqueda += 1)
+    cargando.value = true
+    try {
+      await precargarRango(assetsSeleccionados())
+      if (esta !== ultimaBusqueda) return
+      rebuildRouteResult()
+    } finally {
+      if (esta === ultimaBusqueda) cargando.value = false
+    }
   }
 
   const handleSelectPoint = (point) => {
@@ -663,6 +705,8 @@ export function useItineraryRoute({
   }
 
   const handleClearRoute = () => {
+    ultimaBusqueda += 1
+    cargando.value = false
     routeResult.value = null
     selectedPointId.value = null
     formError.value = ""
@@ -673,6 +717,7 @@ export function useItineraryRoute({
   return {
     routeResult,
     selectedPointId,
+    cargando,
 
     handleGenerateRoute,
     handleRefreshRoute,

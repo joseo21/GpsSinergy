@@ -19,6 +19,7 @@
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { idDeEquipo } from "../../utils/ids.js"
+import { empresaActiva } from "../reports/empresaActiva.js"
 
 const SOLO_FECHA = /^\d{4}-\d{2}-\d{2}$/
 
@@ -49,6 +50,12 @@ export const precargarViajes = async ({ assets = [], desde, hasta }) => {
 
   try {
     const q = new URLSearchParams({ desde: d1, hasta: d2, equipos: equipos.join(",") })
+    // LA EMPRESA DE LA DIRECCION (10-12-2026): sin ella la API contesta la
+    // PRIMERA empresa del usuario, y para quien tiene mas de una --la cuenta
+    // de plataforma, el verificador-- volvia vacio: Movimiento, Detenido y
+    // las detenciones del itinerario decian 0.
+    const empresa = empresaActiva()
+    if (empresa) q.set("empresa", empresa)
     const r = await pedirAutenticado(`/api/viajes?${q}`)
     for (const e of equipos) {
       cache.set(clave(e, d1, d2), {

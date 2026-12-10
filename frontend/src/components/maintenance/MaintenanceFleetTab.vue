@@ -428,10 +428,25 @@ const statusOptions = [
   { key: "overdue", label: "Vencida", color: "bg-rose-600" },
   { key: "unconfigured", label: "Sin configurar", color: "bg-slate-400" },
 ]
+/*
+ * LAS TARJETAS SIGUEN A LOS FILTROS (10-12-2026): cuentan los vehiculos que
+ * la tabla mostraria al elegirlas --con el buscador, el tipo y el
+ * vencimiento Desde/Hasta puestos--. Hasta esa fecha contaban la flota
+ * entera, y con fechas puestas «Todos» decia otra cosa que la tabla.
+ */
+const enElRangoDeVencimiento = (item, index) => {
+  const from = dueDateFrom.value ? new Date(`${dueDateFrom.value}T00:00:00`) : null
+  const to = dueDateTo.value ? new Date(`${dueDateTo.value}T23:59:59`) : null
+  if (!from && !to) return true
+  const selectedDueDate = parseDisplayDate(selectedMaintenance(item, index).date)
+  return (!from || selectedDueDate >= from) && (!to || selectedDueDate <= to)
+}
+const baseDeLasCuentas = computed(() =>
+  props.filteredMaintenanceItems.filter((item, index) => enElRangoDeVencimiento(item, index)))
 const statusCount = (status) =>
   status === "all"
-    ? props.maintenanceItems.length
-    : props.maintenanceItems.filter((item) => {
+    ? baseDeLasCuentas.value.length
+    : baseDeLasCuentas.value.filter((item) => {
         if (status === "renewal-pending") {
           return fleetRows.value.get(item.id)?.pendingRenewal
         }

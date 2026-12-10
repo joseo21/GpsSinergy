@@ -16,6 +16,8 @@
 
 import { detencionesDeViajes } from "../utils/activos/viajesDelServidor.js"
 import { formatearFecha, formatearHora } from "./../utils/formatoHora.js"
+import { formatearNumero } from "../utils/numeros/numeroChileno.js"
+import { getMaxSpeedInfo } from "../utils/reports/execution/assetReportRenderModelUtils.js"
 
 /* La de `api/viajes.py` (`VEL_MARCHA`): por debajo es el GPS temblando. */
 const VEL_MARCHA = 3
@@ -247,7 +249,8 @@ export const buildItineraryResult = ({ asset, points, viajes = null }) => {
     routeLine: rows.map((point) => [point.lat, point.lng]),
     summary: {
       distanceKm: distanciaDelPeriodo,
-      distanceLabel: `${distanciaDelPeriodo.toFixed(1)} km`,
+      // Con «.» de miles y «,» decimal (10-12-2026): decia «579.6 km».
+      distanceLabel: `${formatearNumero(distanciaDelPeriodo, { decimales: 1, minimo: 1 })} km`,
       // De donde salio el kilometraje. El informe lo dice, igual que con
       // el consumo: dos fuentes para el mismo dato sin decir cual se uso
       // obliga a confiar.
@@ -262,6 +265,10 @@ export const buildItineraryResult = ({ asset, points, viajes = null }) => {
       stoppedLabel: stoppedMinutes === null ? "—" : formatMinutes(stoppedMinutes),
       averageSpeed,
       averageSpeedLabel: `${averageSpeed.toFixed(0)} km/h`,
+      // LA VELOCIDAD MAXIMA (10-12-2026): el KPI la leia y nadie la ponia, asi
+      // que decia siempre «0 km/h · sin datos de velocidad». La misma funcion
+      // que el informe de recorrido.
+      maxSpeed: getMaxSpeedInfo(rows),
       stops,
       stopsCount: stops.length,
       stopsMinMinutes: viajes?.minDetencionS ? viajes.minDetencionS / 60 : 10,

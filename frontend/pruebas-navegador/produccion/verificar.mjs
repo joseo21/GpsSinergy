@@ -443,6 +443,56 @@ const medirMapa = (p) =>
   await ctx.close()
 }
 
+// ── LOS KPI DE ITINERARIOS SIGUEN AL PERIODO (10-12-2026) ──────────
+// Un vehiculo, «Ayer» y despues «Esta semana»: los KPI cambian, no quedan
+// «calculando», y Movimiento y Detenido son los de /api/viajes de ESE
+// periodo, pedido con la empresa. Hasta esa fecha solo los atajos volvian a
+// buscar y /api/viajes iba sin empresa: los dos KPI decian 0.
+{
+  const { ctx, p } = await contexto(1440, 900)
+  const viajes = []
+  p.on("response", async (r) => {
+    if (!/\/api\/viajes\?/.test(r.url())) return
+    try { viajes.push({ url: new URL(r.url()), cuerpo: await r.json() }) } catch { /* */ }
+  })
+  await ir(p, "activos")
+  await p.locator('[data-prueba="solapa-itinerarios"]').click()
+  await p.waitForTimeout(1200)
+  await p.locator('[data-prueba="abrir-vehiculos"]').click()
+  await p.waitForTimeout(600)
+  for (const marcado of await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: "✓" }).all()) await marcado.click()
+  await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: /HWFY29/ }).first().click()
+  await p.locator('[data-prueba="abrir-vehiculos"]').click()
+  const kpi = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-prueba^='kpi-'] article")]
+    .map((a) => a.innerText.split("\n").map((x) => x.trim()).filter(Boolean)).map(([r, v]) => [r.toLowerCase(), v])))
+  const minutos = (t) => { const h = /(\d+)\s*h/.exec(t || ""); const m = /(\d+)\s*min/.exec(t || ""); return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0) }
+  const medir = async () => {
+    await p.waitForTimeout(800)
+    await p.locator('[data-prueba="kpi-listos"]').waitFor({ timeout: 90000 })
+    await p.waitForTimeout(500)
+    const k = await kpi()
+    const v = viajes.at(-1)
+    const r = v?.cuerpo?.resumen || []
+    return { k, desde: v?.url.searchParams.get("desde"), empresa: v?.url.searchParams.get("empresa"),
+      marcha: Math.round(r.reduce((t, x) => t + (x.segundosEnMarcha || 0), 0) / 60),
+      detenido: Math.round(r.reduce((t, x) => t + (x.segundosDetenido || 0), 0) / 60) }
+  }
+  await p.getByRole("button", { name: "Ayer", exact: true }).click()
+  await p.getByRole("button", { name: /^Buscar/ }).first().click()
+  const ayer = await medir()
+  await p.getByRole("button", { name: "Esta semana", exact: true }).click()
+  const semana = await medir()
+  for (const [n, m] of [["Ayer", ayer], ["Esta semana", semana]]) {
+    anota(`escritorio · Itinerarios ${n} (desde ${m.desde}): Distancia ${m.k.distancia} · Movimiento ${m.k.movimiento} · Detenido ${m.k.detenido} · Vel. máx ${m.k["velocidad máxima"]} · API marcha ${m.marcha} min, detenido ${m.detenido} min, empresa ${m.empresa}`)
+    assert.equal(m.empresa, EMPRESA, `Itinerarios ${n}: /api/viajes lleva la empresa`)
+    assert.ok(Math.abs(minutos(m.k.movimiento) - m.marcha) <= 1, `Itinerarios ${n}: Movimiento = la API`)
+    assert.ok(Math.abs(minutos(m.k.detenido) - m.detenido) <= 1, `Itinerarios ${n}: Detenido = la API`)
+  }
+  assert.notEqual(semana.desde, ayer.desde, "Itinerarios: el segundo periodo se pidio")
+  assert.notDeepEqual(semana.k, ayer.k, "Itinerarios: los KPI cambian con el periodo")
+  await ctx.close()
+}
+
 // ── LO QUE LA API LE RECHAZARIA NO SE LE MUESTRA (11-11-2026) ─────
 // El verificador es Visualizador: solo «view». Cada accion de esta lista
 // pide un permiso que no tiene (ver `utils/auth/accionesPermitidas.js`),

@@ -357,8 +357,14 @@ const actionOptions = computed(() => {
   ]
 })
 
+/*
+ * LAS CUENTAS SIGUEN A LOS FILTROS (10-12-2026): cada categoria cuenta lo que
+ * la lista mostraria al elegirla --con las fechas, el buscador, la accion, el
+ * modulo y el estado puestos--. Hasta esa fecha contaban TODOS los registros,
+ * asi que con Desde/Hasta puestos decian otra cosa que la lista.
+ */
 const categoryOptions = computed(() => {
-  const records = visibleRecords.value
+  const records = registrosSinCategoria.value
 
   return [
     {
@@ -406,7 +412,11 @@ const hasActiveFilters = computed(() => {
   )
 })
 
-const filteredRecords = computed(() => {
+// Todo lo filtrado MENOS la categoria: la base de las cuentas de arriba.
+const registrosSinCategoria = computed(() => filtrarRegistros({ conCategoria: false }))
+const filteredRecords = computed(() => filtrarRegistros({ conCategoria: true }))
+
+function filtrarRegistros({ conCategoria }) {
   const query = debouncedSearchTerm.value.trim().toLowerCase()
   const startTime = parseDateInputTime(selectedStartDate.value)
   const endTime = parseDateInputTime(selectedEndDate.value, {
@@ -414,7 +424,7 @@ const filteredRecords = computed(() => {
   })
 
   return visibleRecords.value.filter((record) => {
-    if (!recordMatchesCategory(record, selectedCategory.value)) return false
+    if (conCategoria && !recordMatchesCategory(record, selectedCategory.value)) return false
     if (selectedAction.value && record.action !== selectedAction.value) return false
     if (selectedModule.value && record.module !== selectedModule.value) return false
     if (selectedStatus.value && record.status !== selectedStatus.value) return false
@@ -444,7 +454,7 @@ const filteredRecords = computed(() => {
         .includes(query)
     })
   })
-})
+}
 
 const auditPageCount = computed(() => {
   return Math.max(1, Math.ceil(filteredRecords.value.length / AUDIT_PAGE_SIZE))

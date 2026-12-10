@@ -291,7 +291,16 @@ const assetFilteredOrders = computed(() =>
       matchesDeadlineFilter(order),
   ),
 )
-const orderStatistics = computed(() => summarizeMaintenanceOrders(assetFilteredOrders.value))
+/*
+ * LOS KPI SON DE OT ABIERTAS (10-12-2026): OT abiertas, vencidas, en
+ * ejecucion y en espera. Se calculaban sobre la lista filtrada por «Fecha de
+ * cierre» del Historial, y una OT abierta no tiene fecha de cierre: con fechas
+ * puestas, los cuatro bajaban a 0. Se cuentan sobre las OT del vehiculo
+ * elegido, sin el filtro de cierre, que es del Historial.
+ */
+const ordenesDelVehiculo = computed(() =>
+  props.filteredWorkOrders.filter((order) => selectedAsset.value === "all" || order.plate === selectedAsset.value))
+const orderStatistics = computed(() => summarizeMaintenanceOrders(ordenesDelVehiculo.value))
 const countStatus = (statuses) => statuses.reduce((sum, status) => sum + (orderStatistics.value.counts.get(status) || 0), 0)
 const tabs = computed(() => [
   { id: "open", label: "Todas", count: countStatus(["scheduled", "waiting", "in-progress"]) },
