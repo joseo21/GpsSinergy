@@ -1,6 +1,6 @@
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
-import { mapearPosicion } from "../../data/apiTelemetryStream.js"
+import { puntoDeHistorial } from "../../data/apiTelemetryStream.js"
 
 /**
  * Historial de telemetria contra GET /api/history.
@@ -19,7 +19,7 @@ import { mapearPosicion } from "../../data/apiTelemetryStream.js"
  * lo que el mapa esta mostrando.
  *
  * El backend identifica por IMEI y el frontend por id de activo; la
- * traduccion de campos es la misma `mapearPosicion` que usa el stream.
+ * traduccion de campos es `puntoDeHistorial`, la misma que el generador programado.
  */
 
 /** Tope duro por activo y rango. Evita que un rango largo cuelgue la pestana. */
@@ -115,18 +115,9 @@ export const traerHistorialDeActivo = async ({ activo, desde, hasta }) => {
     const filas = (await pedirAutenticado(`/api/history?${consulta}`)) || []
     const activoId = normalizeId(activo?.id)
 
-    // El IMEI se reinyecta porque /api/history no lo devuelve en cada
-    // fila (se consulto por el) y mapearPosicion lo usa como deviceId.
-    //
-    // Y EL FIX (10-12-2026): /api/history FILTRA por `gps_valid` y saca la
-    // columna de la respuesta, asi que toda fila que llega TIENE fix. Sin
-    // decirlo, `mapearPosicion` la marcaba «Sin fix» y la velocidad maxima
-    // del itinerario descartaba el recorrido entero: decia 0 km/h.
-    const puntos = filas.map((fila) => {
-      return mapearPosicion({ ...fila, gps_valid: fila.gps_valid ?? true, imei, patente: activo?.patente }, activoId, {
-        online: true,
-      })
-    })
+    // La traduccion es UNA, la del generador programado tambien: el fix,
+    // `online` y el IMEI, explicados en `puntoDeHistorial`.
+    const puntos = filas.map((fila) => puntoDeHistorial(fila, { activoId, imei, patente: activo?.patente }))
 
     cache.set(clave, puntos)
     fallos.delete(imei)

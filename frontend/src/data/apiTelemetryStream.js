@@ -246,6 +246,24 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
   }
 }
 
+/**
+ * UNA FILA DE /api/history (o de /internal/history) COMO PUNTO DEL HISTORIAL.
+ * La usan el navegador (`apiHistoryService`) y el generador de informes
+ * programados (`reportes/index.mjs`): con una traduccion en cada lado, el
+ * mismo recorrido daba otro informe segun quien lo armara.
+ *
+ * - `online` forzado: cada fila es un reporte que el equipo mando.
+ * - EL FIX (11-12-2026): las dos rutas FILTRAN por `gps_valid` y no lo
+ *   devuelven, asi que toda fila que llega tiene fix. Sin decirlo,
+ *   `mapearPosicion` la marcaba «Sin fix»: la velocidad maxima del
+ *   itinerario y del informe de recorrido decia 0 km/h y la columna
+ *   «Fix GPS», «Sin fix».
+ * - el IMEI y la patente se reinyectan: la fila no los trae (se consulto
+ *   por el IMEI) y `mapearPosicion` usa el IMEI como deviceId.
+ */
+export const puntoDeHistorial = (fila, { activoId, imei, patente } = {}) =>
+  mapearPosicion({ ...fila, gps_valid: fila?.gps_valid ?? true, imei, patente }, activoId, { online: true })
+
 /** El stream en vivo si recibe `online` del backend. */
 const mapearUpdate = (pos, activoId) => mapearPosicion(pos, activoId)
 
