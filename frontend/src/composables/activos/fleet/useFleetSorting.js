@@ -14,6 +14,7 @@ const statusOrder = {
   idle: 2,
   stopped: 3,
   offline: 4,
+  nunca: 5,
 }
 
 const numericColumnKeys = new Set([

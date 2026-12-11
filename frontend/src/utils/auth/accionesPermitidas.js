@@ -48,6 +48,9 @@ export const ACCIONES = {
   configurarReglas: ["assets-manage", "edit"],
   enviarComandos: ["assets-command", "execute"],
   limitesEditar: ["assets-manage", "edit"],
+  // «Considerar sin reporte después de» (Ajustes avanzados, 11-12-2026):
+  // PUT /api/sin-reporte/umbral.
+  umbralSinReporteEditar: ["assets-manage", "edit"],
   etiquetaCrear: ["assets-manage", "create"],
   etiquetaEditar: ["assets-manage", "edit"],
   etiquetaBorrar: ["assets-manage", "delete"],

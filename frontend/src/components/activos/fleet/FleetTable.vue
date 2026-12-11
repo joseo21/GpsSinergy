@@ -451,6 +451,7 @@ const statusLabel = (estado) => {
     idle: "Espera",
     stopped: "Detenido",
     offline: "Offline",
+    nunca: "Nunca reportó",
   }
 
   return labels[estado] || "Sin estado"
@@ -462,6 +463,7 @@ const statusDotClass = (estado) => {
     idle: "bg-sky-500",
     stopped: "bg-[#ff6600]",
     offline: "bg-slate-400",
+    nunca: "bg-slate-300",
   }
 
   return classes[estado] || "bg-slate-400"
@@ -481,6 +483,7 @@ const statusChipClass = (estado) => {
     idle: "bg-sky-50 text-sky-700",
     stopped: "bg-[#fff3eb] text-[#ff6600]",
     offline: "bg-slate-100 text-slate-500",
+    nunca: "bg-slate-50 text-slate-400 ring-1 ring-inset ring-slate-200",
   }
 
   return classes[estado] || "bg-slate-100 text-slate-500"

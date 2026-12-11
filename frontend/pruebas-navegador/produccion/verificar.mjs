@@ -518,6 +518,7 @@ const medirMapa = (p) =>
   const live = [...resp].reverse().find((x) => /\/api\/live/.test(x.url))?.cuerpo || []
   await p.waitForTimeout(1500)
   const offPantalla = Number((await p.locator('[data-prueba="contador-offline"]').first().textContent()).match(/\d+/)?.[0])
+  const nuncaPantalla = Number((await p.locator('[data-prueba="contador-nunca"]').first().textContent()).match(/\d+/)?.[0])
   // Lo que el navegador ACEPTA del socket (`debeAceptar`): solo lo mas nuevo
   // que lo de /api/live. Un paquete que el equipo descarga de su memoria,
   // con un instante anterior, no despierta a nadie -- y la API lo manda con
@@ -525,7 +526,10 @@ const medirMapa = (p) =>
   const tsLive = new Map(live.map((x) => [String(x.imei), Date.parse(x.ts)]))
   const despiertos = new Set(marcos.filter((m) => m.online && Date.parse(m.ts) > (tsLive.get(String(m.imei)) ?? -Infinity)).map((m) => String(m.imei)))
   const viejos = marcos.filter((m) => Date.parse(m.ts) <= (tsLive.get(String(m.imei)) ?? -Infinity)).length
-  const offApi = live.filter((x) => x.online === false && !despiertos.has(String(x.imei))).length
+  // Offline es el que REPORTO alguna vez y se callo; el que nunca reporto
+  // tiene su propio contador (11-12-2026).
+  const offApi = live.filter((x) => x.online === false && x.ts && !despiertos.has(String(x.imei))).length
+  const nuncaApi = live.filter((x) => !x.ts).length
   // LOS QUE CRUZAN EL MINUTO: /api/assets calcula al momento y /api/live sale
   // de una cache de hasta 60 s, asi que un equipo que justo pasa los 10 min
   // esta offline en una y no en la otra. Son los unicos que pueden separar
@@ -533,17 +537,21 @@ const medirMapa = (p) =>
   const cuerpoAssets = [...resp].reverse().find((x) => /\/api\/assets\?/.test(x.url))?.cuerpo
   const listaAssets = Array.isArray(cuerpoAssets) ? cuerpoAssets : cuerpoAssets?.activos || cuerpoAssets?.items || []
   const offAssets = new Set(listaAssets.filter((a) => a.estado === "offline").map((a) => String(a.imei)))
-  const offLive = new Set(live.filter((x) => x.online === false).map((x) => String(x.imei)))
+  const offLive = new Set(live.filter((x) => x.online === false && x.ts).map((x) => String(x.imei)))
   const enTransito = [...new Set([...offAssets, ...offLive])].filter((i) => offAssets.has(i) !== offLive.has(i)).length
   await ir(p, "offline")
   const lista = [...resp].reverse().find((x) => /\/api\/offline\?(?!.*resumen)/.test(x.url))?.cuerpo
   const sinApi = (lista?.equipos || []).filter((e) => e.sinReportar).length
+  const cortesApi = (lista?.equipos || []).filter((e) => e.sinReportar && e.clase === "corte-alimentacion").length
+  const cortesPantalla = await p.locator('[data-prueba="corte-alimentacion"]').count()
   const solapa = Number((await p.getByRole("button", { name: /Equipos sin reportar/ }).first().innerText()).match(/(\d+)\s*$/)?.[1])
   const pie = Number((await p.locator("text=/Mostrando \\d+ a \\d+ de \\d+/").first().innerText()).match(/de (\d+)/)?.[1])
   const barra = await p.locator('a[aria-label^="Sin reporte"]').first().getAttribute("aria-label").catch(() => "")
   const nBarra = Number(barra?.match(/\((\d+)\)/)?.[1] ?? 0)
+  anota(`escritorio · Nunca reportaron: Flota ${nuncaPantalla}, /api/live ${nuncaApi} · Cortes de alimentacion en Sin reporte: API ${cortesApi}, etiquetas en la pagina ${cortesPantalla}`)
   anota(`escritorio · Offline: Flota ${offPantalla}, /api/live ${offApi} (cruzando el minuto: ${enTransito}; por el socket ${marcos.length} paquetes, ${despiertos.size} despertaron, ${viejos} ya conocidos o anteriores) · Sin reporte: API ${sinApi} (resumen ${lista?.resumen?.sinReportar}), solapa ${solapa}, pie ${pie}, barra ${nBarra}`)
   assert.ok(Math.abs(offPantalla - offApi) <= enTransito, `Flota: el contador Offline (${offPantalla}) es lo que dice /api/live (${offApi}), salvo los ${enTransito} que cruzan el minuto`)
+  assert.equal(nuncaPantalla, nuncaApi, "Flota: el contador «Nunca» es lo que dice /api/live")
   assert.equal(lista?.resumen?.sinReportar, sinApi, "Sin reporte: el resumen cuenta los marcados")
   assert.equal(solapa, sinApi, "Sin reporte: la solapa es lo que dice la API")
   assert.equal(pie, sinApi, "Sin reporte: la lista es lo que dice la API")

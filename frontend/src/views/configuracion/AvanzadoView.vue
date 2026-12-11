@@ -10,9 +10,9 @@
       <header class="advanced-module-header">
         <div class="advanced-module-heading">
           <h1>Ajustes avanzados</h1>
-          <span class="advanced-scope">Plataforma</span>
+          <span v-if="isPlatformAdmin" class="advanced-scope">Plataforma</span>
         </div>
-        <div class="advanced-header-actions">
+        <div v-if="isPlatformAdmin" class="advanced-header-actions">
           <p
             class="advanced-save-status"
             :class="{ 'is-dirty': dirty, 'is-unavailable': !ready, 'is-error': Boolean(error) }"
@@ -54,6 +54,72 @@
       <p v-if="saveError" role="alert" class="advanced-header-error">{{ saveError }}</p>
       <div class="advanced-scroll" @scroll="closeInformation">
         <div class="advanced-content">
+          <!--
+            «CONSIDERAR SIN REPORTE DESPUÉS DE» (11-12-2026): el umbral de la
+            EMPRESA. Lo cambia quien administra su configuración
+            (`assets-manage:edit`) y es lo único de esta pantalla que ve
+            quien no es de plataforma. Se guarda aparte: es otro endpoint y
+            otra Auditoría.
+          -->
+          <article
+            class="advanced-setting"
+            data-setting="sin-reporte"
+            data-prueba="umbral-sin-reporte"
+            aria-labelledby="sin-reporte-title"
+          >
+            <div class="advanced-setting-info">
+              <header class="advanced-setting-header">
+                <h2 id="sin-reporte-title">Considerar sin reporte después de</h2>
+              </header>
+              <p class="advanced-description">
+                Un equipo callado este tiempo o más entra en «Equipos sin reportar», en su Excel
+                y en el contador del menú. Los que nunca reportaron y los cortes de alimentación
+                (desde 30 minutos) entran siempre.
+              </p>
+            </div>
+            <div class="advanced-controls advanced-controls--umbral">
+              <div class="advanced-fields">
+                <div class="advanced-field-row">
+                  <label for="umbral-sin-reporte">Después de</label>
+                  <select
+                    id="umbral-sin-reporte"
+                    v-model.number="umbralBorrador"
+                    data-prueba="umbral-sin-reporte-campo"
+                    :disabled="!puedeUmbral || !umbralListo || guardandoUmbral"
+                  >
+                    <option v-for="horas in umbralOpciones" :key="horas" :value="horas">
+                      {{ horas }} h
+                    </option>
+                  </select>
+                  <span>sin reportar</span>
+                  <p v-if="umbralBorrador !== umbralGuardado" class="advanced-field-comparison">
+                    <span>Guardado: {{ umbralGuardado }} h</span>
+                    <SvgIcon name="arrow-right" />
+                    <span class="advanced-new-value">Nuevo: {{ umbralBorrador }} h</span>
+                  </p>
+                  <p v-if="umbralListo && umbralGuardado !== umbralDefecto" class="advanced-factory-hint">
+                    De fábrica: {{ umbralDefecto }} h
+                  </p>
+                  <p v-if="!puedeUmbral" class="advanced-factory-hint">
+                    Lo cambia quien administra la configuración de la empresa.
+                  </p>
+                  <p v-if="umbralError" role="alert" class="advanced-error">{{ umbralError }}</p>
+                  <p v-if="umbralMensaje" role="status" class="advanced-factory-hint">{{ umbralMensaje }}</p>
+                </div>
+              </div>
+              <button
+                v-if="puedeUmbral"
+                type="button"
+                class="advanced-umbral-save"
+                data-prueba="umbral-sin-reporte-guardar"
+                :disabled="!umbralListo || guardandoUmbral || umbralBorrador === umbralGuardado"
+                @click="guardarUmbral"
+              >
+                <SvgIcon name="limits-save" />{{ guardandoUmbral ? "Guardando…" : "Guardar" }}
+              </button>
+            </div>
+          </article>
+          <template v-if="isPlatformAdmin">
           <section class="advanced-introduction" aria-labelledby="advanced-parameters-title">
             <div>
               <h2 id="advanced-parameters-title">Parámetros de funcionamiento</h2>
@@ -221,6 +287,7 @@
               informes que se generen desde ahora; lo ya calculado no cambia.
             </p>
           </section>
+          </template>
         </div>
       </div>
       <p class="sr-only" role="status">{{ message }}</p>
@@ -310,7 +377,13 @@ import { onBeforeRouteLeave, useRoute } from "vue-router"
 
 import SvgIcon from "../../components/icons/SvgIcon.vue"
 import { useAuthSession } from "../../composables/auth/useAuthSession.js"
-import { guardarAjustes, traerAjustes } from "../../services/activos/ajustesAvanzadosService.js"
+import {
+  guardarAjustes,
+  guardarUmbralSinReporte,
+  traerAjustes,
+  traerUmbralSinReporte,
+} from "../../services/activos/ajustesAvanzadosService.js"
+import { useAccionesPermitidas } from "../../composables/auth/useAccionesPermitidas.js"
 import {
   ADVANCED_FIELDS,
   ADVANCED_GROUPS,
@@ -321,6 +394,48 @@ import {
 
 const route = useRoute()
 const { isPlatformAdmin } = useAuthSession()
+
+// ── El umbral de «sin reporte» de la empresa (11-12-2026) ──────────────
+const acciones = useAccionesPermitidas(computed(() => String(route.params.empresaId || "")))
+const puedeUmbral = computed(() => Boolean(acciones.value.umbralSinReporteEditar))
+const umbralOpciones = ref([1, 3, 6, 12, 24, 48])
+const umbralGuardado = ref(6)
+const umbralBorrador = ref(6)
+const umbralDefecto = ref(6)
+const umbralListo = ref(false)
+const guardandoUmbral = ref(false)
+const umbralError = ref("")
+const umbralMensaje = ref("")
+const cargarUmbral = async () => {
+  try {
+    const r = await traerUmbralSinReporte()
+    umbralOpciones.value = r.opciones || umbralOpciones.value
+    umbralGuardado.value = Number(r.umbralHoras)
+    umbralBorrador.value = Number(r.umbralHoras)
+    umbralDefecto.value = Number(r.defecto ?? 6)
+    umbralListo.value = true
+    umbralError.value = ""
+  } catch (cause) {
+    umbralError.value = `No se pudo leer el umbral: ${cause?.message || cause}`
+  }
+}
+const guardarUmbral = async () => {
+  if (!puedeUmbral.value || umbralBorrador.value === umbralGuardado.value) return
+  guardandoUmbral.value = true
+  umbralError.value = ""
+  umbralMensaje.value = ""
+  try {
+    const antes = umbralGuardado.value
+    const r = await guardarUmbralSinReporte(umbralBorrador.value)
+    umbralGuardado.value = Number(r.umbralHoras)
+    umbralBorrador.value = Number(r.umbralHoras)
+    umbralMensaje.value = `Guardado: de ${antes} h a ${umbralGuardado.value} h. Queda en Auditoría.`
+  } catch (cause) {
+    umbralError.value = `No se pudo guardar: ${cause?.message || cause}. Lo elegido sigue acá.`
+  } finally {
+    guardandoUmbral.value = false
+  }
+}
 const editable = computed(() => isPlatformAdmin.value)
 const rutaDeLimites = computed(() =>
   route.params.empresaId ? `/app/${route.params.empresaId}/configuracion/limites` : "/configuracion/limites",
@@ -505,7 +620,9 @@ const onUnload = (event) => {
 }
 onBeforeRouteLeave(confirmDiscard)
 onMounted(() => {
-  load()
+  cargarUmbral()
+  // Las calibraciones son de la plataforma: quien no lo es no las pide.
+  if (isPlatformAdmin.value) load()
   window.addEventListener("beforeunload", onUnload)
   window.addEventListener("resize", closeInformation)
 })
@@ -671,6 +788,10 @@ onUnmounted(() => {
   padding-left: 0;
   min-width: 0;
 }
+/* La tarjeta del umbral: su boton dice «Guardar», no es un icono de 40 px. */
+.advanced-controls--umbral {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
 .advanced-reset-group {
   display: inline-flex;
   align-items: center;
@@ -783,6 +904,38 @@ onUnmounted(() => {
   font-size: 15px;
   font-weight: 700;
   text-align: center;
+}
+.advanced-field-row select {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid #ccd8eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #102060;
+  font-size: 15px;
+  font-weight: 700;
+}
+.advanced-umbral-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #ff6600;
+  border-radius: 8px;
+  background: #ff6600;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.advanced-umbral-save :deep(svg) {
+  width: 16px;
+  height: 16px;
 }
 .advanced-field-row input::-webkit-inner-spin-button {
   opacity: 1;

@@ -37,6 +37,9 @@ const TELEMETRY_STATUS = {
   IDLE: "idle",
   STOPPED: "stopped",
   OFFLINE: "offline",
+  // Sin ningun paquete (11-12-2026): ni en linea ni offline. Lo decide la
+  // API con la misma regla (`fila_a_activo`).
+  NEVER: "nunca",
 }
 
 const normalizeId = (value) => String(value ?? "")
@@ -133,8 +136,8 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
   const encendido = pos.ignition === true
   const enMovimiento = pos.movement === true || numero(pos.speed, 0) > 2
 
-  let estado = TELEMETRY_STATUS.OFFLINE
-  if (online) {
+  let estado = pos.ts ? TELEMETRY_STATUS.OFFLINE : TELEMETRY_STATUS.NEVER
+  if (online && pos.ts) {
     if (enMovimiento) estado = TELEMETRY_STATUS.MOVING
     else if (encendido) estado = TELEMETRY_STATUS.IDLE
     else estado = TELEMETRY_STATUS.STOPPED
@@ -158,7 +161,7 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
   const canRpm = numero(io.can_engine_rpm)
   const canEngineTemp = numero(io.can_engine_temp)
   const canEngineLoad = numero(io.can_engine_load)
-  const offline = estado === TELEMETRY_STATUS.OFFLINE
+  const offline = estado === TELEMETRY_STATUS.OFFLINE || estado === TELEMETRY_STATUS.NEVER
 
   return {
     id: activoId,
@@ -283,7 +286,8 @@ export const debeAceptar = (previo, pos) => {
   if (!Number.isFinite(nuevo) || !Number.isFinite(viejo)) return true
   if (nuevo !== viejo) return nuevo > viejo
   if (pos.online === undefined) return false
-  return Boolean(pos.online) !== (previo.estado !== TELEMETRY_STATUS.OFFLINE)
+  const estabaEnLinea = previo.estado !== TELEMETRY_STATUS.OFFLINE && previo.estado !== TELEMETRY_STATUS.NEVER
+  return Boolean(pos.online) !== estabaEnLinea
 }
 
 /** El stream en vivo si recibe `online` del backend. */

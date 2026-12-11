@@ -90,8 +90,13 @@ export const SECCIONES_DE_CONFIGURACION = [
     ruta: "avanzado",
     rotulo: "Avanzado",
     titulo: "Ajustes avanzados",
-    soloPlataforma: true,
-    puede: ({ isPlatformAdmin }) => Boolean(isPlatformAdmin),
+    /*
+     * DESDE EL 11-12-2026 TAMBIEN LA ABRE QUIEN ADMINISTRA LA FLOTA
+     * (`assets-manage:edit`): tiene «Considerar sin reporte después de»,
+     * que es de la empresa. Ve SOLO esa tarjeta; las calibraciones siguen
+     * siendo de la cuenta de plataforma, en la pantalla y en la API.
+     */
+    puede: ({ isPlatformAdmin, canManageAssets }) => Boolean(isPlatformAdmin || canManageAssets),
     descripcion: "Las calibraciones que salieron de medir esta flota, no de una preferencia.",
   },
 ]

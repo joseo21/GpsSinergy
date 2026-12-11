@@ -411,6 +411,12 @@
                             {{ followUpDateLabel(row.workshopReminder.releaseDate) }}
                           </span>
                           <span
+                            v-if="equipmentSection === 'active' && row.corteAlimentacion"
+                            data-prueba="corte-alimentacion"
+                            class="mt-1 inline-flex rounded bg-red-600 px-2 py-0.5 text-[12px] font-bold text-white"
+                            >Corte de alimentación</span
+                          >
+                          <span
                             v-if="
                               equipmentSection === 'history' &&
                               row.mode === 'active' &&
@@ -992,7 +998,9 @@ const trackedRows = computed(() =>
       ? "Sin dato actual"
       : row.hasUndatedReport && !record.lastSeenAt
         ? "Fecha de reporte desconocida"
-        : connectivityLabel(record)
+        : record.mode === "active" && record.corteAlimentacion
+          ? "Corte de alimentación"
+          : connectivityLabel(record)
     return {
       ...row,
       ...record,
@@ -1018,9 +1026,11 @@ const trackedRows = computed(() =>
         ? "bg-slate-100 text-slate-600"
         : ["recovered", "reporting"].includes(record.mode)
           ? "bg-emerald-50 text-emerald-700"
-          : status === "Nunca reporto"
-            ? "bg-slate-100 text-slate-600"
-            : "bg-red-50 text-red-600",
+          : status === "Corte de alimentación"
+            ? "bg-red-600 text-white"
+            : status === "Nunca reporto"
+              ? "bg-slate-100 text-slate-600"
+              : "bg-red-50 text-red-600",
     }
   }),
 )

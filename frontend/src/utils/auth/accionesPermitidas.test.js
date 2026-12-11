@@ -34,6 +34,7 @@ test("cada accion mira EXACTAMENTE el permiso que pide la API", () => {
     configurarReglas: ["assets-manage", "edit"],
     enviarComandos: ["assets-command", "execute"],
     limitesEditar: ["assets-manage", "edit"],
+    umbralSinReporteEditar: ["assets-manage", "edit"],
     etiquetaCrear: ["assets-manage", "create"],
     etiquetaEditar: ["assets-manage", "edit"],
     etiquetaBorrar: ["assets-manage", "delete"],

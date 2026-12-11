@@ -42,3 +42,20 @@ export const guardarAjustes = (a) =>
       margenVueltaC: Number(a.margenVueltaC),
     }),
   })
+
+/*
+ * EL UMBRAL DE «SIN REPORTE» DE LA EMPRESA (11-12-2026): «Considerar sin
+ * reporte después de». Lo lee quien ve la flota y lo cambia quien administra
+ * su configuración (`assets-manage:edit`); la API valida las opciones y
+ * escribe la Auditoría con el antes y el después.
+ */
+const conCompanyId = (ruta) => {
+  const id = empresaActiva()
+  return id ? `${ruta}?companyId=${encodeURIComponent(id)}` : ruta
+}
+export const traerUmbralSinReporte = () => pedirAutenticado(conCompanyId("/api/sin-reporte/umbral"))
+export const guardarUmbralSinReporte = (horas) =>
+  pedirAutenticado(conCompanyId("/api/sin-reporte/umbral"), {
+    method: "PUT",
+    body: JSON.stringify({ umbralHoras: Number(horas) }),
+  })

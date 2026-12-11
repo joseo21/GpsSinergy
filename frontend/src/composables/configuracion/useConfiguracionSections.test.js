@@ -43,10 +43,19 @@ const TODO_CONCEDIDO = {
 
 const claves = (lista) => lista.map((seccion) => seccion.clave)
 
-test("Avanzado y Variables son de la plataforma, no de un permiso", () => {
+test("Variables es de la plataforma; Avanzado lo abre tambien quien administra la flota", () => {
   const empresa = seccionesPermitidas({ empresaId: "company-001", permisos: TODO_CONCEDIDO })
 
-  for (const soloPlataforma of ["avanzado", "variables"]) {
+  // Desde el 11-12-2026 Avanzado tiene «Considerar sin reporte después de»,
+  // que es de la empresa: lo abre `assets-manage:edit` y ve solo esa tarjeta.
+  assert.equal(claves(empresa).includes("avanzado"), true, "un administrador de la flota abre Avanzado")
+  const soloVer = seccionesPermitidas({
+    empresaId: "company-001",
+    permisos: { ...TODO_CONCEDIDO, canManageAssets: false },
+  })
+  assert.equal(claves(soloVer).includes("avanzado"), false, "quien solo ve la flota no")
+
+  for (const soloPlataforma of ["variables"]) {
     assert.equal(
       claves(empresa).includes(soloPlataforma),
       false,
@@ -93,8 +102,8 @@ test("Límites sale de assets-manage:edit y no de reports-view", () => {
    */
   assert.deepEqual(
     claves(administraFlota),
-    ["limites", "alertas"],
-    "y quien sí la administra ve Límites y Alertas, sin arrastrar Etiquetas",
+    ["limites", "alertas", "avanzado"],
+    "y quien sí la administra ve Límites, Alertas y Avanzado (el umbral de sin reporte), sin arrastrar Etiquetas",
   )
 })
 

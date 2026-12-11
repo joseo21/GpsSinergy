@@ -125,7 +125,10 @@ export const createUnreportedExcelWorkbook = async (
       .map((call) => [formatCall(call), consultationFollowUpText(call)].filter(Boolean).join("\n"))
       .join("\n")
     if (history) values.interruptionCount = row.interruptionCount ?? row.interruptions?.length ?? 0
-    sheet.addRow(values)
+    const fila = sheet.addRow(values)
+    // El corte de alimentacion en ROJO, como en la pantalla (11-12-2026).
+    if (!history && values.status === "Corte de alimentación")
+      fila.getCell("status").font = { bold: true, color: { argb: "FFB91C1C" } }
   }
   sheet.getColumn("imei").numFmt = "@"
   sheet.views = [{ state: "frozen", ySplit: 1 }]

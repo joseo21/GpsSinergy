@@ -83,6 +83,8 @@ const ACCIONES = {
   "configuracion/limite_velocidad": { titulo: "Límite de velocidad cambiado" },
   "configuracion/consumo_detenido": { titulo: "Consumo con motor detenido cambiado" },
   "configuracion/ajustes_avanzados": { titulo: "Ajustes avanzados cambiados", sensible: true },
+  // Ajustes avanzados -> «Considerar sin reporte después de» (11-12-2026).
+  "configuracion/umbral_sin_reporte": { titulo: "Umbral de sin reporte cambiado" },
 
   "conductores/crear": { titulo: "Conductor dado de alta" },
   "conductores/editar": { titulo: "Datos del conductor editados" },
@@ -507,6 +509,7 @@ const CAMPOS_DE_CONFIGURACION = {
   caidaMinPts: "Caída: puntos que baja el nivel",
   caidaPtsMin: "Caída: techo de puntos por minuto",
   margenVueltaC: "Temperatura: margen de vuelta",
+  umbral_sin_reporte: "Considerar sin reporte después de",
 }
 
 const conUnidad = (valor, unidad, origen) => {

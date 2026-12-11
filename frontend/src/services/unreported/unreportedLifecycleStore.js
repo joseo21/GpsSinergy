@@ -272,6 +272,9 @@ export const useUnreportedLifecycleStore = () => {
       const falla = (propios.faults || []).at(-1)
       salida[equipmentKey(asset)] = {
         mode: sinReportarAhora ? "active" : "reporting",
+        // CORTE DE ALIMENTACION (11-12-2026): la API lo marca desde el piso
+        // de 30 min aunque no llegue al umbral; va primero y en rojo.
+        corteAlimentacion: sinReportarAhora && callado?.clase === "corte-alimentacion",
         lastSeenAt: ultimoReporte,
         recoveredAt: "",
         outageDurationMs: null,

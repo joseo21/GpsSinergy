@@ -9,4 +9,4 @@
  * de ahora.
  */
 export const estaOffline = (activo = {}) =>
-  String(activo?.estado || "").toLowerCase() === "offline"
+  ["offline", "nunca"].includes(String(activo?.estado || "").toLowerCase())

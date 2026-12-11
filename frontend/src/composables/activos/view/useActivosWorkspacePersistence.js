@@ -36,7 +36,7 @@ const SECCIONES_MUDADAS = {
 // resto que filtraba detenidos, y ahora es alias de `alertas`. Las claves
 // NO se pueden cambiar -- son lo que quedo escrito en la base.
 const ALLOWED_STATUS_FILTERS = [
-  "all", "online", "offline", "moving", "stopped", "idle", "alertas", "alerts",
+  "all", "online", "offline", "nunca", "moving", "stopped", "idle", "alertas", "alerts",
 ]
 
 const normalizeWorkspaceSidebarSection = (section) => {

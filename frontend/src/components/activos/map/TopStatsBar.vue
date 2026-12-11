@@ -72,6 +72,7 @@ const statsCount = computed(() => {
     stopped: 0,
     idle: 0,
     offline: 0,
+    nunca: 0,
   }
 
   props.activos.forEach((activo) => {
@@ -79,6 +80,12 @@ const statsCount = computed(() => {
 
     if (estado === "offline") {
       result.offline += 1
+      return
+    }
+
+    // NUNCA REPORTO (11-12-2026): su propio contador, ni en linea ni offline.
+    if (estado === "nunca") {
+      result.nunca += 1
       return
     }
 
@@ -143,6 +150,14 @@ const stats = computed(() => [
     valueClass: "text-slate-700",
     filter: "offline",
   },
+  {
+    label: "Nunca reportaron",
+    shortLabel: "Nunca",
+    value: statsCount.value.nunca,
+    dot: "bg-slate-300",
+    valueClass: "text-slate-400",
+    filter: "nunca",
+  },
   /*
    * VA AL FINAL Y NO ENTRE LOS ESTADOS.
    *
@@ -183,16 +198,22 @@ const stats = computed(() => [
  * que decide es el alto del MAPA, y el mismo alto de pantalla da mapas
  * muy distintos segun el panel.
  */
-@container contadores-mapa (max-height: 390px) {
+/*
+ * SIETE DESDE EL 11-12-2026 («Nunca reportaron»): la columna mide 7 x 48 +
+ * 6 x 6 = 372 px, asi que el corte pasa de 390 a 446 de alto (372 + el
+ * boton del menu, 52, + 12 abajo + holgura). Y en fila van a 38 px: siete
+ * de 44 son 332 y no entran en los ~290 del telefono; de 38 son 278.
+ */
+@container contadores-mapa (max-height: 446px) {
   .contadores {
     flex-direction: row;
-    gap: 4px;
+    gap: 2px;
   }
 
   .contador {
     flex: none;
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
   }
 }
 </style>

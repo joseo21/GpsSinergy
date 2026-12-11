@@ -293,7 +293,8 @@ export function useActivosCrud({
 
   const handleAddActivo = async (form) => {
     const baseData = buildActivoDataFromForm(form, {
-      estado: "offline",
+      // Recien dado de alta: todavia no mando nada (11-12-2026).
+      estado: "nunca",
       direccion: "Ubicación pendiente de reporte GPS",
     })
 

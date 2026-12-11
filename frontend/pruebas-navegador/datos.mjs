@@ -802,6 +802,9 @@ const RUTAS = [
    * LOS AJUSTES AVANZADOS, que ya no viajan en /api/combustible: solo
    * los lee y los escribe el administrador de plataforma.
    */
+  // «Considerar sin reporte después de» (11-12-2026): el GET; el PUT lo
+  // contesta cada prueba que lo escribe (`offline_sin_reporte.mjs`).
+  [/\/api\/sin-reporte\/umbral/, () => ({ umbralHoras: 6, opciones: [1, 3, 6, 12, 24, 48], defecto: 6 })],
   [/\/api\/umbrales-informe/, () => ({
     umbrales: {
       fallaRalentiPct: 90, fallaMarchaMin: 30,
@@ -1090,8 +1093,9 @@ const equipoSinReporte = (i, nombre, patente, clase, segundosMudo, extra = {}) =
     odometroKm: nunca ? null : 120000 + i * 1000, odometroFuente: "equipo",
     ...(nunca ? { diasDesdeAlta: 102 } : {}),
     // La regla de la API (`sin_reportar.sin_reportar_ahora`, 11-12-2026):
-    // nunca reporto o callado el umbral (6 h) o mas.
-    sinReportar: nunca || segundosMudo >= 6 * H,
+    // nunca reporto, corte de alimentacion (desde 30 min), o callado el
+    // umbral (6 h) o mas.
+    sinReportar: nunca || clase === "corte-alimentacion" || segundosMudo >= 6 * H,
     ...extra,
   }
 }

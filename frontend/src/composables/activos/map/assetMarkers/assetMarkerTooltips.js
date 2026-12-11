@@ -44,6 +44,7 @@ const getActivoStatusLabel = (estado) => {
     idle: "Espera",
     stopped: "Detenido",
     offline: "Offline",
+    nunca: "Nunca reportó",
   }
 
   return labels[estado] || "Sin estado"

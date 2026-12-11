@@ -52,6 +52,9 @@ export const matchesSilenceDays = (row, value, customDays = null) => {
 export const compareUnreportedPriority = (a, b) => {
   if (a.mode === "recovered" && b.mode === "recovered")
     return (Date.parse(b.recoveredAt) || 0) - (Date.parse(a.recoveredAt) || 0)
+  // Los cortes de alimentacion PRIMERO (11-12-2026): son lo mas grave.
+  const corte = Number(!!b.corteAlimentacion) - Number(!!a.corteAlimentacion)
+  if (corte) return corte
   const priority = Number(!!b.workshopReminder) - Number(!!a.workshopReminder)
   if (priority) return priority
   const hours = (row) => (Number.isFinite(row.elapsedHours) ? row.elapsedHours : -1)
