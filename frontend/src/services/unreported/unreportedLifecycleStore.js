@@ -261,7 +261,12 @@ export const useUnreportedLifecycleStore = () => {
         ? callado.ultimoReporte || null
         : cerradas.at(-1)?.recoveredAt || null
       const mudoMs = ultimoReporte ? ahora.value - Date.parse(ultimoReporte) : Infinity
-      const sinReportarAhora = Boolean(callado) && mudoMs > umbralMs
+      // LA REGLA ES DE LA API (11-12-2026): `sinReportar` de cada equipo
+      // (nunca reporto, o callado el umbral de SU empresa o mas). Hasta esa
+      // fecha se recalculaba aca con un umbral del navegador --6 h, o lo que
+      // hubiera quedado guardado--, que podia no ser el de la empresa.
+      const sinReportarAhora =
+        Boolean(callado) && (typeof callado.sinReportar === "boolean" ? callado.sinReportar : mudoMs > umbralMs)
       const lectura = callado && callado.ultimoReporte ? lecturaDe(callado) : undefined
       const propios = registrosPorEquipo.value.get(String(dbIdDe(asset))) || {}
       const falla = (propios.faults || []).at(-1)

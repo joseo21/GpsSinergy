@@ -66,7 +66,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   await ctx.route("**/api/**", (r) => (r.request().method() !== "GET" && !/auth\/(login|refresh|logout)|geocode\/lookup$/.test(r.request().url()) ? r.abort() : r.continue()))
   const p = await entrar(ctx)
   const caso = async (nombre, abrir) => {
-    let abierto = false
+    let abierto
     try { abierto = await abrir() } catch (e) { fallas.push(`${ancho} · ${nombre}: no se pudo abrir (${String(e).split("\n")[0].slice(0, 140)})`); return }
     if (abierto === "sin-permiso") { filas.push(`${ancho} · ${nombre}: el verificador no ve el boton (sin permiso): NO SE PUEDE MEDIR aca`); return }
     await p.waitForTimeout(1200)

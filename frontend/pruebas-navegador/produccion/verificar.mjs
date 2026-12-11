@@ -497,6 +497,44 @@ const medirMapa = (p) =>
   await ctx.close()
 }
 
+// ── OFFLINE Y SIN REPORTE CONTRA LA API (11-12-2026) ───────────────
+// El contador «Offline» de Flota es lo que /api/live dice `online: false`,
+// y la solapa, el pie y la barra de Sin reporte son los `sinReportar` de
+// /api/offline: una regla cada uno, escrita en `sin_reportar` de la API.
+{
+  const { ctx, p } = await contexto(1440, 900)
+  const resp = []
+  p.on("response", async (r) => {
+    if (!/\/api\/(live|offline)(\?|$)/.test(r.url())) return
+    try { resp.push({ url: r.url(), cuerpo: await r.json() }) } catch { /* */ }
+  })
+  // Lo que llega por el socket (se conecta DESPUES de /api/live): un equipo
+  // dormido que despierta entre la respuesta y la lectura del contador.
+  const despiertos = new Set()
+  p.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => {
+    try { const m = JSON.parse(String(payload)); if (m?.online) despiertos.add(String(m.imei)) } catch { /* */ }
+  }))
+  await ir(p, "activos")
+  const live = [...resp].reverse().find((x) => /\/api\/live/.test(x.url))?.cuerpo || []
+  await p.waitForTimeout(1500)
+  const offPantalla = Number((await p.locator('[data-prueba="contador-offline"]').first().textContent()).match(/\d+/)?.[0])
+  const offApi = live.filter((x) => x.online === false && !despiertos.has(String(x.imei))).length
+  await ir(p, "offline")
+  const lista = [...resp].reverse().find((x) => /\/api\/offline\?(?!.*resumen)/.test(x.url))?.cuerpo
+  const sinApi = (lista?.equipos || []).filter((e) => e.sinReportar).length
+  const solapa = Number((await p.getByRole("button", { name: /Equipos sin reportar/ }).first().innerText()).match(/(\d+)\s*$/)?.[1])
+  const pie = Number((await p.locator("text=/Mostrando \\d+ a \\d+ de \\d+/").first().innerText()).match(/de (\d+)/)?.[1])
+  const barra = await p.locator('a[aria-label^="Sin reporte"]').first().getAttribute("aria-label").catch(() => "")
+  const nBarra = Number(barra?.match(/\((\d+)\)/)?.[1] ?? 0)
+  anota(`escritorio · Offline: Flota ${offPantalla}, /api/live ${offApi} · Sin reporte: API ${sinApi} (resumen ${lista?.resumen?.sinReportar}), solapa ${solapa}, pie ${pie}, barra ${nBarra}`)
+  assert.equal(offPantalla, offApi, "Flota: el contador Offline es lo que dice /api/live")
+  assert.equal(lista?.resumen?.sinReportar, sinApi, "Sin reporte: el resumen cuenta los marcados")
+  assert.equal(solapa, sinApi, "Sin reporte: la solapa es lo que dice la API")
+  assert.equal(pie, sinApi, "Sin reporte: la lista es lo que dice la API")
+  assert.equal(nBarra, sinApi, "Sin reporte: el contador de la barra es lo que dice la API")
+  await ctx.close()
+}
+
 // ── LO QUE LA API LE RECHAZARIA NO SE LE MUESTRA (11-11-2026) ─────
 // El verificador es Visualizador: solo «view». Cada accion de esta lista
 // pide un permiso que no tiene (ver `utils/auth/accionesPermitidas.js`),

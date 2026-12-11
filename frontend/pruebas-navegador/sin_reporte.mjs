@@ -114,10 +114,11 @@ await p.waitForTimeout(800)
 
 assert.deepEqual([...empresas], ["company-001"], "la empresa viaja sin prefijo doble")
 const texto = await p.innerText(".unreported-workspace")
-// Los 12 que reportaron alguna vez estan callados mas de 6 h respecto del
-// reloj de hoy (los datos son del 11-11) y los 2 que nunca reportaron
-// tambien cuentan: son 14.
-assert.match(texto, /14 equipos|de 14/i, "los 14 equipos de la API")
+// LA LISTA ES LA MARCA `sinReportar` DE LA API (11-12-2026), no una cuenta
+// del navegador: decia 14 porque recalculaba el silencio contra el reloj de
+// hoy sobre datos fechados el 11-11. La API la calcula al momento del pedido.
+const deLaApi = SIN_REPORTE("/api/offline").equipos.filter((e) => e.sinReportar).length
+assert.match(texto, new RegExp(`${deLaApi} equipos|de ${deLaApi}`, "i"), `los ${deLaApi} equipos que la API marca`)
 assert.match(texto, /Furgón reparto 053/, "primero el que lleva más tiempo callado, como ordena el diseño")
 assert.match(texto, /Pendiente de confirmar|Sin consulta/i, "lo no registrado dice que no hay nada")
 assert.doesNotMatch(texto, /Grúa 7/, "la grúa no está sin reportar hoy: no va en esta solapa")

@@ -264,8 +264,34 @@ export const mapearPosicion = (pos, activoId, opciones = {}) => {
 export const puntoDeHistorial = (fila, { activoId, imei, patente } = {}) =>
   mapearPosicion({ ...fila, gps_valid: fila?.gps_valid ?? true, imei, patente }, activoId, { online: true })
 
+/**
+ * SI UN DATO DEL VIVO SE ACEPTA, dado el que ya se tiene (11-12-2026).
+ *
+ * - Uno MAS VIEJO no: los equipos descargan buffers al reconectar, y un
+ *   lote de ayer mandaria el vehiculo al pasado en el mapa.
+ * - Uno MAS NUEVO si.
+ * - Uno con el MISMO instante, solo si cambio si esta en linea. Es el caso
+ *   del equipo que SE CALLA: no manda nada, su ultimo paquete es el mismo,
+ *   y lo unico que cambia es que la API ya lo cuenta offline (pasaron
+ *   `sin_reportar.OFFLINE_MINUTOS`). Hasta esa fecha se descartaba, y una
+ *   pestana de Flota abierta 12 minutos decia 12 Offline donde habia 29.
+ */
+export const debeAceptar = (previo, pos) => {
+  if (!previo?.timestamp || !pos?.ts) return true
+  const nuevo = Date.parse(pos.ts)
+  const viejo = Date.parse(previo.timestamp)
+  if (!Number.isFinite(nuevo) || !Number.isFinite(viejo)) return true
+  if (nuevo !== viejo) return nuevo > viejo
+  if (pos.online === undefined) return false
+  return Boolean(pos.online) !== (previo.estado !== TELEMETRY_STATUS.OFFLINE)
+}
+
 /** El stream en vivo si recibe `online` del backend. */
 const mapearUpdate = (pos, activoId) => mapearPosicion(pos, activoId)
+
+// Cada cuanto se vuelve a pedir el estado (Online/Offline) de la flota: el
+// mismo ritmo con que la API recalcula su cache (`LIVE_REFRESH_S`).
+export const REFRESCO_ESTADO_MS = 60 * 1000
 
 // «company-001» -> 1; sin empresa en la ruta, nada (la API usa la primera).
 const tenantDeLaRuta = () => {
@@ -296,6 +322,7 @@ export const createApiTelemetryStream = ({
   let reconnectMs = RECONNECT_BASE_MS
   let reconnectTimer = null
   let corriendo = false
+  let refrescoTimer = null
 
   /*
    * El alcance del mapa. La logica vive en `alcanceDelMapa.js` para poder
@@ -349,7 +376,8 @@ export const createApiTelemetryStream = ({
     const previo = telemetryState.get(activoId)
     // Los equipos descargan buffers viejos al reconectar. Sin esta guarda
     // un lote con datos de ayer manda el vehiculo al pasado en el mapa.
-    if (previo?.timestamp && pos.ts && new Date(pos.ts) <= new Date(previo.timestamp)) return
+    // y la regla del mismo instante (el equipo que se calla), en `debeAceptar`.
+    if (!debeAceptar(previo, pos)) return
 
     const update = mapearUpdate(pos, activoId)
     telemetryState.set(activoId, update)
@@ -408,6 +436,24 @@ export const createApiTelemetryStream = ({
       avisarPedido("[telemetria] carga inicial fallo:", error, "warn")
 
       return false
+    }
+  }
+
+  /*
+   * EL ESTADO SE VUELVE A PEDIR CADA MINUTO (11-12-2026). El WebSocket solo
+   * trae PAQUETES, y un equipo que se calla no manda ninguno: nada le decia
+   * a la pantalla que habia pasado a Offline. /api/live sale de la cache
+   * de Redis (la API la recalcula cada 60 s), asi que es barato; entra por
+   * `registrar`, que solo deja pasar lo que cambio.
+   */
+  const refrescarEstado = async () => {
+    if (!corriendo) return
+    try {
+      const { pedirAutenticado } = await import("../services/auth/apiAuthAdapter.js")
+      const lista = (await pedirAutenticado(tenantId ? `/api/live?tenant_id=${tenantId}` : "/api/live")) || []
+      lista.forEach(registrar)
+    } catch (error) {
+      avisarPedido("[telemetria] no se pudo refrescar el estado:", error, "warn")
     }
   }
 
@@ -485,6 +531,7 @@ export const createApiTelemetryStream = ({
       else programarReconexion()
     })
     timerId = window.setInterval(tick, intervalMs)
+    refrescoTimer = window.setInterval(refrescarEstado, REFRESCO_ESTADO_MS)
   }
 
   const stop = () => {
@@ -497,6 +544,10 @@ export const createApiTelemetryStream = ({
     if (reconnectTimer) {
       window.clearTimeout(reconnectTimer)
       reconnectTimer = null
+    }
+    if (refrescoTimer) {
+      window.clearInterval(refrescoTimer)
+      refrescoTimer = null
     }
     if (socket) {
       socket.onclose = null

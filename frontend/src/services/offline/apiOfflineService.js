@@ -93,7 +93,12 @@ export const contadorSinReporte = (companyId) => {
   const refrescar = async () => {
     try {
       const resumen = await traerResumenSinReporte(companyId)
-      contadores.value = { ...contadores.value, [clave]: resumen?.requiereRevision ?? 0 }
+      // LO QUE LISTA LA PANTALLA (11-12-2026): `sinReportar` es la misma
+      // regla que «Equipos sin reportar» (`sin_reportar.sin_reportar_ahora`
+      // en la API). `requiereRevision` contaba otra cosa --los cortes de
+      // alimentacion desde 30 min, sin los que nunca reportaron hace menos
+      // de 7 dias-- y el numero de la barra no coincidia con la lista.
+      contadores.value = { ...contadores.value, [clave]: resumen?.sinReportar ?? resumen?.requiereRevision ?? 0 }
     } catch {
       // Un contador que no se pudo actualizar no tiene por que romper el
       // menu: se deja el ultimo valor conocido.

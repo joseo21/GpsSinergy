@@ -1089,6 +1089,9 @@ const equipoSinReporte = (i, nombre, patente, clase, segundosMudo, extra = {}) =
     senal: nunca ? null : 3, satelites: nunca ? null : 9, combustible: null,
     odometroKm: nunca ? null : 120000 + i * 1000, odometroFuente: "equipo",
     ...(nunca ? { diasDesdeAlta: 102 } : {}),
+    // La regla de la API (`sin_reportar.sin_reportar_ahora`, 11-12-2026):
+    // nunca reporto o callado el umbral (6 h) o mas.
+    sinReportar: nunca || segundosMudo >= 6 * H,
     ...extra,
   }
 }
@@ -1185,6 +1188,7 @@ export const SIN_REPORTE = (url) => {
     requiereRevision: EQUIPOS_SIN_REPORTE.filter((e) => e.gravedad >= 2).length,
     sinConexion: EQUIPOS_SIN_REPORTE.filter((e) => e.clase === "sin-conexion").length,
     nuncaReporto: EQUIPOS_SIN_REPORTE.filter((e) => e.clase === "nunca-reporto").length,
+    sinReportar: EQUIPOS_SIN_REPORTE.filter((e) => e.sinReportar).length,
     umbralHoras: 6, normalMinutos: 30,
   }
   return /resumen=1/.test(url) ? resumen : { equipos: EQUIPOS_SIN_REPORTE, resumen }
