@@ -19,7 +19,16 @@ docker run --rm -v "$SALIDA":/x alpine sh -c 'rm -rf /x/*.png' >/dev/null
 limpiar() { local c=$?; docker rm -f "$MARCA" >/dev/null 2>&1 || true; exit $c; }
 trap limpiar EXIT INT TERM PIPE
 
-docker run --rm --name "$MARCA" --env-file "$CRED" \
+# La clave de /arreglos-pendientes (11-12-2026), solo si el guion la pide
+# (PENDIENTES=1). Entra igual que la del verificador: por --env-file.
+EXTRA=()
+if [ "${PENDIENTES:-}" = "1" ]; then
+  P="$HOME/.config/gps-verificacion/pendientes.env"
+  [ "$(stat -c %a "$P")" = "600" ] || { echo "$P tiene que ser 600"; exit 1; }
+  EXTRA=(--env-file "$P")
+fi
+
+docker run --rm --name "$MARCA" --env-file "$CRED" "${EXTRA[@]}" \
   -v "$AQUI":/prueba:ro -v "$AQUI/../recorridoDeEmpresa.mjs":/comun/recorridoDeEmpresa.mjs:ro -v "$AQUI/../leerXlsx.mjs":/comun/leerXlsx.mjs:ro \
   -v "$SALIDA":/salida -w /trabajo --tmpfs /trabajo -e EMPRESA="${EMPRESA:-}" \
   -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 -e TZ=America/Santiago -e BASE_URL="${BASE_URL:-}" -e INFORMES="${INFORMES:-}" -e EXIGIR="${EXIGIR:-}" \
