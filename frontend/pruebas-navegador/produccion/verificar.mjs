@@ -510,14 +510,21 @@ const medirMapa = (p) =>
   })
   // Lo que llega por el socket (se conecta DESPUES de /api/live): un equipo
   // dormido que despierta entre la respuesta y la lectura del contador.
-  const despiertos = new Set()
+  const marcos = []
   p.on("websocket", (ws) => ws.on("framereceived", ({ payload }) => {
-    try { const m = JSON.parse(String(payload)); if (m?.online) despiertos.add(String(m.imei)) } catch { /* */ }
+    try { const m = JSON.parse(String(payload)); if (m?.imei) marcos.push(m) } catch { /* */ }
   }))
   await ir(p, "activos")
   const live = [...resp].reverse().find((x) => /\/api\/live/.test(x.url))?.cuerpo || []
   await p.waitForTimeout(1500)
   const offPantalla = Number((await p.locator('[data-prueba="contador-offline"]').first().textContent()).match(/\d+/)?.[0])
+  // Lo que el navegador ACEPTA del socket (`debeAceptar`): solo lo mas nuevo
+  // que lo de /api/live. Un paquete que el equipo descarga de su memoria,
+  // con un instante anterior, no despierta a nadie -- y la API lo manda con
+  // `online: true` igual (anotado como pendiente el 11-12-2026).
+  const tsLive = new Map(live.map((x) => [String(x.imei), Date.parse(x.ts)]))
+  const despiertos = new Set(marcos.filter((m) => m.online && Date.parse(m.ts) > (tsLive.get(String(m.imei)) ?? -Infinity)).map((m) => String(m.imei)))
+  const viejos = marcos.filter((m) => Date.parse(m.ts) <= (tsLive.get(String(m.imei)) ?? -Infinity)).length
   const offApi = live.filter((x) => x.online === false && !despiertos.has(String(x.imei))).length
   // LOS QUE CRUZAN EL MINUTO: /api/assets calcula al momento y /api/live sale
   // de una cache de hasta 60 s, asi que un equipo que justo pasa los 10 min
@@ -535,7 +542,7 @@ const medirMapa = (p) =>
   const pie = Number((await p.locator("text=/Mostrando \\d+ a \\d+ de \\d+/").first().innerText()).match(/de (\d+)/)?.[1])
   const barra = await p.locator('a[aria-label^="Sin reporte"]').first().getAttribute("aria-label").catch(() => "")
   const nBarra = Number(barra?.match(/\((\d+)\)/)?.[1] ?? 0)
-  anota(`escritorio · Offline: Flota ${offPantalla}, /api/live ${offApi} (cruzando el minuto: ${enTransito}) · Sin reporte: API ${sinApi} (resumen ${lista?.resumen?.sinReportar}), solapa ${solapa}, pie ${pie}, barra ${nBarra}`)
+  anota(`escritorio · Offline: Flota ${offPantalla}, /api/live ${offApi} (cruzando el minuto: ${enTransito}; por el socket ${marcos.length} paquetes, ${despiertos.size} despertaron, ${viejos} ya conocidos o anteriores) · Sin reporte: API ${sinApi} (resumen ${lista?.resumen?.sinReportar}), solapa ${solapa}, pie ${pie}, barra ${nBarra}`)
   assert.ok(Math.abs(offPantalla - offApi) <= enTransito, `Flota: el contador Offline (${offPantalla}) es lo que dice /api/live (${offApi}), salvo los ${enTransito} que cruzan el minuto`)
   assert.equal(lista?.resumen?.sinReportar, sinApi, "Sin reporte: el resumen cuenta los marcados")
   assert.equal(solapa, sinApi, "Sin reporte: la solapa es lo que dice la API")
