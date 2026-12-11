@@ -501,6 +501,30 @@ const handleSelectUser = (userId) => {
   openUserDrawer()
 }
 
+/*
+ * LO QUE ABRE LA BARRA DE BUSQUEDA GLOBAL (11-12-2026): `?usuario=<id>` abre
+ * la ficha de ESE usuario cuando la lista cargo (una vez), y `?buscar=`
+ * deja la lista filtrada por ese texto.
+ */
+watch(
+  () => route.query.buscar,
+  (q) => {
+    if (q) searchTerm.value = String(q)
+  },
+  { immediate: true },
+)
+let usuarioDeRutaAbierto = ""
+watch(
+  () => [route.query.usuario, (users.value || []).length],
+  ([id]) => {
+    if (!id || usuarioDeRutaAbierto === String(id)) return
+    if (!(users.value || []).some((u) => String(u.id) === String(id))) return
+    usuarioDeRutaAbierto = String(id)
+    handleSelectUser(String(id))
+  },
+  { immediate: true },
+)
+
 const handleDrawerKeydown = (event) => {
   if (event.key === "Escape" && showUserDrawer.value && !showEditorModal.value) {
     closeUserDrawer()

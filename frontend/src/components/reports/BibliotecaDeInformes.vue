@@ -866,6 +866,32 @@ const openReportExecution = (report) => {
   isExecutionModalOpen.value = true
 }
 
+/*
+ * LO QUE ABRE LA BARRA DE BUSQUEDA GLOBAL (11-12-2026): `?buscar=` deja la
+ * biblioteca filtrada por ese texto (en la pantalla Informes; en Flota el
+ * buscador es el de su cabecera), y `?ejecutar=<id>` abre «Ejecutar informe»
+ * con ESE informe, una vez, cuando la biblioteca y los activos cargaron.
+ */
+watch(
+  () => route.query.buscar,
+  (q) => {
+    if (q && !buscaAfuera.value) reportSearch.value = String(q)
+  },
+  { immediate: true },
+)
+let ejecutarAplicado = ""
+watch(
+  () => [route.query.ejecutar, reportRows.value.length, reportAssets.value.length],
+  ([id]) => {
+    if (!id || ejecutarAplicado === String(id) || buscaAfuera.value) return
+    const fila = reportRows.value.find((r) => String(r.template?.id) === String(id))
+    if (!fila || !canExecuteReport(fila)) return
+    ejecutarAplicado = String(id)
+    openReportExecution(fila)
+  },
+  { immediate: true },
+)
+
 const openEditModal = (template) => {
   if (!template) return
 

@@ -955,6 +955,34 @@ watch(
   { immediate: true },
 )
 
+/*
+ * LA DIRECCION MANDA (11-12-2026): `?activoId=` selecciona ESE vehiculo
+ * cuando la flota termina de cargar --el mapa se centra en el y la tabla
+ * deja su fila a la vista--, y `?buscar=` deja la tabla filtrada por ese
+ * texto, con el texto en su buscador. Es lo que abre la barra de busqueda
+ * global. Se aplica UNA vez por pedido: despues manda la persona.
+ */
+let pedidoDeRutaAplicado = ""
+watch(
+  () => [getRouteSelectedActivoId(), String(route.query.buscar || ""), (personalMapActivos.value || []).length],
+  async ([idRuta, buscar, cuantos]) => {
+    const pedido = `${idRuta}|${buscar}`
+    if ((!idRuta && !buscar) || !cuantos || pedidoDeRutaAplicado === pedido) return
+    if (idRuta && !(personalMapActivos.value || []).some((a) => normalizeId(a.id) === idRuta)) return
+    pedidoDeRutaAplicado = pedido
+    if (buscar) {
+      setSidebarSection("activos")
+      filters.statusFilter.value = "all"
+      setSidebarSearch(buscar)
+    }
+    if (idRuta) {
+      if (normalizeId(selectedId.value) !== idRuta) selectedId.value = idRuta
+      await refreshMapLayout(true)
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
   preloadFleetModals()
   flushPendingMapTelemetryBatch()

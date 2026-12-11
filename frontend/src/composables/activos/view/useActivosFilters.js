@@ -65,6 +65,9 @@ export function useActivosFilters({
         normalizeText(activo.vehiculo).includes(term) ||
         normalizeText(activo.name).includes(term) ||
         normalizeText(activo.nombrePantalla).includes(term) ||
+        // La patente tambien (11-12-2026): la barra de busqueda global la
+        // encuentra por patente, y abrir «varios» trae ese texto aca.
+        normalizeText(activo.patente).includes(term) ||
         normalizeText(activo.trackerModelLabel).includes(term) ||
         normalizeText(activo.trackerManufacturer).includes(term) ||
         normalizeText(activo.protocol).includes(term) ||

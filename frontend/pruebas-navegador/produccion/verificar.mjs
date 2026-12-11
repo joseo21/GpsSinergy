@@ -559,6 +559,34 @@ const medirMapa = (p) =>
   await ctx.close()
 }
 
+// ── LA BARRA DE BUSQUEDA GLOBAL ABRE ESE VEHICULO (11-12-2026) ────────
+// Desde Informes: «HWFY29» y «Abrir» llevan a Flota con HWFY29 seleccionado
+// y su fila a la vista. Hasta esa fecha «Abrir» abria el primero de la
+// lista, y el vehiculo pedido se perdia al entrar a Flota desde otra pantalla.
+{
+  const { ctx, p } = await contexto(1440, 900)
+  await ir(p, "informes")
+  const caja = p.locator('[data-prueba="buscador-global"]').first()
+  await caja.click()
+  await caja.fill("HWFY29")
+  await p.waitForTimeout(700)
+  await p.locator('[data-prueba="buscador-global-abrir"]').first().click()
+  await p.waitForTimeout(4000)
+  const url = new URL(p.url())
+  const fila = await p.evaluate(() => {
+    const f = [...document.querySelectorAll("tr[data-activo-id]")].find((tr) => /fff7ed/.test(tr.className))
+    if (!f) return null
+    const r = f.getBoundingClientRect()
+    const caja = f.closest("[class*=overflow]")?.getBoundingClientRect() || { top: 0, bottom: innerHeight }
+    return { texto: f.innerText.replace(/\s+/g, " ").slice(0, 50), visible: r.top >= caja.top - 1 && r.bottom <= caja.bottom + 1 }
+  })
+  anota(`escritorio · Buscar «HWFY29» y Abrir: ${url.pathname}${url.search} · fila seleccionada «${fila?.texto}» a la vista: ${fila?.visible}`)
+  assert.match(url.pathname, /\/activos$/, "la barra abre Flota")
+  assert.match(fila?.texto || "", /HWFY29/, "queda seleccionado HWFY29 y no otro")
+  assert.ok(fila?.visible, "con su fila a la vista")
+  await ctx.close()
+}
+
 // ── LO QUE LA API LE RECHAZARIA NO SE LE MUESTRA (11-11-2026) ─────
 // El verificador es Visualizador: solo «view». Cada accion de esta lista
 // pide un permiso que no tiene (ver `utils/auth/accionesPermitidas.js`),

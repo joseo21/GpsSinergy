@@ -180,8 +180,8 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref } from "vue"
-import { useRouter } from "vue-router"
+import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
 
 import CompanyCatalog from "../components/empresas/CompanyCatalog.vue"
 import CompanyFiltersPanel from "../components/empresas/CompanyFiltersPanel.vue"
@@ -203,6 +203,7 @@ const CompanyConfigPanel = defineAsyncComponent(loadCompanyConfigPanel)
 const CompanyEditorModal = defineAsyncComponent(loadCompanyEditorModal)
 
 const router = useRouter()
+const route = useRoute()
 
 const { isPlatformAdmin } = useAuthSession()
 
@@ -250,6 +251,15 @@ const {
   setSuspendida,
   getCompanyHealth,
 } = useCompanyManagement({ esPlataforma: computed(() => Boolean(isPlatformAdmin.value)) })
+
+// `?buscar=` lo manda la barra de busqueda global (11-12-2026).
+watch(
+  () => route.query.buscar,
+  (q) => {
+    if (q) searchTerm.value = String(q)
+  },
+  { immediate: true },
+)
 
 // Crear una empresa es de la cuenta de plataforma (`crear_empresa` lo
 // exige asi); editar el contacto, de quien tiene `companies-manage:edit` en

@@ -100,10 +100,22 @@ export function useAppHeaderGlobalSearchState({ openDropdown } = {}) {
     openDropdown?.()
   }
 
+  /*
+   * APLICA LO ESCRITO YA, sin esperar el retardo (11-12-2026). «Abrir» y
+   * Enter deciden sobre lo que la persona ESCRIBIO, no sobre la lista de
+   * hace 150 ms: escribiendo rapido y apretando, se abria el primero de la
+   * lista vieja --con la busqueda vacia, el primer activo de la flota--.
+   */
+  const confirmarBusqueda = () => {
+    if (globalSearchTimer) clearTimeout(globalSearchTimer)
+    debouncedGlobalSearchQuery.value = globalSearchQuery.value
+  }
+
   return {
     globalSearchType,
     globalSearchQuery,
     debouncedGlobalSearchQuery,
+    confirmarBusqueda,
     globalSearchPlaceholder,
     globalSearchEmptyMessage,
     globalSearchTypeOptions,

@@ -236,13 +236,28 @@ export function useActivosWorkspacePersistence({
       selectedGeofenceId.value = normalizeId(settings.selectedGeofenceId) || null
     }
 
-    const nextSelectedActivoId = normalizeId(settings.selectedActivoId || settings.selectedId)
+    /*
+     * LO QUE PIDE LA DIRECCION MANDA SOBRE LO GUARDADO (11-12-2026): la barra
+     * de busqueda global abre `?activoId=` (ese vehiculo) o `?buscar=` (la
+     * flota filtrada). Restaurar el espacio despues la pisaba, y
+     * `ensureSelectedActivo` con la flota todavia sin cargar borraba la
+     * seleccion: se llegaba a Flota sin el vehiculo pedido.
+     */
+    const activoDeLaRuta = normalizeId(route?.query?.activoId || route?.query?.assetId || route?.query?.asset)
+    const buscarDeLaRuta = String(route?.query?.buscar || "").trim()
+    if (buscarDeLaRuta) {
+      sectionSearch.value = { ...sectionSearch.value, activos: buscarDeLaRuta }
+      activeSidebarSection.value = "activos"
+      statusFilter.value = "all"
+    }
+
+    const nextSelectedActivoId = activoDeLaRuta || normalizeId(settings.selectedActivoId || settings.selectedId)
 
     if (nextSelectedActivoId) {
       selectedId.value = nextSelectedActivoId
     }
 
-    ensureSelectedActivo()
+    if (!activoDeLaRuta) ensureSelectedActivo()
     await refreshMapLayout(true)
   }
 

@@ -108,6 +108,7 @@ const createSearchResult = ({
   subtitle = "",
   meta = "",
   path,
+  companyId = "",
   searchValues = [],
 }) => {
   const searchableText = [typeLabel, title, subtitle, meta, ...searchValues]
@@ -123,6 +124,7 @@ const createSearchResult = ({
     subtitle,
     meta,
     path,
+    companyId,
     searchText: normalizeSearchText(searchableText),
   }
 }
@@ -135,6 +137,7 @@ export const useGlobalSearch = ({
   companies,
   getAccessibleCompanyEntryPath,
   reportTypes,
+  reportTemplates,
   users,
   visibleAssets,
   workspaces,
@@ -288,6 +291,7 @@ export const useGlobalSearch = ({
           path: assetId
             ? `/app/${companyId}/activos?activoId=${encodeURIComponent(assetId)}`
             : `/app/${companyId}/activos`,
+          companyId,
           searchValues: [
             plate,
             asset.deviceId,
@@ -313,6 +317,27 @@ export const useGlobalSearch = ({
     if (!path) return []
 
     const activeCompanyName = getCompanyName(activeCompany.value)
+    const empresa = (path.match(/^\/app\/([^/]+)\//) || [])[1] || ""
+
+    /*
+     * LOS INFORMES DE LA BIBLIOTECA (11-12-2026), no los tipos del catalogo:
+     * abrir uno lleva a Informes con ESE informe listo para ejecutar
+     * (`?ejecutar=<id>`). Solo los activos: uno inactivo no se ejecuta.
+     */
+    const plantillas = toArray(reportTemplates).filter((t) => !t.status || t.status === "active")
+    if (plantillas.length) {
+      return plantillas.map((plantilla) => createSearchResult({
+        id: plantilla.id,
+        type: "report",
+        typeLabel: "Informe",
+        title: plantilla.name || "Informe",
+        subtitle: activeCompany.value ? activeCompanyName : "Biblioteca de informes",
+        meta: plantilla.description || "",
+        path: `${path}?ejecutar=${encodeURIComponent(plantilla.id)}`,
+        companyId: empresa,
+        searchValues: [plantilla.category, plantilla.description],
+      }))
+    }
 
     return toArray(reportTypes).map((reportType) => {
       return createSearchResult({
@@ -341,12 +366,13 @@ export const useGlobalSearch = ({
           id: user.id,
           type: "user",
           typeLabel: "Usuario",
+          // Su FICHA, no la lista (11-12-2026).
+          path: `${path}${path.includes("?") ? "&" : "?"}usuario=${encodeURIComponent(user.id)}`,
           title: getUserName(user),
           subtitle: [user.email || user.username || "Sin correo", companyNames.join(", ")]
             .filter(Boolean)
             .join(" - "),
           meta: user.status === "active" ? "Activo" : "Inactivo",
-          path,
           searchValues: [user.username, user.roleId, user.email, ...companyNames],
         })
       })

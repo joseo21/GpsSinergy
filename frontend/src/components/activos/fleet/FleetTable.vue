@@ -292,7 +292,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import { withGeofenceLocationAddress } from "../../../utils/activos/geofenceMembershipUtils.js"
 import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
@@ -691,10 +691,34 @@ watch(
   },
 )
 
+/*
+ * Y SU FILA A LA VISTA (11-12-2026): saltar a la pagina no alcanza, la
+ * pagina tiene 50 filas. Es lo que pide abrir un vehiculo desde la barra de
+ * busqueda global; `nearest` no mueve nada si ya se ve.
+ */
+const mostrarFilaSeleccionada = async () => {
+  if (!selectedIdString.value) return
+  await nextTick()
+  const fila = [...document.querySelectorAll("tr[data-activo-id]")].find(
+    (tr) => tr.getAttribute("data-activo-id") === selectedIdString.value,
+  )
+  fila?.scrollIntoView?.({ block: "nearest" })
+}
+
 watch(
   () => props.selectedId,
   () => {
     goToSelectedActivoPage()
+    mostrarFilaSeleccionada()
+  },
+  { immediate: true },
+)
+watch(
+  () => props.activos.length,
+  () => {
+    if (!selectedIdString.value) return
+    goToSelectedActivoPage()
+    mostrarFilaSeleccionada()
   },
 )
 

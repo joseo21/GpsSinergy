@@ -273,6 +273,14 @@ const titulosDeAcciones = computed(
 )
 
 const searchTerm = ref("")
+// `?buscar=` lo manda la barra de busqueda global (11-12-2026).
+watch(
+  () => route.query.buscar,
+  (q) => {
+    if (q) searchTerm.value = String(q)
+  },
+  { immediate: true },
+)
 const selectedAction = ref("")
 const selectedModule = ref("")
 const selectedStatus = ref("")

@@ -1,6 +1,6 @@
 <template>
   <div v-if="enabled">
-    <form class="relative" @submit.prevent="openFirstGlobalSearchResult">
+    <form class="relative" @submit.prevent="abrir">
       <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/45">
         <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" aria-hidden="true">
           <path
@@ -18,8 +18,12 @@
         autocomplete="off"
         :placeholder="globalSearchPlaceholder"
         class="h-10 w-full rounded-xl border border-white/10 bg-white/[0.06] pl-9 pr-20 text-sm font-semibold text-white outline-none transition placeholder:text-white/40 focus:border-[#ff6600] focus:bg-white/[0.09] focus:ring-2 focus:ring-[#ff6600]/20"
+        data-prueba="buscador-global"
         @focus="openDropdown"
         @input="openDropdown"
+        @keydown.down.prevent="mover(1)"
+        @keydown.up.prevent="mover(-1)"
+        @keydown.esc.prevent="closeSearchPanel"
       />
 
       <button
@@ -35,7 +39,8 @@
       <button
         type="submit"
         class="absolute right-1.5 top-1/2 h-7 w-16 -translate-y-1/2 rounded-lg bg-[#ff6600] text-[10px] font-black text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:opacity-45"
-        :disabled="!firstGlobalSearchResult"
+        data-prueba="buscador-global-abrir"
+        :disabled="!displayedGlobalSearchResults.length"
       >
         Abrir
       </button>
@@ -104,11 +109,15 @@
 
         <div class="max-h-[330px] overflow-auto p-2">
           <button
-            v-for="result in displayedGlobalSearchResults"
+            v-for="(result, indice) in displayedGlobalSearchResults"
             :key="result.id"
+            :ref="(el) => (filasDeResultados[indice] = el)"
             type="button"
+            data-prueba="buscador-global-resultado"
+            :aria-selected="indice === resaltado ? 'true' : 'false'"
             class="group grid w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-white/10"
-            :class="isActiveCompany(result) ? 'bg-[#ff6600]/15' : ''"
+            :class="indice === resaltado ? 'bg-white/10' : isActiveCompany(result) ? 'bg-[#ff6600]/15' : ''"
+            @mouseenter="resaltado = indice"
             @click="openGlobalSearchResult(result)"
           >
             <span
@@ -134,7 +143,9 @@
           </button>
 
           <div v-if="!displayedGlobalSearchResults.length" class="px-3 py-7 text-center">
-            <p class="text-[12px] font-black text-white">Sin resultados</p>
+            <p class="text-[12px] font-black text-white" data-prueba="buscador-global-vacio">
+              {{ globalSearchQuery.trim() ? `Sin resultados para «${globalSearchQuery.trim()}»` : "Sin resultados" }}
+            </p>
             <p class="mt-1 text-[10px] font-semibold text-white/45">
               {{ globalSearchEmptyMessage }}
             </p>
@@ -146,8 +157,11 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, nextTick, ref, watch } from "vue"
 import { useRouter } from "vue-router"
+
+import { useReportTemplates } from "../../composables/reports/useReportTemplates.js"
+import { moverResaltado, queAbrir } from "../../utils/search/queAbrir.js"
 
 import {
   globalSearchTypeOptions,
@@ -223,6 +237,7 @@ const {
   globalSearchEmptyMessage,
   selectGlobalSearchType,
   clearGlobalSearch,
+  confirmarBusqueda,
 } = useAppHeaderGlobalSearchState({
   openDropdown,
 })
@@ -249,7 +264,10 @@ const getAccessibleCompanyEntryPath = (...args) => {
     : ""
 }
 
-const { firstGlobalSearchResult, globalSearchResults } = useGlobalSearch({
+// Los informes de la biblioteca, para abrir UNO listo para ejecutar.
+const { reportTemplates } = useReportTemplates()
+
+const { globalSearchResults } = useGlobalSearch({
   activeCompanyId,
   auditRecords,
   canAccessFunction,
@@ -258,6 +276,7 @@ const { firstGlobalSearchResult, globalSearchResults } = useGlobalSearch({
   getAccessibleCompanyEntryPath,
   query: debouncedGlobalSearchQuery,
   reportTypes,
+  reportTemplates,
   typeFilter: globalSearchType,
   users,
   visibleAssets,
@@ -293,12 +312,37 @@ const openGlobalSearchResult = (result) => {
   router.push(result.path)
 }
 
-const openFirstGlobalSearchResult = () => {
-  const firstResult = firstGlobalSearchResult.value
-
-  if (firstResult) {
-    openGlobalSearchResult(firstResult)
-  }
+/*
+ * «ABRIR» Y ENTER (11-12-2026), con la regla de `utils/search/queAbrir.js`:
+ * el resaltado; si no, el unico; si hay varios, la pantalla del tipo
+ * filtrada por el texto; si no hay ninguno, nada. Hasta esa fecha abrian
+ * SIEMPRE el primero de la lista.
+ */
+const resaltado = ref(-1)
+const filasDeResultados = []
+watch(displayedGlobalSearchResults, () => {
+  resaltado.value = -1
+})
+const mover = (paso) => {
+  emit("open")
+  resaltado.value = moverResaltado(resaltado.value, displayedGlobalSearchResults.value.length, paso)
+  nextTick(() => filasDeResultados[resaltado.value]?.scrollIntoView?.({ block: "nearest" }))
+}
+const abrir = async () => {
+  const elegido = resaltado.value
+  confirmarBusqueda()
+  await nextTick()
+  // Si confirmar cambio la lista, el resaltado anterior ya no es de ESTA.
+  const path = queAbrir({
+    resultados: displayedGlobalSearchResults.value,
+    resaltado: resaltado.value === -1 ? -1 : elegido,
+    tipoFiltro: globalSearchType.value,
+    consulta: globalSearchQuery.value,
+    empresaActual: String(props.activeCompanyId || ""),
+  })
+  if (!path) return
+  emit("close")
+  router.push(path)
 }
 
 const isActiveCompany = (result) => {
