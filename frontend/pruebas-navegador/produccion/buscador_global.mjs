@@ -15,7 +15,7 @@ import { firefox } from "playwright"
 
 const BASE = process.env.BASE_URL || "https://gps.sinergychile.cl"
 const EXIGIR = process.env.EXIGIR === "1"
-const BUSQUEDAS = ["HWFY29", "CAN", "Kilometraje", "zzqx-no-existe"]
+const BUSQUEDAS = (process.env.BUSQUEDAS || "HWFY29,CAN,Kilometraje,zzqx-no-existe").split(",")
 const ACCIONES = ["abrir al instante", "abrir", "enter", "clic"]
 const nav = await firefox.launch()
 const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: "America/Santiago" })
@@ -48,7 +48,8 @@ for (const q of BUSQUEDAS) {
     const abrir = p.locator("header form button[type='submit']").first()
     const habilitado = await abrir.isEnabled()
     let elegido = ""
-    if (accion.startsWith("abrir")) { if (habilitado) await abrir.click() }
+    // Si se deshabilita entre mirarlo y apretarlo (llego la lista vacia), no se espera.
+    if (accion.startsWith("abrir")) { if (habilitado) await abrir.click({ timeout: 3000 }).catch(() => {}) }
     else if (accion === "enter") await caja().press("Enter")
     else {
       const b = p.locator("header button.group").first()
@@ -69,7 +70,10 @@ for (const q of BUSQUEDAS) {
     console.log(`  ${"".padEnd(33)} -> ${fila.va} · fila seleccionada «${seleccionada}» · buscador de Flota «${buscadorFlota}»`)
     if (EXIGIR) {
       if (q === "HWFY29" && accion !== "abrir al instante" && !/HWFY29/.test(seleccionada)) fallas.push(`${q} ${accion}: no quedo seleccionado HWFY29 («${seleccionada}»)`)
-      if (q === "zzqx-no-existe" && habilitado) fallas.push(`${q}: Abrir habilitado sin resultados`)
+      // «Al instante» el boton todavia refleja la lista de antes (el retardo de
+      // 150 ms); lo que cuenta ahi es que NO navegue.
+      if (q === "zzqx-no-existe" && habilitado && accion !== "abrir al instante") fallas.push(`${q}: Abrir habilitado sin resultados`)
+      if (q === "zzqx-no-existe" && !/\/informes$/.test(fila.va)) fallas.push(`${q} ${accion}: navego a ${fila.va}`)
     }
   }
 }

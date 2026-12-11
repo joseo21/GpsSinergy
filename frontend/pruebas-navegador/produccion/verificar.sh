@@ -31,7 +31,7 @@ fi
 docker run --rm --name "$MARCA" --env-file "$CRED" "${EXTRA[@]}" \
   -v "$AQUI":/prueba:ro -v "$AQUI/../recorridoDeEmpresa.mjs":/comun/recorridoDeEmpresa.mjs:ro -v "$AQUI/../leerXlsx.mjs":/comun/leerXlsx.mjs:ro \
   -v "$SALIDA":/salida -w /trabajo --tmpfs /trabajo -e EMPRESA="${EMPRESA:-}" \
-  -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 -e TZ=America/Santiago -e BASE_URL="${BASE_URL:-}" -e INFORMES="${INFORMES:-}" -e EXIGIR="${EXIGIR:-}" \
+  -e PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 -e TZ=America/Santiago -e BASE_URL="${BASE_URL:-}" -e INFORMES="${INFORMES:-}" -e EXIGIR="${EXIGIR:-}" -e BUSQUEDAS="${BUSQUEDAS:-}" -e MINUTOS_ESPERA="${MINUTOS_ESPERA:-}" \
   mcr.microsoft.com/playwright:v1.56.0-noble \
   sh -c "set -e; cp /prueba/${GUION:-verificar.mjs} /comun/recorridoDeEmpresa.mjs /comun/leerXlsx.mjs . \
     && npm install --no-audit --no-fund --loglevel=error playwright@1.56.0 >/dev/null \
