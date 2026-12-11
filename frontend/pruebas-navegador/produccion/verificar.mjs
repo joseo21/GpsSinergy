@@ -505,7 +505,7 @@ const medirMapa = (p) =>
   const { ctx, p } = await contexto(1440, 900)
   const resp = []
   p.on("response", async (r) => {
-    if (!/\/api\/(live|offline)(\?|$)/.test(r.url())) return
+    if (!/\/api\/(live|offline|assets)(\?|$)/.test(r.url())) return
     try { resp.push({ url: r.url(), cuerpo: await r.json() }) } catch { /* */ }
   })
   // Lo que llega por el socket (se conecta DESPUES de /api/live): un equipo
@@ -519,6 +519,15 @@ const medirMapa = (p) =>
   await p.waitForTimeout(1500)
   const offPantalla = Number((await p.locator('[data-prueba="contador-offline"]').first().textContent()).match(/\d+/)?.[0])
   const offApi = live.filter((x) => x.online === false && !despiertos.has(String(x.imei))).length
+  // LOS QUE CRUZAN EL MINUTO: /api/assets calcula al momento y /api/live sale
+  // de una cache de hasta 60 s, asi que un equipo que justo pasa los 10 min
+  // esta offline en una y no en la otra. Son los unicos que pueden separar
+  // la pantalla de /api/live, y se dicen.
+  const cuerpoAssets = [...resp].reverse().find((x) => /\/api\/assets\?/.test(x.url))?.cuerpo
+  const listaAssets = Array.isArray(cuerpoAssets) ? cuerpoAssets : cuerpoAssets?.activos || cuerpoAssets?.items || []
+  const offAssets = new Set(listaAssets.filter((a) => a.estado === "offline").map((a) => String(a.imei)))
+  const offLive = new Set(live.filter((x) => x.online === false).map((x) => String(x.imei)))
+  const enTransito = [...new Set([...offAssets, ...offLive])].filter((i) => offAssets.has(i) !== offLive.has(i)).length
   await ir(p, "offline")
   const lista = [...resp].reverse().find((x) => /\/api\/offline\?(?!.*resumen)/.test(x.url))?.cuerpo
   const sinApi = (lista?.equipos || []).filter((e) => e.sinReportar).length
@@ -526,8 +535,8 @@ const medirMapa = (p) =>
   const pie = Number((await p.locator("text=/Mostrando \\d+ a \\d+ de \\d+/").first().innerText()).match(/de (\d+)/)?.[1])
   const barra = await p.locator('a[aria-label^="Sin reporte"]').first().getAttribute("aria-label").catch(() => "")
   const nBarra = Number(barra?.match(/\((\d+)\)/)?.[1] ?? 0)
-  anota(`escritorio · Offline: Flota ${offPantalla}, /api/live ${offApi} · Sin reporte: API ${sinApi} (resumen ${lista?.resumen?.sinReportar}), solapa ${solapa}, pie ${pie}, barra ${nBarra}`)
-  assert.equal(offPantalla, offApi, "Flota: el contador Offline es lo que dice /api/live")
+  anota(`escritorio · Offline: Flota ${offPantalla}, /api/live ${offApi} (cruzando el minuto: ${enTransito}) · Sin reporte: API ${sinApi} (resumen ${lista?.resumen?.sinReportar}), solapa ${solapa}, pie ${pie}, barra ${nBarra}`)
+  assert.ok(Math.abs(offPantalla - offApi) <= enTransito, `Flota: el contador Offline (${offPantalla}) es lo que dice /api/live (${offApi}), salvo los ${enTransito} que cruzan el minuto`)
   assert.equal(lista?.resumen?.sinReportar, sinApi, "Sin reporte: el resumen cuenta los marcados")
   assert.equal(solapa, sinApi, "Sin reporte: la solapa es lo que dice la API")
   assert.equal(pie, sinApi, "Sin reporte: la lista es lo que dice la API")
