@@ -525,7 +525,18 @@ const medirMapa = (p) =>
   anota(`escritorio · Resumen del día: «${titulo}» · distancia ${distancia} · API ${kmApi.toFixed(1)} km · informe ${kmInforme === null ? "sin permiso" : `${kmInforme.toFixed(1)} km`}`)
   const chileno = (iso) => String(iso).split("-").reverse().join("-")
   assert.equal(desdeR, semana.desde, "Resumen del día: el mismo periodo que Itinerarios")
-  assert.equal(titulo, `Resumen del ${chileno(desdeR)} al ${chileno(hastaR)} · HWFY29`, "Resumen del día: el titulo dice el periodo y la patente")
+  // El vehiculo como en toda la plataforma (nombreDeVehiculo.js): el nombre de
+  // Flota y la patente solo si existe, nunca vacio ni «Sin patente».
+  const activos = await (await p.request.get(`${BASE}/api/assets?companyId=${EMPRESA}`)).json().catch(() => [])
+  const lista = Array.isArray(activos) ? activos : activos.assets || activos.items || []
+  const hw = lista.find((a) => /HWFY29/.test(`${a.vehiculo} ${a.patente}`)) || {}
+  const nombreHw = String(hw.vehiculo || hw.nombrePantalla || hw.vehicleName || hw.nombre || hw.name || hw.imei || "").trim()
+  const patenteHw = String(hw.patente || "").trim()
+  const esperado = [nombreHw, patenteHw && patenteHw !== nombreHw ? patenteHw : ""].filter(Boolean).join(" · ")
+  anota(`escritorio · Resumen del día: el vehiculo en Flota es «${esperado}»`)
+  assert.ok(esperado, "Resumen del día: HWFY29 esta en /api/assets")
+  assert.equal(titulo, `Resumen del ${chileno(desdeR)} al ${chileno(hastaR)} · ${esperado}`, "Resumen del día: el titulo dice el periodo y el vehiculo como en Flota")
+  assert.doesNotMatch(titulo, /Sin patente|· $/, "Resumen del día: nunca vacio ni «Sin patente»")
   assert.ok(Math.abs(kmPantalla - kmApi) <= 1, "Resumen del día: la distancia es la suma de los dias")
   if (kmInforme !== null) assert.ok(Math.abs(kmApi - kmInforme) <= 0.1, "Resumen del día: = el informe de kilometraje")
   const pedidosAntes = resumenes.length

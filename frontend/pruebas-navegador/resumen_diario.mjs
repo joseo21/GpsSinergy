@@ -107,7 +107,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   let r = await leer()
   const eqA = new URLSearchParams(pedidos.at(-1)).get("equipos")
   console.log(`  ${ancho.padEnd(8)} d) «${r.titulo}» · ${filasDe(r)} filas · distancia ${r.distancia} · pedidos ${pedidos.length}`)
-  if (r.titulo !== "Resumen del 02-10-2026 al 02-10-2026 · ABCD11") falla(`d) el titulo dice «${r.titulo}»`)
+  if (!/^Resumen del 02-10-2026 al 02-10-2026 · Camión 1 · ABCD11$/.test(r.titulo)) falla(`d) el titulo dice «${r.titulo}»`)
   if (r.distancia !== `${miles(kmDia(eqA))} km`) falla(`d) la distancia dice «${r.distancia}» y es ${miles(kmDia(eqA))} km`)
   const antes = pedidos.length
   await vista("itinerarios"); await p.waitForTimeout(400); await vista("resumen"); await p.waitForTimeout(800)
@@ -129,7 +129,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   const eqB = new URLSearchParams(pedidos.at(-1)).get("equipos")
   console.log(`  ${ancho.padEnd(8)} e) mientras cargaba: indicador ${durante.cargando} · filas ${filasDe(durante)} · a/c) despues: «${r.titulo}» · ${filasDe(r)} filas · ${r.distancia} · selector «${selector.slice(0, 30)}»`)
   if (!durante.cargando || filasDe(durante)) falla(`e) mientras cargaba: indicador ${durante.cargando}, filas ${filasDe(durante)}`)
-  if (r.titulo !== "Resumen del 10-09-2026 al 12-09-2026 · ABCD12") falla(`a/c) el titulo dice «${r.titulo}»`)
+  if (!/^Resumen del 10-09-2026 al 12-09-2026 · Camión 2 · ABCD12$/.test(r.titulo)) falla(`a/c) el titulo dice «${r.titulo}»`)
   if (filasDe(r) !== 3 || r.distancia !== `${miles(3 * kmDia(eqB))} km`) falla(`a/c) ${filasDe(r)} filas y ${r.distancia}; son 3 y ${miles(3 * kmDia(eqB))} km`)
   if (!/CAMI[OÓ]N 2/i.test(selector)) falla(`c) el selector dice «${selector}»`)
 
@@ -144,7 +144,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     r = await leer()
     const total = n * kmDia(eqB)
     console.log(`  ${ancho.padEnd(8)} b) ${String(n).padStart(3)} dias: ${Date.now() - t0} ms · «${r.titulo}» · ${filasDe(r)} filas · ${r.distancia} (suma ${miles(total)} km)`)
-    if (r.titulo !== `Resumen del ${chileno(ini)} al ${chileno(fin)} · ABCD12`) falla(`b) ${n} dias: titulo «${r.titulo}»`)
+    if (r.titulo !== `Resumen del ${chileno(ini)} al ${chileno(fin)} · Camión 2 · ABCD12`) falla(`b) ${n} dias: titulo «${r.titulo}»`)
     if (filasDe(r) !== n) falla(`b) ${n} dias: ${filasDe(r)} filas`)
     if (r.distancia !== `${miles(total)} km`) falla(`b) ${n} dias: distancia «${r.distancia}» y la suma es ${miles(total)} km`)
   }

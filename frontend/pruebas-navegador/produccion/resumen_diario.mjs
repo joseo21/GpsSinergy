@@ -88,7 +88,7 @@ for (const n of process.env.SOLO === "ac" ? [] : [7, 31, 90, 180]) {
   const a = await api(A, dia(n), dia(1))
   linea(`b) ${String(n).padStart(3)} dias: pantalla ${ms} ms · ${r?.filas} filas · distancia ${r?.metricas?.["distancia total"]} · cabecera «${r?.cabecera}»`)
   linea(`   API ${a.status} en ${a.ms} ms: ${a.dias} dias, ${a.km.toFixed(1)} km · al pedir: indicador ${alPedir?.cargando ? "si" : "no"}, distancia «${alPedir?.metricas?.["distancia total"]}»`)
-  if (EXIGIR && !/^Resumen del \d\d-\d\d-\d{4} al \d\d-\d\d-\d{4} · TKVT91$/.test(r?.cabecera || "")) fallas.push(`d) ${n} dias: el titulo dice «${r?.cabecera}»`)
+  if (EXIGIR && !/^Resumen del \d\d-\d\d-\d{4} al \d\d-\d\d-\d{4} · TKVT91-404 - PUERTA$/.test(r?.cabecera || "")) fallas.push(`d) ${n} dias: el titulo dice «${r?.cabecera}»`)
   if (EXIGIR && n <= 31 && ms > 5000) fallas.push(`b) ${n} dias: ${ms} ms`)
   if (EXIGIR && Math.abs(kmDe(r?.metricas?.["distancia total"]) - a.km) > Math.max(1, a.km * 0.01)) fallas.push(`b) ${n} dias: pantalla ${r?.metricas?.["distancia total"]} y API ${a.km.toFixed(1)} km`)
 }

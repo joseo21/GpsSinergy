@@ -5,8 +5,8 @@ import {
   diasDelPeriodo, filasDelResumen, motivoDePeriodo, nombreCorto, tituloDelResumen, totalesDelResumen,
 } from "./resumenDiarioFlota.js"
 
-const A = { id: "asset-190", dbId: 190, displayName: "TKVT91-404 - PUERTA" }
-const B = { id: "asset-169", dbId: 169, displayName: "VPBT59 - 416 - PUERTA" }
+const A = { id: "asset-190", dbId: 190, vehiculo: "TKVT91-404 - PUERTA" }
+const B = { id: "asset-169", dbId: 169, vehiculo: "VPBT59 - 416 - PUERTA" }
 const idDe = (a) => a.dbId
 
 test("el periodo: dias contados con los dos extremos, y el tope", () => {
@@ -18,18 +18,17 @@ test("el periodo: dias contados con los dos extremos, y el tope", () => {
   assert.equal(motivoDePeriodo("2026-06-17", "2026-12-14"), "El periodo máximo es 180 días")
 })
 
-test("el titulo dice el periodo en dd-mm-aaaa y el vehiculo", () => {
-  assert.equal(nombreCorto(A), "TKVT91")
-  assert.equal(nombreCorto(B), "VPBT59")
-  assert.equal(nombreCorto({ patente: "ABCD11", displayName: "x" }), "ABCD11")
-  // Como llega en produccion: el nombre en `patente`.
-  assert.equal(nombreCorto({ patente: "TKVT91-404 - PUERTA" }), "TKVT91")
-  assert.equal(nombreCorto({ patente: "HWFY29 - 108 - FRIO" }), "HWFY29")
-  assert.equal(nombreCorto({ patente: "AB-CD-12" }), "AB-CD-12")
-  assert.equal(nombreCorto({ patente: "865124072257688" }), "865124072257688")
-  assert.equal(nombreCorto({ displayName: "Camión 2 - 865124072000002" }), "Camión 2")
-  assert.equal(tituloDelResumen("2026-12-01", "2026-12-14", [A]), "Resumen del 01-12-2026 al 14-12-2026 · TKVT91")
-  assert.equal(tituloDelResumen("2026-12-01", "2026-12-14", [A, B, A]), "Resumen del 01-12-2026 al 14-12-2026 · 3 vehículos")
+test("el titulo dice el periodo en dd-mm-aaaa y el vehiculo como en Flota", () => {
+  // Como llega de la API: el nombre en `vehiculo`, la patente vacia.
+  const real = { id: "asset-190", vehiculo: "TKVT91-404 - PUERTA", patente: "" }
+  assert.equal(nombreCorto(real), "TKVT91-404 - PUERTA")
+  assert.equal(nombreCorto({ vehiculo: "Camión 1", patente: "ABCD11" }), "Camión 1 · ABCD11")
+  assert.equal(nombreCorto({ vehiculo: "ABCD11", patente: "ABCD11" }), "ABCD11")
+  assert.equal(nombreCorto({ imei: "865124072257688" }), "865124072257688")
+  assert.notEqual(nombreCorto({}), "")
+  assert.doesNotMatch(nombreCorto({ vehiculo: "X" }), /Sin patente/)
+  assert.equal(tituloDelResumen("2026-12-07", "2026-12-13", [real]), "Resumen del 07-12-2026 al 13-12-2026 · TKVT91-404 - PUERTA")
+  assert.equal(tituloDelResumen("2026-12-01", "2026-12-14", [real, real, real]), "Resumen del 01-12-2026 al 14-12-2026 · 3 vehículos")
 })
 
 test("una fila por vehiculo y dia; los totales son la suma, en formato chileno", () => {

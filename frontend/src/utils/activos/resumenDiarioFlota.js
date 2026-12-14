@@ -11,6 +11,7 @@
  */
 import { formatearHoraCorta } from "../formatoHora.js"
 import { conUnidad, formatearNumero } from "../numeros/numeroChileno.js"
+import { vehiculoEnUnaLinea } from "./nombreDeVehiculo.js"
 
 export const MAX_DIAS_RESUMEN = 180
 
@@ -44,22 +45,13 @@ export const diaChileno = (iso) => {
 }
 
 /**
- * La patente. En produccion `devices.patente` esta vacia y la API manda el
- * NOMBRE en `patente` («TKVT91-404 - PUERTA»), asi que se busca la patente al
- * comienzo del texto: AAAA11, AA1111 o AA-AA-11. Si no hay, lo que va antes
- * del primer « - ».
+ * El vehiculo como en toda la plataforma (`nombreDeVehiculo.js`): el nombre de
+ * Flota y la patente SOLO si existe. Nunca vacio ni «Sin patente».
  */
-const PATENTE = /^([A-Z]{4}\d{2}|[A-Z]{2}\d{4}|[A-Z]{2}-[A-Z]{2}-\d{2})(?![A-Z0-9])/i
-export const nombreCorto = (asset = {}) => {
-  for (const t of [asset.patente, asset.plate, asset.displayName, asset.nombre, asset.name, asset.vehiculo]) {
-    const m = PATENTE.exec(String(t || "").trim())
-    if (m) return m[1].toUpperCase()
-  }
-  const n = String(asset.patente || asset.displayName || asset.nombre || asset.name || asset.vehiculo || "").trim()
-  return n.split(/\s+-\s+/)[0].trim() || "Activo"
-}
+export const nombreCorto = (asset = {}) =>
+  vehiculoEnUnaLinea(asset) || String(asset.displayName || asset.id || "").trim() || "Vehículo"
 
-/** «Resumen del 01-12-2026 al 14-12-2026 · TKVT91». */
+/** «Resumen del 07-12-2026 al 13-12-2026 · TKVT91-404 - PUERTA». */
 export const tituloDelResumen = (desde, hasta, assets = []) => {
   const quien = assets.length === 0 ? "sin vehículos"
     : assets.length <= 2 ? assets.map(nombreCorto).join(", ")
