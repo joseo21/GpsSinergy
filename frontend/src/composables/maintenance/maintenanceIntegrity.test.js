@@ -29,7 +29,7 @@ test('closing an OT can confirm the next plan cycle in the same save', () => {
     const { plan, order } = createMaintenanceTestFixture(module)
     module.openWorkOrderActionModal(order.id, 'close-order')
     assert.equal(module.modalDraft.value.updatePlanCycle, true)
-    Object.assign(module.modalDraft.value, { workPerformed: 'Cambio realizado', closedBy: 'Tecnico', closingReading: '1200', updatePlanCycle: true, nextDueValue: '7000' })
+    Object.assign(module.modalDraft.value, { workPerformed: 'Cambio realizado', closedBy: 'Tecnico', closingReading: '1200', lecturaDeCierre: { cargando: false, valor: 1200, fuente: 'equipo', medida: 'odometro' }, updatePlanCycle: true, nextDueValue: '7000' })
     assert.match(module.closingPlanPreview.value.nextLabel, /2[.,]?200/)
     module.modalDraft.value.closingReading = '1500'
     assert.match(module.closingPlanPreview.value.nextLabel, /2[.,]?500/)
@@ -57,7 +57,7 @@ test('closing a date plan accepts next year instead of repeating its twenty-day 
     module.submitMaintenanceModal()
     const order = module.workOrders.value.find(item => item.maintenancePlanId === plan.id)
     module.openWorkOrderActionModal(order.id, 'close-order')
-    Object.assign(module.modalDraft.value, { workPerformed: 'Realizado', closedBy: 'Tecnico', closingReading: '1200' })
+    Object.assign(module.modalDraft.value, { workPerformed: 'Realizado', closedBy: 'Tecnico', closingReading: '1200', lecturaDeCierre: { cargando: false, valor: 1200, fuente: 'equipo', medida: 'odometro' } })
     module.submitMaintenanceModal()
     assert.equal(module.activeMaintenanceModal.value, 'close-order')
     const target = `${new Date().getUTCFullYear() + 1}-12-15`
@@ -78,7 +78,7 @@ test('order editors can set the next due value at closure without editing the re
     const module = scope.run(() => create({ canAccessFunction: name => name !== 'maintenance-plans' || allowed.value }))
     const { order } = createMaintenanceTestFixture(module)
     module.openWorkOrderActionModal(order.id, 'close-order')
-    Object.assign(module.modalDraft.value, { workPerformed: 'Cambio realizado', closedBy: 'Tecnico', closingReading: '1200', updatePlanCycle: true, nextDueValue: '7000' })
+    Object.assign(module.modalDraft.value, { workPerformed: 'Cambio realizado', closedBy: 'Tecnico', closingReading: '1200', lecturaDeCierre: { cargando: false, valor: 1200, fuente: 'equipo', medida: 'odometro' }, updatePlanCycle: true, nextDueValue: '7000' })
     allowed.value = false
     module.submitMaintenanceModal()
     assert.equal(module.workOrders.value.find(item => item.id === order.id).status, 'finished')
@@ -97,7 +97,7 @@ test('revoking order edit permission still prevents closure and next due changes
     const module = scope.run(() => create({ canAccessFunction: name => name !== 'maintenance-orders' || allowed.value }))
     const { order, plan } = createMaintenanceTestFixture(module)
     module.openWorkOrderActionModal(order.id, 'close-order')
-    Object.assign(module.modalDraft.value, { workPerformed: 'Realizado', closedBy: 'Tecnico', closingReading: '1200', nextDueValue: '7000' })
+    Object.assign(module.modalDraft.value, { workPerformed: 'Realizado', closedBy: 'Tecnico', closingReading: '1200', lecturaDeCierre: { cargando: false, valor: 1200, fuente: 'equipo', medida: 'odometro' }, nextDueValue: '7000' })
     allowed.value = false
     module.submitMaintenanceModal()
     assert.notEqual(module.workOrders.value.find(item => item.id === order.id).status, 'finished')
@@ -115,7 +115,7 @@ test('defining the next due later is an explicit exception even without plan edi
     plansAllowed.value = false
     module.openWorkOrderActionModal(order.id, 'close-order')
     assert.equal(module.modalDraft.value.updatePlanCycle, true)
-    Object.assign(module.modalDraft.value, { workPerformed: 'Realizado', closedBy: 'Tecnico', closingReading: '1200', updatePlanCycle: false })
+    Object.assign(module.modalDraft.value, { workPerformed: 'Realizado', closedBy: 'Tecnico', closingReading: '1200', lecturaDeCierre: { cargando: false, valor: 1200, fuente: 'equipo', medida: 'odometro' }, updatePlanCycle: false })
     module.submitMaintenanceModal()
     assert.equal(module.workOrders.value.find(item => item.id === order.id).status, 'finished')
     assert.equal(module.maintenanceFeedbackAction.value.type, 'renew')

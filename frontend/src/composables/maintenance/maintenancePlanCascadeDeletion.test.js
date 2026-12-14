@@ -12,6 +12,8 @@ const setup = () => useMaintenanceModule({ canAccessFunction: () => true,
   companies: ref([]), route: { params: { empresaId: 'c' }, query: {} },
 })
 
+// LA REGLA DE «ELIMINAR OT» TAMBIEN AL ELIMINAR LA MANTENCION (14-12-2026): una
+// OT con trabajo o costos BLOQUEA; solo se elimina la programada sin uso.
 test('plan deletion confirms its orders, preserves other vehicles and archives associated costs', () => {
   const scope = effectScope()
   try {
@@ -23,17 +25,23 @@ test('plan deletion confirms its orders, preserves other vehicles and archives a
     module.submitMaintenanceModal()
     module.openWorkOrderActionModal(first.order.id, 'assign-order', 'in-progress')
     module.openDeleteMaintenancePlan(first.plan)
-    assert.deepEqual(module.modalDraft.value.linkedOrders, [{ id: first.order.id, status: 'in-progress' }])
-    module.closeMaintenanceModal()
-    assert.ok(module.workOrders.value.some(order => order.id === first.order.id))
-    module.openDeleteMaintenancePlan(first.plan)
+    assert.deepEqual(module.modalDraft.value.linkedOrders, [{ id: first.order.id, status: 'in-progress', destino: 'bloquea' }])
     module.submitMaintenanceModal()
-    assert.equal(module.workOrders.value.some(order => order.id === first.order.id), false)
-    assert.ok(module.workOrders.value.some(order => order.id === second.order.id))
-    const vehicle = module.maintenanceItems.value.find(vehicle => vehicle.id === 'a')
-    assert.equal(module.getVehicleMaintenancePlans(vehicle).some(plan => plan.id === first.plan.id), false)
-    assert.equal(module.displayCostRows.value.some(row => row.orderId === first.order.id), false)
-    module.openDeleteMaintenancePlan({ ...second.plan, vehicleId: 'a' })
+    assert.match(module.modalActionMessage.value, /1 OT con trabajo o costos.*anulalas primero/)
+    assert.ok(module.workOrders.value.some(order => order.id === first.order.id), 'la OT en curso con costos no se elimina')
+    const vehicleA = module.maintenanceItems.value.find(vehicle => vehicle.id === 'a')
+    assert.ok(module.getVehicleMaintenancePlans(vehicleA).some(plan => plan.id === first.plan.id), 'ni la mantencion')
+    assert.ok(module.displayCostRows.value.some(row => row.orderId === first.order.id), 'ni sus costos')
+    module.closeMaintenanceModal()
+    // La programada sin uso SI se elimina con su mantencion.
+    module.openDeleteMaintenancePlan(second.plan)
+    assert.deepEqual(module.modalDraft.value.linkedOrders, [{ id: second.order.id, status: 'scheduled', destino: 'eliminar' }])
+    module.submitMaintenanceModal()
+    assert.equal(module.workOrders.value.some(order => order.id === second.order.id), false)
+    assert.ok(module.workOrders.value.some(order => order.id === first.order.id), 'el otro vehiculo no se toca')
+    const vehicleB = module.maintenanceItems.value.find(vehicle => vehicle.id === 'b')
+    assert.equal(module.getVehicleMaintenancePlans(vehicleB).some(plan => plan.id === second.plan.id), false)
+    module.openDeleteMaintenancePlan({ ...first.plan, vehicleId: 'b' })
     assert.notEqual(module.activeMaintenanceModal.value, 'delete-maintenance')
   } finally { scope.stop() }
 })
@@ -53,7 +61,9 @@ test('a change in linked orders refreshes the warning and requires confirmation 
     assert.match(module.modalActionMessage.value, /confirma nuevamente/)
     assert.equal(module.modalDraft.value.linkedOrders[0].status, 'in-progress')
     module.submitMaintenanceModal()
-    assert.equal(module.workOrders.value.some(row => row.id === order.id), false)
+    // Ahora esta en curso: ya no se elimina, bloquea (14-12-2026).
+    assert.match(module.modalActionMessage.value, /anulalas primero/)
+    assert.ok(module.workOrders.value.some(row => row.id === order.id))
   } finally { scope.stop() }
 })
 

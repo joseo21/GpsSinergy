@@ -26,7 +26,7 @@ test("create, close and renew offer the exact next target without automatic rene
     assert.equal(created.type, "order")
     assert.equal(module.selectedOrder.value.id, created.orderId)
     module.openWorkOrderActionModal(created.orderId, "close-order")
-    Object.assign(module.modalDraft.value, { workPerformed: "Trabajo realizado", closedBy: "Responsable", closingReading: "1200", updatePlanCycle: false })
+    Object.assign(module.modalDraft.value, { workPerformed: "Trabajo realizado", closedBy: "Responsable", closingReading: "1200", lecturaDeCierre: { cargando: false, valor: 1200, fuente: "equipo", medida: "odometro" }, updatePlanCycle: false })
     module.submitMaintenanceModal()
     assert.deepEqual(module.maintenanceFeedbackAction.value, {
       type: "renew", vehicleId: "a", planId: plan.id, label: "Revisar renovacion",

@@ -103,15 +103,19 @@ await ctx.route("**/api/**", async (r) => {
   const ev = ruta.match(/^\/api\/maintenance-evidence\/([^/]+)(\/enlace)?$/)
   if (ev && metodo === "DELETE") return r.fulfill({ status: 204, body: "" })
   if (ev) return json({ url: `${BASE}/firmado/${ev[1]}`, name: "x" })
+  // LA LECTURA DE CIERRE LA PONE EL SISTEMA (14-12-2026): la API dice cual es.
+  if (/^\/api\/maintenance-work-orders\/[^/]+\/lectura-de-cierre$/.test(ruta)) {
+    return json({ valor: 155000, fuente: "can", medida: "odometro", unidad: "km", rotulo: "Odómetro CAN" })
+  }
   const cierre = ruta.match(/^\/api\/maintenance-work-orders\/([^/]+)\/cierre$/)
   if (cierre) {
     const o = estado.ordenes.find((x) => x.id === cierre[1])
     const c = cuerpo()
-    Object.assign(o, { status: "finalizada", closedBy: c.closedBy, workPerformed: c.workPerformed, closingReading: Number(c.closingReading),
+    Object.assign(o, { status: "finalizada", closedBy: c.closedBy, workPerformed: c.workPerformed, closingReading: 155000,
       closedAt: new Date().toISOString(), version: o.version + 1, evidence: evidencias.filter((e) => c.evidence.includes(e.storageId)) })
     const p = estado.planes.find((x) => x.id === o.planId)
     if (p && !c.nextDue) Object.assign(p, { renewalPendingSince: o.closedAt, version: p.version + 1,
-      lastExecution: { orderId: o.id, number: o.number, closedAt: o.closedAt, reading: Number(c.closingReading) } })
+      lastExecution: { orderId: o.id, number: o.number, closedAt: o.closedAt, reading: 155000 } })
     return json(o)
   }
   const renov = ruta.match(/^\/api\/maintenance-plans\/([^/]+)\/renovacion$/)
@@ -220,7 +224,14 @@ await cerrarBtn.click()
 await esperar()
 await modal().locator("textarea").first().fill("Cambio de pastillas de freno")
 await modal().getByLabel(/Responsable del cierre/).fill("Pedro Soto")
-await modal().getByLabel(/Lectura final/).fill("155200")
+// La lectura no se escribe: se ve con su fuente, y no es un campo editable.
+const lectura = modal().locator('[data-prueba="cierre-lectura"]')
+await lectura.waitFor({ timeout: 10000 })
+await esperar(400)
+const textoLectura = (await lectura.textContent()).trim()
+console.log(`  lectura de cierre: «${textoLectura}»`)
+assert.equal(textoLectura, "Odómetro CAN: 155.000 km", "la lectura del sistema con su fuente")
+assert.equal(await modal().locator('[data-campo-cierre="closingReading"] input').count(), 0, "y no hay donde escribirla")
 await modal().getByLabel(/^Mano de obra/).fill("45000")
 await modal().getByLabel(/^Factura/).fill("F-123")
 await modal().locator('input[type="file"]').setInputFiles(archivo)
@@ -235,7 +246,7 @@ assert.ok(cerro, "se mando el cierre")
 assert.equal(cerro.ruta, "/api/maintenance-work-orders/42/cierre")
 assert.deepEqual([cerro.cuerpo.version, cerro.cuerpo.workPerformed, cerro.cuerpo.closedBy, cerro.cuerpo.closingReading,
   cerro.cuerpo.invoice, cerro.cuerpo.evidence, cerro.cuerpo.nextDue],
-  [3, "Cambio de pastillas de freno", "Pedro Soto", "155200", "F-123", ["ev-2"], null], `el cierre (${JSON.stringify(cerro.cuerpo)})`)
+  [3, "Cambio de pastillas de freno", "Pedro Soto", "155000", "F-123", ["ev-2"], null], `el cierre (${JSON.stringify(cerro.cuerpo)})`)
 assert.equal(cerro.cuerpo.observations, "", "sin la observacion de ejemplo del prototipo")
 assert.match(cerro.cuerpo.laborCost, /45/)
 console.log(`  cierre: ${JSON.stringify(cerro.cuerpo)}`)

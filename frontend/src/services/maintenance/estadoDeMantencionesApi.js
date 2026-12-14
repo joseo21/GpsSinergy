@@ -304,3 +304,12 @@ export const copiarTipoParaLaEmpresa = async (nombre) => {
   })
   return cargarEstadoDeMantenciones(empresa)
 }
+
+/*
+ * LA LECTURA DE CIERRE LA PONE EL SISTEMA (14-12-2026): la que la API va a
+ * guardar al cerrar, en la fuente del plan, para mostrarla en solo lectura
+ * («Odómetro CAN: 78.540 km», o «Sin lectura disponible»). `dbId` es el id de
+ * la OT en la base (la OT se muestra como «OT-<numero>»).
+ */
+export const lecturaDeCierreDeOT = async (dbId) =>
+  pedirAutenticado(`/api/maintenance-work-orders/${encodeURIComponent(dbId)}/lectura-de-cierre`)

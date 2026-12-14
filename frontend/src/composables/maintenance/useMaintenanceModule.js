@@ -10,7 +10,7 @@ import { deleteMaintenanceEvidence, putMaintenanceEvidence } from "../../service
 import { removeUnreferencedMaintenanceEvidence } from "../../services/maintenance/maintenanceEvidenceSession.js"
 import { createMaintenanceStatePersistence } from "../../services/maintenance/maintenanceStatePersistence.js"
 import { createMaintenanceStateStorage } from "../../services/maintenance/maintenanceStateStorage.js"
-import { copiarTipoParaLaEmpresa } from "../../services/maintenance/estadoDeMantencionesApi.js"
+import { copiarTipoParaLaEmpresa, lecturaDeCierreDeOT } from "../../services/maintenance/estadoDeMantencionesApi.js"
 import { applyMaintenanceOrderCosts, groupMaintenanceOrderCosts } from "../../utils/maintenance/maintenanceOrderCosts.js"
 import { buildMaintenancePlanIndex, findMaintenancePlansForVehicle } from "../../utils/maintenance/maintenancePlanIndex.js"
 import { createMaintenancePlanCache, samePlanValues } from "../../utils/maintenance/maintenancePlanCache.js"
@@ -1440,6 +1440,28 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       modalDraft.value.vehicleId = selectedVehicle.value?.id || ""
     }
     activeMaintenanceModal.value = type
+    if (type === "close-order") cargarLecturaDeCierre(selectedOrder.value)
+  }
+
+  /*
+   * LA LECTURA DE CIERRE LA PONE EL SISTEMA (14-12-2026): se pide a la API la
+   * que va a guardar --en la fuente del plan, al momento del cierre-- y se
+   * muestra en solo lectura. Sin dato, «Sin lectura disponible»: se cierra
+   * igual y queda anotado, sin inventar un valor.
+   */
+  const cargarLecturaDeCierre = async (order) => {
+    const draft = modalDraft.value
+    draft.lecturaDeCierre = { cargando: true }
+    try {
+      const r = await lecturaDeCierreDeOT(order?.dbId || order?.id)
+      if (modalDraft.value !== draft) return
+      draft.lecturaDeCierre = { ...r, cargando: false }
+      draft.closingReading = r?.valor == null ? "" : formatearNumero(r.valor, { decimales: 1 })
+      draft.fuenteDeCierre = r?.medida === "horometro" ? "Horometro" : "Odometro"
+    } catch (e) {
+      if (modalDraft.value !== draft) return
+      draft.lecturaDeCierre = { cargando: false, error: `No se pudo obtener la lectura del vehiculo: ${e?.message || e}` }
+    }
   }
 
   const returnToMaintenanceDetail = (message = "") => {
@@ -1528,7 +1550,16 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     String(order.maintenancePlanId) === String(plan.id) &&
     String(order.vehicleId) === String(plan.vehicleId) &&
     (!order.companyId || !plan.companyId || String(order.companyId) === String(plan.companyId)))
-  const deletionOrderSummary = (orders) => orders.map(order => ({ id: order.id, status: order.status }))
+  /*
+   * «ELIMINAR MANTENCION Y OT» CON LA REGLA DE «ELIMINAR OT» (14-12-2026):
+   * cada OT vinculada dice que le pasa. Solo se ELIMINA la programada sin uso
+   * (`canDeleteWorkOrder`); una abierta con trabajo o costos BLOQUEA (se anula
+   * primero); una finalizada o anulada se CONSERVA en el historial. La API
+   * aplica lo mismo.
+   */
+  const destinoAlEliminarPlan = (order) =>
+    canDeleteWorkOrder(order) ? "eliminar" : ["finished", "cancelled"].includes(order.status) ? "conservar" : "bloquea"
+  const deletionOrderSummary = (orders) => orders.map(order => ({ id: order.id, status: order.status, destino: destinoAlEliminarPlan(order) }))
 
   const openDeleteMaintenancePlan = (plan) => {
     if (!canEditPlans.value) return denyEdit()
@@ -1932,9 +1963,16 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         modalActionMessage.value = 'Las OT vinculadas cambiaron. Revisa la lista y confirma nuevamente.'
         return
       }
+      const bloquean = summary.filter(o => o.destino === "bloquea")
+      if (bloquean.length) {
+        modalActionMessage.value = `Esta mantencion tiene ${bloquean.length} OT con trabajo o costos (${bloquean.map(o => o.id).join(", ")}): anulalas primero. Las finalizadas y anuladas se conservan en el historial.`
+        return
+      }
       const deletedAt = new Date().toISOString()
-      const linkedIds = new Set(linkedOrders.map(order => order.id))
-      for (const order of linkedOrders) updateWorkOrder(order.id, {
+      const eliminadas = linkedOrders.filter(order => destinoAlEliminarPlan(order) === "eliminar")
+      const conservadas = linkedOrders.length - eliminadas.length
+      const linkedIds = new Set(eliminadas.map(order => order.id))
+      for (const order of eliminadas) updateWorkOrder(order.id, {
         deletedAt,
         deletedWithPlanId: plan.id,
         audit: [...(order.audit || []), {
@@ -1954,7 +1992,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
 
       manualMaintenancePlans.value = manualMaintenancePlans.value.filter(currentPlan => currentPlan !== plan)
       selectedVehicleId.value = draft.vehicleId || selectedVehicle.value?.id || ""
-      maintenanceFeedbackMessage.value = `${deletedPlanName} eliminada${linkedOrders.length ? ` junto con ${linkedOrders.length} OT vinculada${linkedOrders.length === 1 ? '' : 's'}` : ' del vehiculo'}.`
+      maintenanceFeedbackMessage.value = `${deletedPlanName} eliminada${eliminadas.length ? ` junto con ${eliminadas.length} OT programada${eliminadas.length === 1 ? '' : 's'}` : ' del vehiculo'}.${conservadas ? ` Se conserva${conservadas === 1 ? '' : 'n'} ${conservadas} OT en el historial.` : ''}`
       returnToMaintenanceDetail(maintenanceFeedbackMessage.value)
       return
     }
@@ -2247,9 +2285,12 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
         }
       }
 
-      if (!workPerformed || !closedBy || !closingReading) {
-        modalActionMessage.value =
-          "Completa el trabajo realizado, el responsable del cierre y la lectura final."
+      // La lectura la pone el sistema; «sin lectura» es un cierre valido.
+      const lecturaLista = draft.lecturaDeCierre && !draft.lecturaDeCierre.cargando && !draft.lecturaDeCierre.error
+      if (!workPerformed || !closedBy || !lecturaLista) {
+        modalActionMessage.value = !lecturaLista
+          ? "Espera la lectura del vehiculo antes de cerrar."
+          : "Completa el trabajo realizado y el responsable del cierre."
         return
       }
 

@@ -2,16 +2,18 @@
  * «CERRAR OT» NUNCA QUEDA SIN RESPUESTA (23-11-2026).
  *
  * Lo que reporto el usuario con la OT-2: el boton no hacia nada y la lectura
- * decia 3520458 con el vehiculo en 78.644 km. Se exige:
+ * decia 3520458 con el vehiculo en 78.644 km. Y desde el 14-12-2026 LA LECTURA
+ * LA PONE EL SISTEMA: no se escribe. Se exige:
  *
- *   - la lectura de cierre se PROPONE con la actual del vehiculo, y el
- *     proximo vencimiento con la lectura mas el intervalo del plan
- *   - una lectura muy distinta AVISA («3.520.458 km es mucho mayor que la
- *     lectura actual, 78.644,1 km»), una menor que la de apertura es error
+ *   - la lectura se MUESTRA en solo lectura con su fuente («Odómetro del
+ *     equipo: 78.644,1 km») y el proximo vencimiento se propone con ella mas
+ *     el intervalo del plan
  *   - apretar con errores NO manda nada: cada campo dice lo suyo en rojo y
  *     el formulario sube hasta el primero, que queda a la vista
  *   - el resumen explica el proximo vencimiento, y con «Definir despues» dice
  *     que hacer
+ *   - SIN LECTURA: se cierra igual, dice «Sin lectura disponible», y el proximo
+ *     vencimiento por km no se puede definir ahora
  *
  *     SPEC=mantenciones_cierre_validacion.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
@@ -45,7 +47,8 @@ const estado = {
     companyId: null, system: true, version: 1, copyOf: null, customOrder: 1 }],
   planes: [plan("71", "asset-1", "Cambio de aceite y filtros"), plan("72", "asset-2", "Cambio de aceite y filtros"),
     plan("73", "asset-2", "Revision de frenos", { typeId: "cambio-aceite" })],
-  ordenes: [orden("41", 12, "asset-2", "72", "programada"), orden("42", 13, "asset-2", "73", "en-proceso", { odometerOpen: 78000 })],
+  ordenes: [orden("41", 12, "asset-2", "72", "programada"), orden("42", 13, "asset-2", "73", "en-proceso", { odometerOpen: 78000 }),
+    orden("43", 14, "asset-1", "71", "en-proceso", { odometerOpen: 150000 })],
 }
 const escrituras = []
 const evidencias = []
@@ -73,6 +76,17 @@ await ctx.route("**/api/**", async (r) => {
     return json(para(q.url(), q.postData()).map((a) => ({ ...a, id: `asset-${a.id}`, dbId: Number(a.id), applicationId: "app-001",
       vehiculo: a.id === "1" ? "BHVR49 - 25 - TF" : "KXSG70 - 31 - TF", patente: null, assetType: "truck",
       odometro: a.id === "2" ? "78.644,1 km" : a.odometro })))
+  }
+  if (/^\/api\/maintenance-work-orders\/[^/]+\/lectura-de-cierre$/.test(ruta)) {
+    return json(ruta.includes("/43/")
+      ? { valor: null, fuente: "sin-lectura", medida: "odometro", unidad: "km", rotulo: "Sin lectura disponible" }
+      : { valor: 78644.1, fuente: "equipo", medida: "odometro", unidad: "km", rotulo: "Odómetro del equipo" })
+  }
+  const cierreOt = ruta.match(/^\/api\/maintenance-work-orders\/([^/]+)\/cierre$/)
+  if (cierreOt) {
+    const o = ot(cierreOt[1])
+    Object.assign(o, { status: "finalizada", closedAt: new Date().toISOString(), version: o.version + 1, closingReading: cierreOt[1] === "43" ? null : 78644.1 })
+    return json(o)
   }
   if (ruta === "/api/maintenance-plan-types") return json(estado.tipos)
   if (ruta === "/api/maintenance-plans" && metodo === "GET") return json(estado.planes)
@@ -174,18 +188,18 @@ const lectura = modal().locator('[data-prueba="cierre-lectura"]')
 const proximo = modal().locator('[data-prueba="cierre-proximo"]')
 const resumen = modal().locator('[data-prueba="cierre-proximo-resumen"]')
 
-// ── 1 · Se propone la lectura actual y el proximo vencimiento ──────
-assert.equal(await lectura.inputValue(), "78.644,1", "la lectura actual del vehiculo")
-assert.equal(await proximo.inputValue(), "88.644,1", "la lectura mas el intervalo del plan (10.000 km)")
+// ── 1 · La lectura la pone el sistema: se ve con su fuente, no se escribe ──
+await lectura.waitFor()
+await p.waitForFunction(() => !/Obteniendo/.test(document.querySelector('[data-prueba="cierre-lectura"]')?.textContent || ""), null, { timeout: 10000 })
+assert.equal((await lectura.textContent()).trim(), "Odómetro del equipo: 78.644,1 km", "la lectura del sistema, con su fuente")
+assert.equal(await modal().locator('[data-campo-cierre="closingReading"] input').count(), 0, "no hay donde escribirla")
+assert.equal(await proximo.inputValue(), "88.644,1", "el proximo: la lectura mas el intervalo del plan (10.000 km)")
 assert.equal(await resumen.innerText(), "88.644,1 km", "y el resumen lo dice")
 await captura("1-propuesto")
-console.log("  propone: 78.644,1 km y proximo 88.644,1 km")
+console.log("  muestra: «Odómetro del equipo: 78.644,1 km» y propone 88.644,1 km")
 
-// ── 2 · El caso reportado: 3.520.458 ───────────────────────────────
-await lectura.fill("3.520.458")
-await esperar(300)
-assert.equal(await modal().locator('[data-prueba="cierre-lectura-aviso"]').innerText(),
-  "3.520.458 km es mucho mayor que la lectura actual, 78.644,1 km. Revisa que este bien escrita.", "el aviso")
+// ── 2 · Con errores no se manda nada ───────────────────────────────
+await proximo.fill("78.000")
 await modal().locator("textarea").first().fill("")
 const antes = escrituras.length
 await modal().locator("footer button").last().click()
@@ -194,39 +208,55 @@ assert.equal(escrituras.length, antes, "con errores no se manda nada")
 const errores = await modal().locator(".close-field-message").allInnerTexts()
 console.log(`  errores: ${JSON.stringify(errores)}`)
 assert.ok(errores.includes("Describe el trabajo realizado."), "el trabajo, en rojo")
-assert.ok(errores.includes("Tiene que ser mayor que la lectura de cierre (3.520.458 km)."), "y el proximo vencimiento, con la lectura")
+assert.ok(errores.includes("Tiene que ser mayor que la lectura de cierre (78.644,1 km)."), "y el proximo vencimiento, con la lectura del sistema")
 const primero = await modal().locator('[data-campo-cierre="workPerformed"]').boundingBox()
 const alto = (await p.viewportSize()).height
 assert.ok(primero && primero.y >= 0 && primero.y + 20 <= alto, `el primero queda a la vista (${primero?.y} de ${alto})`)
 assert.ok(await modal().locator('[data-campo-cierre="workPerformed"] textarea').evaluate((t) => t === document.activeElement), "y con el foco")
 await captura("2-errores")
 
-// ── 3 · Menor que la apertura es error ─────────────────────────────
-await lectura.fill("77.000")
-await esperar(300)
-assert.ok((await modal().locator(".close-field-message").allInnerTexts()).includes("No puede ser menor que la lectura al iniciar la OT (78.000 km)."),
-  "menor que la apertura")
-
-// ── 4 · «Definir despues» explica que hacer ────────────────────────
+// ── 3 · «Definir despues» explica que hacer ────────────────────────
 await modal().getByLabel("Definir despues").check()
 await esperar(300)
 assert.match(await resumen.innerText(), /Queda pendiente: despues de cerrar, confirmalo con «Renovar plan» en la flota/, "dice que hacer")
 await modal().getByLabel("Definir ahora").check()
 await esperar(300)
 
-// ── 5 · Corregido, cierra ──────────────────────────────────────────
-await lectura.fill("78.700")
+// ── 4 · Corregido, cierra ──────────────────────────────────────────
 await proximo.fill("88.700")
 await modal().locator("textarea").first().fill("Cambio de pastillas")
 await esperar(300)
 assert.deepEqual(await modal().locator(".close-field-message").allInnerTexts(), [], "sin errores")
 await modal().locator("footer button").last().click()
 await esperar(2000)
-const cerro = escrituras.find((e) => /\/cierre$/.test(e.ruta))
+const cerro = escrituras.find((e) => /\/42\/cierre$/.test(e.ruta))
 assert.ok(cerro, "se mando el cierre")
-assert.deepEqual([cerro.cuerpo.closingReading, cerro.cuerpo.nextDue, cerro.cuerpo.workPerformed], ["78700", "88700", "Cambio de pastillas"],
-  `el cierre (${JSON.stringify(cerro.cuerpo)})`)
-console.log(`  cierre: ${JSON.stringify({ lectura: cerro.cuerpo.closingReading, proximo: cerro.cuerpo.nextDue })}`)
+assert.deepEqual([cerro.cuerpo.nextDue, cerro.cuerpo.workPerformed], ["88700", "Cambio de pastillas"], `el cierre (${JSON.stringify(cerro.cuerpo)})`)
+console.log(`  cierre: ${JSON.stringify({ proximo: cerro.cuerpo.nextDue })} (la lectura la toma la API)`)
+
+// ── 5 · Sin lectura: se cierra igual, sin inventar ─────────────────
+await ir("/app/company-001/mantenciones")
+await p.locator(".maintenance-module-nav button", { hasText: /rdenes/ }).click()
+await esperar()
+await p.locator('[data-prueba="accion-ot-OT-14"]').click()
+await esperar()
+await p.waitForFunction(() => !/Obteniendo/.test(document.querySelector('[data-prueba="cierre-lectura"]')?.textContent || ""), null, { timeout: 10000 })
+assert.equal((await lectura.textContent()).trim(), "Sin lectura disponible", "sin lectura, lo dice")
+assert.match(await modal().locator('[data-campo-cierre="closingReading"] .close-field-hint').innerText(), /se cierra sin lectura y queda anotado/)
+await modal().locator("textarea").first().fill("Revision")
+const definirAhora = await modal().getByRole("radio", { name: "Definir ahora" }).isChecked().catch(() => false)
+if (definirAhora) {
+  await modal().locator("footer button").last().click()
+  await esperar(800)
+  assert.ok((await modal().locator(".close-field-message").allInnerTexts()).some((t) => /no tiene lectura disponible/.test(t)), "sin lectura no se define ahora el proximo por km")
+  await modal().getByRole("radio", { name: "Definir despues" }).check()
+}
+await modal().locator("footer button").last().click()
+await esperar(1800)
+const cerroSin = escrituras.find((e) => /\/43\/cierre$/.test(e.ruta))
+assert.ok(cerroSin && cerroSin.cuerpo.nextDue == null, `se cierra sin lectura y sin proximo (${JSON.stringify(cerroSin?.cuerpo)})`)
+await captura("3-sin-lectura")
+console.log("  sin lectura: se cierra, sin inventar el valor")
 
 assert.deepEqual(avisosDeIds, [], `ningun id necesita la puerta: ${avisosDeIds.join(" | ")}`)
 assert.deepEqual(erroresDePagina, [], "sin errores de pagina")

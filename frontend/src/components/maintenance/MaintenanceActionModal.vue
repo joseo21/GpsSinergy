@@ -686,11 +686,11 @@
                   <div><h3>{{ draft.name }}</h3><p>Vehiculo <strong>{{ draft.plate || 'seleccionado' }}</strong></p></div>
                 </div>
                 <template v-if="draft.linkedOrders?.length">
-                  <div class="maintenance-delete-warning"><SvgIcon name="limits-warning" /><p>{{ draft.linkedOrders.length === 1 ? 'Tambien se eliminara 1 OT vinculada.' : `Tambien se eliminaran ${draft.linkedOrders.length} OT vinculadas.` }} Esto incluye ordenes iniciadas o finalizadas.</p></div>
+                  <div class="maintenance-delete-warning" data-prueba="eliminar-plan-aviso"><SvgIcon name="limits-warning" /><p>{{ avisoDeEliminarPlan }}</p></div>
                   <ul class="maintenance-delete-orders">
-                    <li v-for="order in draft.linkedOrders" :key="order.id"><strong>{{ order.id }}</strong><span>{{ getOrderStatusLabel(order.status) }}</span></li>
+                    <li v-for="order in draft.linkedOrders" :key="order.id" :data-prueba="`eliminar-plan-ot-${order.destino}`"><strong>{{ order.id }}</strong><span>{{ getOrderStatusLabel(order.status) }} · {{ DESTINO_AL_ELIMINAR[order.destino] }}</span></li>
                   </ul>
-                  <p class="maintenance-delete-note">La mantencion, sus OT y los costos asociados dejaran de aparecer en las listas. Se conservara una constancia interna.</p>
+                  <p class="maintenance-delete-note">Solo se eliminan las OT programadas sin trabajo ni costos. Las finalizadas y anuladas se conservan en el historial del vehiculo; una OT con trabajo o costos se anula primero.</p>
                 </template>
                 <div v-else class="maintenance-delete-note"><p>Se quitara el plan de este vehiculo.</p><p>No tiene ordenes de trabajo vinculadas.</p></div>
               </section>
@@ -976,17 +976,12 @@
                     ><span>Responsable del cierre <b>*</b></span
                     ><input v-model="draft.closedBy" type="text" required :aria-invalid="Boolean(erroresVisibles.closedBy)"
                     /><em v-if="erroresVisibles.closedBy" class="close-field-message" role="alert">{{ erroresVisibles.closedBy }}</em></label>
+                  <!-- LA LECTURA LA PONE EL SISTEMA (14-12-2026): solo lectura, con su fuente. -->
                   <label :class="{ 'close-field-error': erroresVisibles.closingReading }" data-campo-cierre="closingReading"
-                    ><span>Lectura final ({{ unidadDeCierre }}) <b>*</b></span
-                    ><CampoNumero
-                      v-model="lecturaDeCierreEscrita"
-                      :decimales="1"
-                      required
-                      :invalido="Boolean(erroresVisibles.closingReading)"
-                      data-prueba="cierre-lectura"
-                    /><em v-if="erroresVisibles.closingReading" class="close-field-message" role="alert">{{ erroresVisibles.closingReading }}</em
-                    ><em v-else-if="avisoDeLectura" class="close-field-warning" role="status" data-prueba="cierre-lectura-aviso">{{ avisoDeLectura }}</em
-                    ><small v-else-if="draft.lecturaActual != null" class="close-field-hint">Lectura actual del vehiculo: {{ conUnidad(draft.lecturaActual, unidadDeCierre, { decimales: 1 }) }}</small></label>
+                    ><span>Lectura final ({{ unidadDeCierre }})</span
+                    ><output class="close-field-readonly" data-prueba="cierre-lectura" :aria-busy="Boolean(draft.lecturaDeCierre?.cargando)">{{ textoDeLecturaDeCierre }}</output
+                    ><em v-if="erroresVisibles.closingReading" class="close-field-message" role="alert">{{ erroresVisibles.closingReading }}</em
+                    ><small v-else class="close-field-hint">{{ notaDeLecturaDeCierre }}</small></label>
                   <p v-if="draft.costosRegistrados" class="full close-field-hint" data-prueba="cierre-costos-registrados">
                     Esta OT ya tiene {{ formatearPesos(draft.costosRegistrados) }} en costos registrados. Escribe aqui solo los costos que
                     falten: lo que indiques se suma a esos.
@@ -1614,15 +1609,17 @@ const erroresDeCierre = computed(() => {
   if (!String(draft.value.closedBy || "").trim()) e.closedBy = "Indica quien cierra la OT."
   const lectura = lecturaDeCierre.value
   const apertura = draft.value.lecturaApertura
-  if (lectura === null || !Number.isFinite(lectura)) e.closingReading = "Indica la lectura final del vehiculo."
-  else if (apertura != null && lectura < Number(apertura)) {
-    e.closingReading = `No puede ser menor que la lectura al iniciar la OT (${conUnidad(apertura, unidadDeCierre.value, { decimales: 1 })}).`
-  }
+  void apertura
+  const medida = draft.value.lecturaDeCierre
+  if (!medida || medida.cargando) e.closingReading = "Obteniendo la lectura del vehiculo…"
+  else if (medida.error) e.closingReading = medida.error
   if (props.closingPlanPreview && draft.value.updatePlanCycle) {
     const proximo = draft.value.nextDueValue
     if (props.closingPlanPreview.source === "Fecha/Hora") {
       if (!proximo) e.nextDueValue = "Indica la fecha del proximo vencimiento, o elige «Definir despues»."
       else if (proximo <= props.closingPlanPreview.min) e.nextDueValue = "La fecha del proximo vencimiento tiene que ser posterior a hoy."
+    } else if (lectura === null && draft.value.lecturaDeCierre && !draft.value.lecturaDeCierre.cargando) {
+      e.nextDueValue = "El vehiculo no tiene lectura disponible: elige «Definir despues» y renueva cuando haya lectura."
     } else if (proximo === "" || proximo == null) {
       e.nextDueValue = "Indica el proximo vencimiento, o elige «Definir despues»."
     } else if (lectura !== null && Number(proximo) <= lectura) {
@@ -1630,6 +1627,28 @@ const erroresDeCierre = computed(() => {
     }
   }
   return e
+})
+const DESTINO_AL_ELIMINAR = { eliminar: "Se elimina", conservar: "Se conserva en el historial", bloquea: "Anúlala primero" }
+const avisoDeEliminarPlan = computed(() => {
+  const lista = draft.value.linkedOrders || []
+  const n = (d) => lista.filter((o) => o.destino === d).length
+  if (n("bloquea")) return `Esta mantencion tiene ${n("bloquea")} OT con trabajo o costos: anulalas primero para poder eliminarla.`
+  const partes = []
+  if (n("eliminar")) partes.push(n("eliminar") === 1 ? "se eliminara 1 OT programada" : `se eliminaran ${n("eliminar")} OT programadas`)
+  if (n("conservar")) partes.push(n("conservar") === 1 ? "1 OT se conserva en el historial" : `${n("conservar")} OT se conservan en el historial`)
+  return `${partes.join(" y ")}.`.replace(/^./, (c) => c.toUpperCase())
+})
+const textoDeLecturaDeCierre = computed(() => {
+  const m = draft.value.lecturaDeCierre
+  if (!m || m.cargando) return "Obteniendo la lectura…"
+  if (m.error) return "No disponible"
+  if (m.valor == null) return "Sin lectura disponible"
+  return `${m.rotulo}: ${conUnidad(m.valor, unidadDeCierre.value, { decimales: 1 })}`
+})
+const notaDeLecturaDeCierre = computed(() => {
+  const m = draft.value.lecturaDeCierre
+  if (m && !m.cargando && !m.error && m.valor == null) return "El vehiculo no tiene lectura: la OT se cierra sin lectura y queda anotado."
+  return "La toma el sistema al cerrar, de la fuente de la mantencion. No se edita."
 })
 const intentoDeCierre = ref(false)
 const erroresVisibles = computed(() => (intentoDeCierre.value ? erroresDeCierre.value : {}))
@@ -1676,6 +1695,9 @@ watch(() => props.modalActionMessage, async (m) => {
   await nextTick()
   document.querySelector('[data-prueba="mensaje-del-formulario"]')?.scrollIntoView({ block: "center", behavior: "smooth" })
 })
+// La ultima propuesta automatica del proximo vencimiento (declarada ANTES del
+// `watch` inmediato que la usa).
+let proximoPropuesto = null
 // Al abrir el cierre, el proximo vencimiento se PROPONE: la lectura actual
 // mas el intervalo del plan (o hoy mas sus dias, en un plan por fecha).
 watch(() => [props.modalType, draft.value.orderId], () => {
@@ -1690,8 +1712,19 @@ watch(() => [props.modalType, draft.value.orderId], () => {
     draft.value.nextDueValue = d.toISOString().slice(0, 10)
   } else if (lecturaDeCierre.value !== null) {
     draft.value.nextDueValue = redondear(lecturaDeCierre.value + intervalo, 1)
+    proximoPropuesto = draft.value.nextDueValue
   }
 }, { immediate: true })
+// Cuando llega la lectura DEL SISTEMA (14-12-2026) la propuesta se rehace con
+// ella, salvo que la persona ya la haya cambiado.
+watch(() => draft.value.lecturaDeCierre?.valor, (valor) => {
+  if (props.modalType !== "close-order" || !props.closingPlanPreview || props.closingPlanPreview.source === "Fecha/Hora") return
+  const intervalo = Number(draft.value.intervaloDelPlan)
+  const actual = draft.value.nextDueValue
+  if (!intervalo || (actual !== "" && actual != null && actual !== proximoPropuesto)) return
+  draft.value.nextDueValue = valor == null ? "" : redondear(Number(valor) + intervalo, 1)
+  proximoPropuesto = draft.value.nextDueValue
+})
 const evidenceError = ref("")
 const isUploadingEvidence = ref(false)
 let evidenceSessionClosed = false
