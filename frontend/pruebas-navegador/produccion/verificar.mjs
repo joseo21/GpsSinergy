@@ -298,7 +298,12 @@ const medirMapa = (p) =>
     const r = await fetch(`/api/offline?companyId=${empresa}`, { credentials: "include" })
     if (!r.ok) return `HTTP ${r.status}`
     const ahora = Date.now()
-    return (await r.json()).equipos.filter((e) => !e.ultimoReporte || ahora - Date.parse(e.ultimoReporte) > 6 * 3600000).length
+    // La regla es la de la API (`sinReportar`: nunca reporto, corte de
+    // alimentacion desde 30 min, o callado el umbral de la empresa), no una
+    // copia aca: con «mas de 6 h» a secas daba 14 donde son 17 cuando hay
+    // cortes de menos de 6 h (14-12-2026).
+    void ahora
+    return (await r.json()).equipos.filter((e) => e.sinReportar).length
   }, EMPRESA)
   const pie = await p.innerText(".table-pagination")
   const enPantalla = (pie.match(/de\s+(\d+)\s+equipos/) || [])[1] || "0"
@@ -306,7 +311,7 @@ const medirMapa = (p) =>
   const botones = await revisar.count()
   p.off("request", mirar)
   await p.screenshot({ path: `${SALIDA}/escritorio-sin-reporte.png` })
-  anota(`escritorio · Sin reporte: la API dice ${deLaApi} (más de 6 h), la pantalla ${enPantalla}; pedida con ${[...new Set(pedidos)].join(", ")}`)
+  anota(`escritorio · Sin reporte: la API dice ${deLaApi} (sinReportar), la pantalla ${enPantalla}; pedida con ${[...new Set(pedidos)].join(", ")}`)
   assert.equal(enPantalla, String(deLaApi), "escritorio: Sin reporte muestra los mismos equipos que la API")
   assert.ok(pedidos.length && pedidos.every((c) => c === EMPRESA), "escritorio: Sin reporte pide la empresa sin prefijo doble")
   if (botones) {
