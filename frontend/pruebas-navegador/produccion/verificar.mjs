@@ -481,9 +481,13 @@ const medirMapa = (p) =>
   await p.getByRole("button", { name: "Ayer", exact: true }).click()
   await p.getByRole("button", { name: /^Buscar/ }).first().click()
   const ayer = await medir()
-  await p.getByRole("button", { name: "Esta semana", exact: true }).click()
+  // «Ultima semana» (los 7 dias anteriores completos) y no «Esta semana»: un
+  // lunes a la mañana «Esta semana» es un rato y, con el vehiculo quieto el
+  // domingo, los dos periodos daban 0 y el paso fallaba sin ningun defecto
+  // (visto el 14-12-2026).
+  await p.getByRole("button", { name: "Ultima semana", exact: true }).click()
   const semana = await medir()
-  for (const [n, m] of [["Ayer", ayer], ["Esta semana", semana]]) {
+  for (const [n, m] of [["Ayer", ayer], ["Ultima semana", semana]]) {
     anota(`escritorio · Itinerarios ${n} (desde ${m.desde}): Distancia ${m.k.distancia} · Movimiento ${m.k.movimiento} · Detenido ${m.k.detenido} · Vel. máx ${m.k["velocidad máxima"]} · API marcha ${m.marcha} min, detenido ${m.detenido} min, empresa ${m.empresa}`)
     assert.equal(m.empresa, EMPRESA, `Itinerarios ${n}: /api/viajes lleva la empresa`)
     assert.ok(Math.abs(minutos(m.k.movimiento) - m.marcha) <= 1, `Itinerarios ${n}: Movimiento = la API`)
@@ -493,7 +497,8 @@ const medirMapa = (p) =>
     if (!/^0(,0)? km$/.test(m.k.distancia || "")) assert.notEqual(m.k["velocidad máxima"], "0 km/h", `Itinerarios ${n}: la velocidad maxima no es 0 con recorrido`)
   }
   assert.notEqual(semana.desde, ayer.desde, "Itinerarios: el segundo periodo se pidio")
-  assert.notDeepEqual(semana.k, ayer.k, "Itinerarios: los KPI cambian con el periodo")
+  // Que cambien solo se puede exigir si alguno de los dos tuvo recorrido.
+  if (semana.marcha + ayer.marcha > 0) assert.notDeepEqual(semana.k, ayer.k, "Itinerarios: los KPI cambian con el periodo")
   await ctx.close()
 }
 
