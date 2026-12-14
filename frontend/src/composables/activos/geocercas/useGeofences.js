@@ -278,6 +278,7 @@ const {
   actualizarGeocerca,
   eliminarGeocerca,
   importarGeocercas,
+  revisarImportacion,
   crearGrupo,
   renombrarGrupo,
   eliminarGrupo,
@@ -420,16 +421,27 @@ export function useGeofences({ companyId = "general" } = {}) {
     return (await deleteGeofences([geofenceId])).length > 0
   }
 
-  const importGeofences = async (importedGeofences = []) => {
-    if (!Array.isArray(importedGeofences) || !importedGeofences.length) return []
-
-    const validas = importedGeofences
+  const validasParaImportar = (importedGeofences = []) =>
+    (Array.isArray(importedGeofences) ? importedGeofences : [])
       .map((geofence) => normalizeGeofence({ ...geofence, id: geofence?.id || "temporal" }))
       .filter(Boolean)
 
+  /** Cuales ya existen, antes de guardar (`duplicadas`, del servidor). */
+  const checkGeofenceImport = async (importedGeofences = []) => {
+    const validas = validasParaImportar(importedGeofences)
+    if (!validas.length) return { duplicadas: [], validas: 0 }
+    return (await revisarImportacion(validas, resolvedCompanyId.value)) || null
+  }
+
+  const importGeofences = async (importedGeofences = [], { duplicados = "omitir" } = {}) => {
+    const validas = validasParaImportar(importedGeofences)
+
     if (!validas.length) return []
 
-    return normalizeGeofences(await importarGeocercas(validas, resolvedCompanyId.value))
+    const respuesta = await importarGeocercas(validas, resolvedCompanyId.value, duplicados)
+    const lista = normalizeGeofences(respuesta)
+    Object.defineProperty(lista, "resumen", { value: respuesta?.resumen || null, enumerable: false })
+    return lista
   }
 
   const createGeofenceGroup = async (groupName) => {
@@ -520,5 +532,6 @@ export function useGeofences({ companyId = "general" } = {}) {
     assignGeofencesToGroup,
     clearGeofences,
     importGeofences,
+    checkGeofenceImport,
   }
 }

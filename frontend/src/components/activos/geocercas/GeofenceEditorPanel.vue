@@ -45,6 +45,13 @@
           class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#102372]"
           @input="$emit('update-draft-field', 'name', $event.target.value)"
         />
+        <span
+          v-if="nombreRepetido"
+          data-prueba="geocerca-nombre-repetido"
+          class="mt-1 block text-[10px] font-bold text-[#a94729]"
+        >
+          {{ nombreRepetido }}
+        </span>
       </label>
 
       <div :class="['contents', ocultoEnHoja]">
@@ -155,6 +162,13 @@
           @change="$emit('update-editing-meta', 'name', $event.target.value)"
           @keydown.enter.prevent="$event.target.blur()"
         />
+        <span
+          v-if="nombreRepetido"
+          data-prueba="geocerca-nombre-repetido"
+          class="mt-1 block text-[10px] font-bold text-[#a94729]"
+        >
+          {{ nombreRepetido }}
+        </span>
       </label>
 
       <div :class="['contents', ocultoEnHoja]">
@@ -335,6 +349,11 @@ import { DEFAULT_GEOFENCE_COLOR, normalizeGeofenceColor } from "../../../utils/g
 import { resumenDeRuta } from "../../../utils/activos/routeGeofenceUtils.js"
 
 const props = defineProps({
+  // Las de la empresa, para avisar si el nombre ya esta usado (14-12-2026).
+  geocercasExistentes: {
+    type: Array,
+    default: () => [],
+  },
   drawMode: {
     type: String,
     default: null,
@@ -384,6 +403,21 @@ const props = defineProps({
 // La hoja del telefono arranca PLEGADA: mientras se marcan puntos se ve el
 // nombre y los botones, y el mapa queda libre. En pantallas grandes no pliega.
 const plegada = ref(true)
+
+// MISMO NOMBRE QUE OTRA (14-12-2026): se avisa, no se impide -- dos bodegas
+// pueden llamarse igual en ciudades distintas. Se compara como en la API
+// (`geocercas_iguales.nombre_normalizado`): sin mayusculas, tildes ni espacios
+// de mas.
+const normalizarNombre = (t) =>
+  String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/\s+/).filter(Boolean).join(" ")
+const nombreRepetido = computed(() => {
+  const propio = props.editingDraft?.id
+  const nombre = props.editingDraft ? props.editingDraft.name : props.draftGeofenceForm?.name
+  const clave = normalizarNombre(nombre)
+  if (!clave) return ""
+  const otra = props.geocercasExistentes.find((g) => g?.id !== propio && normalizarNombre(g?.name) === clave)
+  return otra ? `Ya existe una geocerca llamada «${otra.name}»: va a quedar otra con el mismo nombre.` : ""
+})
 const ocultoEnHoja = computed(() => (plegada.value ? "max-sm:hidden acostado:hidden" : ""))
 
 defineEmits([

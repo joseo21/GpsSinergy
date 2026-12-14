@@ -112,6 +112,8 @@ const ACCIONES = {
   "geofences/editar": { titulo: "Geocerca editada" },
   "geofences/eliminar": { titulo: "Geocerca eliminada", sensible: true },
   "geofences/importar": { titulo: "Geocercas importadas" },
+  // La escribe db/herramientas/limpiar_geocercas_duplicadas.py, no la API.
+  "geofences/limpiar_duplicados": { titulo: "Limpieza de geocercas duplicadas", sensible: true },
   "geofences/grupo_eliminar": { titulo: "Grupo de geocercas eliminado", sensible: true },
 
   "alertas/alerta_atender": { titulo: "Alerta atendida" },

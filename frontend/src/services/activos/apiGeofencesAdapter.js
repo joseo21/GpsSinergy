@@ -209,19 +209,51 @@ export const createApiGeofencesAdapter = () => {
    * invalidas sin abortar el resto: un archivo de doscientas geocercas
    * no debe fallar entero por una mal formada.
    */
-  const importarGeocercas = async (lista, companyId) => {
+  /*
+   * LAS QUE YA EXISTEN (14-12-2026): antes de guardar se pregunta al servidor
+   * cuales del archivo ya estan en la empresa --mismo nombre y misma forma--
+   * o se repiten en el mismo archivo. La regla vive en UN lugar
+   * (`api/geocercas_iguales.py`). No escribe nada.
+   */
+  const revisarImportacion = async (lista, companyId) => {
     try {
-      const resultado = await pedirAutenticado("/api/geofences/import", {
+      return await pedirAutenticado("/api/geofences/import/revisar", {
         method: "POST",
         body: JSON.stringify({
           companyId,
           geofences: lista.map((geocerca) => cuerpoDeGeocerca(geocerca, companyId)),
         }),
       })
+    } catch (e) {
+      fallar("revisar las geocercas a importar", e)
 
-      const creadas = resultado?.geofences || []
+      return null
+    }
+  }
 
-      geocercas.value = [...geocercas.value, ...creadas]
+  // `duplicados`: que hacer con las que ya existen -- "omitir" (por defecto),
+  // "reemplazar" (la que esta, con su id) o "crear" de todos modos.
+  const importarGeocercas = async (lista, companyId, duplicados = "omitir") => {
+    try {
+      const resultado = await pedirAutenticado("/api/geofences/import", {
+        method: "POST",
+        body: JSON.stringify({
+          companyId,
+          duplicados,
+          geofences: lista.map((geocerca) => cuerpoDeGeocerca(geocerca, companyId)),
+        }),
+      })
+
+      const tocadas = resultado?.geofences || []
+      const ids = new Set(tocadas.map((g) => normalizeKey(g.id)))
+      const creadas = tocadas
+
+      // Una reemplazada ya estaba en la lista: se cambia, no se agrega.
+      geocercas.value = [...geocercas.value.filter((g) => !ids.has(normalizeKey(g.id))), ...tocadas]
+      Object.defineProperty(creadas, "resumen", {
+        value: { creadas: resultado?.creadas ?? 0, omitidas: resultado?.omitidas ?? 0, reemplazadas: resultado?.reemplazadas ?? 0 },
+        enumerable: false,
+      })
 
       if (resultado?.errores?.length) {
         console.warn("[geocercas] importacion con errores:", resultado.errores)
@@ -328,6 +360,7 @@ export const createApiGeofencesAdapter = () => {
     actualizarGeocerca,
     eliminarGeocerca,
     importarGeocercas,
+    revisarImportacion,
     crearGrupo,
     renombrarGrupo,
     eliminarGrupo,

@@ -569,6 +569,60 @@
                   ></div>
                 </div>
               </div>
+
+              <!--
+                LAS QUE YA EXISTEN (14-12-2026): antes de guardar. «Omitir»
+                viene elegido: el 25-11-2026 el mismo archivo se importo tres
+                veces y cada geocerca quedo cuatro veces.
+              -->
+              <div
+                v-if="importacionPendiente"
+                data-prueba="importacion-duplicadas"
+                class="mt-3 grid gap-2 rounded-lg border border-[#f4d3ce] bg-[#fff7ed] px-3 py-2"
+              >
+                <p class="text-[11px] font-black text-[#102372]">
+                  {{ textoDeDuplicadas }}
+                </p>
+                <p class="text-[10px] font-semibold text-slate-600">
+                  {{ nombresDeDuplicadas }}
+                </p>
+                <div class="grid grid-cols-3 gap-1 rounded-lg bg-white p-1" role="radiogroup" aria-label="Qué hacer con las que ya existen">
+                  <button
+                    v-for="opcion in OPCIONES_DE_DUPLICADAS"
+                    :key="opcion.valor"
+                    type="button"
+                    role="radio"
+                    :aria-checked="importacionPendiente.modo === opcion.valor"
+                    :data-prueba="`duplicadas-${opcion.valor}`"
+                    class="min-h-8 cursor-pointer rounded-md px-1.5 text-[10px] font-black transition"
+                    :class="importacionPendiente.modo === opcion.valor ? 'bg-[#102372] text-white' : 'text-[#102372] hover:bg-[#eef3ff]'"
+                    @click="importacionPendiente.modo = opcion.valor"
+                  >
+                    {{ opcion.rotulo }}
+                  </button>
+                </div>
+                <p class="text-[10px] font-semibold text-slate-500">
+                  {{ OPCIONES_DE_DUPLICADAS.find((o) => o.valor === importacionPendiente.modo)?.explicacion }}
+                </p>
+                <div class="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    data-prueba="importacion-cancelar"
+                    class="h-8 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-3 text-[10px] font-black text-slate-600"
+                    @click="cancelarImportacionPendiente"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    data-prueba="importacion-confirmar"
+                    class="h-8 cursor-pointer rounded-lg bg-[#FF6600] px-3 text-[10px] font-black text-white"
+                    @click="confirmarImportacionPendiente"
+                  >
+                    Importar
+                  </button>
+                </div>
+              </div>
             </section>
 
             <p
@@ -2039,6 +2093,71 @@ const readFileAsArrayBuffer = (file) => {
   })
 }
 
+/*
+ * IMPORTAR EN DOS PASOS (14-12-2026): primero el servidor dice cuales ya
+ * existen; si hay, se pregunta con «Omitir» elegido, y recien despues se
+ * guarda con lo que se eligio.
+ */
+const OPCIONES_DE_DUPLICADAS = [
+  { valor: "omitir", rotulo: "Omitir", explicacion: "Se importan solo las nuevas; las que ya existen quedan como están." },
+  { valor: "reemplazar", rotulo: "Reemplazar", explicacion: "Se actualizan las que ya existen (color, grupos) con los datos del archivo, sin crear otras." },
+  { valor: "crear", rotulo: "Crear de todos modos", explicacion: "Se crean igual: quedarán geocercas repetidas." },
+]
+const importacionPendiente = ref(null)
+
+const textoDeDuplicadas = computed(() => {
+  const n = importacionPendiente.value?.duplicadas?.length || 0
+  const total = importacionPendiente.value?.geofences?.length || 0
+  return `${n} ${n === 1 ? "geocerca ya existe" : "geocercas ya existen"} (de ${total} en el archivo)`
+})
+
+const nombresDeDuplicadas = computed(() => {
+  const lista = importacionPendiente.value?.duplicadas || []
+  const nombres = lista.slice(0, 6).map((d) => (d.donde === "archivo" ? `${d.name} (repetida en el archivo)` : d.name))
+  return nombres.join(" · ") + (lista.length > 6 ? ` y ${lista.length - 6} más` : "")
+})
+
+const importarAhora = ({ fileName, format, geofences, modo = "omitir" }) => {
+  setFileMessage(`Cargando ${geofences.length} geocercas...`)
+  setGeofenceImportProgress(82, "Guardando geocercas")
+
+  emit("import-geofences", {
+    fileName,
+    format,
+    geofences,
+    duplicados: modo,
+    onResult: ({ importedCount = 0, parsedCount = geofences.length, resumen = null } = {}) => {
+      const omitidas = resumen?.omitidas || 0
+      const reemplazadas = resumen?.reemplazadas || 0
+      const creadas = resumen ? resumen.creadas : importedCount
+      if (!importedCount && !omitidas) {
+        finishGeofenceImportFeedback(
+          `El archivo contiene ${parsedCount} registros, pero ninguno tiene geometria valida para guardar.`,
+          "error",
+        )
+        return
+      }
+      const partes = [creadas === 1 ? "Cargada 1 geocerca" : `Cargadas ${creadas} geocercas`]
+      if (reemplazadas) partes.push(`${reemplazadas} reemplazadas`)
+      if (omitidas) partes.push(`${omitidas} omitidas porque ya existían`)
+      const descartadas = Math.max(0, parsedCount - creadas - reemplazadas - omitidas)
+      if (descartadas) partes.push(`${descartadas} registros descartados`)
+      finishGeofenceImportFeedback(`${partes.join(" · ")}.`)
+    },
+  })
+}
+
+const confirmarImportacionPendiente = () => {
+  const pendiente = importacionPendiente.value
+  importacionPendiente.value = null
+  if (pendiente) importarAhora(pendiente)
+}
+
+const cancelarImportacionPendiente = () => {
+  importacionPendiente.value = null
+  finishGeofenceImportFeedback("Importación cancelada: no se guardó nada.", "error")
+}
+
 const handleImportFileChange = async (event) => {
   const file = event.target.files?.[0]
 
@@ -2072,29 +2191,22 @@ const handleImportFileChange = async (event) => {
       return
     }
 
-    setFileMessage(`Cargando ${importedGeofences.length} geocercas...`)
-    setGeofenceImportProgress(82, "Guardando geocercas")
+    setFileMessage("Revisando si ya existen...")
+    setGeofenceImportProgress(70, "Comparando con las de la empresa")
 
+    const pedido = { fileName: file.name, format, geofences: importedGeofences }
     emit("import-geofences", {
-      fileName: file.name,
-      format,
-      geofences: importedGeofences,
-      onResult: ({ importedCount = 0, parsedCount = importedGeofences.length } = {}) => {
-        if (!importedCount) {
-          finishGeofenceImportFeedback(
-            `El archivo contiene ${parsedCount} registros, pero ninguno tiene geometria valida para guardar.`,
-            "error",
-          )
+      ...pedido,
+      revisar: true,
+      onRevision: (revision) => {
+        const duplicadas = revision?.duplicadas || []
+        if (!duplicadas.length) {
+          importarAhora(pedido)
           return
         }
-
-        const skippedCount = Math.max(0, parsedCount - importedCount)
-
-        finishGeofenceImportFeedback(
-          skippedCount
-            ? `Cargadas ${importedCount} geocercas. ${skippedCount} registros fueron descartados.`
-            : `Cargadas ${importedCount} geocercas correctamente.`,
-        )
+        importacionPendiente.value = { ...pedido, duplicadas, modo: "omitir" }
+        setGeofenceImportProgress(75, "Esperando qué hacer con las repetidas", "idle")
+        setFileMessage("Elige qué hacer con las geocercas que ya existen.")
       },
     })
   } catch {

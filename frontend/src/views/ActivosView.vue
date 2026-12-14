@@ -411,6 +411,7 @@ const {
   renameGeofenceGroup,
   assignGeofencesToGroup,
   importGeofences,
+  checkGeofenceImport,
 } = useGeofences({
   companyId: activeCompanyId,
 })
@@ -654,6 +655,7 @@ const {
   geofences,
   geofenceGroups,
   importGeofences,
+  checkGeofenceImport,
   mapPanelRef,
   recordAudit,
   refreshMapLayout,

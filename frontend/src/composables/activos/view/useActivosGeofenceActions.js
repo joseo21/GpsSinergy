@@ -37,6 +37,7 @@ export function useActivosGeofenceActions({
   geofences,
   geofenceGroups,
   importGeofences,
+  checkGeofenceImport,
   mapPanelRef,
   recordAudit,
   refreshMapLayout,
@@ -339,8 +340,21 @@ export function useActivosGeofenceActions({
     fileName = "",
     format = "",
     geofences: payload = [],
+    revisar = false,
+    duplicados = "omitir",
+    onRevision,
     onResult,
   }) => {
+    // PRIMER PASO (14-12-2026): cuales ya existen. El panel decide con eso si
+    // pregunta «Omitir / Reemplazar / Crear de todos modos».
+    if (revisar) {
+      const revision = unref(canEditGeofences) && typeof checkGeofenceImport === "function"
+        ? await checkGeofenceImport(payload)
+        : null
+      onRevision?.(revision)
+      return
+    }
+
     if (!unref(canEditGeofences) || typeof importGeofences !== "function") {
       onResult?.({
         importedCount: 0,
@@ -349,12 +363,14 @@ export function useActivosGeofenceActions({
       return
     }
 
-    const importedGeofences = await importGeofences(payload)
+    const importedGeofences = await importGeofences(payload, { duplicados })
+    const resumen = importedGeofences.resumen || null
 
     if (!importedGeofences.length) {
       onResult?.({
         importedCount: 0,
         parsedCount: payload.length,
+        resumen,
       })
       return
     }
@@ -384,6 +400,7 @@ export function useActivosGeofenceActions({
       onResult?.({
         importedCount: importedGeofences.length,
         parsedCount: payload.length,
+        resumen,
       })
     }
   }

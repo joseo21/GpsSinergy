@@ -135,6 +135,7 @@
       :helper-title="helperTitle"
       :helper-text="helperText"
       :draft-geofence-form="draftGeofenceForm"
+      :geocercas-existentes="props.geofences || []"
       :geofence-groups="geofenceGroups"
       :draft-geofence-preview-name="draftGeofencePreviewName"
       :edit-add-point="editAddPoint"
