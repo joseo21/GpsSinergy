@@ -29,19 +29,22 @@ p.on("request", (r) => { if (!r.url().startsWith(BASE) && !/^(data|blob):/.test(
 for (const ruta of ["/arreglos-pendientes", "/arreglos-pendientes/"]) {
   const r = await p.goto(`${BASE}${ruta}`, { waitUntil: "load" })
   await p.locator(".module").first().waitFor({ timeout: 15000 })
+  // La lista es COMPARTIDA desde el 14-12-2026: la verdad es el servidor.
+  await p.waitForFunction(() => /Guardado en el servidor/.test(document.getElementById("status").textContent), null, { timeout: 15000 })
+  const datos = await (await p.request.get(`${BASE}/arreglos-pendientes/datos`)).json()
   const m = await p.evaluate(() => ({
     titulo: document.title,
     cuenta: document.getElementById("count").textContent,
     modulos: document.querySelectorAll("#list .module").length,
     filas: document.querySelectorAll("#list .row").length,
     tachados: [...document.querySelectorAll("#list .row.done .task-text")].map((t) => t.value.slice(0, 70)),
-    resueltos: JSON.parse(document.getElementById("saved-data").textContent).modules.flatMap((x) => x.tasks).filter((t) => t.done).length,
   }))
-  console.log(`  ${ruta}: ${r.status()} · «${m.titulo}» · ${m.cuenta} · ${m.filas} filas en ${m.modulos} bloques · tachados ${m.tachados.length}`)
+  m.resueltos = datos.lista.modules.flatMap((x) => x.tasks).filter((t) => t.done).length
+  console.log(`  ${ruta}: ${r.status()} · servidor version ${datos.version}, usuario ${datos.usuario} · «${m.titulo}» · ${m.cuenta} · ${m.filas} filas en ${m.modulos} bloques · tachados ${m.tachados.length}`)
   for (const t of m.tachados) console.log(`      ✓ ${t}`)
   assert.equal(r.status(), 200)
   assert.ok(m.filas > 50, "la lista se dibujo")
-  assert.equal(m.tachados.length, m.resueltos, "cada resuelto del JSON sale tachado")
+  assert.equal(m.tachados.length, m.resueltos, "cada resuelto del servidor sale tachado")
   assert.equal(r.headers()["x-robots-tag"], "noindex, nofollow")
   assert.equal(r.headers()["cache-control"], "no-store")
 }
