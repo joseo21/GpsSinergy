@@ -499,6 +499,41 @@ const medirMapa = (p) =>
   assert.notEqual(semana.desde, ayer.desde, "Itinerarios: el segundo periodo se pidio")
   // Que cambien solo se puede exigir si alguno de los dos tuvo recorrido.
   if (semana.marcha + ayer.marcha > 0) assert.notDeepEqual(semana.k, ayer.k, "Itinerarios: los KPI cambian con el periodo")
+
+  // ── EL RESUMEN DEL DIA, CON EL MISMO VEHICULO Y PERIODO (14-12-2026) ──
+  // El titulo dice el periodo y la patente, la distancia es la suma de los
+  // dias de la API (la misma tabla que /api/informes/resumen-diario), y volver
+  // a la pestaña con lo mismo no vuelve a pedir.
+  const resumenes = []
+  p.on("response", async (r) => {
+    if (!/\/api\/flota\/resumen-diario\?/.test(r.url())) return
+    try { resumenes.push({ url: new URL(r.url()), cuerpo: await r.json() }) } catch { /* */ }
+  })
+  await p.getByRole("button", { name: /Resumen del d/ }).first().click()
+  await p.locator('[data-prueba="resumen-titulo"]').waitFor({ timeout: 30000 })
+  await p.waitForFunction(() => !document.querySelector('[data-prueba="resumen-cargando"]'), null, { timeout: 30000 })
+  const titulo = (await p.locator('[data-prueba="resumen-titulo"]').textContent()).trim()
+  const distancia = await p.evaluate(() => [...document.querySelectorAll("article")].find((a) => /Distancia total/i.test(a.innerText))
+    ?.innerText.split("\n").map((x) => x.trim()).filter(Boolean)[1] || "")
+  const pedido = resumenes.at(-1)
+  const desdeR = pedido?.url.searchParams.get("desde")
+  const hastaR = pedido?.url.searchParams.get("hasta")
+  const kmApi = (pedido?.cuerpo?.dias || []).reduce((t, d) => t + Number(d.km_gps || 0), 0)
+  const informe = await p.request.get(`${BASE}/api/informes/resumen-diario?desde=${desdeR}&hasta=${hastaR}&empresa=${EMPRESA}&equipos=${pedido?.url.searchParams.get("equipos")}`)
+  const kmInforme = informe.ok() ? ((await informe.json()).dias || []).reduce((t, d) => t + Number(d.km_gps || 0), 0) : null
+  const kmPantalla = Number(distancia.replace(/[^\d,]/g, "").replace(",", ".")) || 0
+  anota(`escritorio · Resumen del día: «${titulo}» · distancia ${distancia} · API ${kmApi.toFixed(1)} km · informe ${kmInforme === null ? "sin permiso" : `${kmInforme.toFixed(1)} km`}`)
+  const chileno = (iso) => String(iso).split("-").reverse().join("-")
+  assert.equal(desdeR, semana.desde, "Resumen del día: el mismo periodo que Itinerarios")
+  assert.equal(titulo, `Resumen del ${chileno(desdeR)} al ${chileno(hastaR)} · HWFY29`, "Resumen del día: el titulo dice el periodo y la patente")
+  assert.ok(Math.abs(kmPantalla - kmApi) <= 1, "Resumen del día: la distancia es la suma de los dias")
+  if (kmInforme !== null) assert.ok(Math.abs(kmApi - kmInforme) <= 0.1, "Resumen del día: = el informe de kilometraje")
+  const pedidosAntes = resumenes.length
+  await p.getByRole("button", { name: /^Itinerarios/ }).first().click()
+  await p.waitForTimeout(600)
+  await p.getByRole("button", { name: /Resumen del d/ }).first().click()
+  await p.waitForTimeout(1500)
+  assert.equal(resumenes.length, pedidosAntes, "Resumen del día: volver a la pestaña con lo mismo no pide de nuevo")
   await ctx.close()
 }
 

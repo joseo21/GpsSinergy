@@ -513,13 +513,13 @@
 
       <ItineraryDaySummary
         v-else-if="routeResult && activePanelView === 'resumen-dia'"
-        :route="routeResult"
-        :rows="routeResult.rows"
         :selected-assets="selectedAssets"
-        :selected-assets-summary="selectedAssetsSummary"
-        :range-label="activeRangeLabel"
         :from-date="fromDate"
         :to-date="toDate"
+        :dias="diasDelResumen"
+        :cargando="cargandoResumen"
+        :error="errorDelResumen"
+        :mostrado="resumenMostrado"
       />
 
       <div
@@ -585,6 +585,7 @@ import { useItineraryAlertas } from "../../../composables/activos/itinerarios/us
 import { useItineraryAssets } from "../../../composables/activos/itinerarios/useItineraryAssets.js"
 import { useItineraryFilters } from "../../../composables/activos/itinerarios/useItineraryFilters.js"
 import { useItineraryRoute } from "../../../composables/activos/itinerarios/useItineraryRoute.js"
+import { useResumenDiarioFlota } from "../../../composables/activos/itinerarios/useResumenDiarioFlota.js"
 import { usePlannedRouteCatalog } from "../../../composables/activos/routes/usePlannedRouteCatalog.js"
 import { useRouteComparisonUiState } from "../../../composables/activos/routes/useRouteComparisonUiState.js"
 
@@ -810,6 +811,20 @@ const {
   applyDateRange,
   allowFallbackPoints: false,
   buildItineraryResult,
+})
+
+// El resumen del dia: los MISMOS vehiculos y fechas que Itinerarios, pedido
+// solo con la vista abierta y solo si cambio algo (useResumenDiarioFlota).
+const {
+  dias: diasDelResumen,
+  cargando: cargandoResumen,
+  error: errorDelResumen,
+  mostrado: resumenMostrado,
+} = useResumenDiarioFlota({
+  assets: selectedAssets,
+  desde: fromDate,
+  hasta: toDate,
+  activo: computed(() => activePanelView.value === "resumen-dia" && Boolean(routeResult.value)),
 })
 
 const lastHandledContextRequestId = ref("")

@@ -619,7 +619,7 @@ export function useItineraryRoute({
     emit("route-selected", routeResult.value)
   }
 
-  const rebuildRouteResult = ({ resetSelectedPoint = false } = {}) => {
+  const rebuildRouteResult = ({ resetSelectedPoint = false, cerrarLista = false } = {}) => {
     const assets = assetsSeleccionados()
 
     const nextRouteResult = buildMultipleRouteResult(assets)
@@ -636,7 +636,11 @@ export function useItineraryRoute({
       selectedPointId.value = null
     }
 
-    showDeviceList.value = false
+    // SOLO «Buscar» cierra la lista de vehiculos (14-12-2026). La busqueda
+    // automatica que sigue a un cambio de fechas o de vehiculos la cerraba al
+    // terminar, con la persona eligiendo en ella: el clic caia en una lista
+    // que ya no estaba y el selector quedaba vacio.
+    if (cerrarLista) showDeviceList.value = false
 
     emitRouteToMap()
   }
@@ -671,6 +675,7 @@ export function useItineraryRoute({
       if (esta !== ultimaBusqueda) return
       rebuildRouteResult({
         resetSelectedPoint: true,
+        cerrarLista: true,
       })
     } finally {
       if (esta === ultimaBusqueda) cargando.value = false
