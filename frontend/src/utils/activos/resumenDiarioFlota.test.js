@@ -22,6 +22,12 @@ test("el titulo dice el periodo en dd-mm-aaaa y el vehiculo", () => {
   assert.equal(nombreCorto(A), "TKVT91")
   assert.equal(nombreCorto(B), "VPBT59")
   assert.equal(nombreCorto({ patente: "ABCD11", displayName: "x" }), "ABCD11")
+  // Como llega en produccion: el nombre en `patente`.
+  assert.equal(nombreCorto({ patente: "TKVT91-404 - PUERTA" }), "TKVT91")
+  assert.equal(nombreCorto({ patente: "HWFY29 - 108 - FRIO" }), "HWFY29")
+  assert.equal(nombreCorto({ patente: "AB-CD-12" }), "AB-CD-12")
+  assert.equal(nombreCorto({ patente: "865124072257688" }), "865124072257688")
+  assert.equal(nombreCorto({ displayName: "Camión 2 - 865124072000002" }), "Camión 2")
   assert.equal(tituloDelResumen("2026-12-01", "2026-12-14", [A]), "Resumen del 01-12-2026 al 14-12-2026 · TKVT91")
   assert.equal(tituloDelResumen("2026-12-01", "2026-12-14", [A, B, A]), "Resumen del 01-12-2026 al 14-12-2026 · 3 vehículos")
 })

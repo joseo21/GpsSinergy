@@ -43,11 +43,20 @@ export const diaChileno = (iso) => {
   return a && m && d ? `${d}-${m}-${a}` : "-"
 }
 
-/** El nombre corto: la patente si la hay, si no lo que va antes del primer « - ». */
+/**
+ * La patente. En produccion `devices.patente` esta vacia y la API manda el
+ * NOMBRE en `patente` («TKVT91-404 - PUERTA»), asi que se busca la patente al
+ * comienzo del texto: AAAA11, AA1111 o AA-AA-11. Si no hay, lo que va antes
+ * del primer « - ».
+ */
+const PATENTE = /^([A-Z]{4}\d{2}|[A-Z]{2}\d{4}|[A-Z]{2}-[A-Z]{2}-\d{2})(?![A-Z0-9])/i
 export const nombreCorto = (asset = {}) => {
-  if (asset.patente) return String(asset.patente)
-  const n = String(asset.displayName || asset.nombre || asset.name || asset.vehiculo || "").trim()
-  return n.split(/\s+-\s+|-(?=\d)/)[0].trim() || n || "Activo"
+  for (const t of [asset.patente, asset.plate, asset.displayName, asset.nombre, asset.name, asset.vehiculo]) {
+    const m = PATENTE.exec(String(t || "").trim())
+    if (m) return m[1].toUpperCase()
+  }
+  const n = String(asset.patente || asset.displayName || asset.nombre || asset.name || asset.vehiculo || "").trim()
+  return n.split(/\s+-\s+/)[0].trim() || "Activo"
 }
 
 /** «Resumen del 01-12-2026 al 14-12-2026 · TKVT91». */
