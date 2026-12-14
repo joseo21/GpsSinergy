@@ -40,7 +40,7 @@ export const TOLERANCIA_RUTA_POR_DEFECTO = 100
  * habia forma de cambiarla desde la interfaz, asi que el ancho del
  * corredor era el mismo para una ruta urbana y para una faena.
  */
-export const createRouteGeofence = ({ props, points }) => {
+export const createRouteGeofence = ({ props, points, marcados = null }) => {
   const options = getDraftGeofenceOptions(props, "route")
   const tolerancia = Number(props.draftGeofenceOptions?.toleranceMeters)
 
@@ -55,6 +55,9 @@ export const createRouteGeofence = ({ props, points }) => {
         ? Math.round(tolerancia)
         : TOLERANCIA_RUTA_POR_DEFECTO,
     coordinates: points.map((point) => normalizePoint(point)),
+    ...(Array.isArray(marcados) && marcados.length >= 2
+      ? { marcados: marcados.map((point) => normalizePoint(point)) }
+      : {}),
     createdAt: new Date().toISOString(),
   }
 }

@@ -77,6 +77,15 @@ export function useActivosSelection({
     await refreshMapLayout(!isSameSelectedActivo)
   }
 
+  // Soltar el vehiculo SIN que se vuelva a elegir solo (al crear o editar una
+  // geocerca): cierra su ficha y el mapa deja de seguirlo.
+  const soltarActivo = async () => {
+    if (selectedId.value === null) return
+    selectedId.value = null
+    userClearedSelectedActivo.value = true
+    await refreshMapLayout(false)
+  }
+
   const clearSelectedItinerary = () => {
     selectedItineraryRoute.value = null
     selectedItineraryPoint.value = null
@@ -137,6 +146,7 @@ export function useActivosSelection({
   })
 
   return {
+    soltarActivo,
     selectedId,
     selectedGeofenceId,
     selectedItineraryRoute,

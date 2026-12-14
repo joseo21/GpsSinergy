@@ -40,7 +40,9 @@ export const getGeofenceMeta = (geofence) => {
   }
 
   if (geofence?.type === "route") {
-    return `${groupText}Ruta - ${geofence.coordinates?.length || 0} puntos`
+    // Los puntos que se marcaron, no los del trazado por calles.
+    const puntos = geofence.marcados?.length || geofence.coordinates?.length || 0
+    return `${groupText}Ruta - ${puntos} puntos`
   }
 
   return `${groupText}Poligonal - ${geofence?.coordinates?.length || 0} puntos`

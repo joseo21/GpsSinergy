@@ -156,9 +156,12 @@ const normalizeGeofence = (geofence) => {
 
     if (coordinates.length < 2) return null
 
+    const marcados = normalizeCoordinates(geofence.marcados)
+
     return {
       ...baseGeofence,
       coordinates,
+      ...(marcados.length >= 2 ? { marcados } : {}),
       toleranceMeters: normalizeNumber(geofence.toleranceMeters, 100),
     }
   }

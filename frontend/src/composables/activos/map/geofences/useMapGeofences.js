@@ -131,7 +131,7 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
   const activateDrawCursor = () => {
     const map = getMap()
 
-    map?.getContainer()?.classList.add("geofence-draw-active")
+    map?.getContainer()?.classList.add("geofence-draw-active", "geocerca-marcando")
     map?.doubleClickZoom?.disable()
   }
 
@@ -139,18 +139,27 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     const map = getMap()
 
     map?.getContainer()?.classList.remove("geofence-draw-active")
+    if (!editingDraft.value) map?.getContainer()?.classList.remove("geocerca-marcando")
     map?.doubleClickZoom?.enable()
   }
 
   const stopEditing = () => {
+    if (!drawMode.value) getMap()?.getContainer()?.classList.remove("geocerca-marcando")
     editingDraft.value = null
     editAddPoint.value = false
     editing.clearEditLayers()
     renderer.renderGeofences()
   }
 
-  const saveEditing = () => {
+  const saveEditing = async () => {
     if (props.canEditGeofences === false || !editingDraft.value) return
+
+    // Una ruta con sus puntos marcados se vuelve a trazar desde ELLOS: se
+    // editan los clics, no los cientos de puntos del camino.
+    const draft = editingDraft.value
+    if (draft.type === "route" && Array.isArray(draft.marcados) && draft.marcados.length >= 2) {
+      draft.coordinates = await trazarPorCalles(draft.marcados.map((p) => ({ lat: p.lat, lng: p.lng })))
+    }
 
     editing.emitUpdatedGeofence()
     stopEditing()
@@ -229,14 +238,13 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
    * cual. Es peor geometria, pero es lo que habia antes y no deja a la
    * persona sin poder guardar lo que dibujo.
    */
-  const finishRoute = async () => {
-    if (draftRoutePoints.value.length < 2) return
-
-    const marcados = draftRoutePoints.value.map((punto) => ({
-      lat: punto.lat,
-      lng: punto.lng,
-    }))
-
+  /*
+   * LA RUTA GUARDA LAS DOS COSAS (14-12-2026): los puntos MARCADOS --lo que se
+   * ve, se edita y se cuenta: 4 clics son «Ruta - 4 puntos»-- y el TRAZADO por
+   * calles en `coordinates`, que es lo que usa la deteccion. Antes guardaba
+   * solo el trazado, y una ruta de 4 clics aparecia con 34 puntos.
+   */
+  const trazarPorCalles = async (marcados) => {
     let puntos = marcados
 
     try {
@@ -265,11 +273,23 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
       )
     }
 
+    return puntos
+  }
+
+  const finishRoute = async () => {
+    if (draftRoutePoints.value.length < 2) return
+
+    const marcados = draftRoutePoints.value.map((punto) => ({
+      lat: punto.lat,
+      lng: punto.lng,
+    }))
+
     emit(
       "geofence-created",
       createRouteGeofence({
         props,
-        points: puntos,
+        points: await trazarPorCalles(marcados),
+        marcados,
       }),
     )
 
@@ -309,6 +329,7 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
 
     editingDraft.value = cloneGeofence(geofence)
     editAddPoint.value = false
+    getMap()?.getContainer()?.classList.add("geocerca-marcando")
 
     renderer.renderGeofences()
     editing.redrawEditLayer()
@@ -342,6 +363,20 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     emit("geofence-deleted", id)
   }
 
+  /*
+   * UN CLIC NO AGREGA DOS PUNTOS (14-12-2026). El doble clic que termina un
+   * poligono son dos clics en el mismo lugar: el segundo caia hasta ahora
+   * sobre el marcador recien puesto, que lo atrapaba, y por eso no sumaba un
+   * punto de mas; dependia de eso. Un clic a menos de 4 px del ultimo punto
+   * (en pantalla, asi vale a cualquier zoom) es el mismo punto.
+   */
+  const esElMismoPunto = (lista, latlng) => {
+    const ultimo = lista[lista.length - 1]
+    const map = getMap()
+    if (!ultimo || !map?.latLngToContainerPoint) return false
+    return map.latLngToContainerPoint(ultimo).distanceTo(map.latLngToContainerPoint(latlng)) < 4
+  }
+
   const handleMapClick = (event) => {
     if (props.canEditGeofences === false) return
 
@@ -356,12 +391,14 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     if (!drawMode.value) return
 
     if (drawMode.value === "polygon") {
+      if (esElMismoPunto(draftPolygonPoints.value, event.latlng)) return
       draftPolygonPoints.value.push(event.latlng)
       drawing.redrawDraftPolygon()
       return
     }
 
     if (drawMode.value === "route") {
+      if (esElMismoPunto(draftRoutePoints.value, event.latlng)) return
       draftRoutePoints.value.push(event.latlng)
       drawing.redrawDraftRoute()
       return

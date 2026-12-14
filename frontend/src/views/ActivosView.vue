@@ -127,6 +127,7 @@
             @select="selectActivo"
             @select-filter="setStatusFilter"
             @geofence-created="handleGeofenceCreated"
+            @geocerca-en-edicion="soltarVehiculoParaGeocerca"
             @geofence-updated="handleGeofenceUpdated"
             @geofence-deleted="handleGeofenceDeleted"
             @clear-geofence-selection="handleClearGeofenceSelection"
@@ -989,6 +990,15 @@ watch(
 
 // «Ver todos los activos» (14-12-2026): sin filtro, sin busqueda, sin
 // seleccion --tampoco la de la direccion-- y el mapa encuadrando a todos.
+// Al crear o editar una geocerca se suelta el vehiculo (14-12-2026): se cierra
+// su ficha, el mapa deja de seguirlo y la direccion deja de nombrarlo, asi no
+// vuelve a elegirse solo.
+const soltarVehiculoParaGeocerca = async () => {
+  const { activoId, assetId, asset, ...resto } = route.query
+  if (activoId || assetId || asset) router.replace({ query: resto })
+  await selection.soltarActivo()
+}
+
 const verTodosLosActivos = async () => {
   filters.statusFilter.value = "all"
   setSidebarSearch("")

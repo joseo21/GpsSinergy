@@ -3,7 +3,13 @@ import { computed } from "vue"
 import { normalizeGeofenceColor } from "../../../../utils/geofenceUtils.js"
 import { normalizeId } from "../../../../utils/idUtils.js"
 
-export function useMapPanelGeofenceActions({ props, state, mapController }) {
+/*
+ * `alEmpezar` se llama al entrar a crear o editar una geocerca (14-12-2026):
+ * la vista suelta el vehiculo seleccionado --se cierra su ficha y el mapa deja
+ * de seguirlo-- para que no se mueva el mapa ni se abra nada mientras se marcan
+ * puntos. Al salir no se vuelve a seleccionar solo.
+ */
+export function useMapPanelGeofenceActions({ props, state, mapController, alEmpezar = () => {} }) {
   const editingColor = computed(() => {
     return normalizeGeofenceColor(mapController.editingDraft.value?.color)
   })
@@ -18,7 +24,8 @@ export function useMapPanelGeofenceActions({ props, state, mapController }) {
     }
 
     if (mapController.editingDraft.value?.type === "route") {
-      return mapController.editingDraft.value.coordinates.length > 2
+      const marcados = mapController.editingDraft.value.marcados
+      return (Array.isArray(marcados) && marcados.length >= 2 ? marcados : mapController.editingDraft.value.coordinates).length > 2
     }
 
     return false
@@ -43,18 +50,21 @@ export function useMapPanelGeofenceActions({ props, state, mapController }) {
 
   const handleCreateCircle = () => {
     if (!state.prepareCreateGeofence("circle")) return
+    alEmpezar()
 
     mapController.startCircleDraw()
   }
 
   const handleCreatePolygon = () => {
     if (!state.prepareCreateGeofence("polygon")) return
+    alEmpezar()
 
     mapController.startPolygonDraw()
   }
 
   const handleCreateRoute = () => {
     if (!state.prepareCreateGeofence("route")) return
+    alEmpezar()
 
     mapController.startRouteDraw()
   }
@@ -62,6 +72,7 @@ export function useMapPanelGeofenceActions({ props, state, mapController }) {
   const selectGeofenceToEdit = (geofenceId) => {
     if (!props.canEditGeofences) return
 
+    alEmpezar()
     state.resetHistoryState()
     state.activeGeofenceId.value = geofenceId
     state.showGeofenceModal.value = false

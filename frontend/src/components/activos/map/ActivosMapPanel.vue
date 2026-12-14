@@ -311,6 +311,8 @@ const emit = defineEmits([
   "geofence-deleted",
   "clear-geofence-selection",
   "open-geofence-section",
+  // Se entro a crear o editar una geocerca: la vista suelta el vehiculo.
+  "geocerca-en-edicion",
   "map-view-change",
   "alcance-change",
   // El menu contextual del mapa emite la MISMA accion que la fila del panel
@@ -594,6 +596,7 @@ const {
   props,
   state: geofencePanel,
   mapController,
+  alEmpezar: () => emit("geocerca-en-edicion"),
 })
 
 const handleSelectFilter = (filter) => {

@@ -4,7 +4,9 @@ import { getDraftRouteStyle, getDraftShapeStyle } from "./geofenceMapStyles.js"
 
 const createVertexIcon = (active = false) => {
   return L.divIcon({
-    className: "",
+    // Con nombre: mientras se marca una geocerca SOLO estos marcadores
+    // reciben toques (ver `geocerca-marcando` en activos-map.css).
+    className: "geofence-vertex-icon",
     html: `<div class="${active ? "geofence-vertex active" : "geofence-vertex"}"></div>`,
     iconSize: active ? [18, 18] : [14, 14],
     iconAnchor: active ? [9, 9] : [7, 7],

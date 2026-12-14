@@ -1,14 +1,36 @@
 <template>
+  <!--
+    EN EL TELEFONO ES UNA HOJA ABAJO (14-12-2026), parado y acostado: arriba
+    tapaba casi todo el mapa y los toques caian en el formulario. Plegada --lo
+    normal mientras se marcan puntos-- muestra el titulo, el nombre y los
+    botones; «Más datos» despliega el resto. En pantallas grandes, igual que
+    antes.
+  -->
   <div
-    class="absolute left-3 right-3 top-3 z-[500] max-w-[360px] rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-lg sm:left-[68px] sm:right-auto"
+    data-prueba="geocerca-formulario"
+    class="absolute left-3 right-3 top-3 z-[500] max-w-[360px] rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-lg sm:left-[68px] sm:right-auto max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:z-[545] max-sm:max-h-[60%] max-sm:max-w-none max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:pb-[max(8px,env(safe-area-inset-bottom))] acostado:inset-x-auto acostado:left-auto acostado:right-0 acostado:top-auto acostado:bottom-0 acostado:z-[545] acostado:max-h-[60%] acostado:w-[340px] acostado:overflow-y-auto acostado:rounded-b-none acostado:rounded-tr-none"
   >
-    <p class="text-[11px] font-black text-[#102372]">
-      {{ helperTitle }}
-    </p>
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="text-[11px] font-black text-[#102372]">
+          {{ helperTitle }}
+        </p>
 
-    <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-      {{ helperText }}
-    </p>
+        <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
+          {{ helperText }}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        data-prueba="geocerca-mas-datos"
+        class="hidden h-8 shrink-0 cursor-pointer items-center rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[10px] font-black text-[#102372] max-sm:inline-flex acostado:inline-flex"
+        :aria-expanded="!plegada"
+        @click="plegada = !plegada"
+      >
+        {{ plegada ? "Más datos ▴" : "Menos ▾" }}
+      </button>
+    </div>
 
     <div v-if="drawMode && !editingDraft" class="mt-3 grid gap-2 border-t border-[#edf0f5] pt-3">
       <label class="block">
@@ -24,6 +46,8 @@
           @input="$emit('update-draft-field', 'name', $event.target.value)"
         />
       </label>
+
+      <div :class="['contents', ocultoEnHoja]">
 
       <label class="block">
         <span class="mb-1 block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
@@ -114,6 +138,7 @@
           ></span>
         </div>
       </div>
+      </div>
     </div>
 
     <div v-if="editingDraft" class="mt-3 grid gap-2 border-t border-[#edf0f5] pt-3">
@@ -131,6 +156,8 @@
           @keydown.enter.prevent="$event.target.blur()"
         />
       </label>
+
+      <div :class="['contents', ocultoEnHoja]">
 
       <label class="block">
         <span class="mb-1 block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
@@ -237,6 +264,7 @@
           ></span>
         </div>
       </div>
+      </div>
     </div>
 
     <div
@@ -301,7 +329,7 @@
 
 <script setup>
 import CampoNumero from "../../ui/CampoNumero.vue"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 
 import { DEFAULT_GEOFENCE_COLOR, normalizeGeofenceColor } from "../../../utils/geofenceUtils.js"
 import { resumenDeRuta } from "../../../utils/activos/routeGeofenceUtils.js"
@@ -352,6 +380,11 @@ const props = defineProps({
     default: false,
   },
 })
+
+// La hoja del telefono arranca PLEGADA: mientras se marcan puntos se ve el
+// nombre y los botones, y el mapa queda libre. En pantallas grandes no pliega.
+const plegada = ref(true)
+const ocultoEnHoja = computed(() => (plegada.value ? "max-sm:hidden acostado:hidden" : ""))
 
 defineEmits([
   "update-draft-field",

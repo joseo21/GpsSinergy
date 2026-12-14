@@ -133,6 +133,10 @@ const cuerpoDeGeocerca = (geocerca = {}, companyId) => {
     cuerpo.coordinates = geocerca.coordinates || []
     if (geocerca.type === "route") {
       cuerpo.toleranceMeters = geocerca.toleranceMeters ?? 100
+      // Los clics van aparte del trazado (ver `trazarPorCalles`).
+      if (Array.isArray(geocerca.marcados) && geocerca.marcados.length >= 2) {
+        cuerpo.marcados = geocerca.marcados
+      }
     }
   }
 

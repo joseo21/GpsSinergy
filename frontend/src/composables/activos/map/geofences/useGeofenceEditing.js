@@ -127,7 +127,44 @@ export function createGeofenceEditingController({
     })
   }
 
+  /*
+   * UNA RUTA CON SUS PUNTOS MARCADOS se edita por ELLOS (14-12-2026): se ven
+   * los clics --4, no los 34 del trazado-- y el trazado por calles se vuelve
+   * a pedir al guardar (`saveEditing`). Mientras tanto el trazado guardado se
+   * ve tenue y los marcados unidos por rectas.
+   */
+  const conMarcados = () => Array.isArray(editingDraft.value?.marcados) && editingDraft.value.marcados.length >= 2
+
+  const redrawEditRouteMarcados = () => {
+    const trazado = editingDraft.value.coordinates.map((point) => [point.lat, point.lng])
+    L.polyline(trazado, { ...getEditRouteStyle(editingDraft.value), opacity: 0.35 }).addTo(layers.editLayer)
+    const linea = L.polyline(
+      editingDraft.value.marcados.map((point) => [point.lat, point.lng]),
+      { ...getEditRouteStyle(editingDraft.value), dashArray: "6 6" },
+    ).addTo(layers.editLayer)
+
+    editingDraft.value.marcados.forEach((point, index) => {
+      const marker = L.marker([point.lat, point.lng], {
+        draggable: true,
+        icon: createVertexIcon(index === 0),
+      })
+
+      marker.on("drag", (event) => {
+        editingDraft.value.marcados[index] = normalizePoint(event.target.getLatLng())
+        linea.setLatLngs(editingDraft.value.marcados.map((item) => [item.lat, item.lng]))
+      })
+
+      marker
+        .bindTooltip(index === 0 ? "Mover inicio" : `Mover punto ${index + 1}`, {
+          direction: "top",
+          className: "sinergy-geofence-tooltip",
+        })
+        .addTo(layers.editLayer)
+    })
+  }
+
   const redrawEditRoute = () => {
+    if (conMarcados()) return redrawEditRouteMarcados()
     const points = editingDraft.value.coordinates.map((point) => [point.lat, point.lng])
     const route = L.polyline(points, getEditRouteStyle(editingDraft.value)).addTo(layers.editLayer)
 
@@ -202,6 +239,12 @@ export function createGeofenceEditingController({
     if (editingDraft.value.type === "polygon") {
       if (editingDraft.value.coordinates.length <= 3) return
     } else if (editingDraft.value.type === "route") {
+      if (conMarcados()) {
+        if (editingDraft.value.marcados.length <= 2) return
+        editingDraft.value.marcados.pop()
+        redrawEditLayer()
+        return
+      }
       if (editingDraft.value.coordinates.length <= 2) return
     } else {
       return
@@ -216,7 +259,8 @@ export function createGeofenceEditingController({
 
     if (editingDraft.value.type !== "polygon" && editingDraft.value.type !== "route") return
 
-    editingDraft.value.coordinates.push(normalizePoint(latlng))
+    if (editingDraft.value.type === "route" && conMarcados()) editingDraft.value.marcados.push(normalizePoint(latlng))
+    else editingDraft.value.coordinates.push(normalizePoint(latlng))
 
     editAddPoint.value = false
     redrawEditLayer()

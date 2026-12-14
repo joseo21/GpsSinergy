@@ -25,6 +25,19 @@
   cursor: crosshair !important;
 }
 
+/*
+ * MIENTRAS SE MARCA O SE EDITA UNA GEOCERCA NINGUN TOQUE SE PIERDE
+ * (14-12-2026): los iconos de vehiculo, las marcas de alertas y los grupos son
+ * marcadores del DOM y se quedaban con el clic --que mientras se dibuja no
+ * hace nada--, asi que el punto no se ponia. Ahora los atraviesan hasta el
+ * mapa; solo los puntos de la geocerca (`geofence-vertex-icon`) los reciben.
+ */
+.geocerca-marcando .leaflet-marker-icon:not(.geofence-vertex-icon),
+.geocerca-marcando .leaflet-marker-icon:not(.geofence-vertex-icon) *,
+.geocerca-marcando .leaflet-tooltip {
+  pointer-events: none !important;
+}
+
 .leaflet-bottom.leaflet-right {
   right: 14px !important;
   bottom: 14px !important;
