@@ -7,6 +7,7 @@
       :sections="menuSections"
       :search="localSearch"
       :search-placeholder="searchPlaceholder"
+      :coincidencias="localActiveSection === 'activos' && localSearch ? (activos?.length ?? 0) : null"
       :sort-column-key="sortColumnKey"
       :can-create-assets="canCreateAssets"
       :show-columns="showColumns"
@@ -248,6 +249,7 @@ const emit = defineEmits([
   "select",
   "update:search",
   "select-filter",
+  "ver-todos",
   "update:active-section",
   "select-section",
   "route-selected",
@@ -614,10 +616,18 @@ const handleToggleSort = (columnKey) => {
   toggleSort(columnKey)
 }
 
+/*
+ * «VER TODOS LOS ACTIVOS» (14-12-2026): la flota completa de la empresa --sin
+ * grupos, sin filtro de estado, sin busqueda y sin seleccion-- y el mapa
+ * encuadrando a todos (`ver-todos`, en ActivosView). Hasta esa fecha dejaba
+ * la busqueda puesta, y con «HWFY29» escrito seguia mostrando uno.
+ */
 const handleShowAllAssets = () => {
   emit("select-city-asset-group", null)
   emit("select-vehicle-asset-group", null)
   emit("select-filter", "all")
+  clearSearch()
+  emit("ver-todos")
 }
 
 watch(

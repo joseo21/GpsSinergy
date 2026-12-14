@@ -1,3 +1,4 @@
+import { coincideConAlguno, terminosDeBusqueda } from "../../../utils/activos/busquedaDeActivos.js"
 import { computed, ref } from "vue"
 
 import { useDebouncedValue } from "../../ui/useDebouncedValue.js"
@@ -56,30 +57,22 @@ export function useActivosFilters({
     return activo.estado === statusFilter.value
   }
 
-  const filterActivosByCurrentState = (activos = []) => {
-    const term = normalizeText(debouncedSectionSearch.value.activos)
-
-    return activos.filter((activo) => {
-      const matchesText =
-        !term ||
-        normalizeText(activo.vehiculo).includes(term) ||
-        normalizeText(activo.name).includes(term) ||
-        normalizeText(activo.nombrePantalla).includes(term) ||
-        // La patente tambien (11-12-2026): la barra de busqueda global la
-        // encuentra por patente, y abrir «varios» trae ese texto aca.
-        normalizeText(activo.patente).includes(term) ||
-        normalizeText(activo.trackerModelLabel).includes(term) ||
-        normalizeText(activo.trackerManufacturer).includes(term) ||
-        normalizeText(activo.protocol).includes(term) ||
-        normalizeText(activo.imei).includes(term) ||
-        normalizeText(activo.estado).includes(term) ||
-        normalizeText(activo.datosUlt).includes(term) ||
-        normalizeText(activo.fechaIngreso).includes(term) ||
-        normalizeText(activo.descripcion).includes(term)
-
-      return matchesText && matchesStatusFilter(activo)
-    })
+  /*
+   * VARIOS ACTIVOS A LA VEZ (14-12-2026): el texto se parte por coma, punto y
+   * coma o espacio, y un activo entra si coincide con ALGUNO de los terminos.
+   * «HWFY29 BYGY90» y «HWFY29, BYGY90» dan los dos; hasta esa fecha se
+   * buscaba el texto entero y daban CERO. Lo puro en
+   * `utils/activos/busquedaDeActivos.js`, con su prueba.
+   */
+  const filterActivosByText = (activos = []) => {
+    const terminos = terminosDeBusqueda(debouncedSectionSearch.value.activos)
+    return terminos.length ? activos.filter((activo) => coincideConAlguno(activo, terminos)) : activos
   }
+
+  const filterActivosByCurrentState = (activos = []) => {
+    return filterActivosByText(activos).filter((activo) => matchesStatusFilter(activo))
+  }
+
 
   const setSidebarSearch = (value) => {
     const section = activeSidebarSection.value || "activos"
@@ -144,6 +137,7 @@ export function useActivosFilters({
   }
 
   return {
+    filterActivosByText,
     statusFilter,
     activeSidebarSection,
     sectionSearch,

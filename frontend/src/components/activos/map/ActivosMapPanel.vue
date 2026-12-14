@@ -194,6 +194,7 @@ import { crearDibujanteDeRuta } from "../../../composables/activos/map/routeToGe
 import "leaflet/dist/leaflet.css"
 import "../../../assets/styles/activos-map.css"
 import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
+import { posicionDeActivo } from "../../../utils/activos/posicionDeActivo.js"
 
 import AssetVariablesCard from "./AssetVariablesCard.vue"
 import MapFloatingTools from "./MapFloatingTools.vue"
@@ -801,8 +802,22 @@ onBeforeUnmount(() => {
   leafletMap.value?.off?.("zoomend", avisarCambioDeVista)
 })
 
+/*
+ * «VER TODOS LOS ACTIVOS» (14-12-2026): el mapa encuadra a todos los que
+ * tienen posicion. Los que nunca reportaron no tienen donde ir.
+ */
+const encuadrarTodos = () => {
+  const mapa = leafletMap.value
+  if (!mapa) return
+  const puntos = (props.activos || []).map(posicionDeActivo).filter(Boolean)
+  if (!puntos.length) return
+  mapa.invalidateSize({ pan: false })
+  mapa.fitBounds(puntos, { padding: [30, 30], maxZoom: 14 })
+}
+
 defineExpose({
   applyTelemetryBatch: applyTelemetryBatchFromOutside,
+  encuadrarTodos,
   editGeofenceSelection,
   focusGeofenceSelection,
   getMapViewState,

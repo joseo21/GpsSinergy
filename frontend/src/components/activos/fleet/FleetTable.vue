@@ -48,7 +48,7 @@
                   sortColumnKey === column.key ? 'text-white' : '',
                 ]"
                 :title="`Ordenar por ${column.label}`"
-                @click="$emit('toggle-sort', column.key)"
+                @click="ordenarSiNoSeRedimensiono(column.key)"
                 @contextmenu.stop.prevent
                 @dragstart.stop="handleColumnDragStart($event, column.key)"
                 @dragover.prevent
@@ -71,10 +71,16 @@
                 </span>
               </button>
 
+              <!--
+                El asa se ve de 4 px y se agarra en 16 (el `before`), con mouse
+                o con el dedo (`touch-action: none`). 14-12-2026.
+              -->
               <span
-                class="absolute right-0 top-0 h-full w-1 cursor-col-resize bg-white/0 transition group-hover:bg-[#FF6600]"
+                class="absolute right-0 top-0 h-full w-1 cursor-col-resize touch-none bg-white/0 transition before:absolute before:inset-y-0 before:-left-1.5 before:-right-1.5 before:content-[''] group-hover:bg-[#FF6600]"
                 title="Cambiar ancho de columna"
-                @mousedown.stop.prevent="startColumnResize($event, column)"
+                data-prueba="asa-columna"
+                @pointerdown.stop.prevent="startColumnResize($event, column)"
+                @click.stop.prevent
                 @dragstart.stop.prevent
               ></span>
             </th>
@@ -579,16 +585,52 @@ const handleColumnDragEnd = () => {
   draggedColumnKey.value = ""
 }
 
+/*
+ * REDIMENSIONAR UNA COLUMNA (14-12-2026). Con eventos de PUNTERO --mouse y
+ * dedo-- y la captura del puntero en el asa, asi el soltar llega aunque sea
+ * fuera de la tabla o de la ventana. Hasta esa fecha escuchaba `mouseup` en
+ * la ventana: soltando afuera no llegaba y la columna seguia al mouse SIN
+ * boton apretado (medido en produccion: de 72 a 358 px). Dos seguros mas:
+ * un movimiento de mouse sin boton apretado cierra el arrastre, y perder la
+ * ventana tambien. Mientras dura no se selecciona texto, y el clic que sigue
+ * al soltar no ordena la columna.
+ */
+let ignorarClicDeOrden = false
+const ordenarSiNoSeRedimensiono = (columnKey) => {
+  if (ignorarClicDeOrden) return
+  emit("toggle-sort", columnKey)
+}
+
 const stopColumnResize = () => {
   if (!resizeState) return
 
-  window.removeEventListener("mousemove", handleColumnResize)
-  window.removeEventListener("mouseup", stopColumnResize)
+  const { asa, pointerId } = resizeState
+  asa?.removeEventListener("pointermove", handleColumnResize)
+  asa?.removeEventListener("pointerup", stopColumnResize)
+  asa?.removeEventListener("pointercancel", stopColumnResize)
+  asa?.removeEventListener("lostpointercapture", stopColumnResize)
+  window.removeEventListener("blur", stopColumnResize)
+  try {
+    if (asa?.hasPointerCapture?.(pointerId)) asa.releasePointerCapture(pointerId)
+  } catch {
+    // ya se habia soltado
+  }
+  document.body.style.userSelect = resizeState.userSelectPrevio
+  document.body.style.cursor = resizeState.cursorPrevio
   resizeState = null
+  ignorarClicDeOrden = true
+  setTimeout(() => {
+    ignorarClicDeOrden = false
+  }, 0)
 }
 
 const handleColumnResize = (event) => {
   if (!resizeState) return
+  // Un mouse que se mueve SIN boton apretado ya solto, aunque no nos llego.
+  if (event.pointerType === "mouse" && event.buttons === 0) {
+    stopColumnResize()
+    return
+  }
 
   const nextWidth = resizeState.startWidth + event.clientX - resizeState.startX
 
@@ -597,17 +639,33 @@ const handleColumnResize = (event) => {
 
 const startColumnResize = (event, column) => {
   stopColumnResize()
+  if (event.pointerType === "mouse" && event.button !== 0) return
 
-  const headerCell = event.currentTarget.closest("th")
+  const asa = event.currentTarget
+  const headerCell = asa.closest("th")
 
   resizeState = {
     columnKey: column.key,
     startX: event.clientX,
     startWidth: headerCell?.offsetWidth || parseColumnWidth(column.width),
+    asa,
+    pointerId: event.pointerId,
+    userSelectPrevio: document.body.style.userSelect,
+    cursorPrevio: document.body.style.cursor,
   }
 
-  window.addEventListener("mousemove", handleColumnResize)
-  window.addEventListener("mouseup", stopColumnResize)
+  try {
+    asa.setPointerCapture(event.pointerId)
+  } catch {
+    // sin captura igual anda: los dos seguros de abajo lo cierran
+  }
+  asa.addEventListener("pointermove", handleColumnResize)
+  asa.addEventListener("pointerup", stopColumnResize)
+  asa.addEventListener("pointercancel", stopColumnResize)
+  asa.addEventListener("lostpointercapture", stopColumnResize)
+  window.addEventListener("blur", stopColumnResize)
+  document.body.style.userSelect = "none"
+  document.body.style.cursor = "col-resize"
 }
 
 const paginatedTableRows = computed(() => {

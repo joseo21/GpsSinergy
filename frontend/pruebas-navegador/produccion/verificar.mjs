@@ -587,6 +587,35 @@ const medirMapa = (p) =>
   await ctx.close()
 }
 
+// ── LA TABLA DE FLOTA: DOS ACTIVOS Y «VER TODOS» (14-12-2026) ────────
+// «HWFY29, BYGY90» muestra los dos y los contadores suman lo mismo; «Ver
+// todos los activos» saca la busqueda y la seleccion y vuelve a la flota
+// completa. Hasta esa fecha la busqueda de dos daba CERO y «Ver todos» dejaba
+// la busqueda puesta.
+{
+  const { ctx, p } = await contexto(1440, 900)
+  await ir(p, "activos")
+  const buscador = p.locator('[data-prueba="buscador-flota"]').first()
+  const filas = () => p.evaluate(() => [...document.querySelectorAll("main tbody tr[data-activo-id]")].map((tr) => (tr.innerText.match(/[A-Z]{4}\d{2}/) || [""])[0]))
+  const contador = async (f) => Number((await p.locator(`[data-prueba="contador-${f}"]`).first().textContent()).match(/\d+/)?.[0])
+  const pie = async () => (await p.locator('[data-prueba="pie-tabla-flota"]').first().innerText()).replace(/\s+/g, " ")
+  const totalAntes = await pie()
+  await buscador.fill("HWFY29, BYGY90")
+  await p.waitForTimeout(1200)
+  const dos = await filas()
+  const suma = (await contador("online")) + (await contador("offline")) + (await contador("nunca"))
+  await p.getByRole("button", { name: /Ver todos los activos/ }).first().click()
+  await p.waitForTimeout(1800)
+  const totalDespues = await pie()
+  const texto = await buscador.inputValue()
+  anota(`escritorio · Flota «HWFY29, BYGY90»: tabla [${dos.join(",")}], contadores suman ${suma} · «Ver todos»: «${totalDespues}» (al abrir «${totalAntes}»), buscador «${texto}»`)
+  assert.deepEqual([...dos].sort(), ["BYGY90", "HWFY29"], "dos patentes: la tabla muestra las dos")
+  assert.equal(suma, 2, "los contadores suman lo mismo que la tabla")
+  assert.equal(texto, "", "«Ver todos» limpia el buscador")
+  assert.equal(totalDespues.match(/de (\d+) activos/)?.[1], totalAntes.match(/de (\d+) activos/)?.[1], "«Ver todos» vuelve a la flota completa")
+  await ctx.close()
+}
+
 // ── LO QUE LA API LE RECHAZARIA NO SE LE MUESTRA (11-11-2026) ─────
 // El verificador es Visualizador: solo «view». Cada accion de esta lista
 // pide un permiso que no tiene (ver `utils/auth/accionesPermitidas.js`),

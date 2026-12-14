@@ -31,7 +31,9 @@ const clampColumnWidth = (value, fallback = 110) => {
 
   if (!Number.isFinite(numberValue)) return fallback
 
-  return Math.min(Math.max(numberValue, 72), 420)
+  // Hasta 800 (14-12-2026): con 420, una columna que la tabla estiraba a
+  // 511 px se ACHICABA al arrastrarla hacia la derecha.
+  return Math.min(Math.max(numberValue, 72), 800)
 }
 
 const parseColumnWidth = (value, fallback = 110) => {

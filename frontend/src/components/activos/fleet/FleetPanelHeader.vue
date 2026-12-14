@@ -89,9 +89,20 @@
           :value="search"
           type="text"
           :placeholder="searchPlaceholder"
-          class="h-[36px] w-full rounded-lg border border-[#d8dee8] bg-white pl-9 pr-8 text-[12px] font-semibold text-[#172033] outline-none placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
+          class="h-[36px] w-full rounded-lg border border-[#d8dee8] bg-white pl-9 text-[12px] font-semibold text-[#172033] outline-none placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
+          :class="search && coincidencias !== null ? 'pr-16' : 'pr-8'"
+          data-prueba="buscador-flota"
           @input="$emit('search-input', $event)"
         />
+
+        <!-- Cuantos coinciden con lo escrito (14-12-2026). -->
+        <span
+          v-if="search && coincidencias !== null"
+          data-prueba="busqueda-coincidencias"
+          class="pointer-events-none absolute right-8 top-1/2 -translate-y-1/2 rounded-md bg-[#eef2f7] px-1.5 py-0.5 text-[10px] font-black text-[#102372]"
+          :title="`${coincidencias} ${coincidencias === 1 ? 'activo coincide' : 'activos coinciden'}`"
+          :aria-label="`${coincidencias} ${coincidencias === 1 ? 'activo coincide' : 'activos coinciden'}`"
+        >{{ coincidencias }}</span>
 
         <button
           v-if="search"
@@ -191,6 +202,11 @@ const props = defineProps({
   search: {
     type: String,
     default: "",
+  },
+  // Cuantos activos deja la busqueda; null cuando no aplica (14-12-2026).
+  coincidencias: {
+    type: Number,
+    default: null,
   },
   searchPlaceholder: {
     type: String,

@@ -46,6 +46,7 @@
           class="min-h-0 flex-1"
           @select="selectActivo"
           @select-filter="setStatusFilter"
+          @ver-todos="verTodosLosActivos"
           @update:search="setSidebarSearch"
           @update:active-section="setSidebarSection"
           @route-selected="handleItineraryRouteSelected"
@@ -887,8 +888,11 @@ const permittedMapActivos = computed(() => {
   return canViewGps.value ? personalMapActivos.value : []
 })
 
+// LOS CONTADORES SIGUEN A LA BUSQUEDA (14-12-2026): cuentan lo que el texto
+// deja --sin el filtro de estado, que es justo lo que ellos eligen-- y no la
+// flota entera con la tabla mostrando dos.
 const permittedMapStatsActivos = computed(() => {
-  return canViewGps.value ? personalTableActivos.value : []
+  return canViewGps.value ? filters.filterActivosByText(personalTableActivos.value) : []
 })
 
 watch(personalMapActivoIdsSignature, () => {
@@ -982,6 +986,19 @@ watch(
   },
   { immediate: true },
 )
+
+// «Ver todos los activos» (14-12-2026): sin filtro, sin busqueda, sin
+// seleccion --tampoco la de la direccion-- y el mapa encuadrando a todos.
+const verTodosLosActivos = async () => {
+  filters.statusFilter.value = "all"
+  setSidebarSearch("")
+  if (selectedId.value) await selection.selectActivo(selectedId.value)
+  const { activoId, assetId, asset, buscar, ...resto } = route.query
+  if (activoId || assetId || asset || buscar) router.replace({ query: resto })
+  await refreshMapLayout()
+  // La busqueda se aplica con un respiro (180 ms): se encuadra despues.
+  setTimeout(() => mapPanelRef.value?.encuadrarTodos?.(), 450)
+}
 
 onMounted(() => {
   preloadFleetModals()
