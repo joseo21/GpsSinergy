@@ -846,11 +846,24 @@ const medirMapa = (p) =>
   await ir(p, "activos")
   await p.locator("main button", { hasText: "Itinerarios" }).first().click()
   await p.waitForTimeout(1500)
+  // El recorrido de HOY del vehiculo que reporto ULTIMO, no el del primero de
+  // la lista: a las 10:44 del 15-12-2026 el primero no tenia ninguna posicion
+  // del dia y el paso fallaba sin ningun defecto.
+  const activos = await (await p.request.get(`${BASE}/api/assets?companyId=${EMPRESA}`)).json().catch(() => [])
+  const conReporte = (Array.isArray(activos) ? activos : activos.assets || []).filter((a) => a.lastReport)
+    .sort((a, b) => Date.parse(b.lastReport) - Date.parse(a.lastReport))[0]
+  if (conReporte) {
+    await p.locator('[data-prueba="abrir-vehiculos"]').click()
+    await p.waitForTimeout(500)
+    await p.getByRole("button", { name: "Quitar", exact: true }).click().catch(() => {})
+    await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: conReporte.vehiculo }).first().click()
+    await p.locator('[data-prueba="abrir-vehiculos"]').click()
+  }
   await p.locator("main button", { hasText: /^Buscar recorrido$/ }).first().click().catch(() => {})
   await p.waitForTimeout(6000)
   const recorrido = await p.evaluate(() => document.querySelectorAll("main tbody tr").length)
   await p.screenshot({ path: `${SALIDA}/puede-itinerario.png` })
-  anota(`puede · buscar recorrido: ${recorrido} filas`)
+  anota(`puede · buscar recorrido de ${conReporte?.vehiculo || "el primero"} (ultimo reporte ${conReporte?.lastReport || "?"}): ${recorrido} filas`)
   assert.ok(recorrido > 0, "el verificador puede ver un recorrido")
 
   // 4 · desplegar un grupo de alertas
