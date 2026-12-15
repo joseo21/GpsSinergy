@@ -724,17 +724,26 @@ watch(
   background: #102372;
   color: #fff;
 }
+/*
+ * CON POCO ALTO LA TABLA NO DESAPARECE (14-12-2026). La vista ocupaba el alto
+ * disponible y la tabla se quedaba con lo que sobraba: a 1.024 x 576 (zoom
+ * 150 %) eran 79 px y el pie tapaba las filas, sin forma de apretar «Cerrar
+ * OT». Ahora la tabla tiene un MINIMO de 4 filas con su cabecera y su pie, y si
+ * no entra, la vista crece y se desplaza la pagina. Con alto de sobra sigue
+ * llenando el espacio, como en su diseño.
+ */
 @media (min-width: 761px) {
   .orders-view {
     height: 100%;
     min-height: 0;
-    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(var(--alto-minimo-tabla-ot), 1fr);
   }
   .orders-table-wrap {
     height: auto;
-    min-height: 0;
+    min-height: var(--alto-minimo-tabla-ot);
   }
 }
+.orders-view { --alto-minimo-tabla-ot: 480px; }
 @media (max-width: 1200px) {
   .orders-filters, .orders-filters.is-history {
     grid-template-columns: repeat(3, 1fr);
