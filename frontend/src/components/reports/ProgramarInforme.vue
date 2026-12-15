@@ -81,7 +81,7 @@
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 >
                   <option value="">Todos los grupos</option>
-                  <option v-for="group in groups" :key="group.id" :value="String(group.id)">
+                  <option v-for="group in gruposDelSelector" :key="group.id" :value="String(group.id)">
                     {{ group.name }}
                   </option>
                 </select>
@@ -534,7 +534,9 @@
               :filas="filasDeVehiculos"
               :seleccion="seleccionDeVehiculos"
               :busqueda="busquedaDeVehiculos"
-              :grupos="[]"
+              :grupo="grupoDeVehiculos"
+              :grupos="gruposDeLaTabla"
+              @update:grupo="grupoDeVehiculos = $event"
               @update:seleccion="elegirVehiculos"
               @update:busqueda="busquedaDeVehiculos = $event"
               @visibles="idsVisibles = $event"
@@ -618,7 +620,7 @@
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 >
                   <option value="">Todos los grupos</option>
-                  <option v-for="group in groups" :key="group.id" :value="String(group.id)">
+                  <option v-for="group in gruposDelSelector" :key="group.id" :value="String(group.id)">
                     {{ group.name }}
                   </option>
                 </select>
@@ -1025,6 +1027,9 @@
           :filas="filasDeVehiculos"
           :seleccion="seleccionDeVehiculos"
           :busqueda="busquedaDeVehiculos"
+          :grupo="grupoDeVehiculos"
+          :grupos="gruposDeLaTabla"
+          @update:grupo="grupoDeVehiculos = $event"
           @update:seleccion="elegirVehiculos"
           @update:busqueda="busquedaDeVehiculos = $event"
           @visibles="idsVisibles = $event"
@@ -1072,6 +1077,7 @@
 
 <script setup>
 import CampoHora from "../ui/CampoHora.vue"
+import { useGruposDelInforme } from "../../composables/reports/useGruposDelInforme.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import ElegirVehiculosMovil from "./ejecutar/ElegirVehiculosMovil.vue"
@@ -1561,6 +1567,31 @@ const eligiendo = ref(false)
 const masFiltros = ref(false)
 const busquedaDeVehiculos = ref("")
 
+/* LOS GRUPOS SE PIDEN AL ABRIR (15-12-2026): la biblioteca pasaba `groups =
+ * []`, asi que «Grupo» solo ofrecia «Todos los grupos» y la tabla no tenia
+ * filtro. Ver `useGruposDelInforme`. */
+const { grupos: gruposDeLaEmpresa } = useGruposDelInforme({
+  companyId: computed(() => props.companyId),
+  assets: computed(() => props.assets),
+})
+const gruposDelSelector = computed(() => (props.groups.length ? props.groups : gruposDeLaEmpresa.value))
+const grupoDeVehiculos = ref("all")
+const miembrosDelGrupo = computed(() => {
+  const g = gruposDeLaEmpresa.value.find((x) => String(x.id) === grupoDeVehiculos.value)
+  return g ? new Set((g.assetIds || []).map((id) => String(id).replace(/^asset-/, ""))) : null
+})
+const gruposDeLaTabla = computed(() => {
+  if (!gruposDeLaEmpresa.value.length) return []
+  const ids = new Set(listaDeVehiculos.value.map((v) => String(v.deviceId)))
+  return [
+    { id: "all", nombre: "Todos los grupos", cuenta: ids.size },
+    ...gruposDeLaEmpresa.value.map((g) => ({
+      id: g.id, nombre: g.name,
+      cuenta: (g.assetIds || []).filter((id) => ids.has(String(id).replace(/^asset-/, ""))).length,
+    })),
+  ]
+})
+
 // La lista de cada informe es la MISMA que ofrecia el formulario: el
 // registro, los que miden temperatura; eventos y visitas, las suyas; el
 // resto, los vehiculos que la persona ve.
@@ -1593,14 +1624,19 @@ const todasLasFilas = computed(() => listaDeVehiculos.value.map((v) => {
   return {
     id: String(v.deviceId),
     titulo: v.vehiculo || vehiculoEnUnaLinea(a),
-    grupo: a.grupo || a.groupName || "",
+    grupo: gruposDeLaEmpresa.value
+      .filter((g) => (g.assetIds || []).some((id) => String(id).replace(/^asset-/, "") === String(v.deviceId)))
+      .map((g) => g.name).join(" · ") || a.grupo || a.groupName || "",
     ultimo: formatearFechaHoraCorta(a.lastReport || a.timestamp, "—"),
     lugar: lugarVisible(lugarPorId.value.get(String(v.deviceId))),
   }
 }))
 const filasDeVehiculos = computed(() => {
   const q = busquedaDeVehiculos.value.trim().toLowerCase()
-  return q ? todasLasFilas.value.filter((f) => `${f.titulo} ${f.lugar}`.toLowerCase().includes(q)) : todasLasFilas.value
+  const delGrupo = miembrosDelGrupo.value
+    ? todasLasFilas.value.filter((f) => miembrosDelGrupo.value.has(f.id))
+    : todasLasFilas.value
+  return q ? delGrupo.filter((f) => `${f.titulo} ${f.lugar}`.toLowerCase().includes(q)) : delGrupo
 })
 const seleccionDeVehiculos = computed(() => (draft.value?.parametros?.vehiculos || []).map(String))
 const elegirVehiculos = (ids) => {

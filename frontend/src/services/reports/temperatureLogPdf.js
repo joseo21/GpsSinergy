@@ -225,7 +225,7 @@ const asegurar = ({ doc, cursor, alto, cabecera }) => {
 const cabeceraDe = (doc, report, logo) => () =>
   addRouteReportHeader(doc, {
     title: report.title,
-    period: report.periodLabel,
+    period: report.periodLabel, aviso: report.sinDatos,
     brandImage: logo,
   })
 

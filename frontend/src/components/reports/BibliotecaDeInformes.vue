@@ -448,6 +448,7 @@
       :assets="reportAssets"
       :companies="companyRecords"
       :geofences="geofences"
+      :company-id="currentCompanyId"
     />
     <ReportTemplateModal
       v-if="isReportModalOpen"

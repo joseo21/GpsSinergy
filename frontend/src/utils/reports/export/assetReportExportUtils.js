@@ -296,6 +296,7 @@ export const exportAssetReportExcel = async ({
   charts = {},
   dateFrom = "",
   dateTo = "",
+  nombre = "",
 }) => {
   const buffer = await createAssetReportExcelBuffer({
     cobertura,
@@ -310,7 +311,7 @@ export const exportAssetReportExcel = async ({
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   })
 
-  downloadBlob(blob, createReportFilename(template?.name, "xlsx"))
+  downloadBlob(blob, nombre ? `${nombre}.xlsx` : createReportFilename(template?.name, "xlsx"))
 }
 
 export const exportAssetReportPdf = async ({
@@ -320,6 +321,7 @@ export const exportAssetReportPdf = async ({
   dateFrom = "",
   dateTo = "",
   charts = {},
+  nombre = "",
 }) => {
   const exportReportColumns = Array.isArray(reportColumns) ? reportColumns : []
   const exportReportRows = await resolveReportRowsForExport(reportRows, {
@@ -349,5 +351,5 @@ export const exportAssetReportPdf = async ({
   const { exportItineraryPdfReport } =
     await import("../../../services/itinerarios/itineraryExportService.js")
 
-  await exportItineraryPdfReport(itineraryReport)
+  await exportItineraryPdfReport(nombre ? { ...itineraryReport, filename: nombre } : itineraryReport)
 }

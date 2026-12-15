@@ -115,7 +115,7 @@ export const renderSpeedingBasicPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: "Excesos de velocidad",
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 
@@ -269,7 +269,7 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: "Excesos de velocidad",
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 

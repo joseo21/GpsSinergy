@@ -327,7 +327,7 @@ export const renderTripsStopsBasicPdf = async ({ jsPDF, autoTable, report }) => 
   const t = model.totals
 
   const cabecera = () =>
-    addRouteReportHeader(doc, { title: "Viajes y detenciones", period: report.periodLabel,
+    addRouteReportHeader(doc, { title: "Viajes y detenciones", period: report.periodLabel, aviso: report.sinDatos,
                                 brandImage: logo })
   cabecera()
   let cursor = encabezadoDelInforme({ doc, report, cursor: 38 })
@@ -366,7 +366,7 @@ export const renderTripsStopsProPdf = async ({ jsPDF, autoTable, report }) => {
   const t = model.totals
 
   const cabecera = () =>
-    addRouteReportHeader(doc, { title: "Viajes y detenciones", period: report.periodLabel,
+    addRouteReportHeader(doc, { title: "Viajes y detenciones", period: report.periodLabel, aviso: report.sinDatos,
                                 brandImage: logo })
   cabecera()
   let cursor = encabezadoDelInforme({ doc, report, cursor: 38 })

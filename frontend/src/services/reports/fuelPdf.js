@@ -239,7 +239,7 @@ export const renderFuelBasicPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: report.title,
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 
@@ -432,7 +432,7 @@ export const renderFuelProPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: `${report.title} — informe profesional`,
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 

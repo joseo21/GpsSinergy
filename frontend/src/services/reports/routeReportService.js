@@ -284,7 +284,7 @@ export const buildRouteDetailReport = async ({ asset, points = [], dateFrom, dat
  * veces -- y sobre todo era dejar abierta la puerta a que la pantalla y
  * el PDF salieran distintos. Exportar es imprimir lo que se esta viendo.
  */
-export const exportRouteDetailPdf = async ({ report: informePrevio, ...opciones } = {}) => {
+export const exportRouteDetailPdf = async ({ report: informePrevio, nombre = "", ...opciones } = {}) => {
   const report = informePrevio || (await buildRouteDetailReport(opciones))
   const [{ jsPDF }, { autoTable }, { renderRouteDetailPdf }] = await Promise.all([
     import("jspdf"),
@@ -294,7 +294,7 @@ export const exportRouteDetailPdf = async ({ report: informePrevio, ...opciones 
 
   const doc = await renderRouteDetailPdf({ jsPDF, autoTable, report })
 
-  doc.save(`${report.filename}.pdf`)
+  doc.save(`${nombre || report.filename}.pdf`)
 
   return report
 }

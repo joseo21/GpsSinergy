@@ -167,7 +167,7 @@ export const renderEngineHoursBasicPdf = async ({ jsPDF, autoTable, report }) =>
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: "Horas de motor y ralentí",
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 
@@ -482,7 +482,7 @@ export const renderEngineHoursProPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: "Horas de motor y ralentí",
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 

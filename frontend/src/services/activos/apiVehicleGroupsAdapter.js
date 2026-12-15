@@ -136,6 +136,20 @@ export const asegurarGruposVehiculares = (companyId) => {
   return cargasPorEmpresa.get(empresa)
 }
 
+/**
+ * Al ABRIR una pantalla que filtra por grupo (15-12-2026): la primera vez,
+ * como `asegurar` (importa lo local y trae); las siguientes, vuelve a pedir
+ * la lista. Antes se pedia UNA vez por sesion, asi que un grupo que creo otra
+ * persona no aparecia hasta recargar la pagina.
+ */
+export const refrescarGruposVehiculares = (companyId) => {
+  const empresa = normalizeId(companyId)
+  if (!empresa) return Promise.resolve([])
+  return cargasPorEmpresa.has(empresa)
+    ? recargarGruposVehiculares(empresa)
+    : asegurarGruposVehiculares(empresa)
+}
+
 export const createApiVehicleGroupsAdapter = () => {
   const getCompanyGroups = (companyId) => {
     return groupsByCompanyId.value[normalizeId(companyId)] || []

@@ -31,6 +31,7 @@
           :value="grupo"
           class="h-11 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-2 text-[14px] text-[#102372]"
           aria-label="Grupo"
+          data-prueba="grupo-vehiculos"
           @change="$emit('update:grupo', $event.target.value)"
         >
           <option v-for="g in grupos" :key="g.id" :value="String(g.id)">{{ g.nombre }} ({{ g.cuenta }})</option>

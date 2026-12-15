@@ -434,6 +434,12 @@
               @click="aplicarSeleccion([])"
             >Limpiar</button>
           </p>
+          <p
+            v-if="faltaRegla"
+            class="text-[12px] font-bold text-[#b32e2e]"
+            role="status"
+            data-prueba="falta-regla"
+          >Elige al menos una regla para generar el informe.</p>
           <div class="flex shrink-0 items-center gap-2">
             <button
               type="button"
@@ -819,6 +825,12 @@
           </div>
 
           <p class="text-[13px] text-slate-600" data-prueba="frase-resumen">{{ fraseResumen }}</p>
+          <p
+            v-if="faltaRegla"
+            class="text-[13px] font-bold text-[#b32e2e]"
+            role="status"
+            data-prueba="falta-regla"
+          >Elige al menos una regla para generar el informe.</p>
         </div>
 
         <div class="grid shrink-0 grid-cols-3 gap-2 border-t border-[#e3e8f0] bg-white p-3" data-prueba="acciones-ejecutar">
@@ -866,10 +878,16 @@
               <p class="text-[12px] text-slate-500" data-prueba="resumen-vista-previa">
                 {{ periodoDelInforme }} · {{ cuantosEnElInforme }}
               </p>
+              <p
+                v-if="hayArchivo && !hasReport && reportEmptyReason"
+                class="mt-0.5 text-[12px] font-bold text-[#b32e2e]"
+                role="status"
+                data-prueba="informe-sin-datos"
+              >{{ reportEmptyReason }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div
-                v-if="hasReport && previewFormatOptions.length > 1"
+                v-if="hayArchivo && previewFormatOptions.length > 1"
                 class="grid grid-cols-2 rounded-lg border border-[#d8dee8] bg-[#f8fafc] p-1"
                 aria-label="Formato de vista previa"
               >
@@ -893,16 +911,18 @@
                 v-if="shouldAllowPdfExport"
                 type="button"
                 class="h-9 rounded-lg bg-[#ff6600] px-4 text-[12px] font-bold text-white hover:bg-[#e65c00] disabled:bg-slate-300"
-                :disabled="!hasReport || isReportBusy || Boolean(dateRangeError)"
+                data-prueba="exportar-pdf"
+                :disabled="!hayArchivo || isReportBusy || Boolean(dateRangeError)"
                 @click="handleExportPdf"
-              >Exportar PDF</button>
+              >{{ isExportingPdf ? "Generando…" : "Exportar PDF" }}</button>
               <button
                 v-if="shouldAllowExcelExport"
                 type="button"
                 class="h-9 rounded-lg bg-[#ff6600] px-4 text-[12px] font-bold text-white hover:bg-[#e65c00] disabled:bg-slate-300"
-                :disabled="!hasReport || isReportBusy || Boolean(dateRangeError)"
+                data-prueba="exportar-excel"
+                :disabled="!hayArchivo || isReportBusy || Boolean(dateRangeError)"
                 @click="handleExportExcel"
-              >Exportar Excel</button>
+              >{{ isExportingExcel ? "Generando…" : "Exportar Excel" }}</button>
             </div>
           </div>
           <p
@@ -978,8 +998,14 @@
                     <button type="button" :class="botonDelVisor" @click="abrirEnPestana">
                       Abrir en pestaña nueva
                     </button>
-                    <button type="button" :class="botonDelVisor" @click="handleExportPdf">
-                      Descargar PDF
+                    <button
+                      type="button"
+                      :class="[botonDelVisor, 'disabled:opacity-50']"
+                      data-prueba="visor-descargar-pdf"
+                      :disabled="isReportBusy"
+                      @click="handleExportPdf"
+                    >
+                      {{ isExportingPdf ? "Generando…" : "Descargar PDF" }}
                     </button>
                     <button
                       type="button"
@@ -1681,6 +1707,7 @@
 </template>
 
 <script setup>
+import { useGruposDelInforme } from "../../composables/reports/useGruposDelInforme.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import ElegirVehiculosMovil from "./ejecutar/ElegirVehiculosMovil.vue"
 import TablaDeVehiculos from "./ejecutar/TablaDeVehiculos.vue"
@@ -1783,6 +1810,11 @@ const props = defineProps({
   groups: {
     type: Array,
     default: () => [],
+  },
+  /** La empresa de la pantalla: de ahi salen los grupos de vehiculos. */
+  companyId: {
+    type: [String, Number],
+    default: "",
   },
 })
 
@@ -1957,10 +1989,16 @@ const reportBusyDetail = computed(() => {
 })
 
 const templateRef = toRef(props, "template")
-const assetsRef = computed(() => props.assets)
+/* Los grupos se piden al ABRIR (15-12-2026): uno recien creado aparece sin
+ * recargar. Ver `useGruposDelInforme`. */
+const { grupos: gruposDeLaEmpresa, assetsConGrupos } = useGruposDelInforme({
+  companyId: computed(() => props.companyId),
+  assets: computed(() => props.assets),
+})
+const assetsRef = computed(() => (props.groups.length ? props.assets : assetsConGrupos.value))
 const companiesRef = computed(() => props.companies)
 const geofencesRef = computed(() => props.geofences)
-const groupsRef = computed(() => props.groups)
+const groupsRef = computed(() => (props.groups.length ? props.groups : gruposDeLaEmpresa.value))
 
 const {
   dateFrom,
@@ -2036,6 +2074,7 @@ const {
   fleetMileageReport,
   incluirSinMovimiento,
   hasReport,
+  hayArchivo,
   hasExecutedReport,
   dateRangeError,
   errorDeDescarga,
@@ -2202,6 +2241,11 @@ const resumenDeOpciones = computed(() => {
   }
   return partes.join(" · ")
 })
+
+/* EVENTOS DE REGLAS SIN REGLA ELEGIDA (15-12-2026): el cuadro abre sin
+ * ninguna marcada y «Generar» quedaba deshabilitado sin decir por que. */
+const faltaRegla = computed(() =>
+  esEventosDeReglas.value && Boolean(opcionesDeEventos.value?.reglas?.length) && !reglasElegidas.value.length)
 
 const generar = async () => {
   if (!canExecuteReport.value || isExecutingReport.value) return
@@ -2765,7 +2809,7 @@ const activePreviewExportLabel = computed(() => {
 })
 
 const canExportActivePreview = computed(() => {
-  if (!hasReport.value || dateRangeError.value || isReportBusy.value) return false
+  if (!hayArchivo.value || dateRangeError.value || isReportBusy.value) return false
 
   return isPdfPreview.value ? shouldAllowPdfExport.value : shouldAllowExcelExport.value
 })
@@ -2966,7 +3010,7 @@ const handleExecuteReport = async () => {
 const handleExportExcel = async () => {
   if (
     !shouldAllowExcelExport.value ||
-    !hasReport.value ||
+    !hayArchivo.value ||
     dateRangeError.value ||
     isExportingExcel.value ||
     isExportingPdf.value
@@ -2975,6 +3019,7 @@ const handleExportExcel = async () => {
   }
 
   isExportingExcel.value = true
+  const empezo = Date.now()
 
   try {
     /*
@@ -3023,6 +3068,7 @@ const handleExportExcel = async () => {
       `No se pudo descargar el Excel: ${error?.message || error}. ` +
       "Volvé a intentarlo; si sigue fallando, avisá a soporte."
   } finally {
+    await sostenerElBoton(empezo)
     isExportingExcel.value = false
   }
 }
@@ -3030,7 +3076,7 @@ const handleExportExcel = async () => {
 const handleExportPdf = async () => {
   if (
     !shouldAllowPdfExport.value ||
-    !hasReport.value ||
+    !hayArchivo.value ||
     dateRangeError.value ||
     isExportingExcel.value ||
     isExportingPdf.value
@@ -3039,6 +3085,7 @@ const handleExportPdf = async () => {
   }
 
   isExportingPdf.value = true
+  const empezo = Date.now()
 
   try {
     /*
@@ -3087,9 +3134,19 @@ const handleExportPdf = async () => {
       `No se pudo descargar el PDF: ${error?.message || error}. ` +
       "Volvé a intentarlo; si sigue fallando, avisá a soporte."
   } finally {
+    await sostenerElBoton(empezo)
     isExportingPdf.value = false
   }
 }
+
+/*
+ * DOS CLICS SEGUIDOS BAJABAN DOS ARCHIVOS (15-12-2026). Un informe ya armado
+ * se baja en milisegundos, asi que el boton se liberaba antes del segundo
+ * clic. Queda en «Generando…» y deshabilitado al menos este rato.
+ */
+const MINIMO_OCUPADO_MS = 1500
+const sostenerElBoton = (empezo) =>
+  new Promise((listo) => setTimeout(listo, Math.max(0, MINIMO_OCUPADO_MS - (Date.now() - empezo))))
 
 const handleExportActivePreview = async () => {
   if (!canExportActivePreview.value) return

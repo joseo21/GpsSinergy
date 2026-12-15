@@ -163,7 +163,7 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: "Kilometraje diario",
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 
@@ -607,7 +607,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
   const cabecera = () =>
     addRouteReportHeader(doc, {
       title: "Kilometraje diario",
-      period: report.periodLabel,
+      period: report.periodLabel, aviso: report.sinDatos,
       brandImage: logo,
     })
 

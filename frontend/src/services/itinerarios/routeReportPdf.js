@@ -69,7 +69,7 @@ export const formatHora = (fecha) => formatearHoraCorta(fecha)
  * archivo, nunca escrito a mano: con 42 x 15 quedaba aplastado un 10 %. */
 const ANCHO_LOGO = 42
 
-export const addRouteReportHeader = (doc, { title, period, brandImage, altoLogo }) => {
+export const addRouteReportHeader = (doc, { title, period, brandImage, altoLogo, aviso = "" }) => {
   const ancho = doc.internal.pageSize.getWidth()
 
   if (brandImage) {
@@ -109,6 +109,16 @@ export const addRouteReportHeader = (doc, { title, period, brandImage, altoLogo 
     doc.setFont("helvetica", "normal")
     doc.setFontSize(8)
     doc.text(texto(period), ancho - MARGEN, 19.5, { align: "right" })
+  }
+
+  /* UN INFORME SIN DATOS LO DICE ARRIBA, en todas las hojas (15-12-2026):
+   * «Sin excesos en el período para los vehículos elegidos». Antes salian
+   * las tablas vacias y se leia como un informe roto. */
+  if (aviso) {
+    doc.setTextColor(179, 46, 46)
+    doc.setFont("helvetica", "bold")
+    doc.setFontSize(8.5)
+    doc.text(texto(aviso), ancho / 2, 24, { align: "center" })
   }
 
   doc.setDrawColor(...PDF_COLORS.orange)

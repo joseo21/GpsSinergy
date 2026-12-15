@@ -224,7 +224,7 @@ export const renderGeofenceVisitsBasicPdf = async ({ jsPDF, autoTable, report })
   const t = model.totals
 
   const cabecera = () =>
-    addRouteReportHeader(doc, { title: "Visitas a geocercas", period: report.periodLabel,
+    addRouteReportHeader(doc, { title: "Visitas a geocercas", period: report.periodLabel, aviso: report.sinDatos,
                                 brandImage: logo })
   cabecera()
   let cursor = encabezadoDelInforme({ doc, report, ancho, cursor: 38 })
@@ -277,7 +277,7 @@ export const renderGeofenceVisitsProPdf = async ({ jsPDF, autoTable, report }) =
   const t = model.totals
 
   const cabecera = () =>
-    addRouteReportHeader(doc, { title: "Visitas a geocercas", period: report.periodLabel,
+    addRouteReportHeader(doc, { title: "Visitas a geocercas", period: report.periodLabel, aviso: report.sinDatos,
                                 brandImage: logo })
   cabecera()
   let cursor = encabezadoDelInforme({ doc, report, ancho, cursor: 38 })

@@ -95,19 +95,21 @@
                     v-if="c.archivoPdf"
                     type="button"
                     class="rounded-md bg-[#102372] px-2.5 py-1 text-[10px] font-black text-white hover:bg-[#ff6600] disabled:opacity-50"
-                    :disabled="bajando === `${c.id}-pdf`"
+                    :disabled="Boolean(bajando)"
+                    :data-prueba="`bajar-pdf-${c.id}`"
                     @click="bajar(c, 'pdf')"
                   >
-                    PDF
+                    {{ bajando === `${c.id}-pdf` ? "Generando…" : "PDF" }}
                   </button>
                   <button
                     v-if="c.archivoXlsx"
                     type="button"
                     class="ml-1.5 rounded-md border border-[#102372] px-2.5 py-1 text-[10px] font-black text-[#102372] hover:border-[#ff6600] hover:text-[#ff6600] disabled:opacity-50"
-                    :disabled="bajando === `${c.id}-xlsx`"
+                    :disabled="Boolean(bajando)"
+                    :data-prueba="`bajar-xlsx-${c.id}`"
                     @click="bajar(c, 'xlsx')"
                   >
-                    Excel
+                    {{ bajando === `${c.id}-xlsx` ? "Generando…" : "Excel" }}
                   </button>
                 </template>
                 <!--
@@ -152,14 +154,21 @@ const error = ref("")
 
 const cerrar = () => emit("update:modelValue", false)
 
+/* Mientras se prepara el enlace los botones quedan en «Generando…» y
+ * deshabilitados, al menos 1,5 s: dos clics seguidos bajaban dos archivos
+ * (15-12-2026). El nombre lo pone la API: «<Informe>_<Empresa>_<desde>_
+ * <hasta>_generado-<cuando>». */
 const bajar = async (c, formato) => {
+  if (bajando.value) return
   bajando.value = `${c.id}-${formato}`
   error.value = ""
+  const empezo = Date.now()
   try {
     await descargarCorrida(c.id, formato)
   } catch (e) {
-    error.value = `No se pudo descargar: ${e?.message || e}`
+    error.value = `No se pudo descargar «${c.name}» (${formato === "pdf" ? "PDF" : "Excel"}): ${e?.message || e}`
   } finally {
+    await new Promise((listo) => setTimeout(listo, Math.max(0, 1500 - (Date.now() - empezo))))
     bajando.value = ""
   }
 }

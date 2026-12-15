@@ -1,8 +1,8 @@
 import { computed, unref, watch } from "vue"
 
 import {
-  asegurarGruposVehiculares,
   createApiVehicleGroupsAdapter,
+  refrescarGruposVehiculares,
 } from "../../../services/activos/apiVehicleGroupsAdapter.js"
 import { getVehicleAssetGroupSourceId } from "../../../utils/activos/assetVehicleGroupUtils.js"
 import { normalizeId } from "../../../utils/idUtils.js"
@@ -49,7 +49,8 @@ export function useAssetVehicleGroupManagement({ contextId, availableActivos }) 
   watch(
     resolvedFleetContextId,
     (empresa) => {
-      if (empresa) asegurarGruposVehiculares(empresa)
+      // Cada pantalla que se monta vuelve a pedir la lista (15-12-2026).
+      if (empresa) refrescarGruposVehiculares(empresa)
     },
     { immediate: true },
   )

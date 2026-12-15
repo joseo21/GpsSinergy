@@ -17,8 +17,9 @@
  *     ./pruebas-navegador/produccion/verificar.sh
  */
 import { strict as assert } from "node:assert"
-import { mkdirSync } from "node:fs"
+import { mkdirSync, readFileSync } from "node:fs"
 import { firefox } from "playwright"
+import { leerXlsx } from "./leerXlsx.mjs"
 
 const BASE = process.env.BASE_URL || "https://gps.sinergychile.cl"
 const USUARIO = process.env.VERIFICADOR_USUARIO
@@ -41,7 +42,7 @@ const fallas = []
 const informe = []
 
 const contexto = async (ancho, alto, densidad = 1) => {
-  const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: densidad })
+  const ctx = await nav.newContext({ viewport: { width: ancho, height: alto }, deviceScaleFactor: densidad, acceptDownloads: true })
   await ctx.route("**/api/**", (r) => {
     const req = r.request()
     if (req.method() !== "GET" && !PERMITIDAS.test(req.url())) {
@@ -829,6 +830,26 @@ const medirMapa = (p) =>
   const descarga = (await p.getByRole("button", { name: /Exportar PDF/i }).count()) > 0
   anota(`puede · ejecutar «Kilometraje diario»: ${descarga ? `sale la previa (${paginas || "?"} paginas) con su exportacion` : "NO salio la previa"}`)
   assert.ok(descarga, "el verificador puede ejecutar un informe y ver su previa")
+  // 1b · LA DESCARGA (15-12-2026): un archivo por boton, que abre, nombrado
+  // «Kilometraje-diario_<Empresa>_<desde>_<hasta>», con el informe adentro.
+  const NOMBRE = /^Kilometraje-diario_Sinergy-Interno_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.(pdf|xlsx)$/
+  for (const formato of ["pdf", "excel"]) {
+    if (formato === "excel") {
+      const verExcel = p.getByRole("button", { name: /^Excel$/ })
+      if (await verExcel.count()) { await verExcel.first().click(); await p.waitForTimeout(800) }
+    }
+    const espera = p.waitForEvent("download", { timeout: 120000 })
+    await p.getByRole("button", { name: new RegExp(`^exportar ${formato}$`, "i") }).first().click()
+    const d = await espera
+    const nombre = d.suggestedFilename()
+    const bytes = readFileSync(await d.path())
+    let contenido
+    if (formato === "pdf") contenido = bytes.subarray(0, 5).toString() === "%PDF-" && /Kilometraje/i.test(bytes.toString("latin1")) ? "abre y es Kilometraje diario" : "NO abre o no es el informe"
+    else { try { contenido = /Kilometraje/i.test(Object.values(leerXlsx(bytes).hojas).flat(2).join("\n")) ? "abre y es Kilometraje diario" : "abre pero no es el informe" } catch (e) { contenido = `NO abre (${e.message})` } }
+    anota(`puede · descargar «Kilometraje diario» en ${formato === "pdf" ? "PDF" : "Excel"}: ${nombre} · ${contenido}`)
+    assert.ok(NOMBRE.test(nombre), `el ${formato} se llama «${nombre}»`)
+    assert.ok(contenido === "abre y es Kilometraje diario", `el ${formato}: ${contenido}`)
+  }
   await p.keyboard.press("Escape")
 
   // 2 · exportar geocercas

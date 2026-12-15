@@ -24,6 +24,7 @@
  * tramo sin cubrir, y ahi vivia el defecto.
  */
 
+import { parteDeNombre } from "../../utils/reports/nombreDeDescarga.js"
 import assert from "node:assert/strict"
 import test, { afterEach, beforeEach } from "node:test"
 
@@ -189,6 +190,7 @@ const abrir = async (pdfRenderer) => {
 }
 
 const INFORMES = ["daily-km-basic", "daily-km-pro", "speeding-basic", "speeding-pro"]
+const NOMBRES = Object.fromEntries(INFORMES.map((r) => [r, defaultReportTemplates.find((t) => t.pdfRenderer === r)?.name]))
 
 beforeEach(() => {
   prepararNavegador()
@@ -211,7 +213,8 @@ for (const renderer of INFORMES) {
 
     assert.equal(salio, true, "exportPdf tiene que informar que descargo")
     assert.equal(descargas.length, 1, "tiene que haber UNA descarga")
-    assert.equal(descargas[0].nombre, `${generado.filename}.pdf`)
+    // «<Informe>_<Empresa>_<desde>_<hasta>» (15-12-2026), con el nombre de la plantilla.
+    assert.equal(descargas[0].nombre, `${parteDeNombre(NOMBRES[renderer])}_Sinergy_2026-10-01_2026-10-02.pdf`)
     assert.equal(vista.errorDeDescarga.value, "", "sin aviso de error")
 
     // LOS MISMOS bytes, no un archivo regenerado.
@@ -232,7 +235,7 @@ for (const renderer of INFORMES) {
 
     assert.equal(salio, true)
     assert.equal(descargas.length, 1)
-    assert.equal(descargas[0].nombre, `${generado.filename}.xlsx`)
+    assert.equal(descargas[0].nombre, `${parteDeNombre(NOMBRES[renderer])}_Sinergy_2026-10-01_2026-10-02.xlsx`)
     assert.deepEqual(
       new Uint8Array(await descargas[0].blob.arrayBuffer()),
       generado.excelBytes,

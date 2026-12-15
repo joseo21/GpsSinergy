@@ -4,6 +4,7 @@ import { computed, ref, shallowRef, watch } from "vue"
 /* Estatico y no dinamico: un import dinamico mete un microtask entre el
  * clic y la descarga, y el modulo son 60 lineas sin dependencias. */
 import { descargarArchivo } from "../../utils/descargarArchivo.js"
+import { nombreDeDescarga } from "../../utils/reports/nombreDeDescarga.js"
 import { TIPO_EXCEL, TIPO_PDF } from "../../services/reports/artefactos.js"
 import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 
@@ -880,6 +881,19 @@ export function useAssetReportExecution({
     return reportRows.value.length > 0
   })
 
+  /*
+   * HAY ARCHIVO PARA BAJAR (15-12-2026). Un informe del servidor sin filas
+   * --ningun exceso esa semana para los vehiculos elegidos-- igual arma su
+   * PDF y su Excel, que lo dicen. Los botones exigian FILAS y quedaban
+   * deshabilitados para siempre, sin decir por que (Excesos, Horas de motor,
+   * Consumo, Temperatura y Visitas en produccion).
+   */
+  const hayArchivo = computed(() => {
+    if (hasReport.value) return true
+    const a = vistaDedicada.value?.artefactos
+    return Boolean(a?.pdfBytes?.byteLength || a?.excelBytes?.byteLength)
+  })
+
   const hasExecutedReport = computed(() => {
     return Boolean(executedAt.value)
   })
@@ -1455,6 +1469,8 @@ export function useAssetReportExecution({
       if (!familia) throw new Error(`Informe de servidor sin familia: ${renderer}`)
 
       const informe = await familia.informe()
+      // Sin datos, el PDF y la vista previa lo DICEN (15-12-2026).
+      if (!familia.hayDatos(informe)) informe.sinDatos = textoSinDatos(renderer)
 
       if (!vigente()) return reportRows.value
 
@@ -1466,12 +1482,17 @@ export function useAssetReportExecution({
 
       avanceDelInforme.value = { etapa: "Listo", parte: 3, de: 3 }
 
-      vistaDedicada.value = { renderer: templateSnapshot.pdfRenderer, informe, artefactos }
+      vistaDedicada.value = {
+        renderer: templateSnapshot.pdfRenderer, informe, artefactos,
+        // «<Informe>_<Empresa>_<desde>_<hasta>», con lo que se GENERO y no
+        // con lo que diga el formulario despues (15-12-2026).
+        nombre: nombreDeDescarga({ informe: templateSnapshot.name, empresa, desde, hasta }),
+      }
       reportRows.value = familia.filas(informe)
       executedAt.value = new Date().toISOString()
       reportEmptyReason.value = familia.hayDatos(informe)
         ? ""
-        : "No hay datos para el período consultado."
+        : informe.sinDatos || "No hay datos para el período consultado."
       coberturaDelRango.value = null
       avisoDeCorte.value = null
     } catch (error) {
@@ -1721,6 +1742,20 @@ export function useAssetReportExecution({
     excel: { campo: "excelBytes", tipo: TIPO_EXCEL, extension: "xlsx", etiqueta: "Excel" },
   }
 
+  /* Lo que dice un informe que no encontro nada, por familia. */
+  const textoSinDatos = (renderer) => {
+    const que = ES_KILOMETRAJE_DIARIO.has(renderer) ? "Sin recorrido"
+      : ES_EXCESOS.has(renderer) ? "Sin excesos"
+      : ES_HORAS_MOTOR.has(renderer) ? "Sin horas de motor"
+      : ES_CONSUMO.has(renderer) ? "Sin consumo medido"
+      : ES_TEMPERATURA.has(renderer) || ES_REGISTRO_TEMPERATURA.has(renderer) ? "Sin lecturas de temperatura"
+      : ES_EVENTOS_REGLAS.has(renderer) ? "Sin eventos de las reglas elegidas"
+      : ES_VISITAS_GEOCERCAS.has(renderer) ? "Sin visitas a geocercas"
+      : ES_VIAJES.has(renderer) ? "Sin viajes"
+      : "Sin datos"
+    return `${que} en el período para los vehículos elegidos`
+  }
+
   const descargarArtefactoDeServidor = (formato) => {
     const vista = vistaDedicada.value
 
@@ -1739,14 +1774,27 @@ export function useAssetReportExecution({
     // Los MISMOS bytes que la pantalla esta mostrando, sin esperar nada.
     descargarArchivo(
       new Blob([bytes], { type: tipo }),
-      `${vista.artefactos.filename}.${extension}`,
+      `${vista.nombre || vista.artefactos.filename}.${extension}`,
     )
 
     return "descargado"
   }
 
+  /* El nombre de lo que esta en pantalla, para los informes que no traen su
+   * archivo armado (el motor generico y el de recorrido). */
+  const nombreDeLoGenerado = () => {
+    const primero = (assets.value || []).find((a) => selectedAssetIdSet.value.has(normalizeReportId(a.id)))
+      || (assets.value || [])[0]
+    return nombreDeDescarga({
+      informe: template.value?.name,
+      empresa: companyNameById.value.get(normalizeReportId(primero?.companyId)) || "",
+      desde: dateFrom.value,
+      hasta: dateTo.value,
+    })
+  }
+
   const exportExcel = async (charts = {}, reportRowsOverride = null) => {
-    if (!hasReport.value || dateRangeError.value) {
+    if (!hayArchivo.value || dateRangeError.value) {
       return false
     }
 
@@ -1775,6 +1823,7 @@ export function useAssetReportExecution({
       dateFrom: dateFrom.value,
       dateTo: dateTo.value,
       charts,
+      nombre: nombreDeLoGenerado(),
     })
 
     return true
@@ -1824,13 +1873,14 @@ export function useAssetReportExecution({
       points: ejecucion.getReportsForAsset(activo) || [],
       dateFrom: ejecucion.dateFrom,
       dateTo: ejecucion.dateTo,
+      nombre: nombreDeLoGenerado(),
     })
 
     return true
   }
 
   const exportPdf = async (charts = {}, reportRowsOverride = null) => {
-    if (!hasReport.value || dateRangeError.value) {
+    if (!hayArchivo.value || dateRangeError.value) {
       return false
     }
 
@@ -1863,6 +1913,7 @@ export function useAssetReportExecution({
         dateFrom: dateFrom.value,
         dateTo: dateTo.value,
         charts,
+        nombre: nombreDeLoGenerado(),
       }),
     )
 
@@ -2296,6 +2347,7 @@ export function useAssetReportExecution({
     fleetMileageReport: computed(() => ES_KILOMETRAJE_DIARIO.has(template.value?.pdfRenderer)),
     incluirSinMovimiento,
     hasReport,
+    hayArchivo,
     hasExecutedReport,
     dateRangeError,
     errorDeDescarga,
