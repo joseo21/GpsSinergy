@@ -44,10 +44,13 @@ export const traerAlertas = ({
   historicas,
   regla,
   dia,
+  buscar,
+  fechaDesde,
+  fechaHasta,
 } = {}) =>
   pedirAutenticado(
     conEmpresa(BASE, empresaId, {
-      estado, limite, equipo, desde, hasta, historicas, regla, dia,
+      estado, limite, equipo, desde, hasta, historicas, regla, dia, buscar, fechaDesde, fechaHasta,
     }),
   )
 
@@ -74,10 +77,12 @@ export const traerGruposDeAlertas = ({
   limite,
   buscar,
   periodo,
+  fechaDesde,
+  fechaHasta,
 } = {}) =>
   pedirAutenticado(
     conEmpresa(`${BASE}/grupos`, empresaId, {
-      estado, equipo, historicas, pagina, limite, buscar, periodo,
+      estado, equipo, historicas, pagina, limite, buscar, periodo, fechaDesde, fechaHasta,
     }),
   )
 
@@ -94,6 +99,11 @@ export const traerAccionesDeAtencion = () => pedirAutenticado(`${BASE}/acciones`
 /** Lo que necesita la campana del encabezado, en una consulta. */
 export const traerResumenDeAlertas = (empresaId) =>
   pedirAutenticado(conEmpresa(`${BASE}/resumen`, empresaId))
+
+/* El resumen CON EL FILTRO de la bandeja (16-12-2026): trae `conFiltro` con
+ * Sin iniciar, En curso y Con atraso. La campana sigue usando el de arriba. */
+export const traerResumenConFiltro = (empresaId, { buscar, equipo, fechaDesde, fechaHasta } = {}) =>
+  pedirAutenticado(conEmpresa(`${BASE}/resumen`, empresaId, { buscar, equipo, fechaDesde, fechaHasta }))
 
 /**
  * Registra UNA atencion. Nunca pisa la anterior.
@@ -129,6 +139,8 @@ export const atenderVarias = ({
   dia,
   buscar,
   periodo,
+  fechaDesde,
+  fechaHasta,
   accion,
   nota,
 }) =>
@@ -146,6 +158,8 @@ export const atenderVarias = ({
       // filtro» con el MISMO filtro que la lista mostro.
       buscar: buscar || undefined,
       periodo: periodo || undefined,
+      fechaDesde: fechaDesde || undefined,
+      fechaHasta: fechaHasta || undefined,
       accion,
       nota: nota || null,
     }),

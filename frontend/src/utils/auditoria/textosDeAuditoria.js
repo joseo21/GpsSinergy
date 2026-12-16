@@ -133,6 +133,7 @@ const ACCIONES = {
   "reportes/plantilla_editar": { titulo: "Plantilla editada" },
   "reportes/plantilla_eliminar": { titulo: "Plantilla eliminada" },
   "reportes/programacion_guardar": { titulo: "Programación guardada" },
+  "reportes/programacion_editar": { titulo: "Programación editada" },
   "reportes/programacion_eliminar": { titulo: "Programación eliminada" },
 
   "workspaces/crear": { titulo: "Vista creada" },

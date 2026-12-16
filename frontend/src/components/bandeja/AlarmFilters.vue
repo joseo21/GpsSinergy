@@ -4,7 +4,9 @@
       class="grid gap-2 md:grid-cols-2"
       :class="
         hideStatus && hideCompany
-          ? 'xl:grid-cols-[minmax(0,1fr)_190px_112px]'
+          ? withDates
+            ? 'xl:grid-cols-[minmax(0,1fr)_170px_150px_150px_96px_136px]'
+            : 'xl:grid-cols-[minmax(0,1fr)_190px_112px]'
           : hideStatus
             ? 'xl:grid-cols-[minmax(0,1fr)_170px_170px_112px]'
             : 'xl:grid-cols-[minmax(300px,1fr)_150px_170px_170px_112px]'
@@ -67,6 +69,32 @@
         </select>
       </label>
 
+      <!-- DESDE / HASTA (16-12-2026): dias de Chile, «Hasta» con el dia entero. -->
+      <template v-if="withDates">
+        <label class="alarm-filter-field">
+          <span>Desde</span>
+          <input
+            type="date"
+            :value="fechaDesde"
+            :max="fechaHasta || undefined"
+            data-prueba="bandeja-desde"
+            aria-label="Desde"
+            @change="$emit('update:fecha-desde', $event.target.value)"
+          />
+        </label>
+        <label class="alarm-filter-field">
+          <span>Hasta</span>
+          <input
+            type="date"
+            :value="fechaHasta"
+            :min="fechaDesde || undefined"
+            data-prueba="bandeja-hasta"
+            aria-label="Hasta"
+            @change="$emit('update:fecha-hasta', $event.target.value)"
+          />
+        </label>
+      </template>
+
       <button
         type="button"
         class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#d8e0eb] bg-white px-3 text-[12px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
@@ -75,7 +103,20 @@
         <SvgIcon name="filter-clear" class="h-[18px] w-[18px]" />
         Limpiar
       </button>
+
+      <button
+        v-if="withExport"
+        type="button"
+        class="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#102372] px-3 text-[12px] font-black text-white transition hover:bg-[#ff6600] disabled:cursor-not-allowed disabled:bg-slate-300"
+        data-prueba="bandeja-exportar"
+        :disabled="exporting || !canExport"
+        :title="canExport ? 'Las alertas que muestra el filtro, en Excel' : 'No hay alertas para exportar'"
+        @click="$emit('export')"
+      >
+        {{ exporting ? "Generando…" : "Exportar Excel" }}
+      </button>
     </div>
+    <p v-if="dateError" class="mt-1.5 text-[11px] font-bold text-[#b32e2e]" role="alert" data-prueba="bandeja-error-fecha">{{ dateError }}</p>
   </section>
 </template>
 
@@ -113,6 +154,13 @@ defineProps({
     type: Array,
     default: () => [],
   },
+  withDates: { type: Boolean, default: false },
+  fechaDesde: { type: String, default: "" },
+  fechaHasta: { type: String, default: "" },
+  dateError: { type: String, default: "" },
+  withExport: { type: Boolean, default: false },
+  exporting: { type: Boolean, default: false },
+  canExport: { type: Boolean, default: true },
 })
 
 defineEmits([
@@ -120,7 +168,10 @@ defineEmits([
   "update:selected-status",
   "update:selected-company-id",
   "update:selected-date-range",
+  "update:fecha-desde",
+  "update:fecha-hasta",
   "clear-filters",
+  "export",
 ])
 </script>
 
@@ -142,6 +193,17 @@ defineEmits([
   font-size: 0.6875rem;
   font-weight: 900;
   color: #5f7396;
+}
+
+.alarm-filter-field > input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #102372;
+  outline: none;
 }
 
 .alarm-filter-field > select {

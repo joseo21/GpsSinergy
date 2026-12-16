@@ -57,11 +57,11 @@
         <dl class="inbox-metrics">
           <div>
             <dt>Sin iniciar</dt>
-            <dd data-prueba="tira-sin-iniciar">{{ inboxSummary.unattended }}</dd>
+            <dd data-prueba="tira-sin-iniciar">{{ cl(inboxSummary.unattended) }}</dd>
           </div>
           <div>
             <dt>En curso</dt>
-            <dd>{{ inboxSummary.inProgress }}</dd>
+            <dd>{{ cl(inboxSummary.inProgress) }}</dd>
           </div>
           <!--
             NO ES «HOY» (19-11-2026): el servidor cuenta las EMITIDAS en las
@@ -71,7 +71,7 @@
           -->
           <div title="Alertas emitidas en las últimas 24 horas, de cualquier estado">
             <dt>Últimas 24 h</dt>
-            <dd data-prueba="tira-24h">{{ inboxSummary.today }}</dd>
+            <dd data-prueba="tira-24h">{{ cl(inboxSummary.today) }}</dd>
           </div>
           <div class="inbox-oldest">
             <dt>Mas antigua</dt>
@@ -81,9 +81,12 @@
           </div>
           <div title="Alertas que se supieron tarde">
             <dt>Con atraso</dt>
-            <dd data-prueba="resumen-tarde">{{ inboxSummary.overdue }}</dd>
+            <dd data-prueba="resumen-tarde">{{ cl(inboxSummary.overdue) }}</dd>
           </div>
         </dl>
+        <p v-if="hayFiltro" class="inbox-metrics-filtro" data-prueba="tira-con-filtro">
+          Sin iniciar, En curso y Con atraso: con el filtro
+        </p>
         <div v-if="equipoFiltrado" class="inbox-vehicle-filter">
           <span data-prueba="filtro-equipo">
             Un solo vehículo{{ patenteFiltrada ? `: ${patenteFiltrada}` : "" }}
@@ -101,11 +104,21 @@
           :status-options="statusFilterOptions"
           :company-options="companyOptions"
           :date-range-options="dateRangeOptions"
+          with-dates
+          :fecha-desde="fechaDesde"
+          :fecha-hasta="fechaHasta"
+          :date-error="errorDeFecha"
+          with-export
+          :exporting="exportando"
+          :can-export="inboxEpisodeCount > 0 && !errorDeFecha"
           @update:search-term="searchTerm = $event"
           @update:selected-status="selectedStatus = $event"
           @update:selected-company-id="selectedCompanyId = $event"
-          @update:selected-date-range="selectedDateRange = $event"
+          @update:selected-date-range="elegirAtajo"
+          @update:fecha-desde="escribirFecha('desde', $event)"
+          @update:fecha-hasta="escribirFecha('hasta', $event)"
           @clear-filters="clearFilters"
+          @export="exportarExcel"
         />
 
         <div v-if="alarmsWriteError" role="alert" class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] text-red-700">{{ alarmsWriteError }}</div>
@@ -127,8 +140,8 @@
             <div class="flex min-h-0 flex-1 flex-col gap-2">
               <div ref="selectionToolbar" class="inbox-selection">
                 <span data-prueba="cuenta-bandeja"
-                  >{{ totalGroups }} {{ totalGroups === 1 ? "grupo" : "grupos" }} ·
-                  {{ inboxEpisodeCount }} {{ inboxEpisodeCount === 1 ? "alerta" : "alertas" }}</span
+                  >{{ cl(totalGroups) }} {{ totalGroups === 1 ? "grupo" : "grupos" }} ·
+                  {{ cl(inboxEpisodeCount) }} {{ inboxEpisodeCount === 1 ? "alerta" : "alertas" }}</span
                 >
                 <!--
                   NINGUNA REGLA ACTIVA (20-11-2026): la bandeja no recibe nada
@@ -265,7 +278,9 @@ import { useAccionesPermitidas } from "../composables/auth/useAccionesPermitidas
 import { useAccessControl } from "../composables/auth/useAccessControl.js"
 import { cargarResumenDeAlertas, useAlertas } from "../composables/alertas/useAlertas.js"
 import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
-import { atenderVarias, traerAlertas, traerGruposDeAlertas } from "../services/alertas/alertasService.js"
+import { atenderVarias, traerAlertas, traerGruposDeAlertas, traerResumenConFiltro } from "../services/alertas/alertasService.js"
+import { ATAJOS as ATAJOS_DE_FECHA, atajoDeLasFechas, errorDelPeriodo, fechasDelAtajo } from "../utils/bandeja/periodoDeLaBandeja.js"
+import { exportarAlertasExcel } from "../services/alertas/alertasExcel.js"
 import { buscarEnCacheCompartido } from "../services/location/sharedGeocodeCache.js"
 import { ACCIONES, vacioDeLaBandeja } from "../utils/alertas/alertaTextos.js"
 import { grupoComoAlarma } from "../utils/bandeja/grupoComoAlarma.js"
@@ -279,6 +294,8 @@ const router = useRouter()
  * esto, reemplazarla rompia ese camino. El id viaja DESNUDO (regla de los
  * ids): `?equipo=asset-6` daba cero alertas en silencio.
  */
+/* Los numeros en formato chileno (16-12-2026): «1.070», no «1070». */
+const cl = (n) => Number(n || 0).toLocaleString("es-CL")
 const equipoFiltrado = computed(() => String(route.query.equipo || "").replace(/^asset-/, ""))
 // El vehiculo filtrado se nombra como en Flota (`equipo`); la patente si no.
 const patenteFiltrada = computed(() => {
@@ -342,12 +359,35 @@ const canAttendTab = computed(() => !["attended", "historical"].includes(inboxTa
 const canAttendFilter = computed(() => ["unattended", "in-progress"].includes(inboxTab.value))
 
 // ── LA TIRA, del servidor ─────────────────────────────────────────────
-const inboxSummary = computed(() => ({
-  unattended: resumen.value.sinAtender || 0,
-  inProgress: resumen.value.enCurso || 0,
-  today: resumen.value.hoy || 0,
-  overdue: resumen.value.tarde || 0,
-}))
+/* CON FILTRO (16-12-2026, decision del usuario): Sin iniciar, En curso y Con
+ * atraso siguen al filtro de fecha, busqueda y vehiculo; «Últimas 24 h» y «Más
+ * antigua» son de la bandeja entera. El resumen compartido con la campana no
+ * se toca: el filtrado se pide aparte. */
+const hayFiltro = computed(() => Boolean(fechaDesde.value || fechaHasta.value || debouncedSearchTerm.value.trim() || equipoFiltrado.value))
+const conFiltro = ref(null)
+const inboxSummary = computed(() => {
+  const f = hayFiltro.value && conFiltro.value ? conFiltro.value : null
+  return {
+    unattended: (f ? f.sinAtender : resumen.value.sinAtender) || 0,
+    inProgress: (f ? f.enCurso : resumen.value.enCurso) || 0,
+    today: resumen.value.hoy || 0,
+    overdue: (f ? f.tarde : resumen.value.tarde) || 0,
+  }
+})
+let pedidoDeResumen = 0
+const cargarResumenConFiltro = async () => {
+  if (!hayFiltro.value || errorDeFecha.value) { conFiltro.value = null; return }
+  const este = ++pedidoDeResumen
+  try {
+    const r = await traerResumenConFiltro(companyId.value, {
+      buscar: debouncedSearchTerm.value.trim() || undefined, equipo: equipoFiltrado.value || undefined,
+      fechaDesde: fechaDesde.value || undefined, fechaHasta: fechaHasta.value || undefined,
+    })
+    if (este === pedidoDeResumen) conFiltro.value = r?.conFiltro || null
+  } catch {
+    if (este === pedidoDeResumen) conFiltro.value = null
+  }
+}
 const oldestLabel = computed(() => {
   const s = Number(resumen.value.masViejaS)
   if (!Number.isFinite(s) || s <= 0) return "-"
@@ -364,18 +404,33 @@ const selectedCompanyId = ref("all")
 const selectedDateRange = ref("all")
 const statusFilterOptions = []
 const companyOptions = []
-const dateRangeOptions = [
-  { id: "all", label: "Todas" },
-  // Por el dia de Chile en que OCURRIERON (no cuando se emitieron): asi lo
-  // dice el rotulo, para que no se confunda con «Últimas 24 h» de la tira.
-  { id: "hoy", label: "Ocurridas hoy" },
-  { id: "ayer", label: "Ocurridas ayer" },
-  { id: "7dias", label: "Ultimos 7 dias" },
-]
+/*
+ * EL FILTRO DE FECHA (16-12-2026, decision del usuario): atajos que llenan
+ * Desde y Hasta, y los dos campos a mano. Por el dia de Chile en que OCURRIO
+ * la alerta (no cuando se emitio), con «Hasta» entero; ver
+ * `utils/bandeja/periodoDeLaBandeja.js`. Antes eran tres periodos fijos.
+ */
+const fechaDesde = ref("")
+const fechaHasta = ref("")
+const dateRangeOptions = computed(() =>
+  ATAJOS_DE_FECHA.filter((a) => a.id !== "personalizado" || selectedDateRange.value === "personalizado"))
+const errorDeFecha = computed(() => errorDelPeriodo(fechaDesde.value, fechaHasta.value))
+const elegirAtajo = (atajo) => {
+  if (atajo === "personalizado") return
+  const f = fechasDelAtajo(atajo)
+  fechaDesde.value = f.desde
+  fechaHasta.value = f.hasta
+  selectedDateRange.value = atajo
+}
+const escribirFecha = (cual, valor) => {
+  if (cual === "desde") fechaDesde.value = valor || ""
+  else fechaHasta.value = valor || ""
+  selectedDateRange.value = atajoDeLasFechas(fechaDesde.value, fechaHasta.value)
+}
 const debouncedSearchTerm = useDebouncedValue(searchTerm, 250)
 const clearFilters = () => {
   searchTerm.value = ""
-  selectedDateRange.value = "all"
+  elegirAtajo("all")
 }
 
 // El filtro con que se pide la lista ES el que usa «atender todas».
@@ -383,7 +438,8 @@ const filtro = computed(() => ({
   estado: tabActual.value.historicas ? "" : tabActual.value.estado,
   historicas: tabActual.value.historicas ? "solo" : "no",
   buscar: debouncedSearchTerm.value.trim() || undefined,
-  periodo: selectedDateRange.value === "all" ? undefined : selectedDateRange.value,
+  fechaDesde: fechaDesde.value || undefined,
+  fechaHasta: fechaHasta.value || undefined,
   equipo: equipoFiltrado.value || undefined,
 }))
 
@@ -484,7 +540,9 @@ const visibleRows = computed(() =>
 )
 const pagedRows = visibleRows
 
-watch([inboxTab, debouncedSearchTerm, selectedDateRange, equipoFiltrado], () => {
+watch([inboxTab, debouncedSearchTerm, fechaDesde, fechaHasta, equipoFiltrado], () => {
+  cargarResumenConFiltro()
+  if (errorDeFecha.value) return
   cancelAttention()
   selectedGroupKeys.value = []
   selectedAlarmId.value = ""
@@ -638,7 +696,8 @@ const handleAttention = async ({ action, note } = {}) => {
         todasDelFiltro: true,
         estado: filtro.value.estado || "pendientes",
         buscar: filtro.value.buscar,
-        periodo: filtro.value.periodo,
+        fechaDesde: filtro.value.fechaDesde,
+        fechaHasta: filtro.value.fechaHasta,
         equipo: filtro.value.equipo,
         accion: action,
         nota: note,
@@ -658,7 +717,7 @@ const handleAttention = async ({ action, note } = {}) => {
     selectedAlarmId.value = ""
     miembros.value = new Map()
     showFeedback(`Atencion registrada en ${n} ${n === 1 ? "alerta" : "alertas"}.`)
-    await Promise.all([loadPage(), cargarResumenDeAlertas()])
+    await Promise.all([loadPage(), cargarResumenDeAlertas(), cargarResumenConFiltro()])
   } catch (e) {
     // El formulario queda abierto con lo elegido y el motivo.
     attentionError.value = e?.message || "No se pudo registrar la atención"
@@ -673,8 +732,28 @@ watch(visibleRows, (rows) => {
   if (selectedAlarmId.value && !keys.has(selectedAlarmId.value)) selectedAlarmId.value = ""
 })
 
+/* «EXPORTAR EXCEL» (16-12-2026): lo que muestra el filtro, todas las paginas. */
+const exportando = ref(false)
+const exportarExcel = async () => {
+  if (exportando.value || errorDeFecha.value) return
+  exportando.value = true
+  const empezo = Date.now()
+  try {
+    const r = await exportarAlertasExcel({
+      empresaId: companyId.value, empresa: companyName.value,
+      filtro: { ...filtro.value, estado: filtro.value.estado || "" }, total: inboxEpisodeCount.value,
+    })
+    showFeedback(`Excel con ${r.cuantas.toLocaleString("es-CL")} ${r.cuantas === 1 ? "alerta" : "alertas"}.`)
+  } catch (e) {
+    alarmsWriteError.value = `No se pudo exportar: ${e?.message || e}`
+  } finally {
+    await new Promise((listo) => setTimeout(listo, Math.max(0, 1500 - (Date.now() - empezo))))
+    exportando.value = false
+  }
+}
+
 // La tira se refresca con el pase en vivo (cada 60 s).
-const resumenTimer = window.setInterval(cargarResumenDeAlertas, 60000)
+const resumenTimer = window.setInterval(() => { cargarResumenDeAlertas(); cargarResumenConFiltro() }, 60000)
 
 onMounted(() => {
   loadPage()
@@ -688,6 +767,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.inbox-metrics-filtro { margin: 2px 0 0; font-size: 10px; font-weight: 800; color: #5f7396; }
 /*
  * CON POCO ALTO SE DESPLAZA LA PAGINA (zoom de Windows al 150 %: 911 x 512),
  * igual que Auditoria y Usuarios: repartido el alto, la lista quedaba con
@@ -752,8 +832,9 @@ onUnmounted(() => {
   background: transparent;
   box-shadow: none;
 }
+/* Buscar · Fecha · Desde · Hasta · Limpiar · Exportar (16-12-2026). */
 .inbox-header-filters :deep(> div) {
-  grid-template-columns: minmax(0, 1fr) 190px 190px 110px;
+  grid-template-columns: minmax(0, 1fr) 140px 172px 172px 96px 136px;
   gap: 10px;
 }
 .inbox-header-filters :deep(input[type="search"]),
@@ -767,6 +848,13 @@ onUnmounted(() => {
 .inbox-header-filters :deep(button) {
   border-color: #d8e0eb;
 }
+.inbox-header-filters :deep(button[data-prueba="bandeja-exportar"]) {
+  border: 0;
+  background: #102372;
+  color: white;
+}
+.inbox-header-filters :deep(button[data-prueba="bandeja-exportar"]:hover) { background: #ff6600; }
+.inbox-header-filters :deep(button[data-prueba="bandeja-exportar"]:disabled) { background: #cbd5e1; }
 .inbox-header-filters :deep(.alarm-filter-field) {
   padding: 0 12px;
 }
@@ -926,7 +1014,7 @@ onUnmounted(() => {
     width: 100%;
   }
   .inbox-header-filters :deep(> div) {
-    grid-template-columns: minmax(0, 1fr) 160px 160px 110px;
+    grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 767px) {
@@ -976,7 +1064,7 @@ onUnmounted(() => {
   .inbox-header-filters :deep(> div > label:first-child) {
     grid-column: 1 / -1;
   }
-  .inbox-header-filters :deep(> div > button) {
+  .inbox-header-filters :deep(> div > button[data-prueba="bandeja-exportar"]) {
     grid-column: 1 / -1;
   }
 }

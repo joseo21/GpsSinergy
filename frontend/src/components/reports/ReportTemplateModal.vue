@@ -1295,6 +1295,7 @@
               <button
                 v-if="canDeleteDraft"
                 type="button"
+                data-prueba="plantilla-eliminar"
                 class="h-9 flex-1 rounded-lg border border-red-200 bg-white px-4 text-[10px] font-black uppercase tracking-[0.08em] text-red-600 transition hover:bg-red-50 sm:flex-none"
                 @click="deleteReport"
               >
@@ -1370,6 +1371,7 @@ import {
   getReportTemplatePreviewValue,
 } from "../../utils/reports/views/reportTemplateModalConfig.js"
 import { REPORT_WIDGET_IDS } from "../../utils/reports/config/reportWidgetUtils.js"
+import { canDeleteReportTemplate } from "../../composables/reports/useReportTemplates.js"
 
 const props = defineProps({
   open: {
@@ -1383,6 +1385,12 @@ const props = defineProps({
   categories: {
     type: Array,
     default: () => [],
+  },
+  /* Quien puede eliminar (`plantillaBorrar`), 16-12-2026: antes el boton
+     salia con poder editar y la API daba 403. */
+  puedeEliminar: {
+    type: Boolean,
+    default: false,
   },
 })
 
@@ -1874,7 +1882,8 @@ const getSummaryChipClass = (section, index) => {
 }
 
 const canDeleteDraft = computed(() => {
-  return Boolean(reportDraft.value.id)
+  // Ni sin permiso ni los del catalogo (16-12-2026).
+  return Boolean(reportDraft.value.id) && props.puedeEliminar && canDeleteReportTemplate(props.template || reportDraft.value)
 })
 
 const isRequiredColumn = (columnId) => {

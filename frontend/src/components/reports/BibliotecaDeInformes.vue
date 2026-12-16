@@ -455,6 +455,7 @@
       :open="isReportModalOpen"
       :template="editingTemplate"
       :categories="REPORT_CATEGORIES"
+      :puede-eliminar="acciones.plantillaBorrar"
       @close="closeReportModal"
       @delete="deleteReport"
       @save="saveReport"
@@ -494,6 +495,7 @@ import { useReportTemplates } from "../../composables/reports/useReportTemplates
 import { useDebouncedValue } from "../../composables/ui/useDebouncedValue.js"
 import { preloadWhenIdle } from "../../composables/ui/useIdlePreload.js"
 import { useReportsService } from "../../services/reports/useReportsService.js"
+import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
 import SvgIcon from "../icons/SvgIcon.vue"
 
 import { REPORT_CATEGORIES } from "../../data/reportCatalog.js"
@@ -929,12 +931,27 @@ const saveReport = ({ templateId, payload }) => {
   closeReportModal()
 }
 
-const deleteReport = (templateId) => {
+/*
+ * ELIMINAR UN INFORME (16-12-2026): pregunta diciendo que pasa --su
+ * programacion se detiene y lo ya generado se conserva en «Generados»-- y lo
+ * hace la API en una transaccion, con Auditoria.
+ */
+const { programaciones: programacionesGuardadas, corridas: corridasGuardadas, recargarReportes } = createApiReportsAdapter()
+const deleteReport = async (templateId) => {
   const template = reportTemplates.value.find((reportTemplate) => {
     return String(reportTemplate.id) === String(templateId)
   })
+  // Las cuentas con lo de AHORA: la lista puede ser de hace rato.
+  await recargarReportes().catch(() => {})
+  const deEste = (lista) => (lista.value || []).filter((x) => String(x.templateId) === String(templateId)).length
+  const nProg = deEste(programacionesGuardadas)
+  const nCorr = deEste(corridasGuardadas)
+  const mensaje = `Se eliminará el informe «${template?.name || "Informe"}»`
+    + (nProg ? ` y ${nProg === 1 ? "su programación" : `sus ${nProg} programaciones`}` : "")
+    + `. ${nCorr ? `${nCorr === 1 ? "El informe ya generado se conserva" : `Los ${nCorr.toLocaleString("es-CL")} informes ya generados se conservan`} en Generados.` : "No tiene informes generados."}`
+  if (typeof window !== "undefined" && !window.confirm(mensaje)) return
 
-  if (deleteReportTemplate(templateId)) {
+  if (await deleteReportTemplate(templateId)) {
     recordAudit({
       module: "reportes",
       action: "report:template:delete",

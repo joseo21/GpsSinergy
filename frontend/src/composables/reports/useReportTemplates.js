@@ -13,7 +13,7 @@ import { normalizeReportBehaviorOptions } from "../../utils/reports/config/repor
 import { normalizeReportOutputOptions } from "../../utils/reports/config/reportOutputOptions.js"
 import { normalizeReportWidgets } from "../../utils/reports/config/reportWidgetUtils.js"
 
-const { plantillas, guardarPlantilla, eliminarPlantilla } = createApiReportsAdapter()
+const { plantillas, guardarPlantilla, actualizarPlantilla, eliminarPlantilla } = createApiReportsAdapter()
 const DEPRECATED_REPORT_TEMPLATE_IDS = new Set(["alerts-report"])
 
 const isDeprecatedReportTemplate = (template = {}) => {
@@ -24,8 +24,13 @@ const withRequiredValues = (values, requiredValues) => {
   return Array.from(new Set([...requiredValues, ...(Array.isArray(values) ? values : [])]))
 }
 
+/* LOS DEL CATALOGO NO SE ELIMINAN (16-12-2026): los define el producto. La
+ * API tambien lo rechaza (409). */
+export const esDelCatalogo = (template = {}) =>
+  Boolean(template?.isDefault || template?.type === REPORT_TEMPLATE_TYPES.DEFAULT || template?.origin === "fabrica")
+
 export const canDeleteReportTemplate = (template = {}) => {
-  return Boolean(template?.id)
+  return Boolean(template?.id) && !esDelCatalogo(template)
 }
 
 const cloneReportTemplate = (template) => {
@@ -341,8 +346,22 @@ export function useReportTemplates() {
 
     setReportTemplates(nextTemplates)
 
+    /*
+     * EDITAR ES ACTUALIZAR ESA MISMA (16-12-2026). La propia va por PATCH: el
+     * alta (POST) le inventaba un id nuevo --sale del nombre con un sufijo al
+     * azar-- y cada edicion dejaba OTRA plantilla al lado de la original. La
+     * del catalogo sigue por el alta, que le conserva el id.
+     */
     if (updatedTemplate) {
-      await guardarPlantilla(aFormatoDeServidor(updatedTemplate), empresaActiva())
+      const datos = aFormatoDeServidor(updatedTemplate)
+      if (esDelCatalogo(updatedTemplate)) {
+        await guardarPlantilla(datos, empresaActiva())
+      } else {
+        const { id, origin, hidden, ...cambios } = datos
+        void origin
+        void hidden
+        if (!(await actualizarPlantilla(id, cambios))) return null
+      }
     }
 
     return updatedTemplate
@@ -355,28 +374,11 @@ export function useReportTemplates() {
 
     if (!canDeleteReportTemplate(targetTemplate)) return false
 
-    setReportTemplates(
-      reportTemplates.value.filter((template) => {
-        return String(template.id) !== String(templateId)
-      }),
-    )
-
-    /*
-     * Una de fabrica nunca estuvo en el servidor hasta que alguien la
-     * toco, asi que primero hay que guardarla marcada como oculta; el
-     * DELETE despues la deja en ese estado. Borrarla de verdad no
-     * serviria: la define el codigo y volveria en la proxima carga.
-     */
-    if (targetTemplate.isDefault || targetTemplate.type === REPORT_TEMPLATE_TYPES.DEFAULT) {
-      await guardarPlantilla(
-        { ...aFormatoDeServidor(targetTemplate), hidden: true },
-        empresaActiva(),
-      )
-    }
-
-    await eliminarPlantilla(templateId)
-
-    return true
+    // Sin sacarla antes de la respuesta: si la API la rechaza, sigue ahi. Con
+    // exito, la recarga de `eliminarPlantilla` la saca.
+    // Su programacion se detiene y sus corridas quedan en «Generados»: lo
+    // hace la API, en una transaccion.
+    return Boolean(await eliminarPlantilla(templateId))
   }
 
   return {

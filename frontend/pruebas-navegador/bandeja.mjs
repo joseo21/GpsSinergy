@@ -5,11 +5,12 @@
  * Su vista, su lista, su detalle, sus filtros y su formulario de atención
  * sobre NUESTROS grupos del servidor. Contra una API simulada que agrupa como
  * la de verdad (vehículo + regla + día), pagina, filtra por `buscar` y
- * `periodo`, y GUARDA lo que se atiende. Lo que se mide:
+ * `fechaDesde`/`fechaHasta`, y GUARDA lo que se atiende. Lo que se mide:
  *
  *   la tira         los cinco números del resumen del servidor
  *   las páginas     su paginador pide cada página al servidor
- *   buscar y fecha  viajan a la API como `buscar` y `periodo`
+ *   buscar y fecha  viajan a la API como `buscar` y `fechaDesde`/`fechaHasta`
+ *                   (dias de Chile, «Hasta» entero; los atajos los llenan)
  *   el detalle      nuestras frases, la dirección del caché, el historial
  *   atender una     la consecuencia la dice el servidor; manda el id
  *   la selección    las PENDIENTES de los grupos marcados, con confirmación
@@ -76,11 +77,9 @@ const pasa = (a, q) => {
   const buscar = (q.get("buscar") || "").toLowerCase()
   if (buscar && ![a.reglaNombre, a.patente, a.equipo, "Sinergy Interno"].some((t) => t.toLowerCase().includes(buscar))) return false
   if (q.get("equipo") && String(a.equipoId) !== q.get("equipo")) return false
-  const periodo = q.get("periodo")
-  const dias = (Date.parse(HOY) - Date.parse(diaDeChile(a.inicio))) / 86400000
-  if (periodo === "hoy" && dias !== 0) return false
-  if (periodo === "ayer" && dias !== 1) return false
-  if (periodo === "7dias" && dias > 6) return false
+  const dia = diaDeChile(a.inicio)
+  if (q.get("fechaDesde") && dia < q.get("fechaDesde")) return false
+  if (q.get("fechaHasta") && dia > q.get("fechaHasta")) return false
   return true
 }
 const agrupar = (lista) => {
@@ -142,7 +141,7 @@ await ctx.route("**/api/**", (r) => {
     atenciones.push(d)
     const objetivo = d.ids
       ? ALERTAS.filter((a) => d.ids.includes(Number(a.id)) && !a.historica && a.estado !== "cerrada")
-      : ALERTAS.filter((a) => pasa(a, new URLSearchParams(Object.entries({ estado: d.estado, buscar: d.buscar || "", periodo: d.periodo || "" }))))
+      : ALERTAS.filter((a) => pasa(a, new URLSearchParams(Object.entries({ estado: d.estado, buscar: d.buscar || "", fechaDesde: d.fechaDesde || "", fechaHasta: d.fechaHasta || "" }))))
     const deja = { vista: "en_curso", contacto: "en_curso", real: "cerrada", falsa: "cerrada" }[d.accion]
     for (const a of objetivo) a.estado = deja
     return json({ atendidas: objetivo.length }, 201)
@@ -200,8 +199,8 @@ assert.equal(await p.getByText("Reabrir").count(), 0, "sin «Reabrir»: la API n
 assert.match(await p.innerText("main"), /Últimas 24 h/i, "la tira dice que cuenta las últimas 24 h")
 assert.doesNotMatch(await p.innerText(".inbox-metrics"), /^Hoy$/m, "y no «Hoy» a secas")
 const fechas = await p.locator("[data-prueba='bandeja-fecha'] option").allTextContents()
-assert.ok(fechas.includes("Ocurridas hoy") && fechas.includes("Ocurridas ayer"), `el filtro dice «ocurridas»: ${fechas}`)
-assert.equal(await p.locator("select").filter({ hasText: "Todas" }).filter({ hasNotText: "Ocurridas hoy" }).count(), 0,
+assert.deepEqual(fechas, ["Todas", "Hoy", "Ayer", "Últimos 7 días", "Este mes"], `los atajos de fecha (16-12-2026): ${fechas}`)
+assert.equal(await p.locator("select").filter({ hasText: "Todas" }).filter({ hasNotText: "Este mes" }).count(), 0,
   "sin selector de Empresa")
 await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
 console.log("  la tira y la lista: del servidor, paginada en el servidor")
@@ -229,11 +228,13 @@ assert.equal(ultimo().buscar, "abcd", "buscar viaja a la API")
 assert.match(await cuenta.innerText(), /^1 grupo · 2 alertas/, "y la lista es lo que la API filtró")
 await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
 await p.waitForTimeout(600)
-assert.equal(ultimo().periodo, "hoy", "la fecha viaja como período")
+assert.equal(ultimo().fechaDesde, HOY, "«Hoy» viaja como Desde")
+assert.equal(ultimo().fechaHasta, HOY, "y Hasta, el mismo día")
+assert.equal(await p.locator("[data-prueba='bandeja-desde']").inputValue(), HOY, "y llena el campo Desde")
 assert.equal(ultimo().buscar, "abcd", "junto con la búsqueda")
 await p.getByRole("button", { name: "Limpiar" }).click()
 await p.waitForTimeout(800)
-assert.ok(!ultimo().buscar && !ultimo().periodo, "Limpiar saca los dos")
+assert.ok(!ultimo().buscar && !ultimo().fechaDesde && !ultimo().fechaHasta, "Limpiar saca los dos")
 console.log("  buscar y fecha: viajan a la API")
 
 // ── el detalle de una alerta suelta ───────────────────────────────────
@@ -297,7 +298,8 @@ const todas = atenciones[2]
 assert.equal(todas.todasDelFiltro, true)
 assert.equal(todas.buscar, filtroDeLaLista.buscar, "con la MISMA búsqueda que la lista")
 assert.equal(todas.estado, filtroDeLaLista.estado, "y el mismo estado")
-assert.equal(todas.periodo, filtroDeLaLista.periodo)
+assert.equal(todas.fechaDesde, filtroDeLaLista.fechaDesde)
+assert.equal(todas.fechaHasta, filtroDeLaLista.fechaHasta)
 console.log("  todas las del filtro: el mismo filtro que la lista")
 
 // ── donde no se atiende no hay con qué ────────────────────────────────

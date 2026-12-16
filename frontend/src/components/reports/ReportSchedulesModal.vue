@@ -137,6 +137,7 @@
                     v-if="puedeProgramar"
                     type="button"
                     class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[9px] font-black uppercase tracking-[0.06em] text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600]"
+                    :data-prueba="`programacion-editar-${schedule.id}`"
                     @click="openEditForm(schedule)"
                   >
                     Editar
@@ -196,6 +197,7 @@
 </template>
 
 <script setup>
+import { proximaEjecucion } from "../../utils/reports/schedules/reportScheduleRunUtils.js"
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
 
 import { useAuditTrail } from "../../composables/audit/useAuditTrail.js"
@@ -359,10 +361,27 @@ async function saveSchedule(payload) {
     companyId: payload.companyId || props.companyId,
   })
 
+  /*
+   * LA PROXIMA EJECUCION LA DECIDE EL CALENDARIO, NO EL GUARDADO (16-12-2026).
+   * Una programacion nueva iba sin proxima ejecucion, y el generador toma
+   * esas como vencidas: la corria EN EL ACTO. Y una editada conservaba la
+   * vieja aunque se cambiara la hora o el dia. Ahora es la siguiente del
+   * calendario (`proximaEjecucion`, la MISMA que usa el generador), salvo que
+   * se edite sin tocar el calendario: ahi queda la que tenia.
+   */
+  const original = isEditing
+    ? programaciones.value.find((x) => String(x.id) === String(editingScheduleId.value))
+    : null
+  const CALENDARIO = ["frequency", "time", "weekday", "monthDay"]
+  const mismoCalendario = original && CALENDARIO.every((k) => String(original[k] ?? "") === String(nextSchedule[k] ?? ""))
+  const nextRunAt = mismoCalendario && original.nextRunAt
+    ? original.nextRunAt
+    : proximaEjecucion(nextSchedule).toISOString()
+
   // El id se conserva al editar para que el servidor actualice la misma
   // fila en vez de crear una nueva.
   const savedSchedule = await guardarProgramacion(
-    isEditing ? { ...nextSchedule, id: editingScheduleId.value } : nextSchedule,
+    { ...nextSchedule, nextRunAt, ...(isEditing ? { id: editingScheduleId.value } : {}) },
     props.companyId,
   )
 

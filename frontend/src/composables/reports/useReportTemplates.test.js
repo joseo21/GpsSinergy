@@ -16,11 +16,13 @@ import {
   useReportTemplates,
 } from "./useReportTemplates.js"
 
-test("default report templates can be deleted", () => {
+test("los informes del catalogo no se eliminan; los propios si (16-12-2026)", () => {
   const defaultTemplate = defaultReportTemplates.find((template) => template.isDefault)
 
   assert.ok(defaultTemplate)
-  assert.equal(canDeleteReportTemplate(defaultTemplate), true)
+  assert.equal(canDeleteReportTemplate(defaultTemplate), false)
+  assert.equal(canDeleteReportTemplate({ id: "mi-informe-1a2b", type: "custom", isDefault: false }), true)
+  assert.equal(canDeleteReportTemplate({ id: "x", origin: "fabrica" }), false)
 })
 
 test("new custom report drafts start without charts to keep previews lightweight", () => {

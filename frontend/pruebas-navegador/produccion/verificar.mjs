@@ -878,6 +878,26 @@ const medirMapa = (p) =>
     if (await limpiar.count()) assert.ok(await limpiar.isDisabled(), "«Limpiar» de Alertas y reglas activo sin filtros")
   }
 
+  // 1d · EL FILTRO DE FECHA DE LA BANDEJA (16-12-2026): «Ayer» llena Desde y
+  // Hasta con el dia de Chile, y la lista y la tira dicen lo mismo que la API.
+  {
+    const ayer = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date(Date.now() - 86400000))
+    await ir(p, "alertas")
+    await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer")
+    await p.waitForTimeout(2500)
+    const desde = await p.locator("[data-prueba='bandeja-desde']").inputValue()
+    const hasta = await p.locator("[data-prueba='bandeja-hasta']").inputValue()
+    const cuenta = await p.locator("[data-prueba='cuenta-bandeja']").innerText().catch(() => "")
+    const api = await (await p.request.get(`${BASE}/api/alertas/grupos?companyId=${EMPRESA}&estado=sin_atender&historicas=no&fechaDesde=${ayer}&fechaHasta=${ayer}&limite=1`)).json()
+    const res = await (await p.request.get(`${BASE}/api/alertas/resumen?companyId=${EMPRESA}&fechaDesde=${ayer}&fechaHasta=${ayer}`)).json()
+    const tira = await p.locator("[data-prueba='tira-sin-iniciar']").innerText()
+    const enLista = Number(((cuenta.match(/([\d.]+) alertas?/) || [])[1] || "-1").replace(/\./g, ""))
+    anota(`puede · Bandeja «Ayer» (${ayer}): Desde ${desde}, Hasta ${hasta}, lista «${cuenta.split("\n")[0]}» y API ${api.alertas_total} alertas, tira Sin iniciar ${tira} y API ${res.conFiltro?.sinAtender}`)
+    assert.ok(desde === ayer && hasta === ayer, `«Ayer» no llenó Desde/Hasta con ${ayer}`)
+    assert.equal(enLista, api.alertas_total, "la lista de la bandeja no dice lo que la API con el mismo filtro")
+    assert.equal(Number(tira.replace(/\./g, "")), res.conFiltro?.sinAtender, "la tira no sigue al filtro")
+  }
+
   // 2 · exportar geocercas
   await ir(p, "activos")
   await p.locator("main button", { hasText: "Geocercas" }).first().click()
