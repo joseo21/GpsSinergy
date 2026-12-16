@@ -27,3 +27,21 @@ test("vacio: todos", () => {
   assert.deepEqual(busca(""), ["HWFY29", "BYGY90", "GRHY60"])
   assert.deepEqual(busca("  ,  "), ["HWFY29", "BYGY90", "GRHY60"])
 })
+test("sin importar guiones, mayusculas ni tildes (16-12-2026)", () => {
+  assert.deepEqual(busca("HW-FY29"), ["HWFY29"])
+  assert.deepEqual(busca("hwfy29"), ["HWFY29"])
+  assert.deepEqual(busca("fy29"), ["HWFY29"])
+  assert.deepEqual(busca("PÉREZ"), ["HWFY29"])
+  assert.deepEqual(busca("cerradura"), ["GRHY60"])
+})
+test("los campos no se pegan entre si al quitar los guiones", () => {
+  // «CAN» del nombre y «862» del IMEI del segundo no forman «can862».
+  assert.deepEqual(busca("can862"), [])
+})
+test("sobre un texto ya armado, la misma regla", async () => {
+  const { coincideTextoConAlguno, textoDeBusqueda } = await import("./busquedaDeActivos.js")
+  const texto = textoDeBusqueda(flota[0])
+  assert.equal(coincideTextoConAlguno(texto, terminosDeBusqueda("hw-fy29")), true)
+  assert.equal(coincideTextoConAlguno(texto, terminosDeBusqueda("BYGY90")), false)
+  assert.equal(coincideTextoConAlguno(texto, []), true)
+})

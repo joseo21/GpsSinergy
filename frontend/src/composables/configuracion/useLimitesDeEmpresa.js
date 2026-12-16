@@ -51,7 +51,9 @@ export function useLimitesDeEmpresa() {
 
   const guardados = computed(() => ({
     velocidad: Object.fromEntries(tipos.value.map((t) => [t.asset_type, t.limite_propio])),
-    consumo: Object.fromEntries(consumos.value.map((c) => [c.assetType, c.litrosHora])),
+    // Lo PROPIO de la empresa, o null si usa el de la plataforma (16-12-2026),
+    // igual que velocidad: asi un borrador vacio es «volver al de fabrica».
+    consumo: Object.fromEntries(consumos.value.map((c) => [c.assetType, c.propio ? c.litrosHora : null])),
   }))
 
   const cambiosDe = (id) => cambiosPendientes(borradores[id], guardados.value[id])
@@ -74,7 +76,8 @@ export function useLimitesDeEmpresa() {
         valorEfectivo: t.limite_propio ?? t.limite_fabrica,
       }))
       : consumos.value.map((c) => ({
-        tipo: c.assetType, guardado: c.litrosHora, propio: Boolean(c.propio), valorEfectivo: c.litrosHora,
+        tipo: c.assetType, guardado: c.propio ? c.litrosHora : null, fabrica: c.fabrica ?? null,
+        propio: Boolean(c.propio), valorEfectivo: c.litrosHora,
       }))
     return fuente.map((f) => {
       const escrito = borradores[id][f.tipo]

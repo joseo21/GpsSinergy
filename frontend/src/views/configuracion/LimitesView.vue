@@ -13,9 +13,11 @@
     el valor original           el de la plataforma, que manda el servidor
     el precio por litro         el último que se usó (`/api/combustible`), o
                                 que todavía no se usó ninguno
-    «Restablecer valores»       en velocidad, cada tipo vuelve al de la
-                                plataforma; en consumo la API no tiene esa
-                                vuelta, así que va deshabilitado con el motivo
+    «Restablecer valores»       cada tipo que difiere del valor de la
+                                plataforma vuelve a él, en las dos pestañas
+                                (consumo desde el 16-12-2026, con la API
+                                aceptando `litrosHora: null`); pregunta antes
+                                y se aplica al guardar
     los sin tipo                el aviso con los vehículos, como hoy
   Sin la barra de solapas de Configuración: se llega por el menú lateral.
 -->
@@ -96,7 +98,7 @@
                     :min="pestana === 'velocidad' ? 10 : 0"
                     :max="pestana === 'velocidad' ? 200 : 100"
                     :model-value="valorEnCampo"
-                    :placeholder="pestana === 'velocidad' ? String(actual.fabrica ?? '') : ''"
+                    :placeholder="String(actual.fabrica ?? '')"
                     :disabled="!acciones.limitesEditar"
                     data-prueba="limite-campo"
                     @update:model-value="escribir"
@@ -246,23 +248,36 @@ const cuantos = computed(() => Object.fromEntries(tipos.value.map((t) => [t.asse
 const imagen = (tipo) => getAssetImageMarkerVariant({ assetType: tipo })?.url
 
 /*
- * «RESTABLECER VALORES»: en velocidad, cada tipo con un límite propio vuelve
- * al de la plataforma. Es lo MISMO que «usar el de la plataforma» de la
- * pantalla actual, tipo por tipo: deja el borrador vacío y al guardar va un
- * `limite_kmh: null`. En consumo la API no tiene vuelta a fábrica (no
- * devuelve ese valor ni acepta borrarlo): se dice, en vez de ofrecerlo.
+ * «RESTABLECER VALORES» (16-12-2026): se activa cuando algun tipo de la
+ * pestaña difiere del valor de la plataforma --contando lo escrito y no
+ * guardado--, pregunta diciendo cuales y cuantos, y los deja en el borrador
+ * vacio («el de la plataforma»): se aplica al guardar, como todo en esta
+ * pantalla, y la API lo deja en Auditoria. Hasta esa fecha en consumo iba
+ * siempre deshabilitado (la API no mandaba el valor de fabrica) y en
+ * velocidad miraba solo lo guardado.
  */
-const propiosDeVelocidad = computed(() => filas.value.filter((f) => pestana.value === "velocidad" && f.propio))
-const puedeRestablecer = computed(
-  () => pestana.value === "velocidad" && !guardando.value && propiosDeVelocidad.value.some((f) => borradores.velocidad[f.tipo] !== ""),
-)
+const numeroDe = (v) => (v === "" || v === null || v === undefined ? null : Number(v))
+const valorQueQueda = (f) => {
+  const escrito = borradores[pestana.value][f.tipo]
+  if (escrito === undefined) return numeroDe(f.valorEfectivo)
+  return escrito === "" ? numeroDe(f.fabrica) : numeroDe(escrito)
+}
+const distintosDeFabrica = computed(() =>
+  filas.value.filter((f) => f.fabrica !== null && f.fabrica !== undefined && valorQueQueda(f) !== Number(f.fabrica)))
+const puedeRestablecer = computed(() =>
+  acciones.value?.limitesEditar !== false && !guardando.value && distintosDeFabrica.value.length > 0)
 const motivoRestablecer = computed(() =>
-  pestana.value === "consumo"
-    ? "El consumo no tiene un valor de fábrica al que volver: se cambia escribiendo otro."
-    : "Cada tipo vuelve al límite de la plataforma. Se aplica al guardar.",
-)
+  distintosDeFabrica.value.length
+    ? `Vuelve ${distintosDeFabrica.value.length} ${distintosDeFabrica.value.length === 1 ? "valor" : "valores"} al de la plataforma. Se aplica al guardar.`
+    : "Todos los valores ya son los de la plataforma.")
 const restablecer = () => {
-  for (const f of propiosDeVelocidad.value) borradores.velocidad[f.tipo] = ""
+  const lista = distintosDeFabrica.value
+  if (!lista.length) return
+  const fmt = (v) => (v === null ? "—" : Number(v).toLocaleString("es-CL", { maximumFractionDigits: 2 }))
+  const detalle = lista.map((f) => `• ${f.nombre}: ${fmt(valorQueQueda(f))} → ${fmt(f.fabrica)} ${unidad.value}`).join("\n")
+  const n = lista.length
+  if (!window.confirm(`Se restablecerán ${n} ${n === 1 ? "valor" : "valores"} a los de fábrica:\n${detalle}\n\nSe aplica al guardar.`)) return
+  for (const f of lista) borradores[pestana.value][f.tipo] = ""
 }
 
 /* SALIR CON CAMBIOS AVISA, igual que la pantalla actual. */

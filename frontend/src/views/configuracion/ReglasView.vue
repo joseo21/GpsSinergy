@@ -34,6 +34,7 @@
           :feedback-message="avisoCorreo"
           :type-options="opcionesDeTipo"
           :inbox-to="rutaDeLaBandeja"
+          :puede-limpiar="hayFiltro"
           @clear="limpiarFiltros"
           @create="abrirNueva"
         />

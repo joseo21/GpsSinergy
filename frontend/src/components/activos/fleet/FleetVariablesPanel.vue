@@ -81,10 +81,11 @@
         <button
           class="variables-clear"
           type="button"
-          :disabled="!busqueda"
+          :disabled="!hayFiltro"
           aria-label="Limpiar filtros"
           title="Limpiar filtros"
-          @click="busqueda = ''"
+          data-prueba="variables-limpiar"
+          @click="limpiarFiltros"
         >
           <SvgIcon name="filter-clear" />
         </button>
@@ -1344,6 +1345,8 @@ const equipoDePrueba = ref("")
 const versionesDe = ref(null)
 const versiones = ref([])
 const busqueda = ref("")
+/* Como se abrio la variable: para saber si hay cambios sin guardar. */
+const abiertoComo = ref("")
 const buscaVehiculo = ref("")
 const valoresDePrueba = reactive({})
 
@@ -1739,6 +1742,7 @@ const vacia = () => ({
 
 const nueva = () => {
   editando.value = vacia()
+  abiertoComo.value = JSON.stringify(editando.value)
   previa.value = null
   resultado.value = null
   avisos.value = []
@@ -1765,6 +1769,7 @@ const abrir = (v) => {
        abrirse en false, y `false || true` daria true. */
     mostrarEnDetalle: v.mostrarEnDetalle !== false,
   }
+  abiertoComo.value = JSON.stringify(editando.value)
   previa.value = null
   resultado.value = null
   avisos.value = []
@@ -1788,6 +1793,24 @@ const equipoSugerido = () => {
   const conLecturas = (catalogo.value.equipos || []).filter((e) => e.lecturas)
   const elegido = compatibles.value.find((e) => e.lecturas) || conLecturas[0]
   return elegido?.deviceId || ""
+}
+
+/*
+ * «LIMPIAR FILTROS» (16-12-2026): activo con la busqueda O con una variable
+ * elegida en el selector «VARIABLE», y deja la lista completa. Hasta esa
+ * fecha miraba solo la busqueda: con una variable elegida quedaba bloqueado
+ * y no habia forma de volver a la lista desde la barra. Si el editor tiene
+ * cambios sin guardar, pregunta antes de cerrarlo.
+ */
+const hayFiltro = computed(() => Boolean(busqueda.value.trim()) || Boolean(editando.value?.id))
+const editadoSinGuardar = () =>
+  Boolean(editando.value) && JSON.stringify(editando.value) !== abiertoComo.value
+const limpiarFiltros = () => {
+  if (editando.value) {
+    if (editadoSinGuardar() && !window.confirm(`Hay cambios sin guardar en «${editando.value.clave || "la variable"}». ¿Descartarlos?`)) return
+    cerrarEditor()
+  }
+  busqueda.value = ""
 }
 
 const elegirDelSelector = (id) => {

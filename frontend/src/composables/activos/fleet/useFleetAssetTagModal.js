@@ -1,5 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import { coincideTextoConAlguno, terminosDeBusqueda } from "../../../utils/activos/busquedaDeActivos.js"
+
 const ASSETS_PER_PAGE = 25
 const SEARCH_DELAY_MS = 100
 
@@ -19,13 +21,12 @@ export function useFleetAssetTagModal({ props, emit }) {
   })
 
   const searchedAssets = computed(() => {
-    const term = debouncedSearch.value
+    // La busqueda de Flota (16-12-2026): varios terminos, sin tildes ni guiones.
+    const terminos = terminosDeBusqueda(debouncedSearch.value)
 
-    if (!term) return props.assets
+    if (!terminos.length) return props.assets
 
-    return props.assets.filter((asset) => {
-      return asset.searchText.includes(term)
-    })
+    return props.assets.filter((asset) => coincideTextoConAlguno(asset.searchText, terminos))
   })
 
   const filteredAssets = computed(() => {

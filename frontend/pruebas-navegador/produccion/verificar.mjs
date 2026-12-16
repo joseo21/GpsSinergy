@@ -852,6 +852,32 @@ const medirMapa = (p) =>
   }
   await p.keyboard.press("Escape")
 
+  // 1c · ETIQUETAS BUSCA COMO FLOTA (16-12-2026): la patente de un vehiculo de
+  // verdad, en minusculas, con guion y junto con otra, y dice cuantos coinciden.
+  {
+    const activos = await (await p.request.get(`${BASE}/api/assets?companyId=${EMPRESA}`)).json().catch(() => [])
+    const lista = Array.isArray(activos) ? activos : activos.assets || []
+    const patentes = [...new Set(lista.map((a) => (String(a.vehiculo || "").match(/^[A-Z]{4}\d{2}\b/) || [])[0]).filter(Boolean))]
+    const [pa, pb] = patentes
+    await ir(p, "configuracion/etiquetas")
+    const general = p.locator('input[aria-label="Buscar etiqueta o activo"]')
+    const cuantos = async (q) => { await general.fill(q); await p.waitForTimeout(500); return p.locator('[data-prueba="etiquetas-coinciden"]').innerText() }
+    const r = {
+      exacta: await cuantos(pa), minusculas: await cuantos(pa.toLowerCase()),
+      guion: await cuantos(`${pa.slice(0, 2)}-${pa.slice(2)}`), dos: await cuantos(`${pa}, ${pb}`),
+    }
+    anota(`puede · Etiquetas busca «${pa}»: exacta «${r.exacta}», minúsculas «${r.minusculas}», con guion «${r.guion}», «${pa}, ${pb}» → «${r.dos}»`)
+    const n = (t) => Number((t.match(/^(\d+) de/) || [])[1] ?? -1)
+    assert.ok(n(r.exacta) >= 1 && n(r.minusculas) === n(r.exacta) && n(r.guion) === n(r.exacta) && n(r.dos) > n(r.exacta),
+      `Etiquetas no busca como Flota: ${JSON.stringify(r)}`)
+    // c · «Limpiar filtros» de Configuración: Variables es de la plataforma y
+    // Alertas y reglas pide editar la flota; el verificador no los ve.
+    await ir(p, "configuracion/alertas").catch(() => {})
+    const limpiar = p.locator('[data-prueba="reglas-limpiar"]')
+    anota(`puede · Limpiar filtros de Alertas y reglas: ${await limpiar.count() ? `${(await limpiar.isDisabled()) ? "apagado sin filtros" : "ACTIVO sin filtros"}` : "no es visible para el verificador (solo lectura)"}`)
+    if (await limpiar.count()) assert.ok(await limpiar.isDisabled(), "«Limpiar» de Alertas y reglas activo sin filtros")
+  }
+
   // 2 · exportar geocercas
   await ir(p, "activos")
   await p.locator("main button", { hasText: "Geocercas" }).first().click()

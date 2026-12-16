@@ -8,7 +8,9 @@
     <div class="tags-toolbar">
       <div class="tags-company-context">
         <strong class="tags-company-name">{{ companyName }}</strong>
-        <span class="tags-total">{{ fleet.length }} activos</span>
+        <span class="tags-total" data-prueba="etiquetas-coinciden">{{
+          coincidenConLaBusqueda === null ? `${fleet.length} activos` : `${coincidenConLaBusqueda} de ${fleet.length} activos coinciden`
+        }}</span>
       </div>
       <div class="tags-toolbar-actions">
         <label class="tags-search tags-global-search" title="Filtra etiquetas y sus activos asignados"><span class="tags-search-scope">General</span><SvgIcon name="search" /><input
@@ -255,7 +257,7 @@ import { useAssetTagsAdmin } from "../../composables/activos/etiquetas/useAssetT
 import { useActivosPermissions } from "../../composables/activos/view/useActivosPermissions.js"
 import { useAccessControl } from "../../composables/auth/useAccessControl.js"
 import { normalizeFleetAssetTagIds } from "../../utils/activos/fleetAssetFormUtils.js"
-import { matchesTagAssetSearch } from "../../utils/layout/tagSearch.js"
+import { coincideTextoConAlguno, terminosDeBusqueda, textoDeBusqueda } from "../../utils/activos/busquedaDeActivos.js"
 
 const route = useRoute()
 const tagsRoot = ref(null)
@@ -374,18 +376,26 @@ const tagAssets = computed(() => {
   return index
 })
 const assignedCount = (tag) => tagAssets.value.get(String(tag.id))?.length || 0
+/*
+ * LA BUSQUEDA DE FLOTA (16-12-2026): patente, nombre, IMEI y conductor, varios
+ * terminos separados por coma o espacio, sin importar mayusculas, tildes ni
+ * guiones (`utils/activos/busquedaDeActivos.js`). Antes era un `includes` sobre
+ * nombre + patente + empresa: «HW-FY29», dos patentes o el IMEI no encontraban.
+ */
+const textoDelActivo = (asset) => [textoDeBusqueda(asset), normalizeSearch(companyName.value)].join("\n")
+const terminosGlobales = computed(() => terminosDeBusqueda(globalSearch.value))
+const coincidenConLaBusqueda = computed(() =>
+  terminosGlobales.value.length ? fleet.value.filter((a) => coincideTextoConAlguno(textoDelActivo(a), terminosGlobales.value)).length : null)
 const filteredTags = computed(() => {
-  const global = normalizeSearch(globalSearch.value)
-  const local = normalizeSearch(tagSearch.value)
+  const global = terminosGlobales.value
+  const local = terminosDeBusqueda(tagSearch.value)
   return tags.value.filter((tag) => {
     const name = normalizeSearch(tag.name)
     return (
-      (!local || name.includes(local)) &&
-      (!global ||
-        name.includes(global) ||
-        (tagAssets.value.get(String(tag.id)) || []).some((asset) =>
-          normalizeSearch([assetName(asset), assetPlate(asset), companyName.value].join(" ")).includes(global),
-        ))
+      coincideTextoConAlguno(name, local) &&
+      (!global.length ||
+        coincideTextoConAlguno(name, global) ||
+        (tagAssets.value.get(String(tag.id)) || []).some((asset) => coincideTextoConAlguno(textoDelActivo(asset), global)))
     )
   })
 })
@@ -394,13 +404,15 @@ const pageTags = computed(() => filteredTags.value.slice((tagPage.value - 1) * 8
 const selectedTag = computed(() => findTag(selectedTagId.value))
 const assignedAssets = computed(() => tagAssets.value.get(selectedTagId.value) || [])
 const filteredAssets = computed(() => {
-  const items = assignedAssets.value.filter((asset) =>
-    matchesTagAssetSearch([assetPlate(asset), assetName(asset), companyName.value].join(" "), {
-      tagName: selectedTag.value?.name,
-      globalQuery: globalSearch.value,
-      localQuery: assetSearch.value,
-    }),
-  )
+  // Si la busqueda general nombra a la ETIQUETA, se ven todos sus activos; si
+  // nombra activos, solo esos. La de la lista los acota.
+  const global = terminosGlobales.value
+  const porEtiqueta = coincideTextoConAlguno(normalizeSearch(selectedTag.value?.name), global)
+  const local = terminosDeBusqueda(assetSearch.value)
+  const items = assignedAssets.value.filter((asset) => {
+    const texto = textoDelActivo(asset)
+    return coincideTextoConAlguno(texto, local) && (!global.length || porEtiqueta || coincideTextoConAlguno(texto, global))
+  })
   const value = (asset) =>
     sortKey.value === "nombre"
       ? assetName(asset)
@@ -451,7 +463,7 @@ const openEditor = (tag = null) => {
     displayName: assetName(asset),
     secondaryLabel: [assetPlate(asset), asset.imei].filter(Boolean).join(" · "),
     typeLabel: asset.assetTypeLabel || asset.tipoActivoLabel || "",
-    searchText: normalizeSearch([assetName(asset), assetPlate(asset), asset.imei].join(" ")),
+    searchText: textoDeBusqueda(asset),
   }))
   editorAssetIds.value = tag ? (tagAssets.value.get(String(tag.id)) || []).map((asset) => String(asset.id)) : []
   editorOpen.value = true

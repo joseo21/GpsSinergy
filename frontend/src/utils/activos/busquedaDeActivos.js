@@ -23,8 +23,30 @@ const CAMPOS = [
   "fechaIngreso", "descripcion",
 ]
 
-export const coincideConAlguno = (activo = {}, terminos = []) => {
-  if (!terminos.length) return true
-  const textos = CAMPOS.map((campo) => normalizarTexto(activo?.[campo])).filter(Boolean)
-  return terminos.some((termino) => textos.some((texto) => texto.includes(termino)))
+/*
+ * SIN IMPORTAR GUIONES (16-12-2026): «HW-FY29», «hw fy29» dentro de un termino
+ * y «HWFY29» son la misma patente. Se compara tambien sin nada que no sea letra
+ * o numero, CAMPO POR CAMPO (juntar los campos inventaria coincidencias entre
+ * el final de uno y el principio del otro).
+ */
+const compactar = (texto) => texto.replace(/[^a-z0-9]/g, "")
+const coincideTermino = (texto, termino) => {
+  if (texto.includes(termino)) return true
+  const corto = compactar(termino)
+  return Boolean(corto) && compactar(texto).includes(corto)
 }
+
+/* Los campos donde se busca, ya normalizados, uno por linea. */
+export const textoDeBusqueda = (activo = {}) =>
+  CAMPOS.map((campo) => normalizarTexto(activo?.[campo])).filter(Boolean).join("\n")
+
+/* La misma regla sobre un texto ya armado con `textoDeBusqueda` (o cualquier
+ * texto, una linea por campo). */
+export const coincideTextoConAlguno = (texto = "", terminos = []) => {
+  if (!terminos.length) return true
+  const lineas = normalizarTexto(texto).split("\n").filter(Boolean)
+  return terminos.some((termino) => lineas.some((linea) => coincideTermino(linea, termino)))
+}
+
+export const coincideConAlguno = (activo = {}, terminos = []) =>
+  coincideTextoConAlguno(textoDeBusqueda(activo), terminos)

@@ -16,7 +16,8 @@ test("el consumo valida como la API: mas de 0 y hasta 100, y vacio NO vale", () 
   assert.equal(validarConsumo("3.49"), "")
   assert.notEqual(validarConsumo("0"), "")
   assert.notEqual(validarConsumo("101"), "")
-  assert.notEqual(validarConsumo(""), "")
+  // Vacio es «el de la plataforma» (16-12-2026), igual que el limite.
+  assert.equal(validarConsumo(""), "")
 })
 
 test("volver a escribir lo guardado no es un cambio", () => {

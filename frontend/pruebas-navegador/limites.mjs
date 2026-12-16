@@ -4,8 +4,9 @@
  * las dos guardaban EXACTAMENTE lo mismo).
  *
  *   guardar          dos límites y un consumo: tres PUT, cada uno con lo suyo
- *   restablecer      en velocidad, el tipo con límite propio vuelve al de la
- *                    plataforma (`limite_kmh: null`); en consumo no hay vuelta
+ *   restablecer      el tipo que difiere de la plataforma vuelve a ella, en
+ *                    velocidad (`limite_kmh: null`) y en consumo
+ *                    (`litrosHora: null`, desde el 16-12-2026), preguntando
  *   fuera de rango   no deja guardar
  *   lo del cliente   Límites no muestra los ajustes de Avanzado, y los sin
  *                    tipo se pueden ver uno por uno
@@ -28,8 +29,10 @@ const nav = await firefox.launch()
 const ctx = await nav.newContext({ viewport: { width: 1440, height: 900 } })
 const p = await ctx.newPage()
 const errores = []
+// «Restablecer valores» pregunta (16-12-2026): se acepta y se guarda lo que dijo.
+const preguntas = []
+p.on("dialog", (d) => { preguntas.push(d.message()); d.accept().catch(() => {}) })
 p.on("pageerror", (e) => errores.push(String(e)))
-p.on("dialog", (d) => d.accept().catch(() => {}))
 const puts = []
 await ctx.route("**/*", async (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 await ctx.route("**/api/**", async (r) => {
@@ -89,6 +92,14 @@ const g2 = await enLaPantalla(async () => {
 })
 assert.deepEqual(g2.map(sinEmpresa), [{ ruta: "/api/limites-velocidad/bus", cuerpo: { limite_kmh: null } }],
   "«Restablecer valores» vuelve el bus (el único con límite propio) al de la plataforma")
+assert.match(preguntas.at(-1) || "", /Se restablecerán 1 valor a los de fábrica:[\s\S]*Bus: 100 → 90 km\/h/, `y pregunta antes: «${preguntas.at(-1)}»`)
+const g2b = await enLaPantalla(async () => {
+  await clic("limites-pestana-consumo")
+  await clic("limites-restablecer")
+  await guardar()
+})
+assert.deepEqual(g2b.map(sinEmpresa), [{ ruta: "/api/combustible/car", cuerpo: { litrosHora: null } }],
+  "en consumo vuelve el auto (1,2 L/h propio) al de la plataforma (1 L/h)")
 console.log("  restablecer: `limite_kmh: null` en el que tenía límite propio")
 
 // ── 3 · fuera de rango no se guarda ─────────────────────────────────
@@ -122,8 +133,8 @@ assert.ok(!/Dentro del límite|Exceso de 10/.test(bandas), "no su ejemplo ilustr
 assert.match(await p.innerText("[data-prueba='limites-sin-tipo']"), /2 vehículos no tienen tipo/, "el aviso de los sin tipo")
 await clic("limites-pestana-consumo")
 assert.match(await p.innerText("[data-prueba='limites-precio']"), /1\.180/, "el último precio usado, del servidor")
-assert.ok(await p.locator("[data-prueba='limites-restablecer']").isDisabled(), "en consumo «Restablecer» va deshabilitado")
-assert.match(await p.locator("[data-prueba='limites-restablecer']").getAttribute("title"), /no tiene un valor de fábrica/, "con el motivo")
+assert.ok(!(await p.locator("[data-prueba='limites-restablecer']").isDisabled()), "en consumo «Restablecer» se activa: el auto difiere de fábrica")
+assert.match(await p.locator("[data-prueba='limites-restablecer']").getAttribute("title"), /Vuelve 1 valor/, "y dice cuántos")
 await clic("limites-pestana-velocidad")
 await p.screenshot({ path: `${SALIDA}/1440.png` })
 console.log("  su diseño: los dibujos, los cortes reales, el precio, los sin tipo")

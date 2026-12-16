@@ -33,6 +33,7 @@ export const guardarConsumo = async (assetType, litrosHora, empresa) => {
 
   return pedirAutenticado(`/api/combustible/${encodeURIComponent(assetType)}${q}`, {
     method: "PUT",
-    body: JSON.stringify({ litrosHora: Number(litrosHora) }),
+    // null vuelve al valor de la plataforma (16-12-2026).
+    body: JSON.stringify({ litrosHora: litrosHora === null || litrosHora === "" ? null : Number(litrosHora) }),
   })
 }

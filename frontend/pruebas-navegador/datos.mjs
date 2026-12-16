@@ -820,9 +820,10 @@ const RUTAS = [
   })],
   [/\/api\/combustible/, () => ({
     consumos: [
-      { assetType: "truck", litrosHora: 3.49, propio: false },
-      { assetType: "car", litrosHora: 1.2, propio: true },
-      { assetType: "bus", litrosHora: 3.49, propio: false },
+      // `fabrica`: el valor de la plataforma (16-12-2026).
+      { assetType: "truck", litrosHora: 3.49, propio: false, fabrica: 3.49 },
+      { assetType: "car", litrosHora: 1.2, propio: true, fabrica: 1 },
+      { assetType: "bus", litrosHora: 3.49, propio: false, fabrica: 3.49 },
     ],
     ultimoPrecio: { precioLitro: 1180, moneda: "CLP", registradoEn: "2026-10-04T10:00:00Z" },
   })],

@@ -38,6 +38,8 @@
             class="alarm-search-clear"
             aria-label="Limpiar búsqueda y filtros"
             title="Limpiar búsqueda y filtros"
+            data-prueba="reglas-limpiar"
+            :disabled="!puedeLimpiar"
             @click="$emit('clear')"
           >
             <SvgIcon name="filter-clear" />Limpiar
@@ -76,7 +78,8 @@
         <button
           v-if="!integratedClear"
           type="button"
-          class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#d8e0eb] bg-white px-3 text-[12px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600]"
+          class="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#d8e0eb] bg-white px-3 text-[12px] font-black text-[#102372] shadow-sm transition hover:border-[#ff6600] hover:text-[#ff6600] disabled:cursor-not-allowed disabled:opacity-50"
+          :disabled="!puedeLimpiar"
           @click="$emit('clear')"
         >
           <SvgIcon name="filter-clear" class="h-[18px] w-[18px]" />
@@ -110,6 +113,8 @@ import { computed } from "vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 
 const props = defineProps({
+  /* «Limpiar» activo solo con algun filtro o busqueda puesta (16-12-2026). */
+  puedeLimpiar: { type: Boolean, default: true },
   /*
    * SIN EMPRESA (19-11-2026): las reglas son de la empresa de la direccion
    * y la API no tiene un selector de empresa aca. Lo unico que cambio de
@@ -189,6 +194,10 @@ const localSelectedStatus = computed({
 <style scoped>
 .alarm-rule-search input.has-clear-button {
   padding-right: 100px;
+}
+.alarm-search-clear:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 .alarm-search-clear {
   position: absolute;

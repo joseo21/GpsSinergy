@@ -31,7 +31,8 @@ export const validarLimite = (valor) => {
 }
 
 export const validarConsumo = (valor) => {
-  if (vacio(valor)) return "Escribí un consumo"
+  // Vacio es «el de la plataforma», igual que el limite (16-12-2026).
+  if (vacio(valor)) return ""
   const n = Number(valor)
   if (!Number.isFinite(n)) return "Tiene que ser un número"
   if (n <= 0 || n > 100) return "Tiene que estar entre 0 y 100 L/h"
