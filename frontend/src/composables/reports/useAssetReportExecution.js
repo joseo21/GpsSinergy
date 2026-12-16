@@ -1291,9 +1291,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/speedingArtifacts.js"))
-              .buildSpeedingArtifacts(informe),
+              .buildSpeedingArtifacts(informe, opciones),
           filas: filasDeExcesos,
           hayDatos: (informe) => informe.model.totals.total > 0,
         },
@@ -1314,9 +1314,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/engineHoursArtifacts.js"))
-              .buildEngineHoursArtifacts(informe),
+              .buildEngineHoursArtifacts(informe, opciones),
           filas: filasDeHorasMotor,
           hayDatos: (informe) => informe.model.totals.assets > 0,
         },
@@ -1335,9 +1335,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/fuelArtifacts.js"))
-              .buildFuelArtifacts(informe),
+              .buildFuelArtifacts(informe, opciones),
           filas: filasDeConsumo,
           hayDatos: (informe) => informe.model.totals.assets > 0,
         },
@@ -1359,9 +1359,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/temperatureArtifacts.js"))
-              .buildTemperatureArtifacts(informe),
+              .buildTemperatureArtifacts(informe, opciones),
           filas: filasDeTemperatura,
           hayDatos: (informe) => informe.model.totals.sondas > 0,
         },
@@ -1384,9 +1384,9 @@ export function useAssetReportExecution({
               maximo: temperaturaMaxima.value === "" ? null : Number(temperaturaMaxima.value),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/temperatureLogArtifacts.js"))
-              .buildTemperatureLogArtifacts(informe),
+              .buildTemperatureLogArtifacts(informe, opciones),
           filas: filasDeRegistroTemperatura,
           hayDatos: (informe) => informe.model.totals.filas > 0,
         },
@@ -1403,9 +1403,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/ruleEventsArtifacts.js"))
-              .buildRuleEventsArtifacts(informe),
+              .buildRuleEventsArtifacts(informe, opciones),
           filas: filasDeEventosDeReglas,
           hayDatos: (informe) => informe.model.totals.eventos > 0,
         },
@@ -1422,9 +1422,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/geofenceVisitsArtifacts.js"))
-              .buildGeofenceVisitsArtifacts(informe),
+              .buildGeofenceVisitsArtifacts(informe, opciones),
           filas: filasDeVisitasDeGeocercas,
           hayDatos: (informe) => informe.model.visitas.length > 0,
         },
@@ -1441,9 +1441,9 @@ export function useAssetReportExecution({
               equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/tripsStopsArtifacts.js"))
-              .buildTripsStopsArtifacts(informe),
+              .buildTripsStopsArtifacts(informe, opciones),
           filas: filasDeViajes,
           hayDatos: (informe) => informe.model.porVehiculo.length > 0,
         },
@@ -1457,9 +1457,9 @@ export function useAssetReportExecution({
               desde, hasta, version, clientLabel: empresa, equipos: equiposDelPedido(),
             })
           },
-          artefactos: async (informe) =>
+          artefactos: async (informe, opciones) =>
             (await import("../../services/reports/dailyKmArtifacts.js"))
-              .buildDailyKmArtifacts(informe),
+              .buildDailyKmArtifacts(informe, opciones),
           filas: filasDeKilometraje,
           hayDatos: (informe) => informe.model.totals.assets > 0,
         },
@@ -1476,7 +1476,8 @@ export function useAssetReportExecution({
 
       avanceDelInforme.value = { etapa: "Armando el documento", parte: 2, de: 3 }
 
-      const artefactos = await familia.artefactos(informe)
+      // Solo el PDF: el Excel se arma al pedirlo (16-12-2026). Ver `asegurarExcel`.
+      const artefactos = await familia.artefactos(informe, { excel: false })
 
       if (!vigente()) return reportRows.value
 
@@ -1487,6 +1488,7 @@ export function useAssetReportExecution({
         // «<Informe>_<Empresa>_<desde>_<hasta>», con lo que se GENERO y no
         // con lo que diga el formulario despues (15-12-2026).
         nombre: nombreDeDescarga({ informe: templateSnapshot.name, empresa, desde, hasta }),
+        armarExcel: () => familia.artefactos(informe, { soloExcel: true }),
       }
       reportRows.value = familia.filas(informe)
       executedAt.value = new Date().toISOString()
@@ -1756,6 +1758,24 @@ export function useAssetReportExecution({
     return `${que} en el período para los vehículos elegidos`
   }
 
+  /*
+   * EL EXCEL SE ARMA AL PEDIRLO (16-12-2026): al apretar «Exportar Excel» o al
+   * pasar la vista previa a Excel. Armar los dos al generar costaba 3 a 5 s
+   * en cada informe, para un archivo que casi nunca se baja. Es el MISMO libro
+   * (la misma funcion sobre el mismo informe), una sola vez.
+   */
+  let excelEnCamino = null
+  const asegurarExcel = async () => {
+    const vista = vistaDedicada.value
+    if (!vista?.armarExcel || vista.artefactos?.excelBytes?.byteLength) return
+    if (!excelEnCamino) {
+      excelEnCamino = vista.armarExcel().finally(() => { excelEnCamino = null })
+    }
+    const { excelBytes, hojas } = await excelEnCamino
+    if (vistaDedicada.value !== vista) return
+    vistaDedicada.value = { ...vista, artefactos: { ...vista.artefactos, excelBytes, hojas } }
+  }
+
   const descargarArtefactoDeServidor = (formato) => {
     const vista = vistaDedicada.value
 
@@ -1804,6 +1824,7 @@ export function useAssetReportExecution({
      * El informe exporta lo que la pantalla esta mostrando y no un
      * recalculo del motor generico. Misma puerta que el PDF.
      */
+    await asegurarExcel()
     const estado = descargarArtefactoDeServidor("excel")
     if (estado !== "no-aplica") return estado === "descargado"
 
@@ -2348,6 +2369,7 @@ export function useAssetReportExecution({
     incluirSinMovimiento,
     hasReport,
     hayArchivo,
+    asegurarExcel,
     hasExecutedReport,
     dateRangeError,
     errorDeDescarga,

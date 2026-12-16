@@ -189,6 +189,17 @@ const abrir = async (pdfRenderer) => {
   return vista
 }
 
+// El libro como se armaba antes de 16-12-2026: PDF y Excel de una vez, sobre el
+// MISMO informe que tiene la pantalla.
+const armarDeUnaVez = async (renderer, vista) => {
+  const informe = vista.dedicatedPreview.value
+  const modulo = renderer.startsWith("daily-km")
+    ? await import("../../services/reports/dailyKmArtifacts.js")
+    : await import("../../services/reports/speedingArtifacts.js")
+  const construir = modulo.buildDailyKmArtifacts || modulo.buildSpeedingArtifacts
+  return construir(informe)
+}
+
 const INFORMES = ["daily-km-basic", "daily-km-pro", "speeding-basic", "speeding-pro"]
 const NOMBRES = Object.fromEntries(INFORMES.map((r) => [r, defaultReportTemplates.find((t) => t.pdfRenderer === r)?.name]))
 
@@ -224,22 +235,31 @@ for (const renderer of INFORMES) {
     assert.equal(descargas[0].blob.type, "application/pdf")
   })
 
-  test(`${renderer}: el boton de Excel descarga el Excel generado`, async () => {
+  test(`${renderer}: el boton de Excel arma el libro al pedirlo y es el de siempre`, async () => {
     const vista = await abrir(renderer)
     await vista.executeReport()
 
+    // La vista previa arma solo el PDF (16-12-2026).
     const generado = vista.dedicatedArtifacts.value
-    assert.ok(generado?.excelBytes?.byteLength)
+    assert.ok(generado?.pdfBytes?.byteLength)
+    assert.equal(generado.excelBytes, null, "el Excel no se arma al generar")
 
     const salio = await vista.exportExcel()
 
     assert.equal(salio, true)
     assert.equal(descargas.length, 1)
     assert.equal(descargas[0].nombre, `${parteDeNombre(NOMBRES[renderer])}_Sinergy_2026-10-01_2026-10-02.xlsx`)
-    assert.deepEqual(
-      new Uint8Array(await descargas[0].blob.arrayBuffer()),
-      generado.excelBytes,
-    )
+    const bajado = new Uint8Array(await descargas[0].blob.arrayBuffer())
+    // El MISMO libro que se armaba de una vez: mismas hojas, mismas celdas,
+    // mismo tamaño (el ZIP guarda la hora de cada archivo, asi que no se
+    // compara byte a byte).
+    const deUnaVez = await armarDeUnaVez(renderer, vista)
+    assert.equal(bajado.byteLength, deUnaVez.excelBytes.byteLength)
+    assert.deepEqual(vista.dedicatedArtifacts.value.hojas, deUnaVez.hojas)
+    // Y no lo arma dos veces.
+    const primero = vista.dedicatedArtifacts.value.excelBytes
+    await vista.exportExcel()
+    assert.equal(vista.dedicatedArtifacts.value.excelBytes, primero, "el segundo clic reusa el libro")
   })
 }
 

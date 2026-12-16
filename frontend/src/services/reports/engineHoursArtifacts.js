@@ -10,13 +10,18 @@ import { leerHojas, descargarBytes, urlDeBytes, revocarUrl } from "./artefactos.
 import { fijarHuella } from "./huellaDePdf.js"
 import { VERSION_BASICO } from "./engineHoursService.js"
 
-export const buildEngineHoursArtifacts = async (report) => {
+export const buildEngineHoursArtifacts = async (report, opciones = {}) => {
   const [{ jsPDF }, { autoTable }, pdf, { buildEngineHoursWorkbook }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
     import("./engineHoursPdf.js"),
     import("./engineHoursExcel.js"),
   ])
+
+  if (opciones.soloExcel) {
+    const libro = await buildEngineHoursWorkbook(report)
+    return { excelBytes: new Uint8Array(await libro.xlsx.writeBuffer()), hojas: leerHojas(libro) }
+  }
 
   const render =
     report.version === VERSION_BASICO
@@ -31,15 +36,17 @@ export const buildEngineHoursArtifacts = async (report) => {
 
   const pdfBytes = new Uint8Array(doc.output("arraybuffer"))
 
-  const workbook = await buildEngineHoursWorkbook(report)
-  const excelBytes = new Uint8Array(await workbook.xlsx.writeBuffer())
+  // Sin Excel: la vista previa arma solo el PDF y el libro se arma al apretar
+  // «Exportar Excel» (16-12-2026). Por defecto, los dos (el programado).
+  const workbook = opciones.excel === false ? null : await buildEngineHoursWorkbook(report)
+  const excelBytes = workbook ? new Uint8Array(await workbook.xlsx.writeBuffer()) : null
 
   return {
     filename: report.filename,
     pdfBytes,
     paginas: doc.getNumberOfPages(),
     excelBytes,
-    hojas: leerHojas(workbook),
+    hojas: workbook ? leerHojas(workbook) : null,
   }
 }
 

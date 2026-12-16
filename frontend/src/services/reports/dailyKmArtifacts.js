@@ -50,13 +50,18 @@ const descargarExcel = (a) => descargarBytes(a.excelBytes, TIPO_EXCEL, `${a.file
  * y tenerlos como bytes hace imposible que la pantalla muestre un render
  * distinto del que se guarda.
  */
-export const buildDailyKmArtifacts = async (report) => {
+export const buildDailyKmArtifacts = async (report, opciones = {}) => {
   const [{ jsPDF }, { autoTable }, pdf, { buildDailyKmWorkbook }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
     import("./dailyKmPdf.js"),
     import("./dailyKmExcel.js"),
   ])
+
+  if (opciones.soloExcel) {
+    const libro = await buildDailyKmWorkbook(report)
+    return { excelBytes: new Uint8Array(await libro.xlsx.writeBuffer()), hojas: leerHojas(libro) }
+  }
 
   const render =
     report.version === VERSION_BASICO ? pdf.renderDailyKmBasicPdf : pdf.renderDailyKmProPdf
@@ -68,8 +73,10 @@ export const buildDailyKmArtifacts = async (report) => {
 
   const pdfBytes = new Uint8Array(doc.output("arraybuffer"))
 
-  const workbook = await buildDailyKmWorkbook(report)
-  const excelBytes = new Uint8Array(await workbook.xlsx.writeBuffer())
+  // Sin Excel: la vista previa arma solo el PDF y el libro se arma al apretar
+  // «Exportar Excel» (16-12-2026). Por defecto, los dos (el programado).
+  const workbook = opciones.excel === false ? null : await buildDailyKmWorkbook(report)
+  const excelBytes = workbook ? new Uint8Array(await workbook.xlsx.writeBuffer()) : null
 
   return {
     filename: report.filename,
@@ -77,7 +84,7 @@ export const buildDailyKmArtifacts = async (report) => {
     paginas: doc.getNumberOfPages(),
     excelBytes,
     // Lo que la pantalla dibuja para el Excel: las celdas del libro generado.
-    hojas: leerHojas(workbook),
+    hojas: workbook ? leerHojas(workbook) : null,
   }
 }
 

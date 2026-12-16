@@ -8,7 +8,7 @@
 import { leerHojas, descargarBytes, urlDeBytes, revocarUrl } from "./artefactos.js"
 import { fijarHuella } from "./huellaDePdf.js"
 
-export const buildTemperatureLogArtifacts = async (report) => {
+export const buildTemperatureLogArtifacts = async (report, opciones = {}) => {
   const [{ jsPDF }, { autoTable }, pdf, { buildTemperatureLogWorkbook }] =
     await Promise.all([
       import("jspdf"),
@@ -16,6 +16,11 @@ export const buildTemperatureLogArtifacts = async (report) => {
       import("./temperatureLogPdf.js"),
       import("./temperatureLogExcel.js"),
     ])
+
+  if (opciones.soloExcel) {
+    const libro = await buildTemperatureLogWorkbook(report)
+    return { excelBytes: new Uint8Array(await libro.xlsx.writeBuffer()), hojas: leerHojas(libro) }
+  }
 
   const doc = await pdf.renderTemperatureLogPdf({ jsPDF, autoTable, report })
   // Fecha e identificador derivados del informe: sin esto el mismo
@@ -25,15 +30,17 @@ export const buildTemperatureLogArtifacts = async (report) => {
 
   const pdfBytes = new Uint8Array(doc.output("arraybuffer"))
 
-  const workbook = await buildTemperatureLogWorkbook(report)
-  const excelBytes = new Uint8Array(await workbook.xlsx.writeBuffer())
+  // Sin Excel: la vista previa arma solo el PDF y el libro se arma al apretar
+  // «Exportar Excel» (16-12-2026). Por defecto, los dos (el programado).
+  const workbook = opciones.excel === false ? null : await buildTemperatureLogWorkbook(report)
+  const excelBytes = workbook ? new Uint8Array(await workbook.xlsx.writeBuffer()) : null
 
   return {
     filename: report.filename,
     pdfBytes,
     paginas: doc.getNumberOfPages(),
     excelBytes,
-    hojas: leerHojas(workbook),
+    hojas: workbook ? leerHojas(workbook) : null,
   }
 }
 

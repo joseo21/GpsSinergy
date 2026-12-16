@@ -1911,6 +1911,11 @@ const activePreviewMode = computed(() => {
   return activeOption?.id || previewFormatOptions.value[0]?.id || PREVIEW_FORMAT_IDS.pdf
 })
 
+// La vista previa en Excel arma el libro (16-12-2026).
+watch(activePreviewFormat, (formato) => {
+  if (formato === PREVIEW_FORMAT_IDS.excel) asegurarExcel()
+})
+
 const isPdfPreview = computed(() => {
   return activePreviewMode.value === PREVIEW_FORMAT_IDS.pdf
 })
@@ -2075,6 +2080,7 @@ const {
   incluirSinMovimiento,
   hasReport,
   hayArchivo,
+  asegurarExcel,
   hasExecutedReport,
   dateRangeError,
   errorDeDescarga,
@@ -2574,8 +2580,10 @@ const previewRowsLabel = computed(() => {
     const a = dedicatedArtifacts.value
 
     return isExcelPreview.value
-      ? `${a.hojas.length} ${a.hojas.length === 1 ? "hoja" : "hojas"} · ` +
-        `${a.hojas.reduce((s, h) => s + h.filas.length, 0)} filas`
+      ? a.hojas
+        ? `${a.hojas.length} ${a.hojas.length === 1 ? "hoja" : "hojas"} · ` +
+          `${a.hojas.reduce((s, h) => s + h.filas.length, 0)} filas`
+        : "Armando el Excel…"
       : `${a.paginas} ${a.paginas === 1 ? "página" : "páginas"}`
   }
 
@@ -2583,8 +2591,10 @@ const previewRowsLabel = computed(() => {
 })
 
 watch(
-  () => dedicatedArtifacts.value,
-  async (artefactos) => {
+  // Por el PDF y no por el objeto: armar el Excel despues no recrea el visor.
+  () => dedicatedArtifacts.value?.pdfBytes,
+  async () => {
+    const artefactos = dedicatedArtifacts.value
     if (pdfPreviewUrl.value) {
       const { revocarUrl } = await import("../../services/reports/dailyKmArtifacts.js")
       revocarUrl(pdfPreviewUrl.value)
