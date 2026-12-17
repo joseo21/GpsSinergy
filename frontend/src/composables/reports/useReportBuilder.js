@@ -217,9 +217,21 @@ export function useReportBuilder() {
     )
   })
 
+  /*
+   * LAS REGLAS QUE OFRECE EL PASO «EVENTOS» (17-12-2026): ninguna. El motor
+   * de reglas del navegador se sacó el 21-10-2026 y los informes ya no las
+   * usan --una regla vive en Configuración → Alertas y reglas, y lo que
+   * disparó se ve en el informe «Eventos de reglas»--, pero el asistente
+   * seguía leyendo esta lista y el composable ya no la devolvía: con
+   * «Informe de viajes» revisaba `undefined.value` y el asistente quedaba
+   * roto (pendiente crítico de Sebastián, 15-12-2026). Vacía y explicada.
+   */
+  const availableEventRules = computed(() => [])
+
   return {
     reportDraft,
     availableReportTypes,
+    availableEventRules,
     availableFilters,
     availableColumns,
     availableWidgets,

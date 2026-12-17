@@ -1,4 +1,5 @@
 import { computed, ref, watch } from "vue"
+import { campoDelError } from "../../../utils/activos/edicionDeActivo.js"
 
 import {
   buildFleetCreatePayload,
@@ -184,9 +185,17 @@ export function useFleetCreateForm({ props, emit }) {
     },
   ])
 
+  // El guardado espera la respuesta de la API (17-12-2026).
+  const guardando = ref(false)
+  const errorDeGuardado = ref("")
+  const campoConError = ref("")
+
   const resetModal = () => {
     resetWizard()
     form.value = createFormState()
+    guardando.value = false
+    errorDeGuardado.value = ""
+    campoConError.value = ""
   }
 
   watch(
@@ -270,11 +279,32 @@ export function useFleetCreateForm({ props, emit }) {
     })
   }
 
+  /*
+   * CREAR ESPERA LA RESPUESTA (17-12-2026): con un IMEI repetido el
+   * formulario se cerraba igual y lo escrito se perdía. Ahora se queda
+   * abierto, en el paso del campo con el error.
+   */
+  const PASO_DEL_CAMPO = { displayName: 0, capacidadEstanqueL: 0, imei: 2 }
   const submitForm = () => {
-    if (!canSaveActivo.value) return
+    if (!canSaveActivo.value || guardando.value) return
 
-    emit("add-activo", buildPayload())
-    closeModal()
+    guardando.value = true
+    errorDeGuardado.value = ""
+    campoConError.value = ""
+    emit("add-activo", {
+      ...buildPayload(),
+      onResultado: (error) => {
+        guardando.value = false
+        if (!error) {
+          closeModal()
+          return
+        }
+        errorDeGuardado.value = String(error)
+        campoConError.value = campoDelError(error)
+        const paso = PASO_DEL_CAMPO[campoConError.value]
+        if (paso !== undefined) currentStep.value = paso
+      },
+    })
   }
 
   return {
@@ -312,5 +342,8 @@ export function useFleetCreateForm({ props, emit }) {
     closeModal,
     selectAssetType,
     submitForm,
+    guardando,
+    errorDeGuardado,
+    campoConError,
   }
 }

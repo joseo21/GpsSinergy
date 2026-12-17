@@ -150,6 +150,17 @@
               </div>
 
               <div class="p-4">
+                <!-- EL ERROR DE LA API (17-12-2026): arriba, a la vista, y el
+                     formulario sigue abierto con lo escrito. -->
+                <p
+                  v-if="errorDeGuardado"
+                  role="alert"
+                  class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700"
+                  data-prueba="activo-error"
+                >
+                  No se guardó: {{ errorDeGuardado }}
+                </p>
+
                 <!-- PASO 1: ACTIVO -->
                 <div v-if="currentStep === 0" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label class="flex flex-col gap-1">
@@ -173,6 +184,7 @@
                     <input
                       v-model="form.displayName"
                       type="text"
+                      :class="campoConError === 'displayName' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="CAMIONETA JAC"
                     />
@@ -366,6 +378,9 @@
                         />
                         <span class="text-[11px] font-semibold text-slate-500">litros</span>
                       </div>
+                      <span v-if="campoConError === 'capacidadEstanqueL'" class="mt-1 block text-[10px] font-bold text-red-600">
+                        {{ errorDeGuardado }}
+                      </span>
                       <span class="mt-1 block text-[10px] font-medium text-slate-500">
                         Opcional. Sin ella, el informe de consumo muestra las cargas y las
                         caídas de nivel en puntos de porcentaje; con ella, también en litros.
@@ -530,9 +545,18 @@
                       v-model="form.imei"
                       type="text"
                       inputmode="numeric"
+                      :class="campoConError === 'imei' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="867123456789012"
+                      data-prueba="activo-imei"
                     />
+                    <span
+                      v-if="campoConError === 'imei'"
+                      class="text-[10px] font-bold text-red-600"
+                      data-prueba="activo-imei-error"
+                    >
+                      {{ errorDeGuardado }}
+                    </span>
                   </label>
 
                   <label class="flex flex-col gap-1">
@@ -543,6 +567,8 @@
                     <input
                       v-model="form.protocol"
                       type="text"
+                      disabled
+                      title="La plataforma no guarda el protocolo: lo decide el modelo del equipo."
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-[#eef3ff] px-3 text-[12px] font-black uppercase text-[#102372] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="tcp"
                     />
@@ -571,8 +597,12 @@
                   </div>
                 </div>
 
-                <!-- PASO 4: FECHAS -->
+                <!-- PASO 4: FECHAS. La plataforma todavía no las guarda: se
+                     muestran deshabilitadas con el motivo (17-12-2026). -->
                 <div v-else-if="currentStep === 3" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <p class="text-[11px] font-semibold text-slate-500 sm:col-span-3" data-prueba="activo-fechas-motivo">
+                    La plataforma todavía no guarda estas fechas: por eso no se pueden editar.
+                  </p>
                   <label class="flex flex-col gap-1">
                     <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                       Ingreso
@@ -580,6 +610,7 @@
 
                     <CampoFecha
                       v-model="form.entryDate"
+                      disabled
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                     />
                   </label>
@@ -591,6 +622,7 @@
 
                     <CampoFecha
                       v-model="form.deactivationDate"
+                      disabled
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                     />
                   </label>
@@ -602,13 +634,19 @@
 
                     <CampoFecha
                       v-model="form.suspensionDate"
+                      disabled
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                     />
                   </label>
                 </div>
 
-                <!-- PASO 5: MÉTRICAS -->
+                <!-- PASO 5: MÉTRICAS. El horómetro y el odómetro salen del
+                     equipo; un valor inicial no tiene dónde guardarse. -->
                 <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <p class="text-[11px] font-semibold text-slate-500 sm:col-span-3" data-prueba="activo-metricas-motivo">
+                    El horómetro y el odómetro salen del equipo GPS: la plataforma no guarda un valor
+                    inicial escrito a mano.
+                  </p>
                   <label class="flex flex-col gap-1">
                     <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                       Horómetro diario
@@ -616,6 +654,7 @@
 
                     <CampoNumero
                       v-model="form.dailyHourmeter"
+                      disabled
                       :decimales="1"
                       min="0"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
@@ -630,6 +669,7 @@
 
                     <CampoNumero
                       v-model="form.totalHourmeter"
+                      disabled
                       :decimales="1"
                       min="0"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
@@ -644,6 +684,7 @@
 
                     <CampoNumero
                       v-model="form.odometer"
+                      disabled
                       :decimales="0"
                       min="0"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
@@ -704,10 +745,11 @@
                 v-else
                 type="button"
                 class="h-10 cursor-pointer rounded-lg bg-[#FF6600] px-4 text-[11px] font-black text-white shadow-sm transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
-                :disabled="!canSaveActivo"
+                :disabled="!canSaveActivo || guardando"
+                data-prueba="activo-guardar"
                 @click="submitForm"
               >
-                Guardar cambios
+                {{ guardando ? "Guardando…" : "Guardar cambios" }}
               </button>
             </div>
           </div>
@@ -765,6 +807,9 @@ const {
   closeModal,
   selectAssetType,
   submitForm,
+  guardando,
+  errorDeGuardado,
+  campoConError,
 } = useFleetEditForm({ props, emit })
 
 const isAssetTagSelected = (tagId) => {

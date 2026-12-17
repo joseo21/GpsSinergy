@@ -552,6 +552,20 @@ const {
   setStatusFilter,
 } = filters
 
+/*
+ * AL CAMBIAR DE EMPRESA SE EMPIEZA DE CERO (17-12-2026): la búsqueda, el
+ * filtro de estado y el vehículo elegido eran de la empresa anterior, y la
+ * nueva mostraba «No se encontraron activos» por un texto que nadie escribió
+ * para ella. Los filtros de la cabecera (grupos, ciudades) ya se guardan por
+ * empresa y vuelven solos a los de la nueva.
+ */
+watch(activeCompanyId, (nueva, anterior) => {
+  if (!anterior || nueva === anterior) return
+  sectionSearch.value = Object.fromEntries(Object.keys(sectionSearch.value).map((k) => [k, ""]))
+  statusFilter.value = "all"
+  if (selection) selection.selectedId.value = null
+})
+
 selection = useActivosSelection({
   baseSelectedId: getRouteSelectedActivoId() || activosDeLaEmpresa.value[0]?.id || null,
   getMapActivos: () => personalMapActivos?.value || telemetrySync?.mapActivos.value || [],
@@ -705,7 +719,7 @@ const {
     }).catch((error) => {
       avisarPedido("[activos] no se pudo crear:", error)
 
-      return null
+      throw error
     })
 
     if (createdActivo) {
@@ -726,10 +740,12 @@ const {
   updateActivo: async (assetId, changes) => {
     if (!canManageAssets.value) return
 
+    // El error SUBE (17-12-2026): el formulario lo muestra junto al campo y
+    // se queda abierto con lo escrito.
     const updatedActivo = await updateActivoRecord(assetId, changes).catch((error) => {
       avisarPedido("[activos] no se pudo actualizar:", error)
 
-      return null
+      throw error
     })
 
     if (updatedActivo) {
@@ -806,13 +822,19 @@ const openAddActivoModal = (imei = "") => {
 }
 
 const handleAddActivo = (payload) => {
-  if (!canCreateAssets.value) return
+  if (!canCreateAssets.value) {
+    payload?.onResultado?.("No tienes permiso para crear activos")
+    return
+  }
 
   handleAddActivoBase(payload)
 }
 
 const handleUpdateActivo = (payload) => {
-  if (!canManageAssets.value) return
+  if (!canManageAssets.value) {
+    payload?.onResultado?.("No tienes permiso para editar activos")
+    return
+  }
 
   handleUpdateActivoBase(payload)
 }

@@ -1,7 +1,7 @@
 import { computed, ref, watch } from "vue"
+import { campoDelError, cuerpoDeEdicionDeActivo } from "../../../utils/activos/edicionDeActivo.js"
 
 import {
-  buildFleetEditPayload,
   createEmptyFleetEditForm,
   createFleetEditFormFromActivo,
   fleetCreateFormSteps,
@@ -167,11 +167,22 @@ export function useFleetEditForm({ props, emit }) {
     },
   ])
 
+  // Lo que vino del servidor, para mandar SOLO lo que cambió, y el estado
+  // del guardado: el formulario espera la respuesta (17-12-2026).
+  const formOriginal = ref({})
+  const guardando = ref(false)
+  const errorDeGuardado = ref("")
+  const campoConError = ref("")
+
   const resetModal = () => {
     resetWizard()
+    guardando.value = false
+    errorDeGuardado.value = ""
+    campoConError.value = ""
 
     if (props.activo) {
       form.value = createFleetEditFormFromActivo(props.activo, trackerModelOptions.value)
+      formOriginal.value = createFleetEditFormFromActivo(props.activo, trackerModelOptions.value)
       return
     }
 
@@ -248,27 +259,40 @@ export function useFleetEditForm({ props, emit }) {
     form.value.mapIcon = getAssetTypeMapIcon(assetTypeOption.value)
   }
 
-  const buildPayload = () => {
-    return buildFleetEditPayload({
-      form: {
-        ...form.value,
-        assetTagIds: normalizeFleetAssetTagIds(form.value.assetTagIds),
-      },
-      activo: props.activo,
-      selectedTrackerModel: selectedTrackerModel.value,
-      selectedTrackerModelLabel: selectedTrackerModelLabel.value,
-    })
-  }
-
+  /*
+   * GUARDAR ESPERA LA RESPUESTA (17-12-2026). Antes cerraba al emitir: si la
+   * API rechazaba (un IMEI repetido, por ejemplo), el formulario ya no estaba
+   * y lo escrito se perdía, con el error solo en la consola. Ahora se queda
+   * abierto, el error va arriba y junto a su campo, y se abre el paso donde
+   * está ese campo para que no quede fuera de la vista.
+   */
+  const PASO_DEL_CAMPO = { displayName: 0, capacidadEstanqueL: 0, imei: 2 }
   const submitForm = () => {
-    if (!canSaveActivo.value || !props.activo) return
+    if (!canSaveActivo.value || !props.activo || guardando.value) return
 
+    const cuerpo = cuerpoDeEdicionDeActivo(form.value, formOriginal.value)
+    if (!Object.keys(cuerpo).length) {
+      closeModal()
+      return
+    }
+    guardando.value = true
+    errorDeGuardado.value = ""
+    campoConError.value = ""
     emit("update-activo", {
       id: props.activo.id,
-      data: buildPayload(),
+      cuerpo,
+      onResultado: (error) => {
+        guardando.value = false
+        if (!error) {
+          closeModal()
+          return
+        }
+        errorDeGuardado.value = String(error)
+        campoConError.value = campoDelError(error)
+        const paso = PASO_DEL_CAMPO[campoConError.value]
+        if (paso !== undefined) currentStep.value = paso
+      },
     })
-
-    closeModal()
   }
 
   return {
@@ -298,5 +322,8 @@ export function useFleetEditForm({ props, emit }) {
     closeModal,
     selectAssetType,
     submitForm,
+    guardando,
+    errorDeGuardado,
+    campoConError,
   }
 }

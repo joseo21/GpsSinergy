@@ -203,7 +203,16 @@
               </span>
             </div>
 
-            <div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <p
+              v-if="!availableEventRules.length"
+              class="mt-3 text-[11px] font-semibold leading-relaxed text-slate-500"
+              data-prueba="informe-sin-reglas"
+            >
+              Los informes ya no usan reglas de evento. Las reglas se configuran en Configuración →
+              Alertas y reglas, y lo que dispararon se ve en el informe «Eventos de reglas».
+            </p>
+
+            <div v-else class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               <button
                 v-for="rule in availableEventRules"
                 :key="rule.id"
@@ -236,7 +245,7 @@
             </div>
 
             <div
-              v-if="isRouteHistoryDraft"
+              v-if="isRouteHistoryDraft && tripReportRules.length"
               class="mt-4 rounded-lg border border-[#dbe4f0] bg-[#fbfdff] p-3"
             >
               <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1467,6 +1476,7 @@ const tripReportRules = computed(() => {
 })
 
 const eventRuleLabel = computed(() => {
+  if (!availableEventRules.value.length) return "Sin reglas"
   if (!selectedEventRuleLabels.value.length) return "Selecciona reglas"
   if (selectedEventRuleLabels.value.length <= 2) {
     return selectedEventRuleLabels.value.join(" + ")

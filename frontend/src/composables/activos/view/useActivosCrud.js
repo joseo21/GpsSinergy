@@ -322,7 +322,14 @@ export function useActivosCrud({
     }
 
     if (createActivo) {
-      createActivo(newActivo)
+      // Espera la API: si rechaza, el formulario sigue abierto con el error.
+      try {
+        await createActivo(newActivo)
+      } catch (error) {
+        form?.onResultado?.(error?.message || "No se pudo crear el activo")
+        return
+      }
+      form?.onResultado?.(null)
     } else {
       customActivos.value = [newActivo, ...customActivos.value]
     }
@@ -360,6 +367,27 @@ export function useActivosCrud({
       return
     }
 
+    /*
+     * EL FORMULARIO DE EDICIÓN (17-12-2026) manda `cuerpo` --lo que cambió,
+     * con los nombres de la API-- y espera el resultado en `onResultado`:
+     * null si se guardó, el mensaje si la API lo rechazó. Antes se
+     * rearmaba el activo de la pantalla y se mandaba eso: el nombre, el
+     * estanque y las marcas de medición no llegaban.
+     */
+    if (payload?.cuerpo && updateActivo) {
+      try {
+        await updateActivo(id, payload.cuerpo)
+        payload.onResultado?.(null)
+        selectedId.value = id
+        showEditActivoModal.value = false
+        editingActivo.value = null
+        await refreshMapLayout(true)
+      } catch (error) {
+        payload.onResultado?.(error?.message || "No se pudo guardar el activo")
+      }
+      return
+    }
+
     const normalizedActivos = getNormalizedActivos?.() || []
 
     const baseActivo =
@@ -377,7 +405,8 @@ export function useActivosCrud({
     delete data.direccion
 
     if (updateActivo) {
-      updateActivo(id, data)
+      // El error ya quedó anotado en la consola con su causa.
+      await Promise.resolve(updateActivo(id, data)).catch(() => {})
     } else {
       editedActivos.value = {
         ...editedActivos.value,

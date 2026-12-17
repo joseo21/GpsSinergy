@@ -135,6 +135,14 @@
             </div>
 
             <div class="p-4">
+              <p
+                v-if="errorDeGuardado"
+                role="alert"
+                class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700"
+                data-prueba="activo-error"
+              >
+                No se creó: {{ errorDeGuardado }}
+              </p>
               <!-- PASO 1: ACTIVO -->
               <div v-if="currentStep === 0" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label class="flex flex-col gap-1">
@@ -426,9 +434,14 @@
                     type="text"
                     inputmode="numeric"
                     :disabled="!form.trackerModel"
+                    :class="campoConError === 'imei' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
                     class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
                     :placeholder="form.trackerModel ? '867123456789012' : 'Selecciona un modelo'"
+                    data-prueba="activo-imei"
                   />
+                  <span v-if="campoConError === 'imei'" class="text-[10px] font-bold text-red-600" data-prueba="activo-imei-error">
+                    {{ errorDeGuardado }}
+                  </span>
                 </label>
 
                 <label class="flex flex-col gap-1">
@@ -590,10 +603,11 @@
               v-else
               type="button"
               class="h-10 cursor-pointer rounded-lg bg-[#FF6600] px-4 text-[11px] font-black text-white shadow-sm transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
-              :disabled="!canSaveActivo"
+              :disabled="!canSaveActivo || guardando"
+              data-prueba="activo-crear"
               @click="submitForm"
             >
-              Crear activo
+              {{ guardando ? "Creando…" : "Crear activo" }}
             </button>
           </div>
         </div>
@@ -651,6 +665,9 @@ const {
   closeModal,
   selectAssetType,
   submitForm,
+  guardando,
+  errorDeGuardado,
+  campoConError,
 } = useFleetCreateForm({
   props,
   emit,
