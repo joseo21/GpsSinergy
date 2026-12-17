@@ -39,8 +39,8 @@
             <option v-for="[value, label] in analysisPeriodOptions" :key="value" :value="value">{{ label }}</option>
           </select>
           <template v-if="analysisPeriod === 'custom'">
-            <label class="analysis-date-field">Desde <input v-model="analysisFrom" type="date" :max="analysisTo || analysisToday" /></label>
-            <label class="analysis-date-field">Hasta <input v-model="analysisTo" type="date" :min="analysisFrom" :max="analysisToday" /></label>
+            <label class="analysis-date-field">Desde <CampoFecha v-model="analysisFrom" :max="analysisTo || analysisToday" /></label>
+            <label class="analysis-date-field">Hasta <CampoFecha v-model="analysisTo" :min="analysisFrom" :max="analysisToday" /></label>
           </template>
           <button type="button" class="primary" @click="analysisTab?.exportAnalysis()">
             Exportar
@@ -322,6 +322,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../components/ui/CampoFecha.vue"
 import { computed, defineAsyncComponent, nextTick, ref, watch } from "vue"
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from "vue-router"
 

@@ -42,9 +42,9 @@ const elegir = async (v) => {
   await p.locator('[data-prueba="abrir-vehiculos"]').click()
 }
 const fechas = async (desde, hasta) => {
-  if (!(await p.locator('input[type="date"]').first().isVisible().catch(() => false))) await p.getByRole("button", { name: "Fecha", exact: true }).click()
-  await p.locator('input[type="date"]').nth(0).fill(desde)
-  await p.locator('input[type="date"]').nth(1).fill(hasta)
+  if (!(await p.locator('input[data-campo-fecha]').first().isVisible().catch(() => false))) await p.getByRole("button", { name: "Fecha", exact: true }).click()
+  await p.locator('input[data-campo-fecha]').nth(0).fill(desde)
+  await p.locator('input[data-campo-fecha]').nth(1).fill(hasta)
 }
 const vista = (nombre) => p.getByRole("button", { name: nombre === "resumen" ? /Resumen del d/ : /^Itinerarios/ }).first().click()
 const leerResumen = () => p.evaluate(() => {

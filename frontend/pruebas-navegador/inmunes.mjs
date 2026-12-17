@@ -167,8 +167,8 @@ const pasada = async () => {
       .last()
     await tarjeta.getByRole("button", { name: "Ejecutar" }).click()
     await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 20000 })
-    await p.locator('input[type="date"]').first().fill(PERIODO.desde)
-    await p.locator('input[type="date"]').nth(1).fill(PERIODO.hasta)
+    await p.locator('input[data-campo-fecha]').first().fill(PERIODO.desde)
+    await p.locator('input[data-campo-fecha]').nth(1).fill(PERIODO.hasta)
     await ANTES_DE_GENERAR[nombre]?.(p)
     await p.locator('[data-prueba="generar"]').click()
     await p.waitForFunction(() => {

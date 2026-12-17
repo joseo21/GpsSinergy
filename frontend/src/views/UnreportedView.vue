@@ -117,11 +117,11 @@
               <template v-if="historyPeriod === 'custom'">
                 <label class="filter-field"
                   ><span>Desde</span
-                  ><input v-model="historyFrom" type="date" :max="historyTo || undefined"
+                  ><CampoFecha v-model="historyFrom" :max="historyTo || undefined"
                 /></label>
                 <label class="filter-field"
                   ><span>Hasta</span
-                  ><input v-model="historyTo" type="date" :min="historyFrom || undefined"
+                  ><CampoFecha v-model="historyTo" :min="historyFrom || undefined"
                 /></label>
                 <p v-if="historyDateError" role="alert" class="text-[15px] text-red-700">
                   Desde debe ser anterior o igual a Hasta.
@@ -634,6 +634,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../components/ui/CampoFecha.vue"
 import CampoNumero from "../components/ui/CampoNumero.vue"
 import {
   computed,

@@ -25,6 +25,8 @@
       </main>
     </div>
   </div>
+  <!-- El calendario de todos los campos de fecha (17-12-2026). -->
+  <CalendarioFlotante />
 </template>
 
 <script setup>
@@ -32,6 +34,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import AppHeader from "./components/Layout/AppHeader.vue"
+import CalendarioFlotante from "./components/ui/CalendarioFlotante.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
 import ImpersonationBanner from "./components/auth/ImpersonationBanner.vue"
 import { useAuthSession } from "./composables/auth/useAuthSession.js"

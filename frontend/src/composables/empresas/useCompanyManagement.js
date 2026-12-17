@@ -85,6 +85,8 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
     updateCompany: updateDatabaseCompany,
     updateCompanyContact,
     setCompanySuspended,
+    getCompanyDeletion,
+    deleteCompany,
   } = useCompaniesService()
 
   // La forma de su registro: el correo de la empresa es su «correo de
@@ -384,6 +386,10 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
     await setCompanySuspended(selectedCompany.value.id, suspendida)
   }
 
+  /* ELIMINAR (17-12-2026): si se puede, y el borrado. */
+  const consultarEliminacion = (companyId) => getCompanyDeletion(companyId)
+  const eliminarEmpresa = (companyId, nombre) => deleteCompany(companyId, nombre)
+
   const getCompanyHealth = (company) => {
     return getCompanyOperationHealth(company)
   }
@@ -435,6 +441,8 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
     closeEditorModal,
     saveCompanyFromModal,
     setSuspendida,
+    consultarEliminacion,
+    eliminarEmpresa,
     getCompanyHealth,
   }
 }

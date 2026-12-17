@@ -163,7 +163,7 @@ const solapa = async (p, nombre) => {
   const escritura = (await botonesVisibles(p)).filter((t) => ESCRITURA.test(t))
   // Desde la etapa 4 las OT se crean y se mueven, pero desde «Ver planes» y
   // su detalle: la vista de la flota no tiene botones que escriban.
-  assert.deepEqual(escritura, [], "la vista de la flota no escribe por si sola")
+  assert.deepEqual(escritura, [], `la vista de la flota no escribe por si sola: ${JSON.stringify(escritura)}`)
   assert.deepEqual(escrituras, [], "y ninguna escritura a la API")
   assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 

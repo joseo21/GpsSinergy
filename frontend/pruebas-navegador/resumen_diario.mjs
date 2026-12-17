@@ -72,7 +72,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   await p.locator('[data-prueba="solapa-itinerarios"]').click()
   await p.waitForTimeout(600)
   await p.getByRole("button", { name: "Fecha", exact: true }).click()
-  const fechas = p.locator('input[type="date"]')
+  const fechas = p.locator('input[data-campo-fecha]')
   const poner = async (d1, d2) => { await fechas.nth(0).fill(d1); await fechas.nth(1).fill(d2) }
   const elegir = async (patente) => {
     await p.locator('[data-prueba="abrir-vehiculos"]').click()

@@ -74,10 +74,16 @@ test("editar no es crear: un permiso no arrastra a otro", () => {
 
 test("la cuenta de plataforma puede todo, con o sin empresa en la ruta", () => {
   const plataforma = () => true
-  assert.ok(Object.values(accionesPermitidas(plataforma, null)).every(Boolean))
-  assert.ok(Object.values(accionesPermitidas(plataforma, "company-001")).every(Boolean))
+  assert.ok(Object.values(accionesPermitidas(plataforma, null, { esPlataforma: true })).every(Boolean))
+  assert.ok(Object.values(accionesPermitidas(plataforma, "company-001", { esPlataforma: true })).every(Boolean))
 })
 
 test("sin funcion de permisos no se ofrece nada", () => {
   assert.ok(Object.values(accionesPermitidas(undefined, "company-001")).every((v) => v === false))
+})
+
+test("eliminar una empresa es SOLO de la cuenta de plataforma (17-12-2026)", () => {
+  const todo = () => true
+  assert.equal(accionesPermitidas(todo, "company-001").empresaEliminar, false, "con todos los permisos de empresa, no")
+  assert.equal(accionesPermitidas(todo, "company-001", { esPlataforma: true }).empresaEliminar, true)
 })

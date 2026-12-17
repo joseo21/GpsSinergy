@@ -578,9 +578,8 @@
                       Ingreso
                     </span>
 
-                    <input
+                    <CampoFecha
                       v-model="form.entryDate"
-                      type="date"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                     />
                   </label>
@@ -590,9 +589,8 @@
                       Baja
                     </span>
 
-                    <input
+                    <CampoFecha
                       v-model="form.deactivationDate"
-                      type="date"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                     />
                   </label>
@@ -602,9 +600,8 @@
                       Suspensión
                     </span>
 
-                    <input
+                    <CampoFecha
                       v-model="form.suspensionDate"
-                      type="date"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                     />
                   </label>
@@ -721,6 +718,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../../ui/CampoFecha.vue"
 import CampoNumero from "../../ui/CampoNumero.vue"
 import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"

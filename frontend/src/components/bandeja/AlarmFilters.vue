@@ -73,24 +73,22 @@
       <template v-if="withDates">
         <label class="alarm-filter-field">
           <span>Desde</span>
-          <input
-            type="date"
-            :value="fechaDesde"
+          <CampoFecha
+            :model-value="fechaDesde"
             :max="fechaHasta || undefined"
             data-prueba="bandeja-desde"
             aria-label="Desde"
-            @change="$emit('update:fecha-desde', $event.target.value)"
+            @update:model-value="$emit('update:fecha-desde', $event)"
           />
         </label>
         <label class="alarm-filter-field">
           <span>Hasta</span>
-          <input
-            type="date"
-            :value="fechaHasta"
+          <CampoFecha
+            :model-value="fechaHasta"
             :min="fechaDesde || undefined"
             data-prueba="bandeja-hasta"
             aria-label="Hasta"
-            @change="$emit('update:fecha-hasta', $event.target.value)"
+            @update:model-value="$emit('update:fecha-hasta', $event)"
           />
         </label>
       </template>
@@ -121,6 +119,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 
 defineProps({

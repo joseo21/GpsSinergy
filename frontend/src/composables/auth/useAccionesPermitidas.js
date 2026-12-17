@@ -9,7 +9,8 @@ import { accionesPermitidas } from "../../utils/auth/accionesPermitidas.js"
  * no se muestra.
  */
 export const useAccionesPermitidas = (companyId) => {
-  const { canAccessFunction } = useAccessControl()
+  const { canAccessFunction, isPlatformAdmin } = useAccessControl()
 
-  return computed(() => accionesPermitidas(canAccessFunction, unref(companyId)))
+  return computed(() =>
+    accionesPermitidas(canAccessFunction, unref(companyId), { esPlataforma: Boolean(unref(isPlatformAdmin)) }))
 }

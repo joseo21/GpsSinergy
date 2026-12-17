@@ -45,8 +45,8 @@
         </fieldset>
         <fieldset class="date-range-field">
           <legend>Fecha de vencimiento</legend>
-          <label><span>Desde</span><input v-model="dueDateFrom" type="date" /></label>
-          <label><span>Hasta</span><input v-model="dueDateTo" type="date" /></label>
+          <label><span>Desde</span><CampoFecha v-model="dueDateFrom" /></label>
+          <label><span>Hasta</span><CampoFecha v-model="dueDateTo" /></label>
         </fieldset>
       </div>
     </aside>
@@ -310,6 +310,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, ref, watch } from "vue"
 const filtrosAbiertos = ref(false)
 import SvgIcon from "../icons/SvgIcon.vue"

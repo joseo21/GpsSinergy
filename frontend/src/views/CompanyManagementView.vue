@@ -103,6 +103,9 @@
       :get-company-health="getCompanyHealth"
       :can-edit="puedeEditarContacto"
       :motivo-sin-estado="motivoSinEstado"
+      :puede-eliminar-empresas="accionesDeEmpresas.empresaEliminar"
+      :eliminacion="eliminacion"
+      @delete-company="pedirEliminacion"
       @close="showConfigPanel = false"
       @edit-company="openEditCompanyModal"
       @toggle-company-status="pedirSuspension"
@@ -153,6 +156,59 @@
             @click="confirmarSuspension"
           >
             {{ suspendiendo ? "Guardando..." : confirmandoSuspension.suspender ? "Suspender empresa" : "Activar empresa" }}
+          </button>
+        </footer>
+      </section>
+    </div>
+
+    <!-- ELIMINAR UNA EMPRESA VACIA (17-12-2026): hay que escribir su nombre. -->
+    <div
+      v-if="confirmandoEliminacion"
+      class="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="empresas-eliminar-titulo"
+      @click.self="confirmandoEliminacion = null"
+      @keydown.esc="confirmandoEliminacion = null"
+    >
+      <section class="w-full max-w-[460px] overflow-hidden rounded-xl bg-white shadow-2xl" data-prueba="empresas-eliminar">
+        <header class="bg-[#102372] px-4 py-3">
+          <h2 id="empresas-eliminar-titulo" class="text-[14px] font-black text-white">
+            Eliminar {{ confirmandoEliminacion.name }}
+          </h2>
+        </header>
+        <div class="grid gap-2 px-4 py-4 text-[12px] font-semibold leading-relaxed text-[#102372]">
+          <p>La empresa no tiene activos, usuarios ni otros datos. Se elimina con su configuración y no se puede deshacer.</p>
+          <p class="text-slate-500">Sus registros de Auditoría se conservan.</p>
+          <label class="mt-1 grid gap-1">
+            <span>Para confirmar, escribe su nombre: <strong>{{ confirmandoEliminacion.name }}</strong></span>
+            <input
+              v-model="nombreParaEliminar"
+              type="text"
+              autocomplete="off"
+              data-prueba="empresas-eliminar-nombre"
+              class="h-10 rounded-md border border-[#d9d9d9] px-3 text-[13px] outline-none focus:border-[#FF6600]"
+            />
+          </label>
+          <p v-if="errorDeEliminacion" class="font-bold text-rose-700" role="alert">{{ errorDeEliminacion }}</p>
+        </div>
+        <footer class="flex justify-end gap-2 border-t border-[#d9d9d9] px-4 py-3">
+          <button
+            type="button"
+            class="h-10 rounded-md border border-[#102372] bg-white px-5 text-[13px] font-bold text-[#102372] hover:bg-[#f5f6f8]"
+            :disabled="eliminando"
+            @click="confirmandoEliminacion = null"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="h-10 rounded-md bg-red-600 px-5 text-[13px] font-bold text-white hover:bg-red-700 disabled:opacity-50"
+            data-prueba="empresas-eliminar-confirmar"
+            :disabled="eliminando || !nombreCoincide"
+            @click="confirmarEliminacion"
+          >
+            {{ eliminando ? "Eliminando…" : "Eliminar empresa" }}
           </button>
         </footer>
       </section>
@@ -249,6 +305,8 @@ const {
   closeEditorModal,
   saveCompanyFromModal,
   setSuspendida,
+  consultarEliminacion,
+  eliminarEmpresa,
   getCompanyHealth,
 } = useCompanyManagement({ esPlataforma: computed(() => Boolean(isPlatformAdmin.value)) })
 
@@ -277,6 +335,46 @@ const motivoSinEstado = computed(() => {
     return "La empresa está inactiva: suspender se aplica a una empresa activa."
   return ""
 })
+/* ELIMINAR (17-12-2026): al abrir la ficha se pregunta a la API si se puede. */
+const accionesDeEmpresas = useAccionesPermitidas(computed(() => ""))
+const eliminacion = ref(null)
+const confirmandoEliminacion = ref(null)
+const nombreParaEliminar = ref("")
+const errorDeEliminacion = ref("")
+const eliminando = ref(false)
+const limpio = (t) => String(t || "").split(/\s+/).filter(Boolean).join(" ").toLocaleLowerCase("es")
+const nombreCoincide = computed(() =>
+  Boolean(confirmandoEliminacion.value) && limpio(nombreParaEliminar.value) === limpio(confirmandoEliminacion.value.name))
+watch([showConfigPanel, () => selectedCompany.value?.id], async ([abierto, id]) => {
+  eliminacion.value = null
+  if (!abierto || !id || !accionesDeEmpresas.value.empresaEliminar) return
+  try {
+    const r = await consultarEliminacion(id)
+    if (selectedCompany.value?.id === id) eliminacion.value = r
+  } catch (e) {
+    eliminacion.value = { puede: false, motivo: `No se pudo saber si se puede eliminar: ${e?.message || e}` }
+  }
+})
+const pedirEliminacion = () => {
+  if (!eliminacion.value?.puede || !selectedCompany.value) return
+  nombreParaEliminar.value = ""
+  errorDeEliminacion.value = ""
+  confirmandoEliminacion.value = selectedCompany.value
+}
+const confirmarEliminacion = async () => {
+  if (!confirmandoEliminacion.value || eliminando.value || !nombreCoincide.value) return
+  eliminando.value = true
+  errorDeEliminacion.value = ""
+  try {
+    await eliminarEmpresa(confirmandoEliminacion.value.id, nombreParaEliminar.value)
+    confirmandoEliminacion.value = null
+    showConfigPanel.value = false
+  } catch (e) {
+    errorDeEliminacion.value = e?.message || "No se pudo eliminar."
+  } finally {
+    eliminando.value = false
+  }
+}
 const confirmandoSuspension = ref(null)
 const errorDeSuspension = ref("")
 const suspendiendo = ref(false)

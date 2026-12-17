@@ -68,11 +68,11 @@
             <div class="mt-2 space-y-3">
               <label class="block">
                 <span :class="etiquetaDeFiltro">Desde</span>
-                <input v-model="dateFrom" type="date" required :class="campoDeFiltro" data-prueba="desde" />
+                <CampoFecha v-model="dateFrom" required :class="campoDeFiltro" data-prueba="desde" />
               </label>
               <label class="block">
                 <span :class="etiquetaDeFiltro">Hasta</span>
-                <input v-model="dateTo" type="date" required :max="topeDeFecha || undefined" :class="campoDeFiltro" data-prueba="hasta" />
+                <CampoFecha v-model="dateTo" required :max="topeDeFecha || undefined" :class="campoDeFiltro" data-prueba="hasta" />
                 <span v-if="topeDeFecha" :class="ayudaDeFiltro">Hay datos hasta el {{ topeDeFecha }}.</span>
               </label>
               <div class="flex flex-wrap gap-1.5" data-prueba="atajos-periodo">
@@ -473,11 +473,11 @@
           <div class="grid grid-cols-2 gap-2">
             <label class="block">
               <span :class="etiquetaDeFiltro">Desde</span>
-              <input ref="campoDesde" v-model="dateFrom" type="date" required :class="campoDeFiltro" data-prueba="desde" />
+              <CampoFecha ref="campoDesde" v-model="dateFrom" required :class="campoDeFiltro" data-prueba="desde" />
             </label>
             <label class="block">
               <span :class="etiquetaDeFiltro">Hasta</span>
-              <input v-model="dateTo" type="date" required :max="topeDeFecha || undefined" :class="campoDeFiltro" data-prueba="hasta" />
+              <CampoFecha v-model="dateTo" required :max="topeDeFecha || undefined" :class="campoDeFiltro" data-prueba="hasta" />
             </label>
           </div>
           <p v-if="dateRangeError" class="text-[12px] font-semibold text-[#ff6600]">{{ dateRangeError }}</p>
@@ -1707,6 +1707,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import { useGruposDelInforme } from "../../composables/reports/useGruposDelInforme.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import ElegirVehiculosMovil from "./ejecutar/ElegirVehiculosMovil.vue"

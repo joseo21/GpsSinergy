@@ -70,7 +70,7 @@ await p.locator('[data-prueba="solapa-itinerarios"]').click()
 await p.waitForTimeout(800)
 
 ok(
-  (await p.locator('input[type="date"]').count()) >= 0,
+  (await p.locator('input[data-campo-fecha]').count()) >= 0,
   "la solapa de itinerarios abre",
 )
 
@@ -84,7 +84,7 @@ ok(
 await p.getByRole("button", { name: "Fecha", exact: true }).click()
 await p.waitForTimeout(300)
 
-const fechas = p.locator('input[type="date"]')
+const fechas = p.locator('input[data-campo-fecha]')
 await fechas.nth(0).fill(DIA_ITINERARIO)
 await fechas.nth(1).fill(DIA_ITINERARIO)
 

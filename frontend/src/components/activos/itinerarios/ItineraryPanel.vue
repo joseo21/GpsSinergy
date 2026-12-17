@@ -351,15 +351,13 @@
         </div>
 
         <div v-if="dateRange === 'custom'" class="grid grid-cols-2 gap-2">
-          <input
+          <CampoFecha
             v-model="fromDate"
-            type="date"
             class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/15"
           />
 
-          <input
+          <CampoFecha
             v-model="toDate"
-            type="date"
             class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2 text-[11px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/15"
           />
         </div>
@@ -570,6 +568,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../../ui/CampoFecha.vue"
 import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"

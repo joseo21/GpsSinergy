@@ -84,14 +84,23 @@ export const ACCIONES = {
   mantencionBorrar: ["maintenance-manage", "delete"],
 }
 
+/*
+ * SOLO LA CUENTA DE PLATAFORMA (17-12-2026). No es un permiso que se pueda
+ * conceder a un rol: la API mira `isPlatformAdmin`. Eliminar una empresa
+ * (POST /api/companies/{id}/eliminacion).
+ */
+export const SOLO_PLATAFORMA = ["empresaEliminar"]
+
 /**
  * `canAccessFunction(funcion, empresa, accion)` es la de `useAccessControl`,
  * que ya deja pasar todo a la cuenta de plataforma.
  */
-export const accionesPermitidas = (canAccessFunction, companyId = null) =>
-  Object.fromEntries(
+export const accionesPermitidas = (canAccessFunction, companyId = null, { esPlataforma = false } = {}) => ({
+  ...Object.fromEntries(
     Object.entries(ACCIONES).map(([clave, [funcion, accion]]) => [
       clave,
       Boolean(canAccessFunction?.(funcion, companyId || null, accion)),
     ]),
-  )
+  ),
+  ...Object.fromEntries(SOLO_PLATAFORMA.map((clave) => [clave, Boolean(esPlataforma)])),
+})

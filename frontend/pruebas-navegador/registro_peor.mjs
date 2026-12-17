@@ -96,8 +96,8 @@ const abrir = async (peor) => {
     .last()
   await tarjeta.getByRole("button", { name: "Ejecutar" }).click()
   await p.getByText("EJECUTAR INFORME").waitFor({ timeout: 20000 })
-  await p.locator('input[type="date"]').first().fill("2026-10-02")
-  await p.locator('input[type="date"]').nth(1).fill("2026-10-09")
+  await p.locator('input[data-campo-fecha]').first().fill("2026-10-02")
+  await p.locator('input[data-campo-fecha]').nth(1).fill("2026-10-09")
   // «Seleccionar visibles» es la casilla del encabezado de la tabla (10-12-2026).
   await p.locator('[data-prueba="casilla-todos"]').check()
   // La estimación viaja con un respiro de 350 ms.

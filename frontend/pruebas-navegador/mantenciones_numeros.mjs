@@ -206,7 +206,7 @@ console.log(`  plan por km: ${JSON.stringify({ interval: alta.cuerpo.interval, w
 
 // ── 4 · Un plan por tiempo: «Cada 6 meses» ─────────────────────────
 await abrirPlan("Revision tecnica")
-await asistente.locator("input[type='date']:visible").first().fill("2026-11-01")
+await asistente.locator("input[data-campo-fecha]:visible").first().fill("2026-11-01")
 await campo("modo-intervalo").click()
 await esperar(300)
 await campo("plan-intervalo-unidad").selectOption("meses")

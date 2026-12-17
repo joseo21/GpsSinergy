@@ -171,8 +171,8 @@ async function main() {
      * defecto fuera de los datos el informe sale con cero filas y
      * EXPORTAR queda deshabilitado. Ver `PERIODO` en `datos.mjs`.
      */
-    await pagina.locator('input[type="date"]').first().fill(PERIODO.desde)
-    await pagina.locator('input[type="date"]').nth(1).fill(PERIODO.hasta)
+    await pagina.locator('input[data-campo-fecha]').first().fill(PERIODO.desde)
+    await pagina.locator('input[data-campo-fecha]').nth(1).fill(PERIODO.hasta)
     /*
      * LO QUE EL INFORME PIDE ANTES DE GENERAR --las reglas de «Eventos de
      * reglas»--, con la MISMA tabla que usa `previa.mjs`. Sin esto

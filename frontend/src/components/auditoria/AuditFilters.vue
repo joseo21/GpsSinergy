@@ -34,12 +34,11 @@
       >
         <label class="flex min-w-0 items-center gap-1.5">
           <span class="date-label">Desde</span>
-          <input
-            :value="startDate"
+          <CampoFecha
+            :model-value="startDate"
             class="audit-date-input"
-            type="date"
             aria-label="Fecha desde"
-            @input="emit('update:start-date', $event.target.value)"
+            @update:model-value="emit('update:start-date', $event)"
           />
         </label>
 
@@ -47,12 +46,11 @@
 
         <label class="flex min-w-0 items-center gap-1.5">
           <span class="date-label">Hasta</span>
-          <input
-            :value="endDate"
+          <CampoFecha
+            :model-value="endDate"
             class="audit-date-input"
-            type="date"
             aria-label="Fecha hasta"
-            @input="emit('update:end-date', $event.target.value)"
+            @update:model-value="emit('update:end-date', $event)"
           />
         </label>
       </div>
@@ -187,6 +185,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import { computed, ref } from "vue"
 
 const props = defineProps({

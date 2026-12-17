@@ -93,7 +93,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
         await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer"); await p.waitForTimeout(700)
         const g = ultimoDe("/api/alertas/grupos")
         const desde = await p.locator("[data-prueba='bandeja-desde']").inputValue()
-        if (g?.query.fechaDesde !== AYER || g?.query.fechaHasta !== AYER || desde !== AYER) falla(`Bandeja: «Ayer» pidió ${JSON.stringify(g?.query)} con Desde ${desde}`)
+        if (g?.query.fechaDesde !== AYER || g?.query.fechaHasta !== AYER || desde !== `${AYER.slice(8, 10)}-${AYER.slice(5, 7)}-${AYER.slice(0, 4)}`) falla(`Bandeja: «Ayer» pidió ${JSON.stringify(g?.query)} con Desde ${desde}`)
         const tira = await p.locator("[data-prueba='tira-sin-iniciar']").innerText()
         const nota = await p.locator("[data-prueba='tira-con-filtro']").count()
         if (tira !== "1" || !nota) falla(`Bandeja: con filtro la tira dice ${tira} (nota ${nota})`)
@@ -104,9 +104,12 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
         await p.locator("[data-prueba='bandeja-desde']").fill(HOY); await p.locator("[data-prueba='bandeja-desde']").press("Tab"); await p.waitForTimeout(700)
         const antes = pedidos.length
         await p.locator("[data-prueba='bandeja-hasta']").fill(AYER); await p.locator("[data-prueba='bandeja-hasta']").press("Tab"); await p.waitForTimeout(700)
-        const error = await p.locator("[data-prueba='bandeja-error-fecha']").innerText().catch(() => "")
+        // El campo lo rechaza solo (su minimo es Desde) y dice por que (17-12-2026).
+        const error = (await p.locator("[data-prueba='bandeja-error-fecha']").innerText().catch(() => ""))
+          || ((await p.locator("[data-prueba='bandeja-hasta']").getAttribute("aria-invalid")) === "true"
+            ? await p.locator("[data-prueba='bandeja-hasta']").getAttribute("title") : "")
         const pidio = pedidos.slice(antes).some((x) => x.ruta === "/api/alertas/grupos")
-        if (!/anterior/.test(error) || pidio) falla(`Bandeja: «Hasta» antes de «Desde»: «${error}», pidió ${pidio}`)
+        if (!/anterior|antes del/.test(error || "") || pidio) falla(`Bandeja: «Hasta» antes de «Desde»: «${error}», pidió ${pidio}`)
         await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy"); await p.waitForTimeout(700)
         descargas.length = 0
         await p.locator("[data-prueba='bandeja-exportar']").click()

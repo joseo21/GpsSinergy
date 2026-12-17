@@ -44,18 +44,16 @@
 
       <div class="flex gap-2">
         <template v-if="datePreset === 'custom'">
-          <input
-            :value="dateFrom"
-            type="date"
+          <CampoFecha
+            :model-value="dateFrom"
             class="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-bold text-slate-700 outline-none transition focus:border-[#102372] lg:w-[140px]"
-            @input="$emit('update:dateFrom', $event.target.value)"
+            @update:model-value="$emit('update:dateFrom', $event)"
           />
 
-          <input
-            :value="dateTo"
-            type="date"
+          <CampoFecha
+            :model-value="dateTo"
             class="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-bold text-slate-700 outline-none transition focus:border-[#102372] lg:w-[140px]"
-            @input="$emit('update:dateTo', $event.target.value)"
+            @update:model-value="$emit('update:dateTo', $event)"
           />
         </template>
 
@@ -122,6 +120,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../../../ui/CampoFecha.vue"
 defineProps({
   metrics: {
     type: Array,

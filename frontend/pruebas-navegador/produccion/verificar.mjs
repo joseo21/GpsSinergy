@@ -893,7 +893,8 @@ const medirMapa = (p) =>
     const tira = await p.locator("[data-prueba='tira-sin-iniciar']").innerText()
     const enLista = Number(((cuenta.match(/([\d.]+) alertas?/) || [])[1] || "-1").replace(/\./g, ""))
     anota(`puede · Bandeja «Ayer» (${ayer}): Desde ${desde}, Hasta ${hasta}, lista «${cuenta.split("\n")[0]}» y API ${api.alertas_total} alertas, tira Sin iniciar ${tira} y API ${res.conFiltro?.sinAtender}`)
-    assert.ok(desde === ayer && hasta === ayer, `«Ayer» no llenó Desde/Hasta con ${ayer}`)
+    const ayerCl = `${ayer.slice(8, 10)}-${ayer.slice(5, 7)}-${ayer.slice(0, 4)}`
+    assert.ok(desde === ayerCl && hasta === ayerCl, `«Ayer» no llenó Desde/Hasta con ${ayerCl} (dd-mm-aaaa)`)
     assert.equal(enLista, api.alertas_total, "la lista de la bandeja no dice lo que la API con el mismo filtro")
     assert.equal(Number(tira.replace(/\./g, "")), res.conFiltro?.sinAtender, "la tira no sigue al filtro")
   }

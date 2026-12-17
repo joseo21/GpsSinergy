@@ -67,6 +67,7 @@ const ACCIONES = {
   "companies/editar": { titulo: "Ficha de la empresa editada" },
   "companies/suspender": { titulo: "Empresa suspendida", sensible: true },
   "companies/reactivar": { titulo: "Empresa reactivada", sensible: true },
+  "companies/eliminar": { titulo: "Empresa eliminada", sensible: true },
   "companies/contacto": { titulo: "Contacto de la empresa cambiado" },
 
   "assets/comando": { titulo: "Comando enviado al equipo", sensible: true },

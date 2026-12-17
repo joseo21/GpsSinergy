@@ -217,7 +217,7 @@
             <p v-if="selectedNeedsFollowUp" class="driver-photo-warning" role="status">Fecha agendada pasada: {{ licenseDateLabel(driverManagementStatus(selected, today).appointmentDate) }}. Resultado pendiente.</p>
             <div class="driver-reference-form">
               <label>Seguimiento<select v-model="draft.result" required :disabled="busy || !canEdit"><option value="" disabled>Seleccionar seguimiento</option><option v-for="option in managementOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
-              <label v-if="draft.result === 'appointment'">Fecha agendada<input v-model="draft.appointmentDate" type="date" :min="today" required :disabled="busy || !canEdit" /></label>
+              <label v-if="draft.result === 'appointment'">Fecha agendada<CampoFecha v-model="draft.appointmentDate" :min="today" required :disabled="busy || !canEdit" /></label>
               <label class="driver-reference-notes">Observacion (opcional)<textarea v-model="draft.observation" rows="2" maxlength="500" :disabled="busy || !canEdit" /></label>
             </div>
             <details v-if="selectedManagements.length" class="driver-management-history"><summary>Seguimientos registrados ({{ selectedManagements.length }})</summary><div v-for="entry in selectedManagements" :key="entry.id"><strong>{{ driverManagementLabel(entry.result) }}</strong><small>{{ licenseDateLabel(driverToday(entry.createdAt)) }} · {{ entry.author }}</small><small v-if="entry.appointmentDate">Fecha agendada: {{ licenseDateLabel(entry.appointmentDate) }}</small><p v-if="entry.observation">{{ entry.observation }}</p></div></details>
@@ -229,8 +229,8 @@
             <p v-if="dialogError" role="alert" class="driver-error">{{ dialogError }}</p>
             <template v-if="!renewalConfirmation">
               <div v-if="isRenewal" class="driver-reference-form">
-                <label v-if="disponible.fechaYNotas"><span>Fecha de renovacion <span class="driver-required">*</span></span><input v-model="draft.renewedOn" type="date" :min="renewalDateMin" :max="today" required /></label>
-                <label><span>Nueva fecha de vencimiento <span class="driver-required">*</span></span><input v-model="draft.expiresAt" type="date" :min="renewalMinDate" required /></label>
+                <label v-if="disponible.fechaYNotas"><span>Fecha de renovacion <span class="driver-required">*</span></span><CampoFecha v-model="draft.renewedOn" :min="renewalDateMin" :max="today" required /></label>
+                <label><span>Nueva fecha de vencimiento <span class="driver-required">*</span></span><CampoFecha v-model="draft.expiresAt" :min="renewalMinDate" required /></label>
                 <div class="driver-reference-class"><span>Clase de licencia <span class="driver-required">*</span></span>
                   <details class="driver-class-select"><summary>{{ draft.classes.join(', ') || 'Seleccionar clase' }}</summary><div class="driver-class-grid"><label v-for="item in LICENSE_CLASSES" :key="item" class="driver-class" :class="{ checked: draft.classes.includes(item) }"><input v-model="draft.classes" type="checkbox" :value="item" /><span>{{ item }}</span></label></div></details>
                 </div>
@@ -304,9 +304,8 @@
                   </div>
                   <label
                     >{{ isRenewal ? "Nuevo vencimiento" : "Fecha de vencimiento"
-                    }}<input
+                    }}<CampoFecha
                       v-model="draft.expiresAt"
-                      type="date"
                       required
                       :min="isRenewal ? renewalMinDate : isEditing ? renewalDateMin : undefined"
                   /></label>
@@ -559,6 +558,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import CampoNumero from "../ui/CampoNumero.vue"
 import {
   computed,

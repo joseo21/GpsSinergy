@@ -246,8 +246,8 @@ for (const { nombre, etiqueta, antes } of CORRIDAS) {
    * que el visor aparecia igual-- y "Exportar PDF" quedaba deshabilitado.
    * Parecia un defecto de la exportacion y era el almanaque.
    */
-  await p.locator('input[type="date"]').first().fill(PERIODO.desde)
-  await p.locator('input[type="date"]').nth(1).fill(PERIODO.hasta)
+  await p.locator('input[data-campo-fecha]').first().fill(PERIODO.desde)
+  await p.locator('input[data-campo-fecha]').nth(1).fill(PERIODO.hasta)
   await ANTES_DE_GENERAR[nombre]?.(p)
   await antes?.(p)
   await p.locator('[data-prueba="generar"]').click()

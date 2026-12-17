@@ -201,6 +201,18 @@ export const createApiCompaniesAdapter = () => {
     })
     await recargarAcceso()
   }
+  /* ELIMINAR UNA EMPRESA VACIA (17-12-2026): si se puede y por que no, y el
+   * borrado con su nombre escrito. Solo la cuenta de plataforma. */
+  const getCompanyDeletion = (companyId) =>
+    pedirAutenticado(`/api/companies/${encodeURIComponent(companyId)}/eliminacion`)
+  const deleteCompany = async (companyId, nombre) => {
+    const r = await pedirAutenticado(`/api/companies/${encodeURIComponent(companyId)}/eliminacion`, {
+      method: "POST",
+      body: JSON.stringify({ nombre }),
+    })
+    await recargarAcceso()
+    return r
+  }
   const updateAsset = () => sinEndpoint("editar un activo desde el modulo de empresas")
 
   return {
@@ -213,6 +225,8 @@ export const createApiCompaniesAdapter = () => {
     updateCompany,
     updateCompanyContact,
     setCompanySuspended,
+    getCompanyDeletion,
+    deleteCompany,
     updateAsset,
   }
 }

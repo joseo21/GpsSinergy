@@ -263,8 +263,8 @@
                         </option>
                       </select></label
                     >
-                    <label v-if="draft.readingSourceLabel !== 'Fecha/Hora'"><span>Fecha de inicio del plan</span><input v-model="draft.startDate" type="date" :max="maintenanceToday" @change="syncMaintenanceHistoricalReading" /></label>
-                    <label v-else><span>Fecha de inicio del plan</span><input v-model="draft.lastReading" type="date" /></label>
+                    <label v-if="draft.readingSourceLabel !== 'Fecha/Hora'"><span>Fecha de inicio del plan</span><CampoFecha v-model="draft.startDate" :max="maintenanceToday" @change="syncMaintenanceHistoricalReading" /></label>
+                    <label v-else><span>Fecha de inicio del plan</span><CampoFecha v-model="draft.lastReading" /></label>
                     <div v-if="draft.readingSourceLabel !== 'Fecha/Hora'" class="maintenance-gps-reading" role="status">
                       <div><span>{{ maintenanceDisplayedReadingTitle }}</span><small class="maintenance-reference-time">{{ maintenanceReferenceTimestamp }}</small></div>
                       <strong>{{ maintenanceDisplayedReading }}</strong>
@@ -289,7 +289,7 @@
                             ? "Proxima mantencion a las (horas)"
                             : "Proxima mantencion a los (km)"
                       }}<b class="text-rose-600"> *</b></span
-                      ><input v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="maintenanceScheduleValue" type="date" :min="draft.lastReading" required :aria-invalid="!isMaintenanceTargetValid" data-prueba="plan-proxima"
+                      ><CampoFecha v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="maintenanceScheduleValue" :min="draft.lastReading" required :aria-invalid="!isMaintenanceTargetValid" data-prueba="plan-proxima"
                       /><CampoNumero v-else v-model="maintenanceScheduleValue" :decimales="1" required :invalido="!isMaintenanceTargetValid" data-prueba="plan-proxima"
                       /><small class="maintenance-field-message" :class="{ error: !isMaintenanceTargetValid }" data-prueba="plan-mensaje">{{ mensajeDelObjetivo }}</small></label>
                     <label v-else class="maintenance-target-field"
@@ -397,7 +397,7 @@
                       ? "Proxima mantencion a las (horas)"
                       : "Proxima mantencion a los (km)"
                 }}</span>
-                <input v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="maintenanceScheduleValue" type="date" :min="draft.lastReading" required />
+                <CampoFecha v-if="draft.readingSourceLabel === 'Fecha/Hora'" v-model="maintenanceScheduleValue" :min="draft.lastReading" required />
                 <CampoNumero v-else v-model="maintenanceScheduleValue" :decimales="1" required :invalido="!isMaintenanceTargetValid" />
                 <small class="maintenance-field-message" :class="{ error: !isMaintenanceTargetValid }">{{ mensajeDelObjetivo }}</small>
               </label>
@@ -424,7 +424,7 @@
               </label>
 
               <section v-if="draft.readingSourceLabel !== 'Fecha/Hora'" class="maintenance-start-reading sm:col-span-2">
-                <label><span>Fecha de inicio del plan</span><input v-model="draft.startDate" type="date" :max="maintenanceToday" @change="syncMaintenanceHistoricalReading" /></label>
+                <label><span>Fecha de inicio del plan</span><CampoFecha v-model="draft.startDate" :max="maintenanceToday" @change="syncMaintenanceHistoricalReading" /></label>
                 <div role="status"><small>{{ maintenanceReferenceTimestamp }}</small></div>
               </section>
               <div v-if="draft.readingSourceLabel !== 'Fecha/Hora'" class="maintenance-gps-reading sm:col-span-2" role="status">
@@ -754,8 +754,8 @@
                     <fieldset class="order-wizard-group">
                     <legend>Fechas</legend>
                     <div class="order-wizard-fields">
-                    <label><span>Fecha planificada *</span><input v-model="draft.plannedStartDate" type="date" required /></label>
-                    <label><span>Fecha limite (opcional)</span><input v-model="draft.scheduledDate" type="date" :min="draft.plannedStartDate || undefined" /></label>
+                    <label><span>Fecha planificada *</span><CampoFecha v-model="draft.plannedStartDate" required /></label>
+                    <label><span>Fecha limite (opcional)</span><CampoFecha v-model="draft.scheduledDate" :min="draft.plannedStartDate || undefined" /></label>
                     </div>
                     </fieldset>
                     <fieldset class="order-wizard-group">
@@ -826,7 +826,7 @@
 
               <label class="maintenance-modal-field">
                 <span>Fecha límite de ejecución</span>
-                <input v-model="draft.scheduledDate" type="date" />
+                <CampoFecha v-model="draft.scheduledDate" />
               </label>
 
               <label class="maintenance-modal-field">
@@ -849,8 +849,8 @@
               <section class="work-order-planning-form sm:col-span-2">
                 <fieldset>
                   <legend><SvgIcon name="maintenance-calendar" />Fechas</legend>
-                  <label><span>Inicio planificado</span><input v-model="draft.plannedStartDate" type="date" :max="draft.scheduledDate || undefined" /></label>
-                  <label><span>Fecha limite de ejecucion</span><input v-model="draft.scheduledDate" type="date" :min="draft.plannedStartDate || undefined" required /></label>
+                  <label><span>Inicio planificado</span><CampoFecha v-model="draft.plannedStartDate" :max="draft.scheduledDate || undefined" /></label>
+                  <label><span>Fecha limite de ejecucion</span><CampoFecha v-model="draft.scheduledDate" :min="draft.plannedStartDate || undefined" required /></label>
                   <label><span>Hora limite</span><CampoHora v-model="draft.scheduledTime" opcional etiqueta="Hora limite" /></label>
                 </fieldset>
                 <fieldset>
@@ -1017,7 +1017,7 @@
                     </fieldset>
                     <label v-if="draft.updatePlanCycle" class="close-plan-next-value" :class="{ 'close-field-error': erroresVisibles.nextDueValue }" data-campo-cierre="nextDueValue">
                       <span>{{ closingPlanPreview.source === 'Fecha/Hora' ? 'Fecha del proximo vencimiento' : closingPlanPreview.source === 'Horometro' ? 'Proximo vencimiento (horas)' : 'Proximo vencimiento (km)' }} *</span>
-                      <input v-if="closingPlanPreview.source === 'Fecha/Hora'" v-model="draft.nextDueValue" type="date" :min="closingPlanPreview.min" required />
+                      <CampoFecha v-if="closingPlanPreview.source === 'Fecha/Hora'" v-model="draft.nextDueValue" :min="closingPlanPreview.min" required />
                       <CampoNumero v-else v-model="draft.nextDueValue" :decimales="1" required :invalido="Boolean(erroresVisibles.nextDueValue)" data-prueba="cierre-proximo" />
                       <em v-if="erroresVisibles.nextDueValue" class="close-field-message" role="alert">{{ erroresVisibles.nextDueValue }}</em>
                     </label>
@@ -1122,7 +1122,7 @@
                         <option>Otro</option>
                       </select></label
                     >
-                    <label><span>Fecha</span><input v-model="draft.date" type="date" /></label>
+                    <label><span>Fecha</span><CampoFecha v-model="draft.date" /></label>
                     <label><span>Taller</span><input v-model="draft.workshop" type="text" /></label>
                     <label
                       ><span>Factura / Documento</span><input v-model="draft.invoice" type="text"
@@ -1386,6 +1386,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import CampoHora from "../ui/CampoHora.vue"
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { descargarArchivo, descargarDesdeUrl } from "../../utils/descargarArchivo.js"

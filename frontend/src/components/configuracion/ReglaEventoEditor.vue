@@ -1521,9 +1521,8 @@
           <div v-if="retroactivo && puedeRetro" class="mt-2.5 flex flex-wrap items-end gap-2">
             <label class="block">
               <span class="sg-lbl">Desde</span>
-              <input
+              <CampoFecha
                 v-model="retroDesde"
-                type="date"
                 data-prueba="retro-desde"
                 :min="limitesRetro.piso || undefined"
                 :max="limitesRetro.tope || undefined"
@@ -1939,6 +1938,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import CampoHora from "../ui/CampoHora.vue"
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import CampoNumero from "../ui/CampoNumero.vue"

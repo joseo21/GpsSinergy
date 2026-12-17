@@ -122,6 +122,28 @@
             <p v-if="motivoSinEstado" class="mt-1.5 text-[9px] font-semibold leading-snug text-slate-400">
               {{ motivoSinEstado }}
             </p>
+
+            <!-- ELIMINAR (17-12-2026): solo la cuenta de plataforma y solo una
+                 empresa vacia; si no, el boton dice por que. -->
+            <template v-if="puedeEliminarEmpresas">
+              <button
+                type="button"
+                class="mt-2 h-9 w-full rounded-lg border border-red-300 bg-white text-[10px] font-black text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:border-[#d9d9d9] disabled:text-slate-400 disabled:hover:bg-white"
+                data-prueba="empresa-eliminar"
+                :disabled="!eliminacion || !eliminacion.puede"
+                :title="eliminacion?.motivo || undefined"
+                @click="$emit('delete-company')"
+              >
+                Eliminar empresa
+              </button>
+              <p
+                v-if="eliminacion?.motivo"
+                class="mt-1.5 text-[9px] font-semibold leading-snug text-slate-400"
+                data-prueba="empresa-eliminar-motivo"
+              >
+                {{ eliminacion.motivo }}
+              </p>
+            </template>
           </div>
         </aside>
 
@@ -223,6 +245,10 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  /* Eliminar (17-12-2026): `accionesPermitidas.empresaEliminar` y lo que dijo
+     la API (`{ puede, motivo }`), o null mientras pregunta. */
+  puedeEliminarEmpresas: { type: Boolean, default: false },
+  eliminacion: { type: Object, default: null },
   motivoSinEstado: {
     type: String,
     default: "",
@@ -245,7 +271,7 @@ const props = defineProps({
   },
 })
 
-defineEmits(["close", "edit-company", "toggle-company-status", "enter-company"])
+defineEmits(["close", "edit-company", "toggle-company-status", "enter-company", "delete-company"])
 
 const activeTab = ref("summary")
 

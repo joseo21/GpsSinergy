@@ -26,8 +26,8 @@
           <option v-for="asset in assetOptions" :key="asset" :value="asset">{{ asset }}</option>
         </select></label
       >
-      <label v-if="isHistory"><span>Fecha de cierre desde</span><input v-model="deadlineFrom" type="date" :max="deadlineTo || undefined" :aria-invalid="invalidDeadlineRange" /></label>
-      <label v-if="isHistory"><span>Hasta</span><input v-model="deadlineTo" type="date" :min="deadlineFrom || undefined" :aria-invalid="invalidDeadlineRange" /></label>
+      <label v-if="isHistory"><span>Fecha de cierre desde</span><CampoFecha v-model="deadlineFrom" :max="deadlineTo || undefined" :aria-invalid="invalidDeadlineRange" /></label>
+      <label v-if="isHistory"><span>Hasta</span><CampoFecha v-model="deadlineTo" :min="deadlineFrom || undefined" :aria-invalid="invalidDeadlineRange" /></label>
       <button type="button" class="clear" @click="clearLocalFilters">Limpiar</button>
       <p v-if="isHistory && invalidDeadlineRange" class="orders-date-error" role="alert">La fecha final debe ser igual o posterior a la inicial.</p>
     </div>
@@ -179,6 +179,7 @@
 </template>
 
 <script setup>
+import CampoFecha from "../ui/CampoFecha.vue"
 import { parseMaintenanceOrderDate as parseOrderDate, summarizeMaintenanceOrders } from "../../utils/maintenance/maintenanceOrderSummary.js"
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import SvgIcon from "../icons/SvgIcon.vue"
