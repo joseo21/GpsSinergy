@@ -273,6 +273,33 @@
                 No se cambió el estado: {{ statusError }}
               </p>
             </section>
+
+            <!-- BLOQUEO POR INTENTOS FALLIDOS (17-12-2026): solo si la cuenta
+                 está bloqueada, y solo lo recibe la cuenta de plataforma. -->
+            <section
+              v-if="bloqueo"
+              class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5"
+              data-prueba="usuario-bloqueo"
+            >
+              <div class="min-w-0">
+                <h3 class="text-[13px] font-black text-[#102372]">Cuenta bloqueada</h3>
+                <p class="mt-1 text-[11px] font-semibold text-amber-800" data-prueba="usuario-bloqueo-texto">
+                  {{ bloqueo.texto }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="h-9 shrink-0 rounded-lg border border-amber-300 bg-white px-4 text-[11px] font-black text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+                :disabled="desbloqueando"
+                data-prueba="usuario-desbloquear"
+                @click="$emit('unlock-user')"
+              >
+                {{ desbloqueando ? "Desbloqueando…" : "Desbloquear" }}
+              </button>
+              <p v-if="errorDeDesbloqueo" class="w-full text-[11px] font-bold text-red-600">
+                No se desbloqueó: {{ errorDeDesbloqueo }}
+              </p>
+            </section>
           </div>
         </template>
 
@@ -651,6 +678,19 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  // { minutos, hora, texto } si la cuenta está bloqueada; null si no.
+  bloqueo: {
+    type: Object,
+    default: null,
+  },
+  desbloqueando: {
+    type: Boolean,
+    default: false,
+  },
+  errorDeDesbloqueo: {
+    type: String,
+    default: "",
+  },
   // Sumar, quitar o apagar un acceso no tiene endpoint: se muestra
   // deshabilitado con el motivo en vez de fallar en la consola.
   accesosSinEndpoint: {
@@ -663,6 +703,7 @@ const emit = defineEmits([
   "impersonate-user",
   "edit-user",
   "toggle-user-status",
+  "unlock-user",
   "add-application-access",
   "update-access-role",
   "toggle-access-status",

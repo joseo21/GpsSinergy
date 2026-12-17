@@ -154,6 +154,22 @@ assert.match(await p.innerText("header"), /Conductores/, "la cabecera dice el m�
 await p.screenshot({ path: `${SALIDA}/1440-lista.png` })
 console.log("  la lista sale de /api/conductores")
 
+// ── exportar queda en Auditoría (17-12-2026): datos personales ─────────
+const avisosDeExportacion = []
+p.on("request", (q) => { if (q.url().includes("/api/audit/exportacion")) avisosDeExportacion.push(q.postDataJSON()) })
+const bajadaDeConductores = p.waitForEvent("download", { timeout: 30000 })
+await p.locator(".driver-export-control > button").click()
+await p.getByRole("button", { name: "Excel (.xlsx)" }).click()
+await bajadaDeConductores
+await p.waitForTimeout(600)
+assert.equal(avisosDeExportacion.length, 1, "exportar avisa UNA vez a Auditoría")
+const aviso = avisosDeExportacion[0]
+assert.deepEqual([aviso.companyId, aviso.modulo, aviso.formato], ["company-001", "conductores", "excel"],
+  `qué se exportó: ${JSON.stringify(aviso)}`)
+assert.ok(aviso.filas >= 1 && /Todos|Vigentes|clases/.test(aviso.filtros), `cuántas filas y con qué filtros: ${JSON.stringify(aviso)}`)
+assert.ok(!JSON.stringify(aviso).includes("Beto"), "el aviso no lleva los datos del archivo")
+console.log(`  exportar: Auditoría recibe «conductores, excel, ${aviso.filas} filas» y no el archivo`)
+
 // ── lo que la API no guarda, no se ofrece ──────────────────────────────
 const dialogo = p.locator("dialog[open]")
 await p.getByRole("button", { name: "Ver licencia de Carla Soto" }).click()

@@ -5,6 +5,7 @@ import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { createApiAccessAdapter } from "../access/apiAccessAdapter.js"
 import {
   antesYDespues,
+  antesYDespuesDeDiferencias,
   lineasDeDetalle,
   nombreDeEntidad,
   nombreDeModulo,
@@ -111,6 +112,10 @@ const registroDesdeApi = (fila, indice, ayudasDeNombre = ayudas.value) => {
       ...(fila.detail && typeof fila.detail === "object" ? fila.detail : {}),
       // Los guardados de Configuración llenan «Antes» y «Después» de la ficha.
       ...(Array.isArray(fila.detail?.cambios) ? antesYDespues(fila.detail.cambios) : {}),
+      // Lo que escribe el ayudante común de la API desde el 17-12-2026.
+      ...(Array.isArray(fila.detail?.diferencias)
+        ? antesYDespuesDeDiferencias(fila.detail.diferencias, ayudasDeNombre)
+        : {}),
       ...(fila.ip ? { ip: fila.ip } : {}),
     },
   }
@@ -131,8 +136,14 @@ const error = ref(null)
 /** Ultima empresa consultada, para no repetir la peticion al azar. */
 let ultimaConsulta = null
 
-export const recargarAuditoria = async ({ companyId = "", limite = LIMITE_DE_AUDITORIA } = {}) => {
-  const consulta = `${companyId}|${limite}`
+const claveDeConsulta = ({ companyId = "", limite = LIMITE_DE_AUDITORIA, desde = "", hasta = "",
+  modulo = "", accion = "", usuario = "" } = {}) =>
+  [companyId, limite, desde, hasta, modulo, accion, usuario].join("|")
+
+export const recargarAuditoria = async (opciones = {}) => {
+  const { companyId = "", limite = LIMITE_DE_AUDITORIA, desde = "", hasta = "", modulo = "",
+    accion = "", usuario = "" } = opciones
+  const consulta = claveDeConsulta(opciones)
 
   cargando.value = true
   error.value = null
@@ -141,6 +152,12 @@ export const recargarAuditoria = async ({ companyId = "", limite = LIMITE_DE_AUD
     const parametros = new URLSearchParams({ limite: String(limite) })
 
     if (companyId) parametros.set("companyId", companyId)
+    // Los filtros van al servidor (17-12-2026); el usuario, por su número.
+    if (desde) parametros.set("desde", desde)
+    if (hasta) parametros.set("hasta", hasta)
+    if (modulo) parametros.set("modulo", modulo)
+    if (accion) parametros.set("accion", accion)
+    if (usuario) parametros.set("usuario", String(usuario).replace(/^user-0*/, ""))
 
     const filas = (await pedirAutenticado(`/api/audit?${parametros}`)) || []
 
@@ -161,7 +178,7 @@ export const recargarAuditoria = async ({ companyId = "", limite = LIMITE_DE_AUD
 
 /** Evita repetir la consulta si ya se trajo lo mismo. */
 export const asegurarAuditoria = async (opciones = {}) => {
-  const consulta = `${opciones.companyId || ""}|${opciones.limite || LIMITE_DE_AUDITORIA}`
+  const consulta = claveDeConsulta(opciones)
 
   if (consulta === ultimaConsulta) return registros.value
 

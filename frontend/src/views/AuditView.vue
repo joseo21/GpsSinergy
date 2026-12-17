@@ -46,6 +46,8 @@
           :selected-action="selectedAction"
           :selected-module="selectedModule"
           :selected-status="selectedStatus"
+          :selected-user="selectedUser"
+          :user-options="userOptions"
           :start-date="selectedStartDate"
           :status-options="statusOptions"
           @clear-filters="clearFilters"
@@ -55,6 +57,7 @@
           @update:selected-action="selectedAction = $event"
           @update:selected-module="selectedModule = $event"
           @update:selected-status="updateSelectedStatus"
+          @update:selected-user="selectedUser = $event"
           @update:start-date="selectedStartDate = $event"
         />
       </div>
@@ -147,8 +150,8 @@
           class="shrink-0 border-b border-[#e6ebf2] bg-[#fff7ed] px-4 py-2 text-[11px] font-bold text-[#9a3412]"
           data-prueba="auditoria-tope"
         >
-          Se muestran los {{ LIMITE_DE_AUDITORIA }} registros más recientes: los filtros no
-          alcanzan a los anteriores.
+          Se muestran los {{ LIMITE_DE_AUDITORIA }} registros más recientes con estos filtros: acota
+          las fechas, el módulo o el usuario para ver los anteriores.
         </p>
 
         <!-- LISTADO + DETALLE -->
@@ -233,7 +236,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import AuditActivityTable from "../components/auditoria/AuditActivityTable.vue"
@@ -244,6 +247,7 @@ import { useDebouncedValue } from "../composables/ui/useDebouncedValue.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { useAccessService } from "../services/access/useAccessService.js"
 import { LIMITE_DE_AUDITORIA } from "../services/audit/apiAuditAdapter.js"
+import { anotarExportacion } from "../services/audit/anotarExportacion.js"
 import { useAuditService } from "../services/audit/useAuditService.js"
 import { nombreDeModulo, nombreDeTipoDeEntidad } from "../utils/auditoria/textosDeAuditoria.js"
 import { descargarArchivo } from "../utils/descargarArchivo.js"
@@ -284,6 +288,7 @@ watch(
 const selectedAction = ref("")
 const selectedModule = ref("")
 const selectedStatus = ref("")
+const selectedUser = ref("")
 const selectedCategory = ref("all")
 const selectedStartDate = ref("")
 const selectedEndDate = ref("")
@@ -317,8 +322,48 @@ const severityLabels = {
 
 const currentCompanyId = computed(() => String(route.params.empresaId || ""))
 
-// Se pide al entrar y al cambiar de empresa: la API acota por empresa.
-watch(currentCompanyId, (companyId) => cargarAuditoria({ companyId }), { immediate: true })
+// LOS FILTROS VAN AL SERVIDOR (17-12-2026): fechas, módulo, acción y
+// usuario. Antes llegaban las últimas 500 filas de 90 días y se filtraba
+// aca, asi que lo de una persona en octubre no aparecía aunque estuviera
+// guardado. Sin fechas, la API trae los últimos 90 días; con fechas,
+// cualquier periodo. El texto y el estado se siguen filtrando aca.
+const consultaDeAuditoria = computed(() => {
+  const [modulo, accion] = selectedAction.value ? selectedAction.value.split("/") : [selectedModule.value, ""]
+  return {
+    companyId: currentCompanyId.value,
+    desde: selectedStartDate.value,
+    hasta: selectedEndDate.value,
+    modulo: modulo || selectedModule.value,
+    accion: accion || "",
+    usuario: selectedUser.value.replace(/^user-0*/, ""),
+  }
+})
+const consultaDebounced = useDebouncedValue(consultaDeAuditoria, 250)
+watch(consultaDebounced, (consulta) => cargarAuditoria(consulta), { immediate: true })
+
+// Las personas que aparecieron en esta sesión: con un usuario elegido la
+// lista trae solo lo suyo, y el filtro no puede quedarse con una opción.
+const personasVistas = shallowRef(new Map())
+watch(
+  registrosDeLaApi,
+  (filas) => {
+    const mapa = new Map(personasVistas.value)
+    let cambio = false
+    for (const r of filas) {
+      if (r.actorId && r.actorId !== "anonymous" && !mapa.has(r.actorId)) {
+        mapa.set(r.actorId, r.actorName)
+        cambio = true
+      }
+    }
+    if (cambio) personasVistas.value = mapa
+  },
+  { immediate: true },
+)
+const userOptions = computed(() =>
+  [...personasVistas.value]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "es")),
+)
 
 const companiesById = computed(() => {
   return new Map(companies.value.map((company) => [String(company.id), company]))
@@ -414,6 +459,7 @@ const hasActiveFilters = computed(() => {
     selectedAction.value ||
     selectedModule.value ||
     selectedStatus.value ||
+    selectedUser.value ||
     selectedCategory.value !== "all" ||
     selectedStartDate.value ||
     selectedEndDate.value,
@@ -436,6 +482,7 @@ function filtrarRegistros({ conCategoria }) {
     if (selectedAction.value && record.action !== selectedAction.value) return false
     if (selectedModule.value && record.module !== selectedModule.value) return false
     if (selectedStatus.value && record.status !== selectedStatus.value) return false
+    if (selectedUser.value && record.actorId !== selectedUser.value) return false
     if (startTime !== null || endTime !== null) {
       const recordTime = new Date(record.timestamp).getTime()
 
@@ -535,6 +582,7 @@ const clearFilters = () => {
   selectedAction.value = ""
   selectedModule.value = ""
   selectedStatus.value = ""
+  selectedUser.value = ""
   selectedCategory.value = "all"
   selectedStartDate.value = ""
   selectedEndDate.value = ""
@@ -753,6 +801,22 @@ const exportAuditCsv = () => {
   })
 
   descargarArchivo(blob, "auditoria-sinergy.csv", "text/csv;charset=utf-8")
+  anotarExportacion({
+    companyId: currentCompanyId.value,
+    modulo: "auditoria",
+    formato: "csv",
+    filas: rows.length,
+    filtros: [
+      selectedStartDate.value && `Desde ${selectedStartDate.value}`,
+      selectedEndDate.value && `Hasta ${selectedEndDate.value}`,
+      selectedModule.value && `Módulo ${getModuleLabel(selectedModule.value)}`,
+      selectedAction.value && `Acción ${getActionLabel(selectedAction.value)}`,
+      selectedUser.value && `Usuario ${personasVistas.value.get(selectedUser.value) || selectedUser.value}`,
+      debouncedSearchTerm.value && `Búsqueda «${debouncedSearchTerm.value}»`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  })
 }
 
 watch(
@@ -761,6 +825,7 @@ watch(
     selectedAction,
     selectedModule,
     selectedStatus,
+    selectedUser,
     selectedCategory,
     selectedStartDate,
     selectedEndDate,

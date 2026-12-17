@@ -45,6 +45,9 @@ export const MODULOS = {
   correo: "Correo",
   correo_alta: "Correo",
   audit: "Auditoría",
+  auditoria: "Auditoría",
+  variables: "Variables calculadas",
+  plataforma: "Plataforma",
 }
 
 /*
@@ -57,11 +60,17 @@ const ACCIONES = {
   "auth/login_fallido": { titulo: "Intento de ingreso fallido", fallido: true },
   "auth/cambio_password": { titulo: "Cambio de contraseña", acceso: true },
   "auth/reuso_token_revocado": { titulo: "Sesión revocada reutilizada", fallido: true, sensible: true },
+  // 17-12-2026: los intentos con un correo que no existe se anotan SIN lo
+  // escrito, y el bloqueo por intentos fallidos funciona desde ese día.
+  "auth/login_desconocido": { titulo: "Intento con un correo desconocido", fallido: true },
+  "auth/login_bloqueado": { titulo: "Intento con la cuenta bloqueada", fallido: true, sensible: true },
+  "auth/logout": { titulo: "Cierre de sesión" },
 
   "users/crear": { titulo: "Usuario creado", acceso: true },
   "users/editar": { titulo: "Usuario editado", acceso: true },
   "users/eliminar": { titulo: "Usuario eliminado", acceso: true, sensible: true },
   "users/permisos": { titulo: "Permisos actualizados", acceso: true, sensible: true },
+  "users/desbloquear": { titulo: "Cuenta desbloqueada", acceso: true, sensible: true },
 
   "companies/crear": { titulo: "Empresa creada" },
   "companies/editar": { titulo: "Ficha de la empresa editada" },
@@ -71,8 +80,14 @@ const ACCIONES = {
   "companies/contacto": { titulo: "Contacto de la empresa cambiado" },
 
   "assets/comando": { titulo: "Comando enviado al equipo", sensible: true },
-  "activos/actualizar": { titulo: "Activo editado" },
-  "activos/borrar": { titulo: "Activo eliminado", sensible: true },
+  "activos/actualizar": { titulo: "Ruta esperada guardada" },
+  "activos/crear": { titulo: "Ruta esperada creada" },
+  "activos/borrar": { titulo: "Ruta esperada eliminada", sensible: true },
+  "activos/activo_crear": { titulo: "Activo creado" },
+  "activos/activo_editar": { titulo: "Activo editado" },
+  "activos/activo_eliminar": { titulo: "Activo dado de baja", sensible: true },
+  "activos/sensores_guardar": { titulo: "Sensores del vehículo cambiados" },
+  "activos/sensores_copiar": { titulo: "Sensores copiados a otros vehículos" },
   "activos/etiqueta_crear": { titulo: "Etiqueta creada", etiqueta: true },
   "activos/etiqueta_editar": { titulo: "Etiqueta editada", etiqueta: true },
   "activos/etiqueta_eliminar": { titulo: "Etiqueta eliminada", etiqueta: true, sensible: true },
@@ -116,6 +131,8 @@ const ACCIONES = {
   // La escribe db/herramientas/limpiar_geocercas_duplicadas.py, no la API.
   "geofences/limpiar_duplicados": { titulo: "Limpieza de geocercas duplicadas", sensible: true },
   "geofences/grupo_eliminar": { titulo: "Grupo de geocercas eliminado", sensible: true },
+  "geofences/grupo_crear": { titulo: "Grupo de geocercas creado" },
+  "geofences/grupo_renombrar": { titulo: "Grupo de geocercas renombrado" },
 
   "alertas/alerta_atender": { titulo: "Alerta atendida" },
   "alertas/alerta_atender_masiva": { titulo: "Alertas atendidas en conjunto", sensible: true },
@@ -155,6 +172,24 @@ const ACCIONES = {
   "mantenciones/tipo_copiar": { titulo: "Tipo de fábrica copiado para la empresa" },
   "mantenciones/costo_agregar": { titulo: "Costo agregado" },
   "mantenciones/costo_eliminar": { titulo: "Costo eliminado" },
+  "mantenciones/evidencia_subir": { titulo: "Evidencia subida" },
+  "mantenciones/evidencia_borrar": { titulo: "Evidencia eliminada", sensible: true },
+  "mantenciones/ot_cerrar": { titulo: "Orden de trabajo cerrada" },
+  "mantenciones/plan_renovar": { titulo: "Plan de mantención renovado" },
+
+  "variables/variable_crear": { titulo: "Variable calculada creada" },
+  "variables/variable_editar": { titulo: "Variable calculada editada" },
+  "variables/variable_activar": { titulo: "Variable calculada activada" },
+  "variables/variable_desactivar": { titulo: "Variable calculada desactivada" },
+  "variables/variable_eliminar": { titulo: "Variable calculada eliminada", sensible: true },
+
+  "plataforma/rechazado_ignorar": { titulo: "Equipo rechazado ignorado" },
+  "plataforma/rechazado_volver": { titulo: "Equipo rechazado vuelto a mostrar" },
+
+  // 17-12-2026: las exportaciones con datos personales (decisión del
+  // usuario). Se anota qué, cuántas filas y con qué filtros; nunca el archivo.
+  "conductores/exportar": { titulo: "Conductores exportados", sensible: true },
+  "auditoria/exportar": { titulo: "Auditoría exportada", sensible: true },
 
   "correo/correo_configurar": { titulo: "Aviso por correo configurado" },
   "correo/correo_baja": { titulo: "Baja de avisos por correo" },
@@ -236,6 +271,10 @@ const ENTIDADES = {
   tipo_vehiculo: "Tipo de vehículo",
   session: "Sesión",
   empresa: "Empresa",
+  maintenance_evidence: "Evidencia",
+  variable_calculada: "Variable calculada",
+  imei: "Equipo rechazado",
+  exportacion: "Exportación",
 }
 
 /** El tipo de registro en castellano («device» -> «Equipo»), o nada: un
@@ -354,6 +393,48 @@ const CAMPOS = {
   licencias: "Licencias borradas",
   archivos: "Fotos y comprobantes borrados",
   registrosAnonimizados: "Registros de Auditoría sin sus datos",
+  // 17-12-2026: los campos de lo que se empezó a auditar ese día.
+  imei: "IMEI",
+  patente: "Patente",
+  modelo: "Modelo del equipo",
+  asset_type: "Tipo de vehículo",
+  map_icon: "Ícono",
+  conductor: "Conductor",
+  sucursal: "Sucursal",
+  marca: "Marca",
+  modelo_vehiculo: "Modelo del vehículo",
+  anio: "Año",
+  vin: "VIN",
+  color: "Color",
+  sim: "SIM",
+  no_mide_motor: "No mide el motor",
+  ralenti_operativo: "Ralentí operativo",
+  capacidad_estanque_l: "Capacidad del estanque (L)",
+  etiquetas: "Etiquetas",
+  destinos: "Copiado a",
+  nombres: "Nombres copiados",
+  rangos: "Rangos copiados",
+  tipoDeArchivo: "Tipo de archivo",
+  bytes: "Tamaño (bytes)",
+  orden: "Orden",
+  configuracion: "Configuración de la vista",
+  predeterminada: "Vista predeterminada",
+  compartidaCon: "Compartida con (personas)",
+  empresa: "Empresa",
+  clave: "Nombre interno",
+  etiqueta: "Nombre para el cliente",
+  unidad: "Unidad",
+  formula: "Script",
+  tabla: "Tabla de calibración",
+  modelos: "Modelos",
+  mostrarEnDetalle: "Mostrar en el detalle",
+  desactivada: "Quedó desactivada",
+  adjuntarPdf: "Adjuntar PDF",
+  excluidos: "Quedaron fuera",
+  formato: "Formato",
+  filtros: "Filtros",
+  bloqueadaHasta: "Bloqueada hasta",
+  intentosFallidos: "Intentos fallidos",
 }
 
 /* Claves que son de la máquina y no le dicen nada a quien lee. */
@@ -545,6 +626,24 @@ export const antesYDespues = (cambios = []) => {
     const nombre = CAMPOS_DE_CONFIGURACION[c.campo] || c.campo
     if (c.antes !== null && c.antes !== undefined) antes[nombre] = conUnidad(c.antes, c.unidad, c.origenAntes)
     despues[nombre] = conUnidad(c.despues, c.unidad, c.origenDespues)
+  }
+  return { before: antes, after: despues }
+}
+
+/**
+ * La ficha «Antes / Después» desde `diferencias` (17-12-2026): lo que
+ * escribe el ayudante común de la API (`auditoria.detalle`), un campo por
+ * fila y solo los que cambiaron. Un valor que no existía antes (un sensor
+ * nuevo) aparece solo en «Después».
+ */
+export const antesYDespuesDeDiferencias = (diferencias = [], ayudas = {}) => {
+  const antes = {}
+  const despues = {}
+  for (const d of Array.isArray(diferencias) ? diferencias : []) {
+    if (!d || !d.campo) continue
+    const nombre = nombreDeCampo(d.campo)
+    if (d.antes !== null && d.antes !== undefined && d.antes !== "") antes[nombre] = valorLegible(d.campo, d.antes, ayudas)
+    despues[nombre] = valorLegible(d.campo, d.despues, ayudas)
   }
   return { before: antes, after: despues }
 }

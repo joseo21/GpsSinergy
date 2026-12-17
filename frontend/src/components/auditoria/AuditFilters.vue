@@ -139,6 +139,25 @@
               </select>
             </label>
 
+            <!-- USUARIO (17-12-2026): quien hizo la accion. Va al servidor, asi
+                 que encuentra lo de esa persona aunque sea de hace meses. -->
+            <label>
+              <span class="filter-label"> Usuario </span>
+
+              <select
+                :value="selectedUser"
+                class="filter-select"
+                data-prueba="auditoria-filtro-usuario"
+                @change="emit('update:selected-user', $event.target.value)"
+              >
+                <option value="">Todos los usuarios</option>
+
+                <option v-for="user in userOptions" :key="user.id" :value="user.id">
+                  {{ user.name }}
+                </option>
+              </select>
+            </label>
+
             <!-- ESTADO -->
             <label>
               <span class="filter-label"> Estado </span>
@@ -241,6 +260,14 @@ const props = defineProps({
     type: String,
     default: "",
   },
+  selectedUser: {
+    type: String,
+    default: "",
+  },
+  userOptions: {
+    type: Array,
+    default: () => [],
+  },
   startDate: {
     type: String,
     default: "",
@@ -259,13 +286,14 @@ const emit = defineEmits([
   "update:selected-action",
   "update:selected-module",
   "update:selected-status",
+  "update:selected-user",
   "update:start-date",
 ])
 
 const showAdvancedFilters = ref(false)
 
 const hasAdvancedFilters = computed(() => {
-  return Boolean(props.selectedAction || props.selectedModule || props.selectedStatus)
+  return Boolean(props.selectedAction || props.selectedModule || props.selectedStatus || props.selectedUser)
 })
 
 const handleClearFilters = () => {

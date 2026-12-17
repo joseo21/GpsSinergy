@@ -558,6 +558,7 @@
 </template>
 
 <script setup>
+import { anotarExportacion } from "../../services/audit/anotarExportacion.js"
 import CampoFecha from "../ui/CampoFecha.vue"
 import CampoNumero from "../ui/CampoNumero.vue"
 import {
@@ -1241,18 +1242,27 @@ const exportReport = async (format) => {
             .exportDriverLicensesPdf
         : (await import("../../services/maintenance/driverLicenseExcelExport.js"))
             .exportDriverLicenses
+    const filters = [
+      states.find((item) => item.key === status.value)?.label || "Todos",
+      licenseClass.value === "all" ? "Todas las clases" : `Clase ${licenseClass.value}`,
+      delayedSearch.value ? `Busqueda: ${delayedSearch.value}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ")
     await exporter(rows, {
       companyName: props.companyName,
       today: today.value,
       reportWidthPx: document.documentElement.clientWidth - 32,
-      filters: [
-        states.find((item) => item.key === status.value)?.label || "Todos",
-        licenseClass.value === "all" ? "Todas las clases" : `Clase ${licenseClass.value}`,
-        delayedSearch.value ? `Busqueda: ${delayedSearch.value}` : "",
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      filters,
       shouldDownload: () => alive && active && canView.value && currentUser.value?.id === userId,
+    })
+    // Datos personales (RUT, licencias): la exportación queda en Auditoría.
+    anotarExportacion({
+      companyId: props.companyId,
+      modulo: "conductores",
+      formato: format === "pdf" ? "pdf" : "excel",
+      filas: rows.length,
+      filtros: filters,
     })
   } catch (failure) {
     if (alive && active) error.value = `No se pudo exportar: ${failure.message}`

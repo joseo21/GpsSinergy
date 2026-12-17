@@ -175,9 +175,13 @@
               :status-error="errorDeEstado"
               :motivo-sin-estado="motivoSinEstado"
               :accesos-sin-endpoint="true"
+              :bloqueo="bloqueoDelSeleccionado"
+              :desbloqueando="Boolean(desbloqueando) && desbloqueando === String(selectedUser?.id || '')"
+              :error-de-desbloqueo="errorDeDesbloqueo"
               @impersonate-user="handleImpersonateSelectedUser"
               @edit-user="handleOpenEditUserModal"
               @toggle-user-status="handleToggleSelectedUserStatus"
+              @unlock-user="desbloquearCuenta(selectedUser?.id)"
               @add-application-access="handleAddApplicationAccess"
               @update-access-role="handleUpdateAccessRole"
               @toggle-access-status="handleToggleAccessStatus"
@@ -242,6 +246,7 @@ import { useRoute, useRouter } from "vue-router"
 import UserAccessDetail from "../components/users/UserAccessDetail.vue"
 import UserFiltersBar from "../components/users/UserFiltersBar.vue"
 import UserListPanel from "../components/usuarios/UserListPanel.vue"
+import { useBloqueosDeCuentas } from "../composables/usuarios/useBloqueosDeCuentas.js"
 const RoleManagerModal = defineAsyncComponent(
   () => import("../components/users/RoleManagerModal.vue"),
 )
@@ -298,6 +303,19 @@ asegurarRoles()
 asegurarObjetosAcotables()
 
 const showUserDrawer = ref(false)
+
+// DESBLOQUEAR A MANO (17-12-2026): solo la cuenta de plataforma, solo con la
+// cuenta bloqueada. Se pregunta al abrir la pantalla y al abrir un usuario.
+const {
+  bloqueoDe,
+  cargar: cargarBloqueos,
+  desbloquear: desbloquearCuenta,
+  desbloqueando,
+  error: errorDeDesbloqueo,
+} = useBloqueosDeCuentas(isPlatformAdmin)
+watch(showUserDrawer, (abierto) => {
+  if (abierto) cargarBloqueos()
+})
 
 const routeCompanyId = computed(() => {
   return route.params.empresaId || null
@@ -795,11 +813,14 @@ watch(showUserDrawer, (isOpen) => {
 
 onMounted(() => {
   preloadWhenIdle([loadUserEditorModal])
+  cargarBloqueos()
 
   if (typeof window !== "undefined") {
     window.addEventListener("keydown", handleDrawerKeydown)
   }
 })
+
+const bloqueoDelSeleccionado = computed(() => (isPlatformAdmin.value ? bloqueoDe(selectedUser.value?.id) : null))
 
 onBeforeUnmount(() => {
   unlockBodyScroll()
