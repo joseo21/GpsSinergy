@@ -29,22 +29,27 @@ const ultima = ref(String(readStorageValue(CLAVE_ULTIMA_EMPRESA) || ""))
 export const ultimaEmpresaElegida = ultima
 
 /** La anota el router al entrar a una pantalla de empresa. */
-export const recordarEmpresa = (empresaId, { porDefecto = "" } = {}) => {
+export const recordarEmpresa = (empresaId) => {
   const id = String(empresaId || "")
   ultima.value = id
   if (id) writeStorageValue(CLAVE_ULTIMA_EMPRESA, id)
   else removeStorageValue(CLAVE_ULTIMA_EMPRESA)
-  // Y EN EL SERVIDOR (17-12-2026): al volver a entrar --desde este u otro
-  // computador, o el celular-- se abre la última empresa que usó.
-  //
-  // ENTRAR NO ESCRIBE (regla del 11-11-2026): si no hay nada guardado y la
-  // empresa es la que abriría igual (`porDefecto`), no hay nada que recordar.
-  // Se escribe al CAMBIAR a otra empresa, que es una acción de la persona.
-  const guardada = leerPreferencia(PREFERENCIA_ULTIMA_EMPRESA, "")
-  if (id && usuarioActual() && guardada !== id && (guardada || id !== porDefecto)) {
-    guardarPreferencia(PREFERENCIA_ULTIMA_EMPRESA, id).catch((e) =>
-      avisarPedido("[empresa] no se pudo recordar la última empresa:", e, "warn"))
-  }
+}
+
+/*
+ * LA PERSONA ELIGE OTRA EMPRESA (17-12-2026, decisión del usuario): en el
+ * buscador o con «Abrir empresa». Recién ahí se guarda en el SERVIDOR, y al
+ * volver a entrar --desde este u otro computador, o el celular-- se abre esa.
+ *
+ * NO se guarda al entrar a una pantalla (eso es `recordarEmpresa`, que llama
+ * el router): «entrar y mirar no escribe nada» (regla del 11-11-2026), y abrir
+ * un enlace de otra empresa es mirar. El verificador lo exige.
+ */
+export const elegirEmpresa = (empresaId) => {
+  const id = String(empresaId || "")
+  if (!id || !usuarioActual() || leerPreferencia(PREFERENCIA_ULTIMA_EMPRESA, "") === id) return
+  guardarPreferencia(PREFERENCIA_ULTIMA_EMPRESA, id).catch((e) =>
+    avisarPedido("[empresa] no se pudo recordar la última empresa:", e, "warn"))
 }
 
 /** La de la direccion, o si no tiene, la ultima elegida. */

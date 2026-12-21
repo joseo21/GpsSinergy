@@ -157,6 +157,7 @@
 </template>
 
 <script setup>
+import { elegirEmpresa } from "../../composables/empresa/empresaElegida.js"
 import { computed, nextTick, ref, watch } from "vue"
 import { useRouter } from "vue-router"
 
@@ -305,10 +306,18 @@ const getGlobalSearchResultInitial = (result) => {
     .toUpperCase()
 }
 
+// Ir a OTRA empresa desde el buscador es elegirla: se recuerda para el
+// próximo ingreso (17-12-2026, `elegirEmpresa`).
+const recordarSiEsOtraEmpresa = (path) => {
+  const id = String(path || "").match(/^\/app\/([^/]+)/)?.[1] || ""
+  if (id && id !== String(props.activeCompanyId || "")) elegirEmpresa(id)
+}
+
 const openGlobalSearchResult = (result) => {
   if (!result?.path) return
 
   emit("close")
+  recordarSiEsOtraEmpresa(result.path)
   router.push(result.path)
 }
 
@@ -342,6 +351,7 @@ const abrir = async () => {
   })
   if (!path) return
   emit("close")
+  recordarSiEsOtraEmpresa(path)
   router.push(path)
 }
 

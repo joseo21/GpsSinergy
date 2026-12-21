@@ -7,9 +7,10 @@
  *               ingreso, la API recibe el cierre, el navegador no guarda la
  *               última empresa ni la vista, y «atrás» no muestra la plataforma.
  *               También con la sesión ya vencida.
- *   EMPRESA     al entrar se abre la última empresa usada, que viaja a las
+ *   EMPRESA     elegir otra empresa en el buscador la guarda en las
  *               preferencias del servidor («company-002», prefijada: es un
- *               campo opaco); y si está suspendida, otra con el aviso.
+ *               campo opaco); MIRAR otra (una dirección) no escribe nada; al
+ *               entrar se abre la elegida, y si está suspendida, otra con aviso.
  *   PERSONAL    dos personas en el MISMO navegador: el ancho del panel de una
  *               no le aparece a la otra.
  *
@@ -100,9 +101,21 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     await entrar(p, "ana@prueba.cl")
     if (!/\/app\/company-001\//.test(p.url())) falla(`sin preferencia abre ${new URL(p.url()).pathname} (la primera con Flota es company-001)`)
     if (Object.keys(servidor.prefs[1]).length) falla(`entrar escribió preferencias: ${JSON.stringify(servidor.prefs[1])}`)
+    // MIRAR otra empresa (una dirección, un enlace) NO escribe: es lo que
+    // hace el verificador y lo que lo hizo fallar el 21-12-2026.
     await p.goto(`${BASE}/app/company-002/activos`, { waitUntil: "networkidle" }); await p.waitForTimeout(1200)
+    await p.goto(`${BASE}/app/company-001/activos`, { waitUntil: "networkidle" }); await p.waitForTimeout(1200)
+    if (Object.keys(servidor.prefs[1]).length) falla(`mirar otra empresa escribió preferencias: ${JSON.stringify(servidor.prefs[1])}`)
+    // ELEGIRLA en el buscador sí: se recuerda en el servidor.
+    const global = p.getByPlaceholder("Buscar activo, empresa, usuario o informe...").filter({ visible: true })
+    if (!(await global.count())) await p.locator("header button[aria-label*='uscar']").first().click().catch(() => {})
+    await p.getByPlaceholder("Buscar activo, empresa, usuario o informe...").filter({ visible: true }).first().fill("Transportes San Pedro")
+    await p.waitForTimeout(700)
+    await p.locator("button, [role=option]").filter({ hasText: "Transportes San Pedro" }).filter({ visible: true }).first().click()
+    await p.waitForTimeout(1500)
+    if (!/\/app\/company-002\//.test(p.url())) falla(`el buscador no llevó a company-002 (${new URL(p.url()).pathname})`)
     if (servidor.prefs[1]["ultima-empresa"] !== "company-002")
-      falla(`la última empresa no llegó al servidor como «company-002»: ${JSON.stringify(servidor.prefs[1])}`)
+      falla(`elegir la empresa en el buscador no la guardó como «company-002»: ${JSON.stringify(servidor.prefs[1])}`)
 
     // ── PERSONAL: Ana ensancha el panel (si lo hay a este ancho) ──
     const barra = p.locator("[data-prueba='barra-panel']").filter({ visible: true })

@@ -146,7 +146,7 @@ export const preloadPrivateRouteViews = ({
 // La ultima empresa elegida vive en `composables/empresa/empresaElegida.js`,
 // que es la fuente que usan tambien el menu y el buscador (01-12-2026).
 const readLastCompanyId = () => ultimaEmpresaElegida.value
-const persistLastCompanyId = (companyId, porDefecto = "") => recordarEmpresa(companyId, { porDefecto })
+const persistLastCompanyId = (companyId) => recordarEmpresa(companyId)
 
 const getLastAccessibleCompany = ({ accessibleCompanies, canAccess }) => {
   const companies = accessibleCompanies.value || []
@@ -894,9 +894,7 @@ router.beforeEach(async (to, from) => {
   }
 
   if (companyId) {
-    // La de entrada, para no escribir al solo entrar (`recordarEmpresa`).
-    const porDefecto = String(defaultAuthenticatedRoute.value).match(/^\/app\/([^/]+)/)?.[1] || ""
-    persistLastCompanyId(companyId, porDefecto)
+    persistLastCompanyId(companyId)
   }
 
   return true

@@ -236,6 +236,7 @@
 </template>
 
 <script setup>
+import { elegirEmpresa } from "../composables/empresa/empresaElegida.js"
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
@@ -408,6 +409,8 @@ const openCompanyConfigPanel = (companyId) => {
 const enterCompanyWorkspace = (company) => {
   if (!company?.id) return
 
+  // «Abrir empresa» es elegirla: se recuerda para el próximo ingreso.
+  elegirEmpresa(company.id)
   router.push(getCompanyWorkspacePath(company))
 }
 
