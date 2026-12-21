@@ -330,6 +330,30 @@ export function useActivosMap({ props, emit, mapRef }) {
     map.invalidateSize()
   }
 
+  /*
+   * EL MAPA SIGUE A SU CAJA, NO SOLO A LA VENTANA (17-12-2026). Ocultar la
+   * barra compacta, arrastrar el panel de Flota o una transición de CSS
+   * cambian el tamaño del mapa SIN un `resize` de la ventana, y Leaflet seguía
+   * con el tamaño viejo: la vista se corría (medido: el vehículo pasaba de 36
+   * a 74 px del centro al ocultar la barra) y lo nuevo quedaba sin teselas.
+   * Un `ResizeObserver` sobre el contenedor avisa en el cuadro siguiente,
+   * conservando el CENTRO (`pan: true`), que es «no perder la vista».
+   */
+  let observadorDeTamano = null
+  let cuadroPendiente = 0
+  const seguirElTamano = () => {
+    if (!map || typeof ResizeObserver === "undefined") return
+    observadorDeTamano = new ResizeObserver(() => {
+      if (cuadroPendiente) return
+      cuadroPendiente = requestAnimationFrame(() => {
+        cuadroPendiente = 0
+        if (!map || isBackgroundPaused()) return
+        map.invalidateSize({ pan: true, animate: false, debounceMoveend: true })
+      })
+    })
+    observadorDeTamano.observe(map.getContainer())
+  }
+
   const setLayerGroupVisibility = (layer, visible) => {
     if (!layer?.eachLayer) return
 
@@ -557,10 +581,13 @@ export function useActivosMap({ props, emit, mapRef }) {
     }, 200)
 
     window.addEventListener("resize", handleResize)
+    seguirElTamano()
   })
 
   onBeforeUnmount(() => {
     window.removeEventListener("resize", handleResize)
+    observadorDeTamano?.disconnect()
+    if (cuadroPendiente) cancelAnimationFrame(cuadroPendiente)
 
     if (map) {
       map.off("click", geofenceMap.handleMapClick)

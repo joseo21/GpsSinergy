@@ -15,6 +15,7 @@
  */
 
 import { detencionesDeViajes } from "../utils/activos/viajesDelServidor.js"
+import { sumarDias } from "../utils/diaDeChile.js"
 import { formatearFecha, formatearHora } from "./../utils/formatoHora.js"
 import { formatearNumero } from "../utils/numeros/numeroChileno.js"
 import { getMaxSpeedInfo } from "../utils/reports/execution/assetReportRenderModelUtils.js"
@@ -28,9 +29,9 @@ import {
 } from "../utils/reports/fuel/fuelConsumptionModel.js"
 
 export const addDays = (dateString, amount) => {
-  const date = new Date(`${dateString}T00:00:00`)
-  date.setDate(date.getDate() + amount)
-  return date.toISOString().slice(0, 10)
+  // Sin pasar por la zona del navegador: en una al este de UTC, la
+  // medianoche local en ISO caia en el dia anterior (17-12-2026).
+  return sumarDias(dateString, amount)
 }
 
 const formatDateLabel = (timestamp) => {

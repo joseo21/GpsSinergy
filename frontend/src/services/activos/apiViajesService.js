@@ -16,6 +16,7 @@
  * dice que no las pudo traer. Calcularlas aca seria volver a tener dos.
  */
 
+import { diaDeChile } from "../../utils/diaDeChile.js"
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { idDeEquipo } from "../../utils/ids.js"
@@ -30,8 +31,8 @@ export const fechaLocal = (valor) => {
   if (SOLO_FECHA.test(texto)) return texto
   const fecha = valor instanceof Date ? valor : new Date(texto)
   if (Number.isNaN(fecha.getTime())) return ""
-  const p = (n) => String(n).padStart(2, "0")
-  return `${fecha.getFullYear()}-${p(fecha.getMonth() + 1)}-${p(fecha.getDate())}`
+  // El dia de CHILE del instante, no el del navegador (17-12-2026).
+  return diaDeChile(fecha)
 }
 
 const cache = new Map()

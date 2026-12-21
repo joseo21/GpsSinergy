@@ -1,3 +1,4 @@
+import { diaDeChile, sumarDias } from "../../../utils/diaDeChile.js"
 import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { ref, shallowRef } from "vue"
 
@@ -27,20 +28,10 @@ import {
  */
 
 const rangoPorDefecto = () => {
-  const hasta = new Date()
-  const desde = new Date(hasta)
+  // Los ultimos 7 dias de Chile, no los del navegador (17-12-2026).
+  const hasta = diaDeChile(new Date())
 
-  desde.setDate(desde.getDate() - 6)
-
-  const comoFecha = (fecha) => {
-    return [
-      fecha.getFullYear(),
-      String(fecha.getMonth() + 1).padStart(2, "0"),
-      String(fecha.getDate()).padStart(2, "0"),
-    ].join("-")
-  }
-
-  return { desde: comoFecha(desde), hasta: comoFecha(hasta) }
+  return { desde: sumarDias(hasta, -6), hasta }
 }
 
 export function useGeofenceHistory() {

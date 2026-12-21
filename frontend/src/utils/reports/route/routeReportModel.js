@@ -11,6 +11,7 @@
  * vez de presentarla como una medicion exacta.
  */
 
+import { diaDeChile } from "../../diaDeChile.js"
 import { haversineDistanceMeters } from "../../activos/routeComparisonUtils.js"
 
 /* Los cortes que pidio el cliente, en km/h. */
@@ -169,7 +170,8 @@ export const buildRouteReportMetrics = (puntos = [], { maxGapMinutes = 30 } = {}
   // camion ni cuanto para.
   const promedio = enMarcha > 0 ? distancia / 1000 / (enMarcha / 60) : 0
 
-  const dias = new Set(puntos.map((punto) => punto.fecha.toISOString().slice(0, 10)))
+  // Dias de Chile: en UTC, lo de despues de las 21:00 contaba otro dia.
+  const dias = new Set(puntos.map((punto) => diaDeChile(punto.fecha)))
 
   return {
     points: puntos.length,

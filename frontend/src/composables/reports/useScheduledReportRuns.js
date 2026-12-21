@@ -1,4 +1,5 @@
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
+import { finDelDiaDeChile, inicioDelDiaDeChile } from "../../utils/diaDeChile.js"
 import { ref } from "vue"
 
 import { createApiReportsAdapter } from "../../services/reports/apiReportsAdapter.js"
@@ -119,8 +120,9 @@ export function useScheduledReportRuns() {
             scheduleId: programacion.id,
             templateId: template.id,
             name: programacion.name || template.name,
-            desde: new Date(`${desde}T00:00:00`).toISOString(),
-            hasta: new Date(`${hasta}T23:59:59`).toISOString(),
+            // Los dias de Chile, no los del navegador (17-12-2026).
+            desde: inicioDelDiaDeChile(desde).toISOString(),
+            hasta: new Date(finDelDiaDeChile(hasta).getTime() - 1000).toISOString(),
             rows: filas,
           },
           programacion.companyId || companyId,

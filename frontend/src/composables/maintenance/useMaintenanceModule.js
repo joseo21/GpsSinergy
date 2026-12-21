@@ -1,3 +1,4 @@
+import { diaDeChile } from "../../utils/diaDeChile.js"
 import { computed, onScopeDispose, ref, watch } from "vue"
 import { accionesPermitidas } from "../../utils/auth/accionesPermitidas.js"
 import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
@@ -1817,10 +1818,10 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     const manual = manualMaintenancePlans.value.find(item => item.id === plan.id)
     const reading = modalDraft.value.closingReading
     const source = plan.readingSourceLabel || 'Odometro'
-    const meta = { source, name: plan.name, min: source === 'Fecha/Hora' ? new Date().toISOString().slice(0, 10) : parseNumber(reading) }
+    const meta = { source, name: plan.name, min: source === 'Fecha/Hora' ? diaDeChile(new Date()) : parseNumber(reading) }
     if (manual) {
       const lastReading = manual.readingSourceLabel === 'Fecha/Hora'
-        ? new Date().toISOString().slice(0, 10) : reading
+        ? diaDeChile(new Date()) : reading
       return { ...meta, nextLabel: calculateMaintenancePlanState({ ...manual, lastReading, nextDueDate: null, nextDueReading: null }, vehicle).nextLabel }
     }
     return { ...meta, nextLabel: buildRenewedBasePlanState(plan, vehicle, reading).nextLabel }
@@ -2322,7 +2323,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
           const vehicle = getVehicleById(order.vehicleId)
           const lastReading =
             manualPlan.readingSourceLabel === "Fecha/Hora"
-              ? new Date().toISOString().slice(0, 10)
+              ? diaDeChile(new Date())
               : closingReading ||
                 String(getVehicleCurrentReading(vehicle, manualPlan.readingSourceLabel))
           const renewedPlan = buildMaintenancePlanFromDraft(

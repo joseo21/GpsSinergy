@@ -236,6 +236,7 @@
 </template>
 
 <script setup>
+import { finDelDiaDeChile, inicioDelDiaDeChile } from "../utils/diaDeChile.js"
 import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from "vue"
 import { useRoute } from "vue-router"
 
@@ -754,6 +755,10 @@ function getAuditRecordDateSearchValues(record) {
 
 function parseDateInputTime(value, { endOfDay = false } = {}) {
   if (!value) return null
+
+  // El dia de Chile, igual que el filtro del servidor (17-12-2026).
+  const limite = endOfDay ? finDelDiaDeChile(value) : inicioDelDiaDeChile(value)
+  if (limite) return endOfDay ? limite.getTime() - 1 : limite.getTime()
 
   const [year, month, day] = String(value).split("-").map(Number)
 

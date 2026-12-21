@@ -1,3 +1,4 @@
+import { diaDeChile } from "../../../utils/diaDeChile.js"
 import { ref, unref } from "vue"
 import { formatearNumero } from "../../../utils/numeros/numeroChileno.js"
 import { parseNumberFromLabel } from "../../../utils/numberUtils.js"
@@ -101,9 +102,7 @@ const normalizeDateOnly = (value) => {
   if (!rawValue) {
     const now = new Date()
 
-    return [now.getFullYear(), padTimePart(now.getMonth() + 1), padTimePart(now.getDate())].join(
-      "-",
-    )
+    return diaDeChile(now)
   }
 
   const rawText = String(rawValue)
@@ -117,14 +116,10 @@ const normalizeDateOnly = (value) => {
   if (Number.isNaN(date.getTime())) {
     const now = new Date()
 
-    return [now.getFullYear(), padTimePart(now.getMonth() + 1), padTimePart(now.getDate())].join(
-      "-",
-    )
+    return diaDeChile(now)
   }
 
-  return [date.getFullYear(), padTimePart(date.getMonth() + 1), padTimePart(date.getDate())].join(
-    "-",
-  )
+  return diaDeChile(date)
 }
 
 const getDateOnlyFromTimestamp = (value) => {
@@ -146,9 +141,7 @@ const getDateOnlyFromTimestamp = (value) => {
 
   if (Number.isNaN(date.getTime())) return ""
 
-  return [date.getFullYear(), padTimePart(date.getMonth() + 1), padTimePart(date.getDate())].join(
-    "-",
-  )
+  return diaDeChile(date)
 }
 
 const isTimeOnlyValue = (value) => {
@@ -261,9 +254,7 @@ const normalizeReportTimestamp = ({ source, referenceDate }) => {
       return rawText
     }
 
-    return [date.getFullYear(), padTimePart(date.getMonth() + 1), padTimePart(date.getDate())].join(
-      "-",
-    )
+    return diaDeChile(date)
   }
 
   return buildTimestampOnReferenceDate({

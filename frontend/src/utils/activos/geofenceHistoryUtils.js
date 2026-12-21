@@ -1,4 +1,5 @@
 import { formatearFechaHoraCorta } from "../formatoHora.js"
+import { finDelDiaDeChile, inicioDelDiaDeChile } from "../diaDeChile.js"
 export const DEFAULT_GEOFENCE_HISTORY_DATE_PRESET = "all"
 
 export const geofenceHistoryPageSizeOptions = [25, 50, 100, 200]
@@ -24,15 +25,12 @@ export const getGeofenceHistoryEventLabel = (type) => {
 export const parseGeofenceHistoryLocalDateInput = (value, endOfDay = false) => {
   if (!value) return null
 
-  const date = new Date(`${value}T00:00:00`)
+  // El dia de Chile, no el del navegador (17-12-2026).
+  const date = endOfDay ? finDelDiaDeChile(value) : inicioDelDiaDeChile(value)
 
-  if (Number.isNaN(date.getTime())) return null
+  if (!date) return null
 
-  if (endOfDay) {
-    date.setHours(23, 59, 59, 999)
-  }
-
-  return date.getTime()
+  return endOfDay ? date.getTime() - 1 : date.getTime()
 }
 
 export const parseGeofenceHistoryEventDate = (value) => {

@@ -9,6 +9,7 @@
  * y un informe se pide de vez en cuando.
  */
 
+import { inicioDelDiaDeChile } from "../../utils/diaDeChile.js"
 import {
   buildRouteReportMetrics,
   buildSpeedRanges,
@@ -30,10 +31,12 @@ import { formatearFecha, formatearHoraCorta } from "../../utils/formatoHora.js"
 const MAX_DIRECCIONES = 25
 
 const etiquetaDePeriodo = (desde, hasta) => {
-  const inicio = new Date(`${String(desde).slice(0, 10)}T00:00:00`)
-  const fin = new Date(`${String(hasta).slice(0, 10)}T00:00:00`)
+  // Mediodia de Chile de cada dia: el rotulo dice el dia pedido aunque el
+  // navegador este en otra zona (17-12-2026).
+  const inicio = inicioDelDiaDeChile(desde)
+  const fin = inicioDelDiaDeChile(hasta)
 
-  if (Number.isNaN(inicio.getTime()) || Number.isNaN(fin.getTime())) return ""
+  if (!inicio || !fin) return ""
 
   return inicio.getTime() === fin.getTime()
     ? formatearFecha(inicio)

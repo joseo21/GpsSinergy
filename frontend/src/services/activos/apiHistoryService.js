@@ -1,4 +1,5 @@
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
+import { finDelDiaDeChile, inicioDelDiaDeChile } from "../../utils/diaDeChile.js"
 import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 import { puntoDeHistorial } from "../../data/apiTelemetryStream.js"
 
@@ -53,8 +54,10 @@ const aIso = (valor, { finDeDia = false } = {}) => {
   if (valor instanceof Date) {
     fecha = new Date(valor.getTime())
   } else if (SOLO_FECHA.test(String(valor).trim())) {
-    fecha = new Date(`${String(valor).trim()}T00:00:00`)
-    if (finDeDia) fecha.setDate(fecha.getDate() + 1)
+    // El dia de CHILE, no el del navegador (17-12-2026): con el navegador
+    // en UTC el itinerario perdia de las 21:00 a las 23:59. `utils/diaDeChile.js`.
+    fecha = finDeDia ? finDelDiaDeChile(String(valor).trim()) : inicioDelDiaDeChile(String(valor).trim())
+    if (!fecha) return ""
   } else {
     fecha = new Date(valor)
   }

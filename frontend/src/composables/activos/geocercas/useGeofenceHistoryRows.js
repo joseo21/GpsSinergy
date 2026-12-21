@@ -1,4 +1,5 @@
 import { computed, ref, unref, watch } from "vue"
+import { diaDeChile, finDelDiaDeChile, inicioDelDiaDeChile, sumarDias } from "../../../utils/diaDeChile.js"
 import {
   DEFAULT_GEOFENCE_HISTORY_DATE_PRESET,
   formatGeofenceHistoryEventDate,
@@ -13,9 +14,12 @@ import {
   parseGeofenceHistoryLocalDateInput,
 } from "../../../utils/activos/geofenceHistoryUtils.js"
 
+/*
+ * LOS ATAJOS SON DIAS DE CHILE (17-12-2026): «hoy», «7 días» y «30 días» se
+ * armaban con la hora del navegador; en uno con otra zona cortaban el dia
+ * en otro lado y dejaban afuera los cruces de la noche.
+ */
 const buildDateRangeForPreset = ({ datePreset, dateFrom, dateTo }) => {
-  const now = new Date()
-
   if (datePreset === "all") {
     return {
       start: null,
@@ -23,34 +27,12 @@ const buildDateRangeForPreset = ({ datePreset, dateFrom, dateTo }) => {
     }
   }
 
-  const end = new Date(now)
-  end.setHours(23, 59, 59, 999)
-
-  const start = new Date(now)
-  start.setHours(0, 0, 0, 0)
-
-  if (datePreset === "today") {
+  const hoy = diaDeChile(new Date())
+  const atras = { today: 0, "7d": 6, "30d": 29 }[datePreset]
+  if (atras !== undefined) {
     return {
-      start: start.getTime(),
-      end: end.getTime(),
-    }
-  }
-
-  if (datePreset === "7d") {
-    start.setDate(start.getDate() - 6)
-
-    return {
-      start: start.getTime(),
-      end: end.getTime(),
-    }
-  }
-
-  if (datePreset === "30d") {
-    start.setDate(start.getDate() - 29)
-
-    return {
-      start: start.getTime(),
-      end: end.getTime(),
+      start: inicioDelDiaDeChile(sumarDias(hoy, -atras)).getTime(),
+      end: finDelDiaDeChile(hoy).getTime() - 1,
     }
   }
 

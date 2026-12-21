@@ -1,4 +1,5 @@
 import { computed, ref, watch } from "vue"
+import { finDelDiaDeChile, inicioDelDiaDeChile } from "../../utils/diaDeChile.js"
 
 export const useMaintenanceVehicleHistory = ({ orders, vehicleId }) => {
   const type = ref("all")
@@ -13,8 +14,9 @@ export const useMaintenanceVehicleHistory = ({ orders, vehicleId }) => {
   const historyOrders = computed(() => entries.value.map(({ order }) => order))
   const types = computed(() => [...new Set(historyOrders.value.map((order) => order.job).filter(Boolean))].sort())
   const filtered = computed(() => {
-    const start = from.value ? new Date(`${from.value}T00:00:00`).getTime() : null
-    const end = to.value ? new Date(`${to.value}T23:59:59`).getTime() : null
+    // Dias de Chile, no del navegador (17-12-2026).
+    const start = from.value ? inicioDelDiaDeChile(from.value)?.getTime() ?? null : null
+    const end = to.value ? (finDelDiaDeChile(to.value)?.getTime() ?? 0) - 1 || null : null
     return entries.value.filter(({ order, date }) =>
       (type.value === "all" || order.job === type.value) &&
       (start === null || date >= start) && (end === null || date <= end),

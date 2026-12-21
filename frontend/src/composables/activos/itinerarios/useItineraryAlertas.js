@@ -1,4 +1,5 @@
 import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
+import { finDelDiaDeChile, inicioDelDiaDeChile } from "../../../utils/diaDeChile.js"
 import { computed, ref, shallowRef } from "vue"
 
 import { traerAlertas } from "../../../services/alertas/alertasService.js"
@@ -32,12 +33,10 @@ const instante = (fecha, { finDeDia = false } = {}) => {
 
   if (!texto) return ""
 
-  const d = new Date(`${texto}T00:00:00`)
+  // El dia de Chile, no el del navegador (17-12-2026).
+  const d = finDeDia ? finDelDiaDeChile(texto) : inicioDelDiaDeChile(texto)
 
-  if (Number.isNaN(d.getTime())) return ""
-  if (finDeDia) d.setDate(d.getDate() + 1)
-
-  return d.toISOString()
+  return d ? d.toISOString() : ""
 }
 
 export { NIVELES_DE_ALERTA }
