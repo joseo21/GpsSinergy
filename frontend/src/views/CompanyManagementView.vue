@@ -120,7 +120,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="empresas-suspension-titulo"
-      @click.self="confirmandoSuspension = null"
+      v-cuadro="() => { confirmandoSuspension = null }"
       @keydown.esc="confirmandoSuspension = null"
     >
       <section class="w-full max-w-[460px] overflow-hidden rounded-xl bg-white shadow-2xl" data-prueba="empresas-suspension">
@@ -145,7 +145,7 @@
             type="button"
             class="h-10 rounded-md border border-[#102372] bg-white px-5 text-[13px] font-bold text-[#102372] hover:bg-[#f5f6f8]"
             :disabled="suspendiendo"
-            @click="confirmandoSuspension = null"
+            data-cerrar-cuadro @click="confirmandoSuspension = null"
           >
             Cancelar
           </button>
@@ -168,7 +168,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="empresas-eliminar-titulo"
-      @click.self="confirmandoEliminacion = null"
+      v-cuadro="() => { confirmandoEliminacion = null }"
       @keydown.esc="confirmandoEliminacion = null"
     >
       <section class="w-full max-w-[460px] overflow-hidden rounded-xl bg-white shadow-2xl" data-prueba="empresas-eliminar">
@@ -197,7 +197,7 @@
             type="button"
             class="h-10 rounded-md border border-[#102372] bg-white px-5 text-[13px] font-bold text-[#102372] hover:bg-[#f5f6f8]"
             :disabled="eliminando"
-            @click="confirmandoEliminacion = null"
+            data-cerrar-cuadro @click="confirmandoEliminacion = null"
           >
             Cancelar
           </button>
@@ -227,6 +227,7 @@
       :bloqueados="bloqueados"
       :motivo-de-bloqueados="motivoDeBloqueados"
       :error="errorDeEmpresa"
+      :errores-de-campo="erroresDelBorrador"
       :guardando="guardando"
       @update:draft-company="updateDraftCompany"
       @close="closeEditorModal"
@@ -295,6 +296,7 @@ const {
   motivoDeBloqueados,
   guardando,
   errorDeEmpresa,
+  erroresDelBorrador,
 
   selectCompany,
   clearFilters,

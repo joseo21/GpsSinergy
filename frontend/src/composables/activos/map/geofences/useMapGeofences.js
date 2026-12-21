@@ -33,6 +33,8 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     draftCircleCenter,
     editingDraft,
     editAddPoint,
+    errorDeEdicionGeocerca = { value: null },
+    guardandoGeocerca = { value: false },
   } = state
 
   const geofences = computed(() => props.geofences || [])
@@ -147,12 +149,22 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     if (!drawMode.value) getMap()?.getContainer()?.classList.remove("geocerca-marcando")
     editingDraft.value = null
     editAddPoint.value = false
+    errorDeEdicionGeocerca.value = null
+    guardandoGeocerca.value = false
     editing.clearEditLayers()
     renderer.renderGeofences()
   }
 
+  /*
+   * GUARDAR ESPERA LA RESPUESTA (tanda 5, 21-12-2026). Antes se cerraba la
+   * edicion al emitir y un 400 de la API se perdia con todo lo escrito y la
+   * forma dibujada. Ahora quien guarda contesta por `onResultado`: si fallo, el
+   * panel sigue abierto con el borrador y el mensaje junto al campo.
+   */
   const saveEditing = async () => {
-    if (props.canEditGeofences === false || !editingDraft.value) return
+    if (props.canEditGeofences === false || !editingDraft.value || guardandoGeocerca.value) return
+    guardandoGeocerca.value = true
+    errorDeEdicionGeocerca.value = null
 
     // Una ruta con sus puntos marcados se vuelve a trazar desde ELLOS: se
     // editan los clics, no los cientos de puntos del camino.
@@ -161,7 +173,14 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
       draft.coordinates = await trazarPorCalles(draft.marcados.map((p) => ({ lat: p.lat, lng: p.lng })))
     }
 
-    editing.emitUpdatedGeofence()
+    const resultado = await new Promise((resolve) => editing.emitUpdatedGeofence(resolve))
+    guardandoGeocerca.value = false
+
+    if (resultado && resultado.ok === false) {
+      errorDeEdicionGeocerca.value = { mensaje: resultado.mensaje, campo: resultado.campo || "" }
+      return
+    }
+
     stopEditing()
   }
 

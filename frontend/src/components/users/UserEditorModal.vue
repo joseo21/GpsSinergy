@@ -2,7 +2,7 @@
   <div
     v-if="modelValue"
     class="fixed inset-0 z-[2100] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center"
-    @click.self="cerrar"
+    v-cuadro="{ cerrar, conCambios: () => borradorTocado(props.draftUser, inicial) }"
   >
     <section
       class="flex max-h-[calc(100%-16px)] w-full max-w-[560px] flex-col overflow-hidden rounded-xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)]"
@@ -26,7 +26,7 @@
           type="button"
           class="rounded-md px-2 py-1 text-[18px] font-black text-slate-400 transition hover:bg-[#f8fafc] hover:text-[#102372]"
           aria-label="Cerrar"
-          @click="cerrar"
+          data-cerrar-cuadro @click="cerrar"
         >
           ×
         </button>
@@ -155,7 +155,7 @@
         <button
           type="button"
           class="h-9 rounded-lg border border-[#d8dee8] bg-white px-4 text-[11px] font-black text-[#102372] transition hover:bg-white"
-          @click="cerrar"
+          data-cerrar-cuadro @click="cerrar"
         >
           Cancelar
         </button>
@@ -242,16 +242,9 @@ const guardar = () => {
   emit("save")
 }
 
-const cerrar = () => {
-  if (
-    borradorTocado(props.draftUser, inicial) &&
-    !window.confirm("Hay cambios sin guardar en este usuario. ¿Cerrar y descartarlos?")
-  ) {
-    return
-  }
-
-  emit("close")
-}
+// La pregunta «¿Descartar los cambios?» la hace v-cuadro (tanda 5), con lo
+// que este editor ya sabia: `borradorTocado`.
+const cerrar = () => emit("close")
 </script>
 
 <style scoped>

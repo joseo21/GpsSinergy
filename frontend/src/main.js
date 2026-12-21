@@ -1,6 +1,7 @@
 import { escucharCierreDeSesion } from "./services/auth/cierreDeSesion.js"
 import { createApp } from "vue"
 import App from "./App.vue"
+import { cuadro } from "./directives/cuadro.js"
 import router from "./router"
 import {
   instalarRecargaPorVersion,
@@ -16,7 +17,8 @@ instalarRecargaPorVersion()
 // Cerrar sesión en una pestaña cierra todas, y «atrás» no muestra datos.
 escucharCierreDeSesion()
 
-createApp(App).use(router).mount("#app")
+// La regla de cierre de los cuadros (tanda 5): ver directives/cuadro.js.
+createApp(App).use(router).directive("cuadro", cuadro).mount("#app")
 
 // Monto con la version actual, asi que la proxima falla de carga es una
 // falla de verdad y no un despliegue a medias.

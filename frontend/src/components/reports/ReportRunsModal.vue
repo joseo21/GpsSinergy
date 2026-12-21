@@ -2,7 +2,7 @@
   <div
     v-if="modelValue"
     class="fixed inset-0 z-[2100] flex items-center justify-center bg-slate-900/40 p-4"
-    @click.self="cerrar"
+    v-cuadro="cerrar"
   >
     <section
       class="flex max-h-[85vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
@@ -17,7 +17,7 @@
         <button
           type="button"
           class="rounded-lg border border-[#d8dee8] px-3 py-1.5 text-[11px] font-black text-slate-500 hover:border-[#ff6600] hover:text-[#ff6600]"
-          @click="cerrar"
+          data-cerrar-cuadro @click="cerrar"
         >
           Cerrar
         </button>

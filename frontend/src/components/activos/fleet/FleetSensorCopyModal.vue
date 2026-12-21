@@ -15,7 +15,7 @@
   Y DICE QUÉ VA A PISAR antes de pisarlo. El panel viejo no lo decía.
 -->
 <template>
-  <div class="fixed inset-0 z-[60] flex items-center justify-center bg-[#0c1b59]/35 p-6">
+  <div class="fixed inset-0 z-[60] flex items-center justify-center bg-[#0c1b59]/35 p-6" v-cuadro="() => emit('close')">
     <div class="flex max-h-full w-full max-w-[640px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
       <!-- CABECERA -->
       <header class="flex shrink-0 items-center gap-3 border-b border-[#edf1f5] bg-[#f8fafc] px-4 py-3">
@@ -37,7 +37,7 @@
           type="button"
           aria-label="Cerrar"
           class="ml-auto flex h-[30px] w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#d8dee8] bg-white text-slate-500 transition hover:text-[#102372]"
-          @click="emit('close')"
+          data-cerrar-cuadro @click="emit('close')"
         >
           <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
@@ -214,7 +214,7 @@
         <button
           type="button"
           class="h-9 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-3.5 text-[11px] font-black text-[#102372]"
-          @click="emit('close')"
+          data-cerrar-cuadro @click="emit('close')"
         >Cancelar</button>
         <button
           type="button"

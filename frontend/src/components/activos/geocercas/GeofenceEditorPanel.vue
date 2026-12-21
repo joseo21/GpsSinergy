@@ -1,5 +1,10 @@
 <template>
   <!--
+    ENCIMA DE LOS CONTADORES Y DENTRO DEL MAPA (tanda 5, 21-12-2026): con zoom
+    de Windows 125 % el mapa mide ~500 px, el panel era mas alto y los
+    contadores del mapa (capa 520) tapaban «Cancelar» y «Guardar»: no se podia
+    guardar. Ahora va en la 530 y, si no entra, se desplaza dentro del mapa.
+
     EN EL TELEFONO ES UNA HOJA ABAJO (14-12-2026), parado y acostado: arriba
     tapaba casi todo el mapa y los toques caian en el formulario. Plegada --lo
     normal mientras se marcan puntos-- muestra el titulo, el nombre y los
@@ -8,7 +13,7 @@
   -->
   <div
     data-prueba="geocerca-formulario"
-    class="absolute left-3 right-3 top-3 z-[500] max-w-[360px] rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-lg sm:left-[68px] sm:right-auto max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:z-[545] max-sm:max-h-[60%] max-sm:max-w-none max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:pb-[max(8px,env(safe-area-inset-bottom))] acostado:inset-x-auto acostado:left-auto acostado:right-0 acostado:top-auto acostado:bottom-0 acostado:z-[545] acostado:max-h-[60%] acostado:w-[340px] acostado:overflow-y-auto acostado:rounded-b-none acostado:rounded-tr-none"
+    class="absolute left-3 right-3 top-3 z-[530] max-h-[calc(100%-24px)] max-w-[360px] overflow-y-auto rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-lg sm:left-[68px] sm:right-auto max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:z-[545] max-sm:max-h-[60%] max-sm:max-w-none max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:pb-[max(8px,env(safe-area-inset-bottom))] acostado:inset-x-auto acostado:left-auto acostado:right-0 acostado:top-auto acostado:bottom-0 acostado:z-[545] acostado:max-h-[60%] acostado:w-[340px] acostado:overflow-y-auto acostado:rounded-b-none acostado:rounded-tr-none"
   >
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
@@ -149,6 +154,19 @@
     </div>
 
     <div v-if="editingDraft" class="mt-3 grid gap-2 border-t border-[#edf0f5] pt-3">
+      <!-- LA API RECHAZO EL GUARDADO (tanda 5): el panel sigue abierto con lo
+           escrito y la forma dibujada, y dice por que. -->
+      <p
+        v-if="errorDeEdicion?.mensaje"
+        data-prueba="geocerca-error"
+        role="alert"
+        class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700"
+      >
+        No se guardó: {{ errorDeEdicion.mensaje }}
+        <span v-if="errorDeEdicion.campo === 'forma'" class="mt-0.5 block font-semibold">
+          Corrige la forma en el mapa y vuelve a guardar.
+        </span>
+      </p>
       <label class="block">
         <span class="mb-1 block text-[10px] font-black uppercase tracking-[0.12em] text-slate-400">
           Nombre
@@ -159,9 +177,14 @@
           type="text"
           placeholder="Nombre de la geocerca"
           class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#102372]"
+          :aria-invalid="errorDeEdicion?.campo === 'nombre' || undefined"
+          :class="errorDeEdicion?.campo === 'nombre' ? '!border-red-400' : ''"
           @change="$emit('update-editing-meta', 'name', $event.target.value)"
           @keydown.enter.prevent="$event.target.blur()"
         />
+        <span v-if="errorDeEdicion?.campo === 'nombre'" data-prueba="geocerca-error-campo" class="mt-1 block text-[10px] font-bold text-red-700">
+          {{ errorDeEdicion.mensaje }}
+        </span>
         <span
           v-if="nombreRepetido"
           data-prueba="geocerca-nombre-repetido"
@@ -190,6 +213,9 @@
             {{ group.label }}
           </option>
         </select>
+        <span v-if="errorDeEdicion?.campo === 'grupo'" data-prueba="geocerca-error-campo" class="mt-1 block text-[10px] font-bold text-red-700">
+          {{ errorDeEdicion.mensaje }}
+        </span>
       </label>
 
       <div class="grid grid-cols-2 gap-2">
@@ -206,6 +232,9 @@
             class="h-9 w-full cursor-pointer rounded-lg border border-slate-200 bg-white p-1"
             @change="$emit('update-editing-meta', 'color', $event.target.value)"
           />
+          <span v-if="errorDeEdicion?.campo === 'color'" data-prueba="geocerca-error-campo" class="mt-1 block text-[10px] font-bold text-red-700">
+            {{ errorDeEdicion.mensaje }}
+          </span>
         </label>
 
         <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
@@ -233,6 +262,9 @@
           @update:model-value="$emit('update-editing-meta', 'toleranceMeters', Number($event))"
           @keydown.enter.prevent="$event.target.blur()"
         />
+        <span v-if="errorDeEdicion?.campo === 'tolerancia'" data-prueba="geocerca-error-campo" class="mt-1 block text-[10px] font-bold text-red-700">
+          {{ errorDeEdicion.mensaje }}
+        </span>
       </label>
 
       <!--
@@ -315,9 +347,12 @@
       <button
         type="button"
         class="cursor-pointer rounded-md bg-[#102372] px-2 py-1 text-[10px] font-black text-white transition hover:bg-[#0c1b59]"
+        data-prueba="geocerca-guardar-edicion"
+        :disabled="guardando"
+        :class="guardando ? 'cursor-wait opacity-60' : ''"
         @click="$emit('save-editing')"
       >
-        Guardar
+        {{ guardando ? "Guardando…" : "Guardar" }}
       </button>
     </div>
 
@@ -333,9 +368,12 @@
       <button
         type="button"
         class="cursor-pointer rounded-md bg-[#102372] px-2 py-1 text-[10px] font-black text-white transition hover:bg-[#0c1b59]"
+        data-prueba="geocerca-guardar-edicion"
+        :disabled="guardando"
+        :class="guardando ? 'cursor-wait opacity-60' : ''"
         @click="$emit('save-editing')"
       >
-        Guardar
+        {{ guardando ? "Guardando…" : "Guardar" }}
       </button>
     </div>
   </div>
@@ -343,7 +381,7 @@
 
 <script setup>
 import CampoNumero from "../../ui/CampoNumero.vue"
-import { computed, ref } from "vue"
+import { computed, ref, watch } from "vue"
 
 import { DEFAULT_GEOFENCE_COLOR, normalizeGeofenceColor } from "../../../utils/geofenceUtils.js"
 import { resumenDeRuta } from "../../../utils/activos/routeGeofenceUtils.js"
@@ -398,11 +436,22 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // { mensaje, campo } cuando la API rechazo guardar la edicion.
+  errorDeEdicion: {
+    type: Object,
+    default: null,
+  },
+  guardando: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 // La hoja del telefono arranca PLEGADA: mientras se marcan puntos se ve el
 // nombre y los botones, y el mapa queda libre. En pantallas grandes no pliega.
 const plegada = ref(true)
+// Con un error, la hoja se despliega: el campo con el problema tiene que verse.
+watch(() => props.errorDeEdicion, (e) => { if (e) plegada.value = false })
 
 // MISMO NOMBRE QUE OTRA (14-12-2026): se avisa, no se impide -- dos bodegas
 // pueden llamarse igual en ciudades distintas. Se compara como en la API

@@ -114,11 +114,18 @@ await editor.getByRole("button", { name: "Crear empresa" }).click()
 await p.waitForTimeout(600)
 assert.match(await editor.innerText(), /dígito verificador/, "un RUT mal escrito no pasa")
 assert.equal(escrituras.length, 0, "y no se escribe nada")
+// EL RUT NO SE REPITE (tanda 5): el de Sinergy Interno se marca junto al campo.
 await campos.nth(1).fill("76000000-0")
+assert.equal((await editor.locator('[data-prueba="empresa-rut-error"]').innerText()).trim(),
+  "Ya existe la empresa Sinergy Interno con ese RUT", "el RUT de otra empresa se marca")
 await editor.getByRole("button", { name: "Crear empresa" }).click()
-await editor.waitFor({ state: "detached", timeout: 8000 })
+await p.waitForTimeout(600)
+assert.equal(escrituras.length, 0, "y no se crea")
+await campos.nth(1).fill("77123456-9")
+await editor.getByRole("button", { name: "Crear empresa" }).click()
+await editor.waitFor({ state: "detached", timeout: 8000 }).catch(async (e) => { console.log("EDITOR:", (await editor.innerText()).slice(0, 600)); throw e })
 const alta = escrituras.find((e) => e.metodo === "POST" && e.ruta === "/api/companies")
-assert.ok(alta && alta.cuerpo.name === "Minera Norte" && /76\.000\.000-0/.test(alta.cuerpo.rut) && alta.cuerpo.email === "ana@minera.cl"
+assert.ok(alta && alta.cuerpo.name === "Minera Norte" && /77\.123\.456-9/.test(alta.cuerpo.rut) && alta.cuerpo.email === "ana@minera.cl"
   && alta.cuerpo.region === "Atacama" && alta.cuerpo.city === "Copiapó",
   `el alta manda nombre, RUT, correo, región y ciudad: ${JSON.stringify(alta?.cuerpo)}`)
 const contactoAlta = escrituras.find((e) => e.ruta === "/api/companies/company-004/contacto")
@@ -140,7 +147,7 @@ await editor.getByPlaceholder("Santiago").fill("Maipú")
 await editor.getByPlaceholder("+56 9 0000 0000").fill("+56 9 7777 8888")
 await p.screenshot({ path: `${SALIDA}/1440-editar.png` })
 await editor.getByRole("button", { name: "Guardar cambios" }).click()
-await editor.waitFor({ state: "detached", timeout: 8000 })
+await editor.waitFor({ state: "detached", timeout: 8000 }).catch(async (e) => { console.log("EDITOR:", (await editor.innerText()).slice(0, 600)); throw e })
 const nuevas = escrituras.slice(antes)
 assert.deepEqual(nuevas.map((e) => `${e.metodo} ${e.ruta}`),
   ["PATCH /api/companies/company-002", "PATCH /api/companies/company-002/contacto"],

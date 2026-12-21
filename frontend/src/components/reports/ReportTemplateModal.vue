@@ -3,7 +3,7 @@
     <div
       v-if="open"
       class="fixed inset-0 z-[2100] flex items-end justify-center overflow-hidden bg-slate-950/55 p-0 sm:items-center sm:p-4"
-      @click.self="$emit('close')"
+      v-cuadro="() => { $emit('close') }"
     >
       <section
         class="flex h-[100dvh] w-full max-w-none flex-col overflow-hidden rounded-none bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:h-[calc(100dvh-32px)] sm:rounded-xl"
@@ -23,7 +23,7 @@
             <button
               type="button"
               class="rounded-lg px-2 py-1 text-[18px] font-black leading-none text-white/65 transition hover:bg-white/10 hover:text-white"
-              @click="$emit('close')"
+              data-cerrar-cuadro @click="$emit('close')"
             >
               x
             </button>
@@ -1296,7 +1296,7 @@
               <button
                 type="button"
                 class="h-9 flex-1 rounded-lg border border-[#d8dee8] bg-white px-4 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500 transition hover:border-[#ff6600] hover:text-[#ff6600] sm:flex-none"
-                @click="$emit('close')"
+                data-cerrar-cuadro @click="$emit('close')"
               >
                 Cancelar
               </button>

@@ -1,4 +1,5 @@
 import { diaDeChile } from "../../utils/diaDeChile.js"
+import { MENSAJE_COSTO, erroresDelFormulario } from "../../utils/maintenance/costoValido.js"
 import { computed, onScopeDispose, ref, watch } from "vue"
 import { accionesPermitidas } from "../../utils/auth/accionesPermitidas.js"
 import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
@@ -1828,6 +1829,12 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
   })
 
   const executeMaintenanceModal = () => {
+    // Un costo negativo o vacio no sale (tanda 5): el formulario sigue
+    // abierto con lo escrito y el campo marcado.
+    if (Object.keys(erroresDelFormulario(activeMaintenanceModal.value, modalDraft.value)).length) {
+      modalActionMessage.value = `No se guardó: ${MENSAJE_COSTO}. Revisa los montos marcados.`
+      return
+    }
     if (!permitModal(activeMaintenanceModal.value)) return
     const draft = modalDraft.value
     if (draft.vehicleId && !maintenanceItems.value.some(vehicle => String(vehicle.id) === String(draft.vehicleId))) return

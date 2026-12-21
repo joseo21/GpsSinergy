@@ -75,8 +75,14 @@ const ESTADO = { scheduled: "programada", "in-progress": "en-proceso", waiting: 
 const PRIORIDAD = { Alta: "alta", Media: "media", Baja: "baja" }
 // Su alta formatea un monto vacio como «$ 0»: un estimado en cero no dice
 // nada, asi que viaja vacio.
+// EL SIGNO VIAJA (tanda 5): antes «-5000» se mandaba como 5.000. La pantalla
+// ya no deja enviarlo (utils/maintenance/costoValido.js) y, si llegara, la API
+// lo rechaza con su mensaje.
 const pesos = (v) => {
-  const t = String(v ?? "").replace(/[^\d]/g, "")
+  const s = String(v ?? "")
+  const t = s.replace(/[^\d]/g, "")
+  if (!t) return null
+  if (s.includes("-")) return -Number(t)
   return Number(t) > 0 ? Number(t) : null
 }
 const texto = (v) => String(v ?? "").trim()

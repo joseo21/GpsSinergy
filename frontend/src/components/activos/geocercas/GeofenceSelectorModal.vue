@@ -3,7 +3,7 @@
     <div
       v-if="modelValue"
       class="fixed inset-0 z-[4300] bg-slate-950/40"
-      @click.self="closeModal"
+      v-cuadro="closeModal"
     >
       <section
         ref="modalRef"
@@ -47,7 +47,7 @@
               type="button"
               class="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-[20px] font-black text-slate-400 transition hover:bg-slate-100 hover:text-[#102372]"
               @pointerdown.stop
-              @click.stop="closeModal"
+              data-cerrar-cuadro @click.stop="closeModal"
             >
               ×
             </button>
@@ -69,7 +69,7 @@
               type="button"
               class="mt-4 cursor-pointer rounded-lg bg-[#102372] px-4 py-2 text-[11px] font-black text-white transition hover:bg-[#0c1b59]"
               @pointerdown.stop
-              @click.stop="closeModal"
+              data-cerrar-cuadro @click.stop="closeModal"
             >
               Volver al mapa
             </button>
@@ -168,7 +168,7 @@
             type="button"
             class="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-[11px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600]"
             @pointerdown.stop
-            @click.stop="closeModal"
+            data-cerrar-cuadro @click.stop="closeModal"
           >
             Cerrar
           </button>

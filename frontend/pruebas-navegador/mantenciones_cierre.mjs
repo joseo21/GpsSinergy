@@ -215,6 +215,8 @@ await esperar(1200)
 const subida = escrituras.find((e) => e.ruta.startsWith("/api/maintenance-evidence?"))
 assert.ok(subida && /companyId=company-001/.test(subida.ruta) && /nombre=factura\.pdf/.test(subida.ruta), `se sube al elegirla (${subida?.ruta})`)
 await modal().getByRole("button", { name: /^Cancelar$/ }).click()
+// Con un archivo elegido hay cambios: Cancelar pregunta (tanda 5).
+await p.locator('[data-prueba="descartar-cambios"]').click()
 await esperar(1500)
 assert.ok(escrituras.some((e) => e.metodo === "DELETE" && e.ruta === "/api/maintenance-evidence/ev-1"), "descartada: se borra")
 console.log("  evidencia descartada: DELETE")

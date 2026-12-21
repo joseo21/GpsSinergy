@@ -2,6 +2,7 @@ import { computed } from "vue"
 
 import { normalizeGeofenceColor } from "../../../../utils/geofenceUtils.js"
 import { normalizeId } from "../../../../utils/idUtils.js"
+import { gruposAlElegir } from "../../../../utils/activos/edicionDeGeocerca.js"
 
 /*
  * `alEmpezar` se llama al entrar a crear o editar una geocerca (14-12-2026):
@@ -34,6 +35,16 @@ export function useMapPanelGeofenceActions({ props, state, mapController, alEmpe
   const handleEditingGeofenceMeta = (field, value) => {
     if (!mapController.editingDraft.value) return
     if (typeof mapController.updateEditingGeofenceMeta !== "function") return
+
+    // Cambiar algo limpia el error del intento anterior.
+    if (mapController.errorDeEdicionGeocerca) mapController.errorDeEdicionGeocerca.value = null
+
+    if (field === "groupName") {
+      mapController.updateEditingGeofenceMeta(
+        gruposAlElegir(mapController.editingDraft.value, value, props.geofenceGroups || []),
+      )
+      return
+    }
 
     mapController.updateEditingGeofenceMeta({
       [field]: value,

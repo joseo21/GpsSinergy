@@ -22,7 +22,7 @@
   <div
     v-if="modelValue"
     class="fixed inset-0 z-[2140] flex items-stretch justify-center bg-slate-950/55 md:items-center md:p-4"
-    @click.self="closeModal"
+    v-cuadro="closeModal"
   >
     <section
       class="relative flex h-full w-full flex-col overflow-hidden bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)]"
@@ -53,7 +53,7 @@
             type="button"
             class="rounded-lg px-2 py-1 text-[20px] leading-none text-slate-400 transition hover:bg-[#f6f8fb] hover:text-[#ff6600]"
             aria-label="Cerrar"
-            @click="closeModal"
+            data-cerrar-cuadro @click="closeModal"
           >
             ×
           </button>
@@ -444,7 +444,7 @@
             <button
               type="button"
               class="h-10 rounded-lg border border-[#d8dee8] bg-white px-5 text-[13px] font-semibold text-[#102372] transition hover:border-[#102372]"
-              @click="closeModal"
+              data-cerrar-cuadro @click="closeModal"
             >Cancelar</button>
             <button
               type="button"
@@ -837,7 +837,7 @@
           <button
             type="button"
             class="col-span-1 h-12 rounded-lg border border-[#d8dee8] bg-white text-[14px] font-semibold text-[#102372]"
-            @click="closeModal"
+            data-cerrar-cuadro @click="closeModal"
           >Cancelar</button>
           <button
             type="button"

@@ -193,7 +193,7 @@
           'driver-renew-history-dialog': mode === 'detail' && historySection === 'renewals',
         }"
         aria-labelledby="driver-dialog-title"
-        @cancel.self.prevent="mode === 'detail' && previewUrl ? closePhotoViewer() : close()"
+        v-cuadro="() => (mode === 'detail' && previewUrl ? closePhotoViewer() : close())"
       >
         <header :inert="mode === 'detail' && !!previewUrl">
           <SvgIcon v-if="mode !== 'create'" :name="mode === 'renew' ? 'maintenance-calendar' : 'reporte'" class="driver-reference-heading-icon" />
@@ -201,7 +201,7 @@
             <h2 id="driver-dialog-title">{{ mode === 'detail' && historySection === 'renewals' ? 'Historial de renovaciones' : titles[mode] }}</h2>
             <p>{{ mode === 'renew' ? 'Actualiza la informacion de la licencia de conducir.' : mode === 'detail' && historySection === 'renewals' ? 'Registro de renovaciones de la licencia de conducir.' : mode === "create" ? companyName : selected?.name }}</p>
           </div>
-          <button type="button" title="Cerrar" aria-label="Cerrar" :disabled="busy" @click="close">
+          <button type="button" title="Cerrar" aria-label="Cerrar" :disabled="busy" data-cerrar-cuadro @click="close">
             <SvgIcon name="close" />
           </button>
         </header>
@@ -415,6 +415,7 @@
             <button
               type="button"
               :disabled="busy"
+              :data-cerrar-cuadro="renewalConfirmation ? undefined : ''"
               @click="renewalConfirmation ? (renewalConfirmation = false) : closeEditor()"
             >
               {{ renewalConfirmation ? "Volver" : editorFromDetail ? "Volver a licencia" : "Cancelar" }}</button
@@ -502,7 +503,7 @@
             <button type="button" :class="confirmacion.tipo === 'reactivar' ? 'primary' : 'driver-danger-button'" :disabled="busy || !confirmacionLista" @click="confirmar">{{ busy ? 'Guardando...' : textosDeConfirmacion.boton }}</button>
           </footer>
           <footer v-else :inert="!!previewUrl">
-            <button type="button" @click="close">Cerrar</button>
+            <button type="button" data-cerrar-cuadro @click="close">Cerrar</button>
           </footer>
         </template>
         <section

@@ -1,6 +1,7 @@
 import { unref } from "vue"
 
 import { normalizeId } from "../../../utils/idUtils.js"
+import { errorDeEdicionDeGeocerca } from "../../../utils/activos/edicionDeGeocerca.js"
 
 const getGeofenceAuditName = (geofence = {}) => {
   return geofence?.name || geofence?.nombre || geofence?.id || "Geocerca"
@@ -93,12 +94,26 @@ export function useActivosGeofenceActions({
     await refreshMapLayout(true)
   }
 
-  const handleGeofenceUpdated = async (updatedGeofence) => {
-    if (!unref(canEditGeofences)) return
+  const handleGeofenceUpdated = async (updatedGeofence, { onResultado = () => {} } = {}) => {
+    if (!unref(canEditGeofences)) {
+      onResultado({ ok: false, mensaje: "No tienes permiso para editar geocercas.", campo: "" })
+      return
+    }
 
-    const geofence = await updateGeofence(updatedGeofence)
+    let geofence
+    try {
+      geofence = await updateGeofence(updatedGeofence)
+    } catch (e) {
+      onResultado({ ok: false, ...errorDeEdicionDeGeocerca(e) })
+      return
+    }
 
-    if (!geofence) return
+    if (!geofence) {
+      onResultado({ ok: false, ...errorDeEdicionDeGeocerca(null) })
+      return
+    }
+
+    onResultado({ ok: true })
 
     recordAudit({
       module: "geocercas",

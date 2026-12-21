@@ -126,19 +126,20 @@ a.respuestas.delete("POST /api/users")
 await a.p.locator("[data-prueba='usuario-guardar']").click()
 await editor.waitFor({ state: "detached", timeout: 5000 })
 
-// cerrar con cambios pregunta
-const dialogos = []
-a.p.on("dialog", (d) => { dialogos.push(d.message()); d.dismiss().catch(() => {}) })
+// cerrar con cambios pregunta (la pregunta comun de los cuadros, tanda 5)
+const pregunta = a.p.locator('[data-prueba="pregunta-descartar"]')
 await a.p.locator("[data-prueba='usuarios-nuevo']").click()
 await a.p.locator("[data-prueba='usuario-nombre']").fill("Alguien")
 await editor.getByRole("button", { name: "Cancelar" }).click()
+await pregunta.waitFor({ state: "visible" })
+await a.p.locator('[data-prueba="seguir-editando"]').click()
 await a.p.waitForTimeout(300)
-assert.equal(dialogos.length, 1, "cerrar con algo escrito pregunta")
-assert.ok(await editor.isVisible(), "y si no se acepta, sigue abierto")
+assert.ok(await editor.isVisible(), "cerrar con algo escrito pregunta, y si no se acepta, sigue abierto")
 await a.p.locator("[data-prueba='usuario-nombre']").fill("")
 await editor.getByRole("button", { name: "Cancelar" }).click()
 await a.p.waitForTimeout(300)
-assert.equal(dialogos.length, 1, "vacío de nuevo, cerrar no pregunta")
+assert.equal(await pregunta.isVisible(), false, "vacío de nuevo, cerrar no pregunta")
+assert.equal(await editor.count(), 0, "y cierra")
 
 // suspender llega a la API
 await a.p.locator("[data-prueba='usuario-user-002']").getByRole("button", { name: "Ver detalle" }).click()

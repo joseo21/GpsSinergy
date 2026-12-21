@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body"
-    ><dialog ref="dialog" aria-labelledby="operation-title" @cancel.prevent="emit('close')">
+    ><dialog ref="dialog" aria-labelledby="operation-title" v-cuadro="() => emit('close')">
       <header>
         <div class="heading">
           <div class="equipment-heading">
@@ -74,6 +74,7 @@
           type="button"
           title="Cerrar"
           aria-label="Cerrar"
+          data-cerrar-cuadro
           @click="emit('close')"
         >
           <SvgIcon name="close" />
@@ -379,7 +380,7 @@
             </button>
           </template>
           <template v-else>
-            <button type="button" @click="emit('close')">Cerrar</button>
+            <button type="button" data-cerrar-cuadro @click="emit('close')">Cerrar</button>
             <button
               v-if="equipment.mode === 'active' && !equipment.archived && equipment.canRegister"
               class="primary"

@@ -2,7 +2,7 @@
   <div
     v-if="modelValue && company"
     class="fixed inset-0 z-[2010] flex items-center justify-center bg-black/35 p-2 sm:p-4"
-    @click.self="$emit('close')"
+    v-cuadro="() => { $emit('close') }"
   >
     <section
       class="flex h-[calc(100%-16px)] max-h-[680px] w-full max-w-[920px] flex-col overflow-hidden rounded-lg bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:h-[calc(100%-32px)]"
@@ -57,7 +57,7 @@
               type="button"
               class="h-9 w-9 rounded-lg border border-white/30 bg-white/10 text-white/70 transition hover:bg-white/20 hover:text-white"
               aria-label="Cerrar"
-              @click="$emit('close')"
+              data-cerrar-cuadro @click="$emit('close')"
             >
               <svg viewBox="0 0 24 24" class="mx-auto h-4 w-4" fill="none" aria-hidden="true">
                 <path

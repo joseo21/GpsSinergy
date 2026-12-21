@@ -3,7 +3,7 @@
     <div
       v-if="modelValue"
       class="fixed inset-0 z-[2150] flex items-end justify-center bg-slate-950/55 p-2 sm:items-center sm:p-4"
-      @click.self="closeModal"
+      v-cuadro="closeModal"
     >
       <section
         class="flex max-h-[calc(100vh-16px)] w-full max-w-[920px] flex-col overflow-hidden rounded-t-xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:max-h-[calc(100vh-32px)] sm:rounded-xl"
@@ -21,7 +21,7 @@
             <button
               type="button"
               class="rounded-lg px-2 py-1 text-[18px] font-black leading-none text-white/65 transition hover:bg-white/10 hover:text-white"
-              @click="closeModal"
+              data-cerrar-cuadro @click="closeModal"
             >
               x
             </button>
@@ -173,7 +173,7 @@
           <button
             type="button"
             class="h-9 rounded-lg border border-[#d8dee8] bg-white px-4 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500 transition hover:border-[#ff6600] hover:text-[#ff6600]"
-            @click="closeModal"
+            data-cerrar-cuadro @click="closeModal"
           >
             Cerrar
           </button>

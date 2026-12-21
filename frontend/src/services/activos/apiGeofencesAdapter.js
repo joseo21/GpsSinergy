@@ -159,6 +159,26 @@ const fallar = (accion, e) => {
   return null
 }
 
+/*
+ * UN GRUPO «DERIVADO» NO EXISTE EN EL SERVIDOR CON ESE ID (tanda 5, 21-12-2026). La
+ * pantalla arma `derived-<nombre>` para un grupo que alguna geocerca nombra y
+ * que su lista todavía no trae --típicamente recién importado un KML, cuyo
+ * grupo crea la API con el nombre del archivo--. Renombrarlo, asignarle o
+ * borrarlo mandaba ESE id y la API respondía 400 (visto en producción el
+ * 21-12-2026: «derived-PMSR CERRILLOS 2026.kml»). Antes se vuelve a pedir la
+ * lista y se usa el id de verdad.
+ */
+const idDeGrupoReal = async (groupId) => {
+  const id = String(groupId || "")
+  if (!id.startsWith("derived-")) return id
+  const clave = (v) => String(v ?? "").trim().toLowerCase()
+  const nombre = clave(id.slice("derived-".length))
+  await recargarGeocercas()
+  const real = grupos.value.find((g) => !String(g.id).startsWith("derived-") && clave(g.name) === nombre)
+  if (!real) throw new Error("Ese grupo todavía no existe en el servidor. Recarga la página e inténtalo de nuevo.")
+  return String(real.id)
+}
+
 export const createApiGeofencesAdapter = () => {
   const crearGeocerca = async (geocerca, companyId) => {
     try {
@@ -174,6 +194,8 @@ export const createApiGeofencesAdapter = () => {
     }
   }
 
+  // El error SUBE (tanda 5, 21-12-2026): el panel de edición se queda abierto con lo
+  // escrito y la forma dibujada, y muestra el motivo junto al campo.
   const actualizarGeocerca = async (id, cambios) => {
     try {
       const actualizada = await pedirAutenticado(`/api/geofences/${id}`, {
@@ -183,7 +205,8 @@ export const createApiGeofencesAdapter = () => {
 
       return reemplazar(actualizada.id, actualizada)
     } catch (e) {
-      return fallar("actualizar la geocerca", e)
+      fallar("actualizar la geocerca", e)
+      throw e
     }
   }
 
@@ -259,6 +282,10 @@ export const createApiGeofencesAdapter = () => {
         console.warn("[geocercas] importacion con errores:", resultado.errores)
       }
 
+      // La importación crea GRUPOS (el nombre del archivo): sin volver a
+      // pedir la lista, la pantalla los «derivaba» con un id que no existe.
+      await recargarGeocercas().catch(() => {})
+
       return creadas
     } catch (e) {
       fallar("importar las geocercas", e)
@@ -289,7 +316,8 @@ export const createApiGeofencesAdapter = () => {
    */
   const renombrarGrupo = async (groupId, name, companyId) => {
     try {
-      await pedirAutenticado(`/api/geofence-groups/${encodeURIComponent(groupId)}`, {
+      const real = await idDeGrupoReal(groupId)
+      await pedirAutenticado(`/api/geofence-groups/${encodeURIComponent(real)}`, {
         method: "PATCH",
         body: JSON.stringify({ name, companyId }),
       })
@@ -314,8 +342,9 @@ export const createApiGeofencesAdapter = () => {
    */
   const asignarAGrupo = async (groupId, geofenceIds, accion, companyId) => {
     try {
+      const real = await idDeGrupoReal(groupId)
       const r = await pedirAutenticado(
-        `/api/geofence-groups/${encodeURIComponent(groupId)}/geocercas`,
+        `/api/geofence-groups/${encodeURIComponent(real)}/geocercas`,
         {
           method: "POST",
           body: JSON.stringify({ geofenceIds, accion, companyId }),
@@ -335,8 +364,9 @@ export const createApiGeofencesAdapter = () => {
   /** Borra el grupo, no las geocercas: quedan sin grupo. */
   const eliminarGrupo = async (groupId, companyId) => {
     try {
+      const real = await idDeGrupoReal(groupId)
       await pedirAutenticado(
-        `/api/geofence-groups/${encodeURIComponent(groupId)}${consulta(companyId)}`,
+        `/api/geofence-groups/${encodeURIComponent(real)}${consulta(companyId)}`,
         { method: "DELETE" },
       )
       await recargarGeocercas()

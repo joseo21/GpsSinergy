@@ -9,7 +9,7 @@
       "
       role="dialog"
       aria-modal="true"
-      @click.self="emit('close')"
+      v-cuadro="() => { emit('close') }"
       @keydown.esc="emit('close')"
     >
       <section
@@ -140,7 +140,7 @@
               :class="isBlueHeader ? '!border-transparent !bg-transparent !text-white' : ''"
               type="button"
               aria-label="Cerrar modal"
-              @click="emit('close')"
+              data-cerrar-cuadro @click="emit('close')"
             >
               <SvgIcon v-if="modalType === 'maintenance-type' || modalType === 'reprogram-order'" name="close" />
               <template v-else>x</template>
@@ -769,9 +769,9 @@
                     <details class="order-extras-section">
                       <summary>Presupuesto estimado (opcional) <strong>{{ formattedCreateOrderTotal }}</strong></summary>
                       <div class="order-wizard-fields order-budget-fields">
-                        <label><span>Mano de obra ($)</span><input v-model="draft.estimatedLabor" type="text" inputmode="numeric" /></label>
-                        <label><span>Repuestos ($)</span><input v-model="draft.estimatedParts" type="text" inputmode="numeric" /></label>
-                        <label><span>Otros costos ($)</span><input v-model="draft.estimatedOther" type="text" inputmode="numeric" /></label>
+                        <label><span>Mano de obra ($)</span><input v-model="draft.estimatedLabor" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.estimatedLabor)" :data-costo-invalido="erroresDeCosto.estimatedLabor ? '' : undefined" /><em v-if="erroresDeCosto.estimatedLabor" class="close-field-message" role="alert">{{ erroresDeCosto.estimatedLabor }}</em></label>
+                        <label><span>Repuestos ($)</span><input v-model="draft.estimatedParts" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.estimatedParts)" :data-costo-invalido="erroresDeCosto.estimatedParts ? '' : undefined" /><em v-if="erroresDeCosto.estimatedParts" class="close-field-message" role="alert">{{ erroresDeCosto.estimatedParts }}</em></label>
+                        <label><span>Otros costos ($)</span><input v-model="draft.estimatedOther" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.estimatedOther)" :data-costo-invalido="erroresDeCosto.estimatedOther ? '' : undefined" /><em v-if="erroresDeCosto.estimatedOther" class="close-field-message" role="alert">{{ erroresDeCosto.estimatedOther }}</em></label>
                       </div>
                     </details>
                     <details class="order-extras-section">
@@ -990,21 +990,21 @@
                     ><span>Mano de obra</span>
                     <div class="close-money">
                       <b>$</b
-                      ><input v-model="draft.laborCost" type="text" inputmode="numeric" /></div
-                  ></label>
+                      ><input v-model="draft.laborCost" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.laborCost)" :data-costo-invalido="erroresDeCosto.laborCost ? '' : undefined" /></div
+                  ><em v-if="erroresDeCosto.laborCost" class="close-field-message" role="alert">{{ erroresDeCosto.laborCost }}</em></label>
                   <label><span>Factura</span><input v-model="draft.invoice" type="text" /></label>
                   <label
                     ><span>Costo de repuestos</span>
                     <div class="close-money">
                       <b>$</b
-                      ><input v-model="draft.partsCost" type="text" inputmode="numeric" /></div
-                  ></label>
+                      ><input v-model="draft.partsCost" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.partsCost)" :data-costo-invalido="erroresDeCosto.partsCost ? '' : undefined" /></div
+                  ><em v-if="erroresDeCosto.partsCost" class="close-field-message" role="alert">{{ erroresDeCosto.partsCost }}</em></label>
                   <label
                     ><span>Otros costos</span>
                     <div class="close-money">
                       <b>$</b
-                      ><input v-model="draft.otherCost" type="text" inputmode="numeric" /></div
-                  ></label>
+                      ><input v-model="draft.otherCost" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.otherCost)" :data-costo-invalido="erroresDeCosto.otherCost ? '' : undefined" /></div
+                  ><em v-if="erroresDeCosto.otherCost" class="close-field-message" role="alert">{{ erroresDeCosto.otherCost }}</em></label>
                   <label class="full"
                     ><span>Repuestos utilizados</span><input v-model="draft.parts" type="text"
                   /></label>
@@ -1138,18 +1138,18 @@
                     <label
                       ><span>Mano de obra</span>
                       <div class="money-field">
-                        <b>$</b><input v-model="draft.labor" type="text" inputmode="numeric" /></div
-                    ></label>
+                        <b>$</b><input v-model="draft.labor" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.labor)" :data-costo-invalido="erroresDeCosto.labor ? '' : undefined" /></div
+                    ><em v-if="erroresDeCosto.labor" class="close-field-message" role="alert">{{ erroresDeCosto.labor }}</em></label>
                     <label
                       ><span>Repuestos</span>
                       <div class="money-field">
-                        <b>$</b><input v-model="draft.parts" type="text" inputmode="numeric" /></div
-                    ></label>
+                        <b>$</b><input v-model="draft.parts" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.parts)" :data-costo-invalido="erroresDeCosto.parts ? '' : undefined" /></div
+                    ><em v-if="erroresDeCosto.parts" class="close-field-message" role="alert">{{ erroresDeCosto.parts }}</em></label>
                     <label
                       ><span>Otros costos</span>
                       <div class="money-field">
-                        <b>$</b><input v-model="draft.other" type="text" inputmode="numeric" /></div
-                    ></label>
+                        <b>$</b><input v-model="draft.other" type="text" inputmode="numeric" :aria-invalid="Boolean(erroresDeCosto.other)" :data-costo-invalido="erroresDeCosto.other ? '' : undefined" /></div
+                    ><em v-if="erroresDeCosto.other" class="close-field-message" role="alert">{{ erroresDeCosto.other }}</em></label>
                   </div>
                 </section>
                 <section class="work-order-cost-section observations">
@@ -1308,6 +1308,7 @@
           <button
             class="h-9 rounded-lg border border-[#dfe5ed] px-4 text-[12px] font-black text-slate-500 transition hover:border-slate-400"
             type="button"
+            :data-cerrar-cuadro="modalType === 'maintenance' && maintenanceWizardStep > (draft.editMode ? 2 : 1) ? undefined : ''"
             @click="
               modalType === 'maintenance' && maintenanceWizardStep > (draft.editMode ? 2 : 1)
                 ? maintenanceWizardStep--
@@ -1362,7 +1363,7 @@
                       (!draft.editMode &&
                         isMaintenanceTemplateUsed(draft.vehicleId, draft.type || draft.name))))))
             "
-            @click="modalType === 'create-order' ? handleOrderWizardPrimary() : modalType === 'maintenance' ? handleMaintenanceWizardPrimary() : modalType === 'close-order' ? intentarCerrar() : emit('submit')"
+            @click="modalType === 'create-order' ? handleOrderWizardPrimary() : modalType === 'maintenance' ? handleMaintenanceWizardPrimary() : modalType === 'close-order' ? intentarCerrar() : modalType === 'cost' ? intentarRegistrarCosto() : emit('submit')"
           >
             {{
               modalType === 'create-order' ? 'Crear OT' : modalType === "maintenance"
@@ -1408,6 +1409,7 @@ import { useMaintenanceTypeCatalog } from "../../composables/maintenance/useMain
 import { formatOrderDetailDate as formatDetailDate } from "../../utils/maintenance/maintenanceOrderDetail.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { conUnidad, formatearNumero, leerNumero, redondear } from "../../utils/numeros/numeroChileno.js"
+import { MENSAJE_COSTO, erroresDelFormulario } from "../../utils/maintenance/costoValido.js"
 const formatearPesos = (v) => `$ ${formatearNumero(v, { decimales: 0 })}`
 
 const props = defineProps({
@@ -1603,9 +1605,12 @@ const lecturaDeCierreEscrita = computed({
   get: () => lecturaDeCierre.value ?? "",
   set: (v) => { draft.value.closingReading = v === "" ? "" : formatearNumero(v, { decimales: 1 }) },
 })
+// LOS COSTOS SE MARCAN EN EL CAMPO ANTES DE ENVIAR (tanda 5): un monto
+// negativo, vacio o que no es un numero no sale. Ver utils/maintenance/costoValido.js.
+const erroresDeCosto = computed(() => erroresDelFormulario(props.modalType, draft.value))
 const erroresDeCierre = computed(() => {
   if (props.modalType !== "close-order") return {}
-  const e = {}
+  const e = { ...erroresDeCosto.value }
   if (!String(draft.value.workPerformed || "").trim()) e.workPerformed = "Describe el trabajo realizado."
   if (!String(draft.value.closedBy || "").trim()) e.closedBy = "Indica quien cierra la OT."
   const lectura = lecturaDeCierre.value
@@ -1665,6 +1670,15 @@ const avisoDeLectura = computed(() => {
   const u = unidadDeCierre.value
   return `${conUnidad(lectura, u, { decimales: 1 })} es mucho ${diferencia > 0 ? "mayor" : "menor"} que la lectura actual, ${conUnidad(actual, u, { decimales: 1 })}. Revisa que este bien escrita.`
 })
+const intentarRegistrarCosto = async () => {
+  const primero = Object.keys(erroresDeCosto.value)[0]
+  if (!primero) {
+    emit("submit")
+    return
+  }
+  await nextTick()
+  document.querySelector("[data-costo-invalido]")?.focus()
+}
 const intentarCerrar = async () => {
   intentoDeCierre.value = true
   const primero = Object.keys(erroresDeCierre.value)[0]
@@ -1830,7 +1844,8 @@ const planTypeSelection = computed(() => getMaintenanceTypeSelection(
   draft.value.vehicleId ? props.modalVehicleMaintenancePlans : [],
   planTypeSearch.value,
 ))
-const orderWizardError = computed(() => validateMaintenanceOrderStep(draft.value, 4))
+const orderWizardError = computed(() => validateMaintenanceOrderStep(draft.value, 4) ||
+  (Object.keys(erroresDeCosto.value).length ? `${MENSAJE_COSTO}: revisa el presupuesto estimado.` : ""))
 const handleOrderWizardPrimary = () => {
   if (orderWizardError.value) return
   emit('submit')

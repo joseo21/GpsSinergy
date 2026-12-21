@@ -173,8 +173,7 @@
         ref="dialogo"
         class="alarm-rule-modal-overlay"
         :aria-label="editando.id ? 'Editar regla' : 'Nueva regla'"
-        @cancel.prevent="pedirCerrar"
-        @click.self="pedirCerrar"
+        v-cuadro="pedirCerrar"
       >
         <ReglaEventoEditor
           ref="editor"
@@ -200,14 +199,14 @@
       aria-modal="true"
       aria-labelledby="titulo-desactivar"
       data-prueba="confirmar-desactivar"
-      @click.self="porDesactivar = null"
+      v-cuadro="() => { porDesactivar = null }"
       @keydown.esc="porDesactivar = null"
     >
       <div class="rules-confirm-card">
         <h2 id="titulo-desactivar">¿Desactivar «{{ porDesactivar.nombre }}»?</h2>
         <p>Dejará de emitir alertas. ¿Desactivar?</p>
         <div class="rules-confirm-actions">
-          <button type="button" data-prueba="cancelar-desactivar" @click="porDesactivar = null">Cancelar</button>
+          <button type="button" data-prueba="cancelar-desactivar" data-cerrar-cuadro @click="porDesactivar = null">Cancelar</button>
           <button type="button" class="danger" data-prueba="si-desactivar" @click="confirmarDesactivar">Desactivar</button>
         </div>
       </div>

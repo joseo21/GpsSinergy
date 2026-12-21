@@ -1,9 +1,9 @@
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="fleet-export-dialog" aria-labelledby="fleet-export-title" @cancel.prevent="close" @click="onBackdropClick">
+    <dialog ref="dialog" class="fleet-export-dialog" aria-labelledby="fleet-export-title" v-cuadro="close">
       <header>
         <h2 id="fleet-export-title">Exportar flota y mantenciones</h2>
-        <button type="button" title="Cerrar" aria-label="Cerrar" :disabled="busy" @click="close"><SvgIcon name="close" class="h-5 w-5" /></button>
+        <button type="button" title="Cerrar" aria-label="Cerrar" :disabled="busy" data-cerrar-cuadro @click="close"><SvgIcon name="close" class="h-5 w-5" /></button>
       </header>
       <div class="export-body">
         <div class="export-filters">
@@ -37,7 +37,7 @@
       </div>
       <footer>
         <label>Formato<select v-model="format" :disabled="busy"><option value="excel">Excel (.xlsx)</option><option value="pdf">PDF (.pdf)</option></select></label>
-        <button type="button" :disabled="busy" @click="close">Cancelar</button>
+        <button type="button" :disabled="busy" data-cerrar-cuadro @click="close">Cancelar</button>
         <button type="button" class="primary" :disabled="busy || !selectedRows.length" @click="emit('export', { format, rows: selectedRows })">{{ busy ? 'Generando...' : 'Descargar' }}</button>
       </footer>
     </dialog>
@@ -55,11 +55,6 @@ const dialog = ref(null)
 const format = ref("excel")
 const { search, company, status, criterion, order, selectedIds, options, filteredRows, selectedRows, planCount, allFilteredSelected, toggle, toggleFiltered, clearFilters } = useFleetExportSelection(props.rows, props.initialIds)
 const close = () => { if (!props.busy) emit("close") }
-const onBackdropClick = event => {
-  if (event.target !== dialog.value) return
-  const bounds = dialog.value.getBoundingClientRect()
-  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) close()
-}
 onMounted(() => dialog.value.showModal())
 onBeforeUnmount(() => dialog.value?.close())
 </script>

@@ -141,7 +141,8 @@
       <div
         v-if="abierta"
         class="fixed inset-0 z-[90] flex items-stretch justify-center bg-[#0f172a]/45 sm:items-center sm:p-6"
-        @click.self="cerrar"
+        v-cuadro="cerrar"
+        data-sin-cambios
       >
         <section
           data-prueba="ventana-senales"
@@ -163,7 +164,7 @@
               data-prueba="cerrar-ventana"
               aria-label="Cerrar"
               class="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[#d8dee8] bg-white text-slate-500 hover:border-[#FF6600]"
-              @click="cerrar"
+              data-cerrar-cuadro @click="cerrar"
             >
               <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                 <path d="m6 6 12 12M18 6 6 18" />

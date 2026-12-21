@@ -345,6 +345,7 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
       const errores = erroresDeEmpresa(
         { ...draftCompany.value, email: draftCompany.value.contactEmail },
         companies.value.filter((company) => company.id !== id),
+        { original },
       )
       const primero = Object.values(errores)[0]
       if (primero) throw new Error(primero)
@@ -363,6 +364,19 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
     if (contacto.contactName !== limpio(original.contactName) || contacto.contactPhone !== limpio(original.contactPhone))
       await updateCompanyContact(id, contacto)
   }
+
+  // El error de cada campo, a la vista mientras se escribe (tanda 5): el RUT
+  // repetido o mal escrito se marca junto al campo antes de guardar.
+  const erroresDelBorrador = computed(() => {
+    if (!showEditorModal.value) return {}
+    const id = editorMode.value === "edit" ? draftCompany.value.id : null
+    const original = id ? companies.value.find((company) => company.id === id) || null : null
+    return erroresDeEmpresa(
+      { ...draftCompany.value, email: draftCompany.value.contactEmail },
+      companies.value.filter((company) => company.id !== id),
+      { original },
+    )
+  })
 
   const saveCompanyFromModal = async () => {
     if (guardando.value) return
@@ -429,6 +443,7 @@ export function useCompanyManagement({ esPlataforma = computed(() => false) } = 
     motivoDeBloqueados,
     guardando,
     errorDeEmpresa,
+    erroresDelBorrador,
 
     selectCompany,
     clearFilters,

@@ -142,6 +142,8 @@
       :editing-color="editingColor"
       :editing-preview-name="editingPreviewName"
       :can-remove-last-edit-point="canRemoveLastEditPoint"
+      :error-de-edicion="errorDeEdicionGeocerca"
+      :guardando="guardandoGeocerca"
       @update-draft-field="handleDraftGeofenceField"
       @update-editing-meta="handleEditingGeofenceMeta"
       @update-edit-add-point="handleUpdateEditAddPoint"
@@ -492,6 +494,8 @@ const {
   draftRoutePoints,
   editingDraft,
   editAddPoint,
+  errorDeEdicionGeocerca,
+  guardandoGeocerca,
   canSavePolygon,
   canSaveRoute,
   helperTitle,
@@ -566,6 +570,7 @@ const mapController = {
   drawMode,
   editingDraft,
   editAddPoint,
+  errorDeEdicionGeocerca,
   startCircleDraw,
   startPolygonDraw,
   startRouteDraw,

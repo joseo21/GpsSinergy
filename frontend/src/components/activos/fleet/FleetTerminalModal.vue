@@ -3,7 +3,7 @@
     <div
       v-if="modelValue && activo"
       class="fixed inset-0 z-[4400] bg-slate-950/45"
-      @click.self="closeModal"
+      v-cuadro="closeModal"
     >
       <section
         ref="modalRef"
@@ -64,7 +64,7 @@
               type="button"
               class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-xl font-black leading-none text-white/70 transition hover:bg-red-500/20 hover:text-white"
               @pointerdown.stop
-              @click="closeModal"
+              data-cerrar-cuadro @click="closeModal"
             >
               ×
             </button>

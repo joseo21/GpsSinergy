@@ -150,6 +150,10 @@ export function useActivosMap({ props, emit, mapRef }) {
   const draftRoutePoints = ref([])
   const draftCircleCenter = ref(null)
   const editingDraft = ref(null)
+  // Lo que la API respondio al guardar la edicion (tanda 5): el panel sigue
+  // abierto y lo muestra junto al campo.
+  const errorDeEdicionGeocerca = ref(null)
+  const guardandoGeocerca = ref(false)
   const editAddPoint = ref(false)
   const leafletMap = ref(null)
   const { isEditingPlannedRouteOnMap } = usePlannedRouteMapEditor()
@@ -405,6 +409,8 @@ export function useActivosMap({ props, emit, mapRef }) {
       draftCircleCenter,
       editingDraft,
       editAddPoint,
+      errorDeEdicionGeocerca,
+      guardandoGeocerca,
     },
   })
 
@@ -772,6 +778,8 @@ export function useActivosMap({ props, emit, mapRef }) {
     draftRoutePoints,
     editingDraft,
     editAddPoint,
+    errorDeEdicionGeocerca,
+    guardandoGeocerca,
 
     canSavePolygon: geofenceMap.canSavePolygon,
     canSaveRoute: geofenceMap.canSaveRoute,

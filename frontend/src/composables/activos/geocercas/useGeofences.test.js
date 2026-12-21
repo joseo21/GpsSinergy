@@ -71,6 +71,12 @@ const conServidor = async (inicial, prueba) => {
 
       const id = decodeURIComponent(ruta.split("/api/geofence-groups/")[1].split("?")[0])
 
+      // COMO LA API REAL (tanda 5): un id «derived-…» no existe y da 400. Era
+      // el error de produccion del 21-12-2026.
+      if (id.startsWith("derived-")) {
+        return { ok: false, status: 400, json: async () => ({ detail: "Grupo invalido" }), text: async () => '{"detail":"Grupo invalido"}' }
+      }
+
       if (metodo === "PATCH") {
         const grupo = estado.grupos.find((g) => g.id === id)
         const anterior = grupo?.name || id.replace("derived-", "")
@@ -252,7 +258,10 @@ test("un grupo que ya existe no se crea dos veces", async () => {
  */
 test("deleteGeofenceGroup conserva las geocercas y las deja sin grupo", async () => {
   await conServidor(
-    { geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2)] },
+    {
+      geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2)],
+      grupos: [{ id: "group-7", name: "Faena Norte", order: 0 }],
+    },
     async (estado) => {
       const { geofences, geofenceGroups, deleteGeofenceGroup } = useGeofences({
         companyId: COMPANY,
@@ -273,7 +282,10 @@ test("deleteGeofenceGroup conserva las geocercas y las deja sin grupo", async ()
 
 test("renameGeofenceGroup arrastra a las geocercas del grupo", async () => {
   await conServidor(
-    { geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2, { groupName: "Otro" })] },
+    {
+      geocercas: [circulo(1, { groupName: "Faena Norte" }), circulo(2, { groupName: "Otro" })],
+      grupos: [{ id: "group-7", name: "Faena Norte", order: 0 }, { id: "group-8", name: "Otro", order: 1 }],
+    },
     async () => {
       const { geofences, renameGeofenceGroup } = useGeofences({ companyId: COMPANY })
 
@@ -284,6 +296,23 @@ test("renameGeofenceGroup arrastra a las geocercas del grupo", async () => {
 
       assert.equal(renombrado.name, "Faena Sur")
       assert.deepEqual(geofences.value.map((g) => g.groupName).sort(), ["Faena Sur", "Otro"])
+    },
+  )
+})
+
+test("un grupo que la pantalla solo conocia por nombre se resuelve al id real antes de renombrarlo", async () => {
+  await conServidor(
+    { geocercas: [circulo(1, { groupName: "PMSR.kml" })] },
+    async (estado) => {
+      const { renameGeofenceGroup } = useGeofences({ companyId: COMPANY })
+      // La importacion creo el grupo en el servidor despues de la ultima lectura.
+      estado.grupos.push({ id: "group-9", name: "PMSR.kml", order: 0 })
+
+      const renombrado = await renameGeofenceGroup({ groupIdOrName: "PMSR.kml", name: "PMSR" })
+
+      assert.equal(renombrado?.name, "PMSR")
+      const patch = estado.peticiones.find((p) => p.metodo === "PATCH")
+      assert.match(patch.ruta, /\/api\/geofence-groups\/group-9$/)
     },
   )
 })

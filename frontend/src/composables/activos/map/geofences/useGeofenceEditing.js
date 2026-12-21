@@ -43,10 +43,11 @@ export function createGeofenceEditingController({
     layers.editLayer?.clearLayers()
   }
 
-  const emitUpdatedGeofence = () => {
-    if (!editingDraft.value) return
+  // `onResultado({ ok, mensaje, campo })` lo llama quien guarda (la vista).
+  const emitUpdatedGeofence = (onResultado = () => {}) => {
+    if (!editingDraft.value) return onResultado({ ok: true })
 
-    emit("geofence-updated", cloneGeofence(editingDraft.value))
+    emit("geofence-updated", cloneGeofence(editingDraft.value), { onResultado })
   }
 
   const redrawEditCircle = () => {

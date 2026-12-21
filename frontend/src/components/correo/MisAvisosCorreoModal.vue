@@ -15,9 +15,11 @@
       v-if="modelValue"
       class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-4"
       data-prueba="mis-avisos"
-      @click.self="cerrar"
+      v-cuadro="cerrar"
     >
+      <!-- Cada casilla se guarda al tocarla: no hay nada que descartar. -->
       <section
+        data-sin-cambios
         class="flex max-h-[85vh] w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         <header class="flex items-start gap-3 border-b border-[#edf1f5] px-5 py-4">
@@ -33,7 +35,7 @@
           <button
             type="button"
             class="rounded-lg border border-[#d8dee8] px-3 py-1.5 text-[11px] font-black text-slate-500 hover:border-[#ff6600] hover:text-[#ff6600]"
-            @click="cerrar"
+            data-cerrar-cuadro @click="cerrar"
           >
             Cerrar
           </button>

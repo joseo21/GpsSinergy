@@ -27,6 +27,8 @@
   </div>
   <!-- El calendario de todos los campos de fecha (17-12-2026). -->
   <CalendarioFlotante />
+  <!-- «¿Descartar los cambios?» de todos los cuadros (tanda 5). -->
+  <PreguntaDeDescarte />
 </template>
 
 <script setup>
@@ -35,6 +37,7 @@ import { useRoute, useRouter } from "vue-router"
 
 import AppHeader from "./components/Layout/AppHeader.vue"
 import CalendarioFlotante from "./components/ui/CalendarioFlotante.vue"
+import PreguntaDeDescarte from "./components/ui/PreguntaDeDescarte.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
 import ImpersonationBanner from "./components/auth/ImpersonationBanner.vue"
 import { borrarDatosDeSesion, salida } from "./services/auth/cierreDeSesion.js"

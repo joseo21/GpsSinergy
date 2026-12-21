@@ -132,7 +132,7 @@
         aria-modal="true"
         aria-labelledby="geofence-groups-title"
         tabindex="-1"
-        @click.self="showGeofenceGroupsModal = false"
+        v-cuadro="() => { showGeofenceGroupsModal = false }"
         @keydown.esc="showGeofenceGroupsModal = false"
       >
         <section
@@ -151,7 +151,7 @@
               type="button"
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-[#102372]"
               aria-label="Cerrar"
-              @click="showGeofenceGroupsModal = false"
+              data-cerrar-cuadro @click="showGeofenceGroupsModal = false"
             >
               <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" aria-hidden="true">
                 <path
@@ -332,7 +332,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="geofence-file-title"
-        @click.self="showGeofenceFileModal = false"
+        v-cuadro="() => { showGeofenceFileModal = false }"
       >
         <section
           class="flex max-h-[calc(100vh-16px)] w-full max-w-[500px] flex-col overflow-hidden rounded-t-xl border border-[#d8dee8] bg-white shadow-2xl sm:max-h-[calc(100vh-32px)] sm:rounded-xl"
@@ -354,7 +354,7 @@
               type="button"
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d8dee8] text-[14px] font-black text-slate-500 transition hover:border-[#FF6600] hover:text-[#FF6600]"
               aria-label="Cerrar"
-              @click="showGeofenceFileModal = false"
+              data-cerrar-cuadro @click="showGeofenceFileModal = false"
             >
               x
             </button>
@@ -647,7 +647,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-geofence-help-title"
-        @click.self="showCreateGeofenceHelpModal = false"
+        v-cuadro="() => { showCreateGeofenceHelpModal = false }"
       >
         <section
           class="w-full max-w-[420px] overflow-hidden rounded-t-xl border border-[#d8dee8] bg-white shadow-2xl sm:rounded-xl"
@@ -672,7 +672,7 @@
               type="button"
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#d8dee8] text-[14px] font-black text-slate-500 transition hover:border-[#FF6600] hover:text-[#FF6600]"
               aria-label="Cerrar"
-              @click="showCreateGeofenceHelpModal = false"
+              data-cerrar-cuadro @click="showCreateGeofenceHelpModal = false"
             >
               x
             </button>
@@ -728,7 +728,7 @@
             <button
               type="button"
               class="h-10 rounded-lg bg-[#102372] px-4 text-[11px] font-black text-white transition hover:bg-[#0c1b59]"
-              @click="showCreateGeofenceHelpModal = false"
+              data-cerrar-cuadro @click="showCreateGeofenceHelpModal = false"
             >
               Entendido
             </button>

@@ -210,7 +210,10 @@ assert.match(aviso, /Otra persona cambió este plan/, "el 409 se dice con el mot
 assert.match(aviso, /borrador se conserva/, "y el borrador se conserva")
 assert.equal(await p.locator('[data-prueba="plan-aviso"]:visible').last().inputValue(), "1.700", "con lo que se habia escrito, en formato chileno")
 await p.locator(".maintenance-action-modal").getByRole("button", { name: /^Cancelar$/ }).last().click()
+// El borrador tiene cambios sin guardar: Cancelar pregunta (tanda 5).
+await p.locator('[data-prueba="descartar-cambios"]').click()
 await p.waitForTimeout(400)
+assert.equal(await p.locator(".maintenance-action-modal").count(), 0, "descartado, el cuadro se cierra")
 
 await abrirPlanes()
 await p.locator("button.fleet-plan-delete").first().click()

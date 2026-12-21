@@ -4,9 +4,10 @@
       <div
         v-if="modelValue"
         class="fixed inset-0 z-[2130] flex items-end justify-center bg-slate-950/55 p-2 sm:items-center sm:p-4"
-        @click.self="closeModal"
+        v-cuadro="{ cerrar: closeModal, conCambios: () => hayCambiosDeRol }"
       >
         <section
+          data-sin-cambios
           class="flex max-h-[calc(100vh-16px)] w-full max-w-[1080px] flex-col overflow-hidden rounded-t-xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:max-h-[calc(100vh-32px)] sm:rounded-xl"
         >
           <header class="shrink-0 border-b border-white/10 bg-[#102372] px-4 py-3">
@@ -22,7 +23,7 @@
               <button
                 type="button"
                 class="rounded-lg px-2 py-1 text-[18px] font-black leading-none text-white/65 transition hover:bg-white/10 hover:text-white"
-                @click="closeModal"
+                data-cerrar-cuadro @click="closeModal"
               >
                 x
               </button>
@@ -339,6 +340,15 @@ const buildDraft = (role) => {
   }
 }
 
+/*
+ * LOS CAMBIOS DEL ROL (tanda 5): el editor guarda y sigue abierto, y elegir
+ * otro rol reemplaza el borrador. Asi que el punto de partida es el borrador
+ * recien armado o recien guardado, no lo que habia al abrir el cuadro.
+ */
+const borradorBase = ref("")
+watch(() => draft.value, (d) => { borradorBase.value = JSON.stringify(d ?? null) }, { immediate: true })
+const hayCambiosDeRol = computed(() => JSON.stringify(draft.value ?? null) !== borradorBase.value)
+
 const selectRole = (roleId) => {
   feedback.value = ""
   selectedRoleId.value = roleId
@@ -452,6 +462,7 @@ const saveDraft = () => {
         functions,
       })
       setFeedback("Rol guardado.")
+      borradorBase.value = JSON.stringify(draft.value ?? null)
 
       return
     }

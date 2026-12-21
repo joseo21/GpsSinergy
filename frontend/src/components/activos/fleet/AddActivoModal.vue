@@ -2,7 +2,7 @@
   <div
     v-if="modelValue"
     class="fixed inset-0 z-[2150] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center sm:p-4"
-    @click.self="closeModal"
+    v-cuadro="closeModal"
   >
     <section
       class="flex max-h-[calc(100%-16px)] w-full max-w-[920px] flex-col overflow-hidden rounded-t-2xl bg-white shadow-[0_24px_80px_rgba(15,23,42,0.34)] sm:max-h-[calc(100%-32px)] sm:rounded-2xl"
@@ -24,7 +24,7 @@
           <button
             type="button"
             class="shrink-0 cursor-pointer rounded-lg px-2 py-1 text-[20px] font-black text-white/65 transition hover:bg-white/10 hover:text-white"
-            @click="closeModal"
+            data-cerrar-cuadro @click="closeModal"
           >
             ×
           </button>
@@ -585,7 +585,7 @@
             <button
               type="button"
               class="h-10 cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-4 text-[11px] font-black text-[#102372] transition hover:border-[#FF6600] hover:text-[#FF6600]"
-              @click="currentStep === 0 ? closeModal() : previousStep()"
+              :data-cerrar-cuadro="currentStep === 0 ? '' : undefined" @click="currentStep === 0 ? closeModal() : previousStep()"
             >
               {{ currentStep === 0 ? "Cancelar" : "Volver" }}
             </button>

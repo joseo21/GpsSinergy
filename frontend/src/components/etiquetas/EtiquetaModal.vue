@@ -13,8 +13,7 @@
       role="dialog"
       aria-labelledby="tag-modal-title"
       aria-describedby="tag-modal-description"
-      @cancel.prevent="emit('close')"
-      @click="closeOnBackdrop"
+      v-cuadro="() => emit('close')"
     >
       <header class="tag-modal-header">
         <div>
@@ -29,6 +28,7 @@
           class="tag-modal-icon"
           aria-label="Cerrar"
           title="Cerrar"
+          data-cerrar-cuadro
           @click="emit('close')"
         >
           <SvgIcon name="close" />
@@ -158,7 +158,7 @@
       <footer class="tag-modal-footer">
         <p><SvgIcon name="detail-info" />La selección se mantiene aunque cambies de página.</p>
         <div>
-          <button type="button" @click="emit('close')">Cancelar</button><button type="button" class="tag-modal-save" :disabled="!name.trim() || guardando" data-prueba="etiqueta-guardar" @click="save">
+          <button type="button" data-cerrar-cuadro @click="emit('close')">Cancelar</button><button type="button" class="tag-modal-save" :disabled="!name.trim() || guardando" data-prueba="etiqueta-guardar" @click="save">
             {{ guardando ? "Guardando…" : saveLabel }}
           </button>
         </div>
@@ -283,17 +283,6 @@ watch(
   },
   { immediate: true },
 )
-const closeOnBackdrop = (event) => {
-  if (event.target !== dialog.value) return
-  const rect = dialog.value.getBoundingClientRect()
-  if (
-    event.clientX < rect.left ||
-    event.clientX > rect.right ||
-    event.clientY < rect.top ||
-    event.clientY > rect.bottom
-  )
-    emit("close")
-}
 </script>
 <style scoped>
 .tag-modal {

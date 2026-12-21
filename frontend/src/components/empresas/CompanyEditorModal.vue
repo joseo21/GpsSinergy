@@ -2,7 +2,7 @@
   <div
     v-if="modelValue"
     class="company-editor-overlay fixed inset-0 z-[2020] flex items-center justify-center p-2 sm:p-4"
-    @click.self="$emit('close')"
+    v-cuadro="() => { $emit('close') }"
   >
     <section
       role="dialog"
@@ -37,7 +37,7 @@
             type="button"
             class="h-10 w-10 shrink-0 rounded-md border border-[#dce3ee] bg-white text-[#102372] hover:bg-[#f5f6f8]"
             aria-label="Cerrar"
-            @click="$emit('close')"
+            data-cerrar-cuadro @click="$emit('close')"
           >
             <svg viewBox="0 0 24 24" class="mx-auto h-4 w-4" fill="none" aria-hidden="true">
               <path
@@ -85,8 +85,14 @@
                   spellcheck="false"
                   placeholder="76.000.000-0"
                   class="company-editor-field"
+                  data-prueba="empresa-rut"
+                  :aria-invalid="Boolean(erroresDeCampo.rut) || undefined"
+                  :class="erroresDeCampo.rut ? '!border-rose-400' : ''"
                   @input="updateField('rut', $event.target.value, $event.target)"
                 />
+                <span v-if="erroresDeCampo.rut" data-prueba="empresa-rut-error" role="alert" class="text-[11px] font-bold text-rose-700">
+                  {{ erroresDeCampo.rut }}
+                </span>
               </label>
 
               <label class="grid gap-1">
@@ -212,7 +218,7 @@
           <button
             type="button"
             class="h-10 rounded-md border border-[#102372] bg-white px-5 text-[14px] font-bold text-[#102372] hover:bg-[#f5f6f8]"
-            @click="$emit('close')"
+            data-cerrar-cuadro @click="$emit('close')"
           >
             Cancelar
           </button>
@@ -260,6 +266,11 @@ const props = defineProps({
   error: {
     type: String,
     default: "",
+  },
+  // { campo: mensaje } mientras se escribe (tanda 5).
+  erroresDeCampo: {
+    type: Object,
+    default: () => ({}),
   },
   guardando: {
     type: Boolean,
