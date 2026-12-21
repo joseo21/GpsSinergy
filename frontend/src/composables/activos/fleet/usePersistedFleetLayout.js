@@ -1,3 +1,4 @@
+import { claveDePersona } from "../../../services/storage/claveDePersona.js"
 import { ref } from "vue"
 
 import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
@@ -22,7 +23,7 @@ const normalizePanelWidth = (value) => {
 }
 
 const readPanelWidth = () => {
-  const currentState = readJsonStorage(STORAGE_KEY, null)
+  const currentState = readJsonStorage(claveDePersona(STORAGE_KEY), null)
   const legacyState = readJsonStorage(LEGACY_STORAGE_KEY, null)
 
   return normalizePanelWidth(currentState?.leftPanelWidth ?? legacyState?.leftPanelWidth)
@@ -36,7 +37,7 @@ export function usePersistedFleetLayout() {
 
     leftPanelWidth.value = normalizedWidth
 
-    writeJsonStorage(STORAGE_KEY, {
+    writeJsonStorage(claveDePersona(STORAGE_KEY), {
       leftPanelWidth: normalizedWidth,
       updatedAt: new Date().toISOString(),
     })

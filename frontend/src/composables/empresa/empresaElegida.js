@@ -13,11 +13,15 @@
  * a Sinergy Interno. Y como el router anotaba esa como la ultima, Flota
  * tambien se cambiaba despues.
  */
+import { usuarioActual } from "../../services/auth/apiAuthAdapter.js"
+import { guardarPreferencia, leerPreferencia } from "../../services/preferences/apiPreferencesAdapter.js"
+import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { ref } from "vue"
 
 import { readStorageValue, removeStorageValue, writeStorageValue } from "../../services/storage/browserStorage.js"
 
 export const CLAVE_ULTIMA_EMPRESA = "sinergy-last-company-id"
+export const PREFERENCIA_ULTIMA_EMPRESA = "ultima-empresa"
 
 const ultima = ref(String(readStorageValue(CLAVE_ULTIMA_EMPRESA) || ""))
 
@@ -25,11 +29,22 @@ const ultima = ref(String(readStorageValue(CLAVE_ULTIMA_EMPRESA) || ""))
 export const ultimaEmpresaElegida = ultima
 
 /** La anota el router al entrar a una pantalla de empresa. */
-export const recordarEmpresa = (empresaId) => {
+export const recordarEmpresa = (empresaId, { porDefecto = "" } = {}) => {
   const id = String(empresaId || "")
   ultima.value = id
   if (id) writeStorageValue(CLAVE_ULTIMA_EMPRESA, id)
   else removeStorageValue(CLAVE_ULTIMA_EMPRESA)
+  // Y EN EL SERVIDOR (17-12-2026): al volver a entrar --desde este u otro
+  // computador, o el celular-- se abre la última empresa que usó.
+  //
+  // ENTRAR NO ESCRIBE (regla del 11-11-2026): si no hay nada guardado y la
+  // empresa es la que abriría igual (`porDefecto`), no hay nada que recordar.
+  // Se escribe al CAMBIAR a otra empresa, que es una acción de la persona.
+  const guardada = leerPreferencia(PREFERENCIA_ULTIMA_EMPRESA, "")
+  if (id && usuarioActual() && guardada !== id && (guardada || id !== porDefecto)) {
+    guardarPreferencia(PREFERENCIA_ULTIMA_EMPRESA, id).catch((e) =>
+      avisarPedido("[empresa] no se pudo recordar la última empresa:", e, "warn"))
+  }
 }
 
 /** La de la direccion, o si no tiene, la ultima elegida. */

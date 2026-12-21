@@ -37,7 +37,8 @@ import AppHeader from "./components/Layout/AppHeader.vue"
 import CalendarioFlotante from "./components/ui/CalendarioFlotante.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
 import ImpersonationBanner from "./components/auth/ImpersonationBanner.vue"
-import { useAuthSession } from "./composables/auth/useAuthSession.js"
+import { borrarDatosDeSesion, salida } from "./services/auth/cierreDeSesion.js"
+import { avisoAlEntrar, useAuthSession } from "./composables/auth/useAuthSession.js"
 import { recargarEtiquetas } from "./services/activos/apiAssetTagsAdapter.js"
 import { recargarGeocercas } from "./services/activos/apiGeofencesAdapter.js"
 import { recargarReportes } from "./services/reports/apiReportsAdapter.js"
@@ -62,6 +63,12 @@ watch(
   { immediate: true },
 )
 const { isAuthenticated, cuentaSuspendida } = useAuthSession()
+// «Tu última empresa está suspendida» (17-12-2026): lo deja el ingreso.
+watch(avisoAlEntrar, (texto) => {
+  if (!texto) return
+  avisoDeEmpresa.value = texto
+  avisoAlEntrar.value = ""
+}, { immediate: true })
 const showSidebar = ref(false)
 let cancelRouteViewPreload = null
 
@@ -112,6 +119,21 @@ watch(
     Promise.all([recargarEtiquetas(), recargarGeocercas(), recargarReportes()]).catch(() => {})
   },
 )
+
+/*
+ * LA SESIÓN VENCIDA LLEVA AL INGRESO (17-12-2026, pendiente «corregir el
+ * cierre de sesión»). Cuando el refresco falla, el adaptador deja la sesión
+ * en nada y la pantalla se quedaba como «Invitado» con «Sin funciones
+ * habilitadas», sin menú para salir. Ahora se borran los datos de la sesión
+ * y se CARGA el ingreso (la memoria de la página se va), que vuelve a esta
+ * misma pantalla al entrar. La cuenta suspendida tiene su propio aviso y va
+ * por el `watch` de abajo, sin recargar.
+ */
+watch(isAuthenticated, (ahora, antes) => {
+  if (!antes || ahora || isPublicRoute.value || cuentaSuspendida.value || salida.enCurso) return
+  borrarDatosDeSesion()
+  window.location.replace(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
+}, { flush: "post" })
 
 watch(cuentaSuspendida, (suspension) => {
   if (suspension && !isPublicRoute.value) router.replace({ name: "Login" })

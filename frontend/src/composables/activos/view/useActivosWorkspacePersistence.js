@@ -1,3 +1,4 @@
+import { claveDePersona } from "../../../services/storage/claveDePersona.js"
 import { ref, watch } from "vue"
 
 import { readJsonStorage, writeJsonStorage } from "../../../services/storage/browserStorage.js"
@@ -125,7 +126,7 @@ export function useActivosWorkspacePersistence({
   statusFilter,
 }) {
   const useGeofenceLocationAddress = ref(
-    readJsonStorage(GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY, true),
+    readJsonStorage(claveDePersona(GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY), true),
   )
   const fleetTableColumnPreferences = ref({})
 
@@ -262,7 +263,7 @@ export function useActivosWorkspacePersistence({
   }
 
   watch(useGeofenceLocationAddress, (enabled) => {
-    writeJsonStorage(GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY, Boolean(enabled))
+    writeJsonStorage(claveDePersona(GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY), Boolean(enabled))
   })
 
   watch(

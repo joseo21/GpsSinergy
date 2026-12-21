@@ -83,6 +83,11 @@ export const CAMPOS_QUE_VIAJAN_PREFIJADOS = new Set([
  */
 export const CAMPOS_OPACOS = [
   { ruta: "/api/planned-routes", campos: new Set(["geofenceId", "assetId"]) },
+  // La ÚLTIMA EMPRESA de la persona (17-12-2026): `PUT /api/me/preferences/
+  // ultima-empresa` guarda el valor tal cual (jsonb de `user_preferences`) y
+  // el frontend lo compara contra el `companyId` de sus accesos, que es
+  // «company-001». Desnudarlo lo dejaría en «1» y no calzaría con nada.
+  { ruta: "/api/me/preferences/ultima-empresa", campos: new Set(["value"]) },
 ]
 
 const opaco = (ruta, campo) => {

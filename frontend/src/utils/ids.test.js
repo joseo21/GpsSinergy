@@ -176,3 +176,18 @@ test("el aviso lleva la MARCA con que el vigilante lo encuentra", () => {
   assert.ok(dichos[0].startsWith(MARCA_DE_AVISO), dichos[0])
   assert.match(dichos[0], /equipo = «asset-99999»/)
 })
+
+test("la última empresa viaja prefijada a SU preferencia, y solo a esa", () => {
+  // `user_preferences` la guarda tal cual y se compara contra el `companyId`
+  // de los accesos («company-001»): desnuda no calzaría con ninguna empresa.
+  const { opciones } = revisarIdDeSalida("/api/me/preferences/ultima-empresa", {
+    method: "PUT",
+    body: JSON.stringify({ value: "company-001" }),
+  })
+  assert.equal(JSON.parse(opciones.body).value, "company-001")
+  const otra = revisarIdDeSalida("/api/me/preferences/otra-cosa", {
+    method: "PUT",
+    body: JSON.stringify({ value: "asset-3" }),
+  })
+  assert.equal(JSON.parse(otra.opciones.body).value, "3")
+})

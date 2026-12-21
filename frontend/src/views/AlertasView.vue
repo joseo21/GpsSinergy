@@ -267,6 +267,7 @@
 </template>
 
 <script setup>
+import { claveDePersona } from "../services/storage/claveDePersona.js"
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
 
@@ -460,7 +461,7 @@ const TAMANO_POR_DEFECTO = 20
 const CLAVE_TAMANO = "sinergy.bandeja.porPagina"
 const tamanoGuardado = () => {
   try {
-    const n = Number(window.localStorage.getItem(CLAVE_TAMANO))
+    const n = Number(window.localStorage.getItem(claveDePersona(CLAVE_TAMANO)))
     return TAMANOS_DE_PAGINA.includes(n) ? n : TAMANO_POR_DEFECTO
   } catch {
     return TAMANO_POR_DEFECTO
@@ -470,7 +471,7 @@ const pageSizeChoice = ref(String(tamanoGuardado()))
 const inboxPageSize = computed(() => Number(pageSizeChoice.value) || TAMANO_POR_DEFECTO)
 watch(pageSizeChoice, (valor) => {
   try {
-    window.localStorage.setItem(CLAVE_TAMANO, String(valor))
+    window.localStorage.setItem(claveDePersona(CLAVE_TAMANO), String(valor))
   } catch {
     /* sin almacenamiento: se usa igual, solo no se recuerda */
   }

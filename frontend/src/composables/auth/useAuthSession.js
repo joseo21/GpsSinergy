@@ -1,3 +1,7 @@
+import { avisarCierreAOtrasPestanas, borrarDatosDeSesion, irAlIngreso, salida } from "../../services/auth/cierreDeSesion.js"
+import { cargarPreferencias, leerPreferencia } from "../../services/preferences/apiPreferencesAdapter.js"
+import { PREFERENCIA_ULTIMA_EMPRESA, ultimaEmpresaElegida } from "../empresa/empresaElegida.js"
+import { empresaAlEntrar, rutaDeEntrada } from "../../utils/empresa/empresaAlEntrar.js"
 import { computed, ref } from "vue"
 import { empresaActiva } from "../../services/reports/empresaActiva.js"
 import { marcarCatalogosDe } from "../../services/reports/empresasACargar.js"
@@ -66,7 +70,9 @@ export const sesionLista = restaurar()
     // direccion: si la pagina no es de una empresa («/», el ingreso), los
     // pide App.vue al llegar a una, y no se piden los de todas.
     if (usuario.value) {
-      await recargarAcceso()
+      // Y LAS PREFERENCIAS (17-12-2026): de ahí sale la última empresa, que
+      // decide adónde lleva el router.
+      await Promise.all([recargarAcceso(), cargarPreferencias()])
       // Solo si la empresa de la direccion es de sus accesos: si no, el router
       // la redirige con su aviso y los catalogos se piden al llegar.
       const propia = (usuario.value?.accesses || []).some((a) => String(a?.companyId) === empresaActiva())
@@ -103,16 +109,21 @@ const currentRole = computed(() => {
   return { id: String(acceso.role ?? acceso.roleId ?? ""), name: acceso.roleName || "" }
 })
 
-const defaultAuthenticatedRoute = computed(() => {
-  const accesos = currentAccesses.value
-  if (!accesos.length) return "/sin-acceso"
+/*
+ * AL ENTRAR SE ABRE LA ÚLTIMA EMPRESA (17-12-2026): la de sus preferencias en
+ * el servidor si todavía tiene acceso; si no, la primera con Flota
+ * (`utils/empresa/empresaAlEntrar.js`).
+ */
+const entrada = computed(() => empresaAlEntrar({
+  ultima: leerPreferencia(PREFERENCIA_ULTIMA_EMPRESA, "") || ultimaEmpresaElegida.value,
+  accesos: currentAccesses.value,
+  suspendidas: usuario.value?.empresasSuspendidas || [],
+}))
 
-  const conActivos =
-    accesos.find((a) => (a.modules || []).some((m) => m.moduleId === "assets" && m.enabled)) ||
-    accesos[0]
+const defaultAuthenticatedRoute = computed(() => rutaDeEntrada(entrada.value.companyId))
 
-  return conActivos?.companyId ? `/app/${conActivos.companyId}/activos` : "/sin-acceso"
-})
+/** El aviso del ingreso («tu última empresa está suspendida»), una vez. */
+export const avisoAlEntrar = ref("")
 
 const login = async ({ identifier, password } = {}) => {
   try {
@@ -124,7 +135,8 @@ const login = async ({ identifier, password } = {}) => {
     // empresa la dice la direccion a la que se va despues del ingreso. Los
     // pide App.vue al llegar ahi (23-11-2026); pedirlos aca seria pedirlos
     // de todas las empresas y despues otra vez de una.
-    await Promise.all([recargarAcceso(), recargarUsuarios()])
+    await Promise.all([recargarAcceso(), recargarUsuarios(), cargarPreferencias()])
+    avisoAlEntrar.value = entrada.value.aviso
     return { ok: true }
   } catch (error) {
     return { ok: false, message: error.message || "Usuario o contraseña incorrectos." }
@@ -132,8 +144,16 @@ const login = async ({ identifier, password } = {}) => {
 }
 
 const logout = async () => {
+  salida.enCurso = true
   marcarCatalogosDe("")
-  await logoutApi()
+  try {
+    await logoutApi()
+  } catch {
+    // Sin red igual se sale: lo del navegador se borra y la sesión vence sola.
+  }
+  borrarDatosDeSesion()
+  avisarCierreAOtrasPestanas()
+  irAlIngreso()
 }
 
 // Impersonacion: pendiente de endpoint en el servidor.

@@ -1,3 +1,4 @@
+import { escucharCierreDeSesion } from "./services/auth/cierreDeSesion.js"
 import { createApp } from "vue"
 import App from "./App.vue"
 import router from "./router"
@@ -12,6 +13,8 @@ import "./assets/styles/diseno-sebastian.css"
 // Antes de montar: si esta pestana quedo abierta durante un despliegue,
 // los trozos que va a pedir ya no existen.
 instalarRecargaPorVersion()
+// Cerrar sesión en una pestaña cierra todas, y «atrás» no muestra datos.
+escucharCierreDeSesion()
 
 createApp(App).use(router).mount("#app")
 

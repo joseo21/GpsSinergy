@@ -244,7 +244,9 @@ assert.equal(
 // vez de confiar en el orden de los casos: una prueba que depende de lo
 // que dejo el caso anterior es una trampa para el que agregue uno.
 await p.goto(`${BASE}/app/company-001/activos`, { waitUntil: "networkidle" })
-await p.evaluate(() => window.localStorage.removeItem("sinergy-fleet-layout"))
+// La clave lleva la persona desde el 17-12-2026 (`sinergy-fleet-layout::<id>`).
+await p.evaluate(() => Object.keys(window.localStorage)
+  .filter((k) => k.startsWith("sinergy-fleet-layout")).forEach((k) => window.localStorage.removeItem(k)))
 await p.reload({ waitUntil: "networkidle" })
 await p.waitForTimeout(1800)
 await esperarLaBarra()

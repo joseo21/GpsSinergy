@@ -1222,9 +1222,10 @@ const handleKeydown = (event) => {
   }
 }
 
-const logout = () => {
-  logoutSession()
+// Espera a la API y CARGA el ingreso de nuevo (`cierreDeSesion.js`): antes
+// navegaba sin esperar y el router devolvía a la plataforma vacía.
+const logout = async () => {
   closeAllDropdowns()
-  router.replace("/login")
+  await logoutSession()
 }
 </script>

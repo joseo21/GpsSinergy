@@ -225,6 +225,7 @@
 </template>
 
 <script setup>
+import { claveDePersona } from "../../services/storage/claveDePersona.js"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
@@ -668,11 +669,11 @@ const itemsDeLaAbierta = computed(() => {
  * de pantalla, como el ancho del panel de flota, no un dato.
  */
 const CLAVE_COMPACTA = "sinergy-sidebar-compact"
-const compacta = ref(readStorageValue(CLAVE_COMPACTA) !== "false")
+const compacta = ref(readStorageValue(claveDePersona(CLAVE_COMPACTA)) !== "false")
 
 const fijarCompacta = (valor) => {
   compacta.value = valor
-  writeStorageValue(CLAVE_COMPACTA, String(valor))
+  writeStorageValue(claveDePersona(CLAVE_COMPACTA), String(valor))
 }
 
 const alternarCompacta = () => {
