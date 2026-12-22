@@ -536,7 +536,15 @@
                     </span>
                   </label>
 
-                  <label class="flex flex-col gap-1">
+                  <!-- EL GPS (tanda 7): se retira y se instala, no se edita. Hasta
+                       que se active (funciones.gpsInstalaciones), el campo de siempre. -->
+                  <GpsDelActivo
+                    v-if="gpsInstalacionesActivo"
+                    :activo="activoConGps"
+                    :modelos="trackerModelOptions"
+                    @actualizado="(a) => (activoConGps = a)"
+                  />
+                  <label v-else class="flex flex-col gap-1">
                     <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                       IMEI *
                     </span>
@@ -760,9 +768,12 @@
 </template>
 
 <script setup>
+import { ref, watch } from "vue"
 import CampoFecha from "../../ui/CampoFecha.vue"
 import CampoNumero from "../../ui/CampoNumero.vue"
 import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
+import GpsDelActivo from "./GpsDelActivo.vue"
+import { usuarioActual } from "../../../services/auth/apiAuthAdapter.js"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"
 
 const props = defineProps({
@@ -781,6 +792,11 @@ const props = defineProps({
 })
 
 const emit = defineEmits(["update:modelValue", "update-activo"])
+
+// El activo con su GPS de ahora: retirar o instalar lo reemplaza (tanda 7).
+const gpsInstalacionesActivo = Boolean(usuarioActual()?.funciones?.gpsInstalaciones)
+const activoConGps = ref(props.activo || {})
+watch(() => props.activo, (a) => { activoConGps.value = a || {} })
 
 const {
   steps,

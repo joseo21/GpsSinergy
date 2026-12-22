@@ -29,6 +29,8 @@ const ANCHOS = [["1440", 1440, 900, 1], ["1024", 1024, 768, 1], ["zoom125", 1229
   ["zoom150", 1024, 576, 1.5], ["telefono", 390, 844, 3]]
   .filter(([n]) => !process.env.ANCHOS || process.env.ANCHOS.split(",").includes(n))
 const REPETIDO = "El IMEI 865124072000099 ya está registrado en otro activo"
+const OCUPADO = "865124072000099"
+const LIBRE = "865124072000111"
 
 const nav = await firefox.launch()
 const fallas = []
@@ -43,8 +45,13 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   // Lo editado queda en la API simulada, como en la base: la tabla vuelve a
   // pedir la lista después de guardar.
   const editados = new Map()
+  // Los que la API simulada devuelve SIN GPS (tanda 7), por id.
+  const sinGps = new Set()
+  let funcionGps = false
   const conEditados = (c) => (Array.isArray(c)
-    ? c.map((a) => (a && editados.has(String(a.id)) ? { ...a, ...editados.get(String(a.id)) } : a)) : c)
+    ? c.map((a) => (a && editados.has(String(a.id)) ? { ...a, ...editados.get(String(a.id)) } : a))
+      .map((a) => (a && sinGps.has(String(a.dbId ?? a.id).replace("asset-", ""))
+        ? { ...a, imei: null, estado: "sin_gps", gpsRetiradoEn: "2026-12-22T15:00:00+00:00" } : a)) : c)
   await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
   await ctx.route("**/api/**", (r) => {
     const q = r.request(); const u = new URL(q.url())
@@ -54,6 +61,16 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     // Un diccionario mínimo: el alta solo ofrece modelos que lo tienen.
     if (u.pathname === "/api/io-definitions") return json([{ modelo: "FMC130", avl_id: 239, nombre: "ignition" }])
     if (q.method() === "POST" && u.pathname === "/api/assets") return json({ detail: REPETIDO }, 409)
+    // RETIRAR E INSTALAR EL GPS (tanda 7), como la API.
+    const gps = u.pathname.match(/^\/api\/assets\/(?:asset-)?(\d+)\/gps\/(retiro|instalacion)$/)
+    if (q.method() === "POST" && gps) {
+      const base = (para(`${BASE}/api/assets?companyId=company-001`) || [])
+        .find((a) => String(a.dbId ?? a.id).replace("asset-", "") === gps[1]) || {}
+      if (gps[2] === "retiro") return json({ ...base, imei: null, estado: "sin_gps", gpsRetiradoEn: "2026-12-22T15:00:00+00:00" })
+      const pedido = JSON.parse(q.postData() || "{}")
+      if (pedido.imei === OCUPADO) return json({ detail: `El IMEI ${OCUPADO} está instalado en Camión 2.` }, 409)
+      return json({ ...base, imei: pedido.imei, deviceId: pedido.imei, estado: "offline", gpsRetiradoEn: null })
+    }
     const edicion = u.pathname.match(/^\/api\/assets\/(?:asset-)?(\d+)$/)
     if (q.method() === "PATCH" && edicion) {
       const cuerpo = JSON.parse(q.postData() || "{}")
@@ -64,7 +81,13 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
       editados.set(edicion[1], { ...cuerpo, vehiculo: nombre, nombre, name: nombre, nombrePantalla: nombre })
       return json({ ...base, ...editados.get(edicion[1]) })
     }
-    return json(conEditados(para(q.url(), q.postData())))
+    const respuesta = conEditados(para(q.url(), q.postData()))
+    // La sesion dice si «Retirar / Instalar GPS» esta encendido (tanda 7).
+    if (/^\/api\/auth\//.test(u.pathname) && respuesta && typeof respuesta === "object" && !Array.isArray(respuesta)) {
+      const conFunciones = (x) => (x && x.accesses ? { ...x, funciones: { gpsInstalaciones: funcionGps } } : x)
+      return json(respuesta.user ? { ...respuesta, user: conFunciones(respuesta.user) } : conFunciones(respuesta))
+    }
+    return json(respuesta)
   })
   const ir = async (ruta) => {
     const g = () => p.goto(`${BASE}/app/company-001/${ruta}`, { waitUntil: "networkidle" })
@@ -138,22 +161,56 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     if (!/Camión norte/.test(await p.locator("main").innerText())) falla("Editar: la tabla no muestra el nombre nuevo")
   } catch (e) { falla(`Editar: ${String(e.message).split("\n")[0]}`) }
 
-  // ── EDITAR rechazado: IMEI repetido ──
+  // ── EL GPS (tanda 7), APAGADO: como hoy en produccion, el campo de siempre ──
   try {
     await abrirEdicion()
     await p.getByRole("button", { name: /Dispositivo/ }).filter({ visible: true }).first().click(); await p.waitForTimeout(250)
-    await p.locator("[data-prueba='activo-imei']").fill("865124072000099")
-    await alFinal()
-    await p.locator("[data-prueba='activo-guardar']").click(); await p.waitForTimeout(1000)
-    const aviso = p.locator("[data-prueba='activo-error']")
-    const junto = p.locator("[data-prueba='activo-imei-error']")
-    if (!(await aviso.isVisible()) || !(await aviso.innerText()).includes(REPETIDO)) falla("Editar rechazado: no hay aviso arriba")
-    if (!(await junto.isVisible())) falla("Editar rechazado: el error no va junto al IMEI (ni se abrió su paso)")
-    if ((await p.locator("[data-prueba='activo-imei']").inputValue()) !== "865124072000099") falla("Editar rechazado: se perdió lo escrito")
-    if (!(await enPantalla(aviso))) falla("Editar rechazado: el aviso queda fuera de la pantalla")
-    if (!(await enPantalla(junto))) falla("Editar rechazado: el error del IMEI queda fuera de la pantalla")
-    await p.keyboard.press("Escape")
-  } catch (e) { falla(`Editar rechazado: ${String(e.message).split("\n")[0]}`) }
+    if ((await p.locator("[data-prueba='activo-imei']").getAttribute("readonly")) !== null) falla("GPS apagado: el IMEI no se puede editar como antes")
+    if (await p.locator("[data-prueba='gps-retirar']").count()) falla("GPS apagado: aparece «Retirar GPS»")
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300)
+  } catch (e) { falla(`GPS apagado: ${String(e.message).split("\n")[0]}`) }
+
+  // ── EL GPS (tanda 7), ENCENDIDO: retirar e instalar, el IMEI ya no se edita ──
+  try {
+    funcionGps = true
+    escrituras.length = 0
+    await abrirEdicion()
+    await p.getByRole("button", { name: /Dispositivo/ }).filter({ visible: true }).first().click(); await p.waitForTimeout(250)
+    const imei = p.locator("[data-prueba='activo-imei']")
+    if (!(await imei.getAttribute("readonly") !== null)) falla("GPS: el IMEI todavía se puede escribir")
+    await p.locator("[data-prueba='gps-retirar']").click()
+    const confirmar = p.locator("[data-prueba='gps-confirmar-retiro']")
+    if (!/conserva su historial/.test(await confirmar.innerText())) falla("GPS: la confirmación no dice que el historial se conserva")
+    if (!(await enPantalla(confirmar))) falla("GPS: la confirmación queda fuera de la pantalla")
+    await p.locator("[data-prueba='gps-retirar-confirmar']").click(); await p.waitForTimeout(800)
+    if (!escrituras.some((x) => x.metodo === "POST" && /\/gps\/retiro$/.test(x.ruta))) falla("GPS: retirar no llegó a la API")
+    const sin = p.locator("[data-prueba='gps-sin-gps']")
+    if (!/Sin GPS desde 22-12-2026/.test(await sin.innerText())) falla(`GPS: no dice desde cuándo (${await sin.innerText()})`)
+    await p.locator("[data-prueba='gps-imei-nuevo']").fill(OCUPADO)
+    await p.locator("[data-prueba='gps-instalar']").click(); await p.waitForTimeout(700)
+    const error = p.locator("[data-prueba='gps-error']")
+    if (!(await error.isVisible()) || !(await error.innerText()).includes("está instalado en")) falla("GPS: un IMEI ocupado no muestra el motivo")
+    if ((await p.locator("[data-prueba='gps-imei-nuevo']").inputValue()) !== OCUPADO) falla("GPS: se perdió el IMEI escrito")
+    await p.locator("[data-prueba='gps-imei-nuevo']").fill(LIBRE)
+    await p.locator("[data-prueba='gps-instalar']").click(); await p.waitForTimeout(700)
+    if ((await imei.inputValue()) !== LIBRE) falla("GPS: instalado, la ficha no muestra el IMEI nuevo")
+    if (escrituras.some((x) => x.metodo === "PATCH")) falla("GPS: retirar o instalar mandó un PATCH")
+    await p.locator(".modal-close, [aria-label='Cerrar']").filter({ visible: true }).first().click().catch(() => p.keyboard.press("Escape"))
+    await p.waitForTimeout(400)
+    if (await p.locator("[data-prueba='pregunta-descartar']").isVisible()) await p.locator("[data-prueba='descartar-cambios']").click()
+    // En la Flota: su contador y su filtro.
+    sinGps.add("1")
+    await ir("activos")
+    const contador = p.locator("button, [role=button]").filter({ hasText: /Sin GPS/ }).filter({ visible: true }).first()
+    if (!(await contador.count())) falla("Flota: no hay contador «Sin GPS»")
+    else {
+      if (!/1/.test(await contador.innerText())) falla(`Flota: el contador «Sin GPS» dice ${await contador.innerText()}`)
+      await contador.click(); await p.waitForTimeout(500)
+      if ((await p.locator("main tbody tr").count()) !== 1) falla("Flota: el filtro «Sin GPS» no deja solo ese vehículo")
+    }
+    sinGps.clear()
+    funcionGps = false
+  } catch (e) { funcionGps = false; falla(`GPS: ${String(e.message).split("\n")[0]}`) }
 
   // ── CREAR rechazado ──
   try {
@@ -205,7 +262,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   const desborde = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   if (desborde > 0) falla(`la página se desplaza de costado (${desborde} px)`)
   if (errores.length) falla(`errores de consola: ${errores.join(" | ").slice(0, 300)}`)
-  console.log(`  ${ancho.padEnd(9)} Informes (todos los tipos y pasos) · Editar · Rechazos · Cambio de empresa`)
+  console.log(`  ${ancho.padEnd(9)} Informes (todos los tipos y pasos) · Editar · GPS (retirar, instalar, Sin GPS) · Rechazos · Cambio de empresa`)
   await ctx.close()
 }
 await nav.close()

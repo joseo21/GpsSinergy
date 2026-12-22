@@ -86,6 +86,9 @@ const ACCIONES = {
   "activos/activo_crear": { titulo: "Activo creado" },
   "activos/activo_editar": { titulo: "Activo editado" },
   "activos/activo_eliminar": { titulo: "Activo dado de baja", sensible: true },
+  // Tanda 7: el GPS se retira y se instala; el vehiculo conserva su historial.
+  "activos/gps_retirar": { titulo: "GPS retirado del vehículo" },
+  "activos/gps_instalar": { titulo: "GPS instalado en el vehículo" },
   "activos/sensores_guardar": { titulo: "Sensores del vehículo cambiados" },
   "activos/sensores_copiar": { titulo: "Sensores copiados a otros vehículos" },
   "activos/etiqueta_crear": { titulo: "Etiqueta creada", etiqueta: true },
@@ -395,6 +398,7 @@ const CAMPOS = {
   registrosAnonimizados: "Registros de Auditoría sin sus datos",
   // 17-12-2026: los campos de lo que se empezó a auditar ese día.
   imei: "IMEI",
+  imeiLiberado: "IMEI liberado",
   patente: "Patente",
   modelo: "Modelo del equipo",
   asset_type: "Tipo de vehículo",

@@ -25,3 +25,9 @@ test("por fecha: se pueden elegir, con el aviso como nota", () => {
   assert.ok(nunca.every((o) => !o.deshabilitado && o.texto.includes(MOTIVO_NUNCA)))
   assert.equal(pideLectura("Fecha/Hora"), false)
 })
+
+test("sin GPS (tanda 7): la misma regla, con su propio motivo", () => {
+  const [o] = opcionesDeVehiculos([{ id: "9", plate: "SGP001", estado: "sin_gps" }], { criterio: "Odometro" })
+  assert.ok(o.deshabilitado && o.nunca)
+  assert.match(o.texto, /Sin GPS instalado: sin lecturas nuevas de kilometraje u horas$/)
+})

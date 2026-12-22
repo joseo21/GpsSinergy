@@ -110,6 +110,28 @@ const reemplazar = (crudo) => {
   return activo
 }
 
+/*
+ * RETIRAR E INSTALAR EL GPS (tanda 7): el vehiculo es el mismo, con todo su
+ * historial; el IMEI es lo que tiene instalado. Esperan la respuesta y TIRAN
+ * si la API rechaza (el cuadro muestra el motivo). Devuelven el activo.
+ */
+export const retirarGpsDeActivo = async (id) => {
+  const actualizado = await pedir(`/api/assets/${id}/gps/retiro`, { method: "POST" })
+  reemplazar(actualizado)
+  await recargarAcceso()
+  return actualizado
+}
+
+export const instalarGpsEnActivo = async (id, { imei, modelo } = {}) => {
+  const actualizado = await pedir(`/api/assets/${id}/gps/instalacion`, {
+    method: "POST",
+    body: JSON.stringify({ imei: String(imei || "").trim(), modelo: modelo || null }),
+  })
+  reemplazar(actualizado)
+  await recargarAcceso()
+  return actualizado
+}
+
 export const createApiActivosAdapter = () => {
   // Una sola carga inicial aunque varios componentes pidan el adaptador; y
   // si la ruta ya es de otra empresa, la lista se vuelve a pedir.

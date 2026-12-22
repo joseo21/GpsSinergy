@@ -46,7 +46,7 @@ export function useActivosFilters({
 
   const matchesStatusFilter = (activo) => {
     if (statusFilter.value === "all") return true
-    if (statusFilter.value === "online") return activo.estado !== "offline" && activo.estado !== "nunca"
+    if (statusFilter.value === "online") return !["offline", "nunca", "sin_gps"].includes(activo.estado)
 
     if (FILTRO_DE_ALERTAS.has(statusFilter.value)) {
       const id = String(activo?.dbId ?? activo?.id ?? "").replace(/^asset-/, "")

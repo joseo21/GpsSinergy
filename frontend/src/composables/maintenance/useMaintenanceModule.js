@@ -1,6 +1,6 @@
 import { diaDeChile } from "../../utils/diaDeChile.js"
 import { MENSAJE_COSTO, erroresDelFormulario } from "../../utils/maintenance/costoValido.js"
-import { MOTIVO_NUNCA, nuncaReporto, pideLectura } from "../../utils/maintenance/nuncaReporto.js"
+import { motivoSinLecturas, nuncaReporto, pideLectura } from "../../utils/maintenance/nuncaReporto.js"
 import { computed, onScopeDispose, ref, watch } from "vue"
 import { accionesPermitidas } from "../../utils/auth/accionesPermitidas.js"
 import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
@@ -584,6 +584,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       odometerLabel: odometer == null ? "Sin lectura disponible" : `${formatNumber(odometer)} km`,
       // Tanda 6: el que nunca reporto no tiene lectura para un plan por km u horas.
       neverReported: String(asset.estado || "").toLowerCase() === "nunca",
+      sinGps: String(asset.estado || "").toLowerCase() === "sin_gps",
       plate,
       readingSourceLabel,
       responsible: "",
@@ -1843,7 +1844,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     if (activeMaintenanceModal.value === "maintenance") {
       const vehiculo = maintenanceItems.value.find((v) => String(v.id) === String(modalDraft.value.vehicleId))
       if (nuncaReporto(vehiculo) && pideLectura(modalDraft.value.readingSourceLabel)) {
-        modalActionMessage.value = `No se guardó: ${MOTIVO_NUNCA}. Elige un criterio por fecha.`
+        modalActionMessage.value = `No se guardó: ${motivoSinLecturas(vehiculo)}. Elige un criterio por fecha.`
         return
       }
     }

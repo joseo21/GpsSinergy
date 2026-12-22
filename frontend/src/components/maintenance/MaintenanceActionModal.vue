@@ -200,7 +200,7 @@
                   </label>
                   </div>
                   <p v-if="!draft.vehicleId" class="maintenance-type-hint" role="status">Selecciona un vehiculo para elegir una mantencion.</p>
-                  <p v-else-if="vehiculoNuncaReporto" class="maintenance-type-hint" role="status" data-prueba="aviso-nunca">{{ MOTIVO_NUNCA }}: solo se pueden configurar mantenciones por fecha.</p>
+                  <p v-else-if="vehiculoNuncaReporto" class="maintenance-type-hint" role="status" data-prueba="aviso-nunca">{{ motivoSinLecturas(vehiculoElegido) }}: solo se pueden configurar mantenciones por fecha.</p>
                   <nav class="maintenance-type-tabs" aria-label="Tipos de mantencion">
                     <button type="button" :class="{ active: planTypeTab === 'available' }" :aria-pressed="planTypeTab === 'available'" @click="planTypeTab = 'available'">Disponibles <span>{{ planTypeSelection.available.length }}</span></button>
                     <button type="button" :class="{ active: planTypeTab === 'configured' }" :aria-pressed="planTypeTab === 'configured'" @click="planTypeTab = 'configured'">Configuradas <span>{{ planTypeSelection.configured.length }}</span></button>
@@ -219,7 +219,7 @@
                     >
                       <span
                         ><strong>{{ type }}</strong
-                        ><small v-if="draft.vehicleId && tipoBloqueadoPorNunca(type)">{{ MOTIVO_NUNCA }}</small
+                        ><small v-if="draft.vehicleId && tipoBloqueadoPorNunca(type)">{{ motivoSinLecturas(vehiculoElegido) }}</small
                         ><small v-else-if="draft.vehicleId && isCreateMaintenanceTypeDisabled(type)">Ya configurada</small
                         ><small v-else>{{ getMaintenanceTypeCriterionLabel(type) }}</small
                         ></span
@@ -744,7 +744,7 @@
                         </select></label>
                         <label><span>Mantencion *</span><select v-model="draft.maintenancePlanId" required @change="emit('sync-order-maintenance-plan-draft')">
                           <option value="" disabled>{{ modalVehicleMaintenancePlans.length ? 'Selecciona un plan' : 'Sin planes configurados' }}</option>
-                          <option v-for="plan in modalVehicleMaintenancePlans" :key="plan.id" :value="plan.id" :disabled="!['due', 'overdue'].includes(plan.status) || (vehiculoNuncaReporto && pideLectura(plan.readingSourceLabel))">{{ plan.name }}{{ vehiculoNuncaReporto && pideLectura(plan.readingSourceLabel) ? ` - ${MOTIVO_NUNCA}` : plan.status === 'current' ? ' - Al dia' : '' }}</option>
+                          <option v-for="plan in modalVehicleMaintenancePlans" :key="plan.id" :value="plan.id" :disabled="!['due', 'overdue'].includes(plan.status) || (vehiculoNuncaReporto && pideLectura(plan.readingSourceLabel))">{{ plan.name }}{{ vehiculoNuncaReporto && pideLectura(plan.readingSourceLabel) ? ` - ${motivoSinLecturas(vehiculoElegido)}` : plan.status === 'current' ? ' - Al dia' : '' }}</option>
                         </select></label>
                       </template>
                       <label><span>Titulo del trabajo *</span><input v-model="draft.job" type="text" required /></label>
@@ -1413,7 +1413,7 @@ import { formatOrderDetailDate as formatDetailDate } from "../../utils/maintenan
 import CampoNumero from "../ui/CampoNumero.vue"
 import { conUnidad, formatearNumero, leerNumero, redondear } from "../../utils/numeros/numeroChileno.js"
 import { MENSAJE_COSTO, erroresDelFormulario } from "../../utils/maintenance/costoValido.js"
-import { MOTIVO_NUNCA, nuncaReporto, opcionesDeVehiculos, pideLectura } from "../../utils/maintenance/nuncaReporto.js"
+import { motivoSinLecturas, nuncaReporto, opcionesDeVehiculos, pideLectura } from "../../utils/maintenance/nuncaReporto.js"
 const formatearPesos = (v) => `$ ${formatearNumero(v, { decimales: 0 })}`
 
 const props = defineProps({

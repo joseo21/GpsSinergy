@@ -15,6 +15,9 @@ const vacio = (v) => v === null || v === undefined || (typeof v === "string" && 
 
 export const posicionDeActivo = (activo) => {
   if (!activo || vacio(activo.lat) || vacio(activo.lng)) return null
+  // SIN GPS (tanda 7): su ultima posicion es del equipo que tenia, no de
+  // ahora, asi que no se dibuja en el mapa.
+  if (String(activo.estado || "").toLowerCase() === "sin_gps") return null
 
   const lat = Number(activo.lat)
   const lng = Number(activo.lng)

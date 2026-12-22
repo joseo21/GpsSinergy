@@ -13,8 +13,16 @@
  */
 export const MOTIVO_NUNCA = "Nunca reportó: sin lecturas de kilometraje u horas"
 
+export const MOTIVO_SIN_GPS = "Sin GPS instalado: sin lecturas nuevas de kilometraje u horas"
+
+// SIN GPS (tanda 7) va con la misma regla: no tiene lecturas nuevas.
+export const sinGpsInstalado = (vehiculo) =>
+  Boolean(vehiculo?.sinGps) || String(vehiculo?.estado || "").toLowerCase() === "sin_gps"
+
 export const nuncaReporto = (vehiculo) =>
-  Boolean(vehiculo?.neverReported) || String(vehiculo?.estado || "").toLowerCase() === "nunca"
+  Boolean(vehiculo?.neverReported) || String(vehiculo?.estado || "").toLowerCase() === "nunca" || sinGpsInstalado(vehiculo)
+
+export const motivoSinLecturas = (vehiculo) => (sinGpsInstalado(vehiculo) ? MOTIVO_SIN_GPS : MOTIVO_NUNCA)
 
 // Los criterios de su pantalla: «Odometro», «Horometro», «Fecha/Hora».
 export const pideLectura = (criterio) => ["Odometro", "Horometro"].includes(String(criterio || ""))
@@ -34,7 +42,7 @@ export const opcionesDeVehiculos = (vehiculos = [], { criterio = "" } = {}) => {
     ...reportan.map((v) => ({ id: v.id, texto: rotulo(v), deshabilitado: false, nunca: false })),
     ...nunca.map((v) => ({
       id: v.id,
-      texto: `${rotulo(v)} — ${conLectura ? MOTIVO_NUNCA : `${MOTIVO_NUNCA} (solo planes por fecha)`}`,
+      texto: `${rotulo(v)} — ${conLectura ? motivoSinLecturas(v) : `${motivoSinLecturas(v)} (solo planes por fecha)`}`,
       deshabilitado: conLectura,
       nunca: true,
     })),

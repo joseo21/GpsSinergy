@@ -6,7 +6,7 @@
   -->
   <div class="contadores absolute bottom-3 left-3 flex flex-col gap-1.5">
     <button
-      v-for="item in stats"
+      v-for="item in statsVisibles"
       :key="item.label"
       type="button"
       :title="`${item.label}: ${item.value}`"
@@ -73,6 +73,7 @@ const statsCount = computed(() => {
     idle: 0,
     offline: 0,
     nunca: 0,
+    sinGps: 0,
   }
 
   props.activos.forEach((activo) => {
@@ -86,6 +87,12 @@ const statsCount = computed(() => {
     // NUNCA REPORTO (11-12-2026): su propio contador, ni en linea ni offline.
     if (estado === "nunca") {
       result.nunca += 1
+      return
+    }
+
+    // SIN GPS (tanda 7): sin equipo instalado, ni en linea ni offline.
+    if (estado === "sin_gps") {
+      result.sinGps += 1
       return
     }
 
@@ -108,6 +115,10 @@ const statsCount = computed(() => {
 
   return result
 })
+
+// «Sin GPS» solo cuando hay alguno (tanda 7): un octavo contador en cero
+// apretaria la columna del mapa para no decir nada.
+const statsVisibles = computed(() => stats.value.filter((s) => s.filter !== "sin_gps" || s.value > 0))
 
 const stats = computed(() => [
   {
@@ -157,6 +168,14 @@ const stats = computed(() => [
     dot: "bg-slate-300",
     valueClass: "text-slate-400",
     filter: "nunca",
+  },
+  {
+    label: "Sin GPS instalado",
+    shortLabel: "Sin GPS",
+    value: statsCount.value.sinGps,
+    dot: "bg-slate-200",
+    valueClass: "text-slate-400",
+    filter: "sin_gps",
   },
   /*
    * VA AL FINAL Y NO ENTRE LOS ESTADOS.

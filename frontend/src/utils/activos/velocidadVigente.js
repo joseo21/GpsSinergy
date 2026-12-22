@@ -9,4 +9,4 @@
  * de ahora.
  */
 export const estaOffline = (activo = {}) =>
-  ["offline", "nunca"].includes(String(activo?.estado || "").toLowerCase())
+  ["offline", "nunca", "sin_gps"].includes(String(activo?.estado || "").toLowerCase())
