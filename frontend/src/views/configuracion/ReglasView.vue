@@ -145,11 +145,18 @@
         </div>
         <footer class="configuration-rule-pagination">
           <span
-            >Mostrando {{ reglasVisibles.length ? (pagina - 1) * POR_PAGINA + 1 : 0 }}-{{
-              Math.min(pagina * POR_PAGINA, reglasVisibles.length)
+            >Mostrando {{ reglasVisibles.length ? (pagina - 1) * porPagina + 1 : 0 }}-{{
+              Math.min(pagina * porPagina, reglasVisibles.length)
             }}
             de {{ reglasVisibles.length }}</span
           >
+          <!-- CUANTAS POR PAGINA (tanda 6): como en Usuarios. -->
+          <label class="configuration-rule-page-size">
+            Mostrar
+            <select v-model.number="porPagina" data-prueba="reglas-por-pagina" aria-label="Reglas por página">
+              <option v-for="n in OPCIONES_POR_PAGINA" :key="n" :value="n">{{ n }}</option>
+            </select>
+          </label>
           <div v-if="paginas > 1">
             <button type="button" :disabled="pagina === 1" aria-label="Reglas anteriores" @click="pagina--">
               <SvgIcon name="chevron-left" /></button
@@ -215,6 +222,7 @@
 </template>
 
 <script setup>
+import { claveDePersona } from "../../services/storage/claveDePersona.js"
 import { computed, nextTick, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
@@ -317,11 +325,29 @@ const reglasVisibles = computed(() => {
   })
 })
 
-// ── sus páginas, de a seis ──────────────────────────────────────────
-const POR_PAGINA = 6
+// ── sus páginas: 6, 20 o 50 (tanda 6), recordado en el navegador ───
+const OPCIONES_POR_PAGINA = [6, 20, 50]
+const CLAVE_POR_PAGINA = "sinergy.reglas.porPagina"
+const leerPorPagina = () => {
+  try {
+    const n = Number(localStorage.getItem(claveDePersona(CLAVE_POR_PAGINA)))
+    return OPCIONES_POR_PAGINA.includes(n) ? n : 6
+  } catch {
+    return 6
+  }
+}
+const porPagina = ref(leerPorPagina())
+watch(porPagina, (n) => {
+  pagina.value = 1
+  try {
+    localStorage.setItem(claveDePersona(CLAVE_POR_PAGINA), String(n))
+  } catch {
+    /* sin almacenamiento: vale para esta visita */
+  }
+})
 const pagina = ref(1)
-const paginas = computed(() => Math.max(1, Math.ceil(reglasVisibles.value.length / POR_PAGINA)))
-const reglasDeLaPagina = computed(() => reglasVisibles.value.slice((pagina.value - 1) * POR_PAGINA, pagina.value * POR_PAGINA))
+const paginas = computed(() => Math.max(1, Math.ceil(reglasVisibles.value.length / porPagina.value)))
+const reglasDeLaPagina = computed(() => reglasVisibles.value.slice((pagina.value - 1) * porPagina.value, pagina.value * porPagina.value))
 watch([busqueda, filtroTipo, filtroEstado], () => {
   pagina.value = 1
 })
@@ -736,6 +762,7 @@ const confirmarDesactivar = async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   min-height: 46px;
   margin-top: 0;
@@ -746,6 +773,27 @@ const confirmarDesactivar = async () => {
   color: #102372;
   font-size: 12px;
   flex-shrink: 0;
+}
+.configuration-rule-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  margin-right: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+.configuration-rule-page-size select {
+  height: 30px;
+  border: 1px solid #d8dee8;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #102372;
+  cursor: pointer;
 }
 .configuration-rule-pagination > div {
   display: flex;

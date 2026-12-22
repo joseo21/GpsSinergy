@@ -189,9 +189,9 @@
                   <div class="maintenance-picker-filters">
                   <label class="maintenance-modal-field">
                     <span>Vehiculo</span>
-                    <select v-model="draft.vehicleId" @change="emit('sync-maintenance-vehicle-draft')">
+                    <select v-model="draft.vehicleId" data-prueba="plan-vehiculo" @change="emit('sync-maintenance-vehicle-draft')">
                       <option value="" disabled>Selecciona un vehiculo</option>
-                      <option v-for="vehicle in maintenanceItems" :key="vehicle.id" :value="vehicle.id">{{ [vehicle.plate, vehicle.assetName].filter(Boolean).join(" - ") }}</option>
+                      <option v-for="o in vehiculosDelPlan" :key="o.id" :value="o.id" :disabled="o.deshabilitado">{{ o.texto }}</option>
                     </select>
                   </label>
                   <label class="maintenance-type-search">
@@ -200,6 +200,7 @@
                   </label>
                   </div>
                   <p v-if="!draft.vehicleId" class="maintenance-type-hint" role="status">Selecciona un vehiculo para elegir una mantencion.</p>
+                  <p v-else-if="vehiculoNuncaReporto" class="maintenance-type-hint" role="status" data-prueba="aviso-nunca">{{ MOTIVO_NUNCA }}: solo se pueden configurar mantenciones por fecha.</p>
                   <nav class="maintenance-type-tabs" aria-label="Tipos de mantencion">
                     <button type="button" :class="{ active: planTypeTab === 'available' }" :aria-pressed="planTypeTab === 'available'" @click="planTypeTab = 'available'">Disponibles <span>{{ planTypeSelection.available.length }}</span></button>
                     <button type="button" :class="{ active: planTypeTab === 'configured' }" :aria-pressed="planTypeTab === 'configured'" @click="planTypeTab = 'configured'">Configuradas <span>{{ planTypeSelection.configured.length }}</span></button>
@@ -218,7 +219,8 @@
                     >
                       <span
                         ><strong>{{ type }}</strong
-                        ><small v-if="draft.vehicleId && isCreateMaintenanceTypeDisabled(type)">Ya configurada</small
+                        ><small v-if="draft.vehicleId && tipoBloqueadoPorNunca(type)">{{ MOTIVO_NUNCA }}</small
+                        ><small v-else-if="draft.vehicleId && isCreateMaintenanceTypeDisabled(type)">Ya configurada</small
                         ><small v-else>{{ getMaintenanceTypeCriterionLabel(type) }}</small
                         ></span
                       >
@@ -258,6 +260,7 @@
                           v-for="source in maintenanceReadingSources"
                           :key="source"
                           :value="source"
+                          :disabled="vehiculoNuncaReporto && pideLectura(source)"
                         >
                           {{ source }}
                         </option>
@@ -377,7 +380,7 @@
               <label class="maintenance-modal-field">
                 <span>Criterio</span>
                 <select v-model="draft.readingSourceLabel">
-                  <option v-for="source in maintenanceReadingSources" :key="source" :value="source">
+                  <option v-for="source in maintenanceReadingSources" :key="source" :value="source" :disabled="vehiculoNuncaReporto && pideLectura(source)">
                     {{
                       source === "Odometro"
                         ? "Por odometro"
@@ -735,13 +738,13 @@
                     </dl>
                     <div class="order-wizard-fields">
                       <template v-if="!orderCreationContext">
-                        <label><span>Vehiculo *</span><select v-model="draft.vehicleId" required @change="emit('sync-order-vehicle-draft')">
+                        <label><span>Vehiculo *</span><select v-model="draft.vehicleId" required data-prueba="ot-vehiculo" @change="emit('sync-order-vehicle-draft')">
                           <option value="" disabled>Selecciona un vehiculo</option>
-                          <option v-for="vehicle in maintenanceItems" :key="vehicle.id" :value="vehicle.id">{{ [vehicle.plate, vehicle.assetName].filter(Boolean).join(" - ") }}</option>
+                          <option v-for="o in vehiculosDeLaOrden" :key="o.id" :value="o.id" :disabled="o.deshabilitado">{{ o.texto }}</option>
                         </select></label>
                         <label><span>Mantencion *</span><select v-model="draft.maintenancePlanId" required @change="emit('sync-order-maintenance-plan-draft')">
                           <option value="" disabled>{{ modalVehicleMaintenancePlans.length ? 'Selecciona un plan' : 'Sin planes configurados' }}</option>
-                          <option v-for="plan in modalVehicleMaintenancePlans" :key="plan.id" :value="plan.id" :disabled="!['due', 'overdue'].includes(plan.status)">{{ plan.name }}{{ plan.status === 'current' ? ' - Al dia' : '' }}</option>
+                          <option v-for="plan in modalVehicleMaintenancePlans" :key="plan.id" :value="plan.id" :disabled="!['due', 'overdue'].includes(plan.status) || (vehiculoNuncaReporto && pideLectura(plan.readingSourceLabel))">{{ plan.name }}{{ vehiculoNuncaReporto && pideLectura(plan.readingSourceLabel) ? ` - ${MOTIVO_NUNCA}` : plan.status === 'current' ? ' - Al dia' : '' }}</option>
                         </select></label>
                       </template>
                       <label><span>Titulo del trabajo *</span><input v-model="draft.job" type="text" required /></label>
@@ -1410,6 +1413,7 @@ import { formatOrderDetailDate as formatDetailDate } from "../../utils/maintenan
 import CampoNumero from "../ui/CampoNumero.vue"
 import { conUnidad, formatearNumero, leerNumero, redondear } from "../../utils/numeros/numeroChileno.js"
 import { MENSAJE_COSTO, erroresDelFormulario } from "../../utils/maintenance/costoValido.js"
+import { MOTIVO_NUNCA, nuncaReporto, opcionesDeVehiculos, pideLectura } from "../../utils/maintenance/nuncaReporto.js"
 const formatearPesos = (v) => `$ ${formatearNumero(v, { decimales: 0 })}`
 
 const props = defineProps({
@@ -2061,9 +2065,20 @@ const maintenanceLastReadingDisplay = computed(() => {
   const [year, month, day] = value.split("-")
   return `${day} - ${month} - ${year}`
 })
+// LOS QUE NUNCA REPORTARON (tanda 6): al final del selector; con un plan por
+// km u horas, deshabilitados con el motivo; por fecha, con la nota.
+const vehiculoElegido = computed(() =>
+  props.maintenanceItems.find((v) => String(v.id) === String(draft.value.vehicleId)) || null)
+const vehiculoNuncaReporto = computed(() => nuncaReporto(vehiculoElegido.value))
+const vehiculosDelPlan = computed(() =>
+  opcionesDeVehiculos(props.maintenanceItems, { criterio: draft.value.type ? draft.value.readingSourceLabel : "" }))
+const vehiculosDeLaOrden = computed(() => opcionesDeVehiculos(props.maintenanceItems))
+const tipoBloqueadoPorNunca = (type) => vehiculoNuncaReporto.value && pideLectura(getMaintenanceTypeReadingSource(type))
+
 const isCreateMaintenanceTypeDisabled = (type) => {
   const vehicleId = draft.value.vehicleId
   if (!vehicleId || !type || !props.maintenanceItems.some((vehicle) => String(vehicle.id) === String(vehicleId))) return true
+  if (tipoBloqueadoPorNunca(type)) return true
 
   const normalize = (value) =>
     String(value || "")

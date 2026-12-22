@@ -1,5 +1,6 @@
 import { diaDeChile } from "../../utils/diaDeChile.js"
 import { MENSAJE_COSTO, erroresDelFormulario } from "../../utils/maintenance/costoValido.js"
+import { MOTIVO_NUNCA, nuncaReporto, pideLectura } from "../../utils/maintenance/nuncaReporto.js"
 import { computed, onScopeDispose, ref, watch } from "vue"
 import { accionesPermitidas } from "../../utils/auth/accionesPermitidas.js"
 import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
@@ -581,6 +582,8 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       nextJob: manualPlan?.name || 'Sin planes configurados',
       odometer,
       odometerLabel: odometer == null ? "Sin lectura disponible" : `${formatNumber(odometer)} km`,
+      // Tanda 6: el que nunca reporto no tiene lectura para un plan por km u horas.
+      neverReported: String(asset.estado || "").toLowerCase() === "nunca",
       plate,
       readingSourceLabel,
       responsible: "",
@@ -1834,6 +1837,15 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     if (Object.keys(erroresDelFormulario(activeMaintenanceModal.value, modalDraft.value)).length) {
       modalActionMessage.value = `No se guardó: ${MENSAJE_COSTO}. Revisa los montos marcados.`
       return
+    }
+    // Tanda 6: un plan por km u horas para un activo que nunca reporto no tiene
+    // con que contar (la API lo rechaza igual).
+    if (activeMaintenanceModal.value === "maintenance") {
+      const vehiculo = maintenanceItems.value.find((v) => String(v.id) === String(modalDraft.value.vehicleId))
+      if (nuncaReporto(vehiculo) && pideLectura(modalDraft.value.readingSourceLabel)) {
+        modalActionMessage.value = `No se guardó: ${MOTIVO_NUNCA}. Elige un criterio por fecha.`
+        return
+      }
     }
     if (!permitModal(activeMaintenanceModal.value)) return
     const draft = modalDraft.value

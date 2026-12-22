@@ -40,7 +40,8 @@ test("configuration follows criterion and date, reading, target and warning with
 test("new plan types are disabled without a valid vehicle and do not show a false configured label", () => {
   const source = readFileSync(new URL("./MaintenanceActionModal.vue", import.meta.url), "utf8")
   assert.match(source, /if \(!vehicleId \|\| !type \|\| !props\.maintenanceItems\.some\([^\n]+return true/)
-  assert.match(source, /v-if="draft.vehicleId && isCreateMaintenanceTypeDisabled\(type\)"/)
+  // Tanda 6: antes va el motivo de «Nunca reportó», asi que «Ya configurada» es v-else-if.
+  assert.match(source, /v-(else-)?if="draft.vehicleId && isCreateMaintenanceTypeDisabled\(type\)"/)
   assert.match(source, /active: draft.type === type && !isCreateMaintenanceTypeDisabled\(type\)/)
   assert.match(source, /if \(props.modalType === 'maintenance' && isCreateMaintenanceTypeDisabled\(type\)\) return/)
   assert.match(source, /v-model="planTypeSearch"/)

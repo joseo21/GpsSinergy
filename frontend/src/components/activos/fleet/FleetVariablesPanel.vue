@@ -442,6 +442,9 @@
                     :cargando="cargandoSenales"
                     :error="errorSenales"
                     :faltantes="faltantesDelPanel"
+                    :elegidos="editando?.alcance === 'equipos' ? editando.equipos : []"
+                    :meta="catalogo.senales || {}"
+                    :grupos-de-senal="catalogo.grupos || []"
                     @equipo="elegirEquipoDelPanel"
                     @insertar="insertarSenal"
                   />
@@ -514,6 +517,9 @@
           :cargando="cargandoSenales"
           :error="errorSenales"
           :faltantes="faltantesDelPanel"
+          :elegidos="editando?.alcance === 'equipos' ? editando.equipos : []"
+          :meta="catalogo.senales || {}"
+          :grupos-de-senal="catalogo.grupos || []"
           @equipo="elegirEquipoDelPanel"
           @insertar="insertarSenal"
         />
@@ -1315,6 +1321,7 @@ import SvgIcon from "../../icons/SvgIcon.vue"
 
 import FleetScriptEditor from "./FleetScriptEditor.vue"
 import FleetSignalsPanel from "./FleetSignalsPanel.vue"
+import { OPCION_ELEGIDOS } from "../../../utils/variables/senalesDeElegidos.js"
 import {
   activarVariable,
   borrarVariable,
@@ -1476,7 +1483,7 @@ const cargandoSenales = ref(false)
 const errorSenales = ref("")
 
 const cargarSenales = async (id) => {
-  if (!id) {
+  if (!id || String(id) === OPCION_ELEGIDOS) {
     senalesDelEquipo.value = null
     return
   }
@@ -1501,7 +1508,7 @@ const elegirEquipoDelPanel = (id) => {
    * independientes hacen mirar las señales de uno y el resultado del
    * otro sin notarlo.
    */
-  if (!equipoDePrueba.value) equipoDePrueba.value = id
+  if (!equipoDePrueba.value && String(id) !== OPCION_ELEGIDOS) equipoDePrueba.value = id
   cargarSenales(id)
 }
 
@@ -1780,7 +1787,18 @@ const abrir = (v) => {
    * es el que muestra si el script sigue teniendo sentido ahí. Si el
    * alcance es por modelo, cae en el sugerido.
    */
-  elegirEquipoDelPanel(v.equipos?.[0] || equipoSugerido())
+  /*
+   * TANDA 6: con varios vehiculos elegidos, el panel arranca en «los N
+   * elegidos» (lo que mandan juntos, con en cuantos). Antes arrancaba en el
+   * PRIMERO de la lista, que en produccion no reporta desde el 07-10, y el
+   * panel salia vacio. Con uno solo, ese si tiene lecturas; si no, el sugerido.
+   */
+  const conLecturas = (id) => (catalogo.value.equipos || []).some((e) => String(e.deviceId) === String(id) && e.lecturas)
+  elegirEquipoDelPanel(
+    v.alcance === "equipos" && (v.equipos || []).length > 1
+      ? OPCION_ELEGIDOS
+      : (v.equipos || []).find(conLecturas) || equipoSugerido(),
+  )
 }
 
 /*

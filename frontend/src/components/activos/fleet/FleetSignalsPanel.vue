@@ -74,8 +74,12 @@
           <option value="">
             elegí un vehículo
           </option>
+          <!-- LOS ELEGIDOS JUNTOS (tanda 6): lo que mandan, con en cuántos. -->
+          <option v-if="elegidos.length > 1" :value="OPCION_ELEGIDOS" data-prueba="panel-elegidos">
+            Los {{ elegidos.length }} vehículos elegidos
+          </option>
           <option v-for="e in equipos" :key="e.deviceId" :value="e.deviceId">
-            {{ e.vehiculo }}{{ e.modelo ? ` — ${e.modelo}` : "" }}
+            {{ e.vehiculo }}{{ e.modelo ? ` — ${e.modelo}` : "" }}{{ e.lecturas === 0 ? " · sin lecturas en 30 días" : "" }}
           </option>
         </select>
       </label>
@@ -99,7 +103,7 @@
         </span>
       </p>
 
-      <label v-if="hayAlgo" class="relative flex items-center">
+      <label v-if="hayAlgo || (modoElegidos && deLosElegidos.cantidad)" class="relative flex items-center">
         <span class="sr-only">Buscar señal</span>
         <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
@@ -117,6 +121,51 @@
       <p v-if="cargando" class="px-3 py-3 text-[10px] font-bold text-slate-500">
         leyendo lo que mandó…
       </p>
+
+      <template v-else-if="modoElegidos">
+        <p
+          data-prueba="elegidos-resumen"
+          class="m-0 border-b border-[#e5eaf1] bg-[#f8fafc] px-3 py-2 text-[10px] font-semibold leading-[15px] text-slate-600"
+        >
+          Lo que mandan los {{ deLosElegidos.total }} vehículos elegidos: {{ deLosElegidos.cantidad }}
+          {{ deLosElegidos.cantidad === 1 ? "señal" : "señales" }}.
+          <template v-if="deLosElegidos.sinLecturas">
+            {{ deLosElegidos.sinLecturas }}
+            {{ deLosElegidos.sinLecturas === 1 ? "no reportó" : "no reportaron" }} en los últimos 30 días.
+          </template>
+          Elegí uno arriba para ver sus valores.
+        </p>
+        <p v-if="!deLosElegidos.cantidad" class="px-3 py-3 text-[10px] font-semibold leading-[16px] text-slate-500">
+          Ninguno de los vehículos elegidos reportó en los últimos 30 días.
+        </p>
+        <template v-for="g in gruposDeElegidos" :key="g.id">
+          <p
+            class="m-0 border-y border-[#e5eaf1] bg-[#f1f5fb] px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.07em] text-[#102372]"
+          >
+            {{ g.nombre }}
+            <span class="font-bold text-slate-400">· {{ g.senales.length }}</span>
+          </p>
+          <button
+            v-for="s in g.senales"
+            :key="s.nombre"
+            type="button"
+            data-prueba="senal-de-elegidos"
+            class="flex w-full cursor-pointer items-center gap-2.5 border-0 border-b border-[#f1f5f9] bg-transparent px-3 py-1.5 text-left transition hover:bg-[#f8fafc]"
+            @click="$emit('insertar', comoVar(s.nombre))"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[11px] font-extrabold text-[#172033]">{{ s.etiqueta }}</span>
+              <span class="block truncate font-mono text-[10px] font-bold text-slate-500">var["{{ s.nombre }}"]</span>
+            </span>
+            <span
+              class="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-black"
+              :class="s.enTodos ? 'bg-[#eef2ff] text-[#102372]' : 'bg-[#fff7ed] text-[#9a4b00]'"
+            >
+              {{ enCuantos(s) }}
+            </span>
+          </button>
+        </template>
+      </template>
 
       <p
         v-else-if="!equipo"
@@ -236,6 +285,7 @@
 import { computed, ref } from "vue"
 
 import SenalFila from "./SenalFila.vue"
+import { OPCION_ELEGIDOS, enCuantos, senalesDeElegidos } from "../../../utils/variables/senalesDeElegidos.js"
 
 const props = defineProps({
   /** Lo que devolvió `GET /api/variables-calculadas/senales`. */
@@ -246,6 +296,11 @@ const props = defineProps({
   error: { type: String, default: "" },
   /** Las señales que el script lee y este equipo no manda. */
   faltantes: { type: Array, default: () => [] },
+  /** Los vehiculos elegidos en el paso 3 (sus deviceId). */
+  elegidos: { type: Array, default: () => [] },
+  /** Nombre y grupo de cada señal, del catalogo: { nombre: { etiqueta, grupo } }. */
+  meta: { type: Object, default: () => ({}) },
+  gruposDeSenal: { type: Array, default: () => [] },
 })
 
 defineEmits(["equipo", "insertar"])
@@ -284,6 +339,14 @@ const gruposVisibles = computed(() => {
     .map((g) => ({ ...g, senales: senales.filter((s) => s.grupo === g.id) }))
     .filter((g) => g.senales.length)
 })
+
+const modoElegidos = computed(() => String(props.equipo) === OPCION_ELEGIDOS)
+const deLosElegidos = computed(() =>
+  senalesDeElegidos(props.equipos, props.elegidos, props.meta, props.gruposDeSenal))
+const gruposDeElegidos = computed(() =>
+  deLosElegidos.value.grupos
+    .map((g) => ({ ...g, senales: g.senales.filter((s) => coincide(`${s.etiqueta} ${s.nombre}`)) }))
+    .filter((g) => g.senales.length))
 
 const fichaVisible = computed(() =>
   (props.datos?.ficha || []).filter((f) => coincide(`${f.etiqueta} ${f.nombre}`)))
