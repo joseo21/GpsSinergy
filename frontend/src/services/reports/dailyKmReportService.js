@@ -70,15 +70,19 @@ export const buildDailyKmReport = async ({
   // programado --que trae las filas por `/internal/`-- cuantos son.
   equipos = [],
   vehiculosDelInforme,
+  // Los consultados sin ningun dato en el periodo (el programado los trae
+  // por `/internal/`; la pantalla, en la misma respuesta).
+  sinDatos = [],
   assets = [],
   ahora = new Date(),
 } = {}) => {
   const datos = resumenes
-    ? { desde, hasta, filas: resumenes, calculadoAlVuelo: [], vehiculosDelInforme }
+    ? { desde, hasta, filas: resumenes, calculadoAlVuelo: [], vehiculosDelInforme, sinDatos }
     : await traerResumenDiario({ desde, hasta, empresa, equipos })
 
   const model = buildDailySummaryModel({
     resumenes: datos.filas,
+    sinDatos: datos.sinDatos || [],
     desde: datos.desde,
     hasta: datos.hasta,
     assets,

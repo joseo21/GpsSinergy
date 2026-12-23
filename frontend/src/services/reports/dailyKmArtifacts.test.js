@@ -712,3 +712,20 @@ test("km diario profesional: la hora de inicio y fin del día es la de Chile", a
   assert.ok(/\(00:18\)/.test(texto) && /\(23:55\)/.test(texto), "00:18 y 23:55, no 03:18 y 02:55")
   assert.ok(!/\(03:18\)/.test(texto))
 })
+
+test("km diario: un vehículo consultado sin ningún dato aparece con el motivo", async () => {
+  const report = await buildDailyKmReport({
+    desde: "2026-10-01", hasta: "2026-10-02", version: "basico",
+    resumenes: [fila({ fecha: "2026-10-01" })],
+    vehiculosDelInforme: 3,
+    sinDatos: [
+      { device_id: 7, vehiculo: "Camión Mudo", ultimoReporte: null },
+      { device_id: 8, vehiculo: "Camión Viejo", ultimoReporte: "2026-09-20T15:00:00+00:00" },
+    ],
+    ahora: new Date("2026-10-04T12:00:00Z"),
+  })
+  assert.equal(report.model.totals.assets, 3, "consultados = incluidos en la cuenta")
+  const texto = Buffer.from((await buildDailyKmArtifacts(report)).pdfBytes).toString("latin1")
+  assert.ok(/Camión Mudo: nunca reportó/.test(texto.normalize()) || /Mudo: nunca report/.test(texto), "el que nunca reportó lo dice")
+  assert.ok(/20-09-2026/.test(texto), "el otro dice su último reporte")
+})

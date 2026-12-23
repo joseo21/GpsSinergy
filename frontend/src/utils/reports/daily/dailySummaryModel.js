@@ -13,6 +13,8 @@
  * volver a sumar seria tener dos verdades para el mismo camion.
  */
 
+import { formatearFecha } from "../../formatoHora.js"
+
 /* Un dia con el motor puesto mas de esto sin avanzar va a su seccion. */
 export const RALENTI_PROLONGADO_MIN = 120
 
@@ -152,8 +154,17 @@ const velocidadPromedio = (km, minutos) => {
  * vienen. `assets` es opcional y solo se usa para el nombre cuando el
  * vehiculo no trajo ninguno.
  */
+/** «nunca reportó» o «su último reporte fue el 03-12-2026». */
+export const motivoSinDatos = (ultimoReporte) => {
+  if (!ultimoReporte) return "nunca reportó"
+  const dia = formatearFecha(ultimoReporte, "")
+  if (!dia) return "no envió datos en el período"
+  return `no envió datos en el período (su último reporte fue el ${dia})`
+}
+
 export const buildDailySummaryModel = ({
   resumenes = [],
+  sinDatos = [],
   desde,
   hasta,
   assets = [],
@@ -187,6 +198,24 @@ export const buildDailySummaryModel = ({
       porVehiculo.set(id, v)
     }
     v.dias[i] = deFila(f, dias[i])
+  }
+
+  /*
+   * LOS CONSULTADOS QUE NO MANDARON NADA EN EL PERIODO (23-12-2026): sin fila
+   * en el servidor no aparecian, aunque el encabezado los contara. Entran con
+   * todos sus dias sin reporte y con el motivo, y caen en «Sin recorrido».
+   */
+  for (const f of sinDatos || []) {
+    const id = String(f.device_id ?? f.deviceId ?? "")
+    if (!id || porVehiculo.has(id)) continue
+    const activo = nombrePorId.get(id)
+    porVehiculo.set(id, {
+      deviceId: id,
+      label: f.vehiculo || activo?.name || activo?.nombre || activo?.label || `Equipo ${id}`,
+      patente: f.patente || "",
+      dias: dias.map(vacio),
+      motivoSinDatos: motivoSinDatos(f.ultimoReporte),
+    })
   }
 
   const filas = Array.from(porVehiculo.values()).map((v) => {
@@ -245,6 +274,7 @@ export const buildDailySummaryModel = ({
       deviceId: v.deviceId,
       label: v.label,
       patente: v.patente,
+      motivoSinDatos: v.motivoSinDatos || "",
       dias: v.dias,
       kmPerDay: kmPorDia,
       estados: v.dias.map((d) => d.estado),

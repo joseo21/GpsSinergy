@@ -62,6 +62,7 @@ export const traerResumenDiario = async ({ desde, hasta, empresa, equipos = [] }
     hasta: d2,
     filas: Array.isArray(respuesta?.dias) ? respuesta.dias : [],
     vehiculosDelInforme: respuesta?.vehiculosDelInforme,
+    sinDatos: Array.isArray(respuesta?.sinDatos) ? respuesta.sinDatos : [],
     calculadoAlVuelo: Array.isArray(respuesta?.calculado_al_vuelo)
       ? respuesta.calculado_al_vuelo
       : [],

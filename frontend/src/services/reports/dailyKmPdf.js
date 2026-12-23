@@ -294,7 +294,7 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
       lines: model.idleRows.map((f) => {
         const como = f.reportedDays > 0
           ? `reportó ${f.reportedDays} ${f.reportedDays === 1 ? "día" : "días"} sin moverse`
-          : "no envió ningún dato"
+          : f.motivoSinDatos || "no envió ningún dato"
         return `${f.label}: ${como}.`
       }),
     })
