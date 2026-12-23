@@ -318,6 +318,22 @@ const escapeRegExp = (value) => {
   return normalizeText(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
+/*
+ * EL TEXTO DE UNA ETIQUETA, CON CDATA (23-12-2026): Google Earth y otros
+ * escriben `<name><![CDATA[Bodega Norte]]></name>`, y el nombre quedaba con
+ * las marcas. Lo de adentro de un CDATA es texto tal cual (no se desescapa:
+ * un «&» ahi es un «&»); lo de afuera, como siempre.
+ */
+const textoDeXml = (crudo) =>
+  String(crudo ?? "")
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/)
+    .map((parte) => {
+      const cdata = parte.match(/^<!\[CDATA\[([\s\S]*?)\]\]>$/)
+      return cdata ? cdata[1] : unescapeXml(parte)
+    })
+    .join("")
+    .trim()
+
 const getTagText = (source, tagName) => {
   const escapedTagName = escapeRegExp(tagName)
   const pattern = new RegExp(
@@ -326,7 +342,7 @@ const getTagText = (source, tagName) => {
   )
   const match = normalizeText(source).match(pattern)
 
-  return match ? unescapeXml(match[1]) : ""
+  return match ? textoDeXml(match[1]) : ""
 }
 
 const parseAttributes = (source = "") => {
@@ -894,7 +910,7 @@ const getExtendedDataValue = (source, name) => {
   )
   const match = normalizeText(source).match(pattern)
 
-  return match ? unescapeXml(match[1]) : ""
+  return match ? textoDeXml(match[1]) : ""
 }
 
 const parseCsvRows = (content) => {

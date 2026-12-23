@@ -328,3 +328,19 @@ Patio Sur,-33.45,-70.67,150`)
     lng: -70.66,
   })
 })
+
+/*
+ * NOMBRES KML CON CDATA (23-12-2026): «<![CDATA[Bodega Norte]]>» quedaba
+ * como nombre de la geocerca, con las marcas.
+ */
+test("importar KML: el nombre y el grupo con CDATA salen sin las marcas", () => {
+  const kml = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark>
+    <name><![CDATA[Bodega & Patio Norte]]></name>
+    <ExtendedData><Data name="groupName"><value><![CDATA[Bodegas <sur>]]></value></Data></ExtendedData>
+    <Polygon><outerBoundaryIs><LinearRing><coordinates>-72.6,-38.7,0 -72.61,-38.7,0 -72.61,-38.71,0 -72.6,-38.7,0</coordinates></LinearRing></outerBoundaryIs></Polygon>
+  </Placemark><Placemark><name>Taller &amp; Lavado</name><Point><coordinates>-72.6,-38.7,0</coordinates></Point></Placemark></Document></kml>`
+  const [a, b] = importGeofencesFromKml(kml)
+  assert.equal(a.name, "Bodega & Patio Norte")
+  assert.equal(a.groupName, "Bodegas <sur>")
+  assert.equal(b.name, "Taller & Lavado", "fuera de un CDATA se sigue desescapando")
+})
