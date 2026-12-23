@@ -72,3 +72,21 @@ test("lo acumulado no se ofrece donde no hay tramo", () => {
 
   assert.ok(!etiquetas(cols).includes("Comb. período"))
 })
+
+/*
+ * LA FECHA CON MAS DE UN DIA (23-12-2026): obligatoria --se ve siempre y no
+ * se puede apagar--; con un dia no se ofrece, porque repite el encabezado.
+ */
+test("con más de un día la columna Fecha es fija; con uno, no está", async () => {
+  const { itineraryTableColumns } = await import("./itineraryTableColumns.js")
+  const varios = columnasDisponibles(itineraryTableColumns, { multiDay: true })
+  const fecha = varios.find((c) => c.key === "dateLabel")
+  assert.ok(fecha, "con varios días se ofrece")
+  assert.equal(fecha.locked, true, "y no se puede apagar")
+  assert.equal(fecha.defaultVisible, true)
+  assert.equal(columnasDisponibles(itineraryTableColumns, { multiDay: false }).some((c) => c.key === "dateLabel"), false)
+  const { useFleetColumns } = await import("../../composables/activos/fleet/useFleetColumns.js")
+  const { visibleColumns, visibleColumnKeys } = useFleetColumns({ columns: varios })
+  visibleColumnKeys.value = ["speed"]
+  assert.ok(visibleColumns.value.some((c) => c.key === "dateLabel"), "aunque la selección guardada no la tenga")
+})

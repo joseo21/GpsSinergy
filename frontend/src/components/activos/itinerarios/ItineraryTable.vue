@@ -548,7 +548,13 @@ const esEncendido = (row) => {
   return valor === true || valor === 1 || valor === "1"
 }
 
+// Varios dias = el periodo CONSULTADO abarca mas de uno, o las filas caen en
+// dias distintos (23-12-2026: antes solo lo segundo, y una consulta de dos
+// dias con los puntos en uno no mostraba la fecha).
 const rangoDeVariosDias = computed(() => {
+  const desde = String(props.route?.desde || "").slice(0, 10)
+  const hasta = String(props.route?.hasta || "").slice(0, 10)
+  if (desde && hasta && desde !== hasta) return true
   const dias = new Set(
     props.rows.map((fila) => String(fila.dateLabel || "").trim()).filter(Boolean),
   )

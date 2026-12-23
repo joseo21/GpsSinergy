@@ -619,6 +619,11 @@ export function useItineraryRoute({
 
     routeResult.value = {
       ...nextRouteResult,
+      // El periodo CONSULTADO (23-12-2026): la tabla lo usa para la columna
+      // Fecha, que es obligatoria con mas de un dia aunque los puntos caigan
+      // todos en uno.
+      desde: fromDate.value,
+      hasta: toDate.value,
       queryKey: buildRouteQueryKey(assets),
       updatedAt: new Date().toISOString(),
     }

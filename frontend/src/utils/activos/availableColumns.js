@@ -27,26 +27,36 @@ export const columnasDisponibles = (
   columns = [],
   { rows = [], reportedVariables = new Set(), multiDay = true, hasPeriod = true } = {},
 ) => {
-  return columns.filter((columna) => {
-    /*
-     * "Fecha" con el rango en un solo dia repite lo que ya dice el
-     * encabezado y ocupa ancho al pedo.
-     */
-    if (columna.key === "dateLabel") return multiDay
+  /*
+   * "Fecha" con el rango en un solo dia repite lo que ya dice el encabezado y
+   * ocupa ancho al pedo. CON MAS DE UN DIA ES OBLIGATORIA (23-12-2026): se
+   * ve siempre y no se puede apagar, porque sin ella dos filas de las 14:05
+   * de dias distintos no se distinguen. Antes se ofrecia apagada.
+   */
+  return columns
+    .map((columna) =>
+      columna.key === "dateLabel" && multiDay
+        ? { ...columna, locked: true, defaultVisible: true }
+        : columna,
+    )
+    .filter((columna) => {
+      if (columna.key === "dateLabel") return multiDay
 
-    // Lo acumulado necesita un inicio. Sin tramo no hay desde donde.
-    if (columna.requiresPeriod && !hasPeriod) return false
+      // Lo acumulado necesita un inicio. Sin tramo no hay desde donde.
+      if (columna.requiresPeriod && !hasPeriod) return false
 
-    if (columna.requiresVariable) {
-      return columna.requiresVariable.split("|").some((variable) => reportedVariables.has(variable))
-    }
+      if (columna.requiresVariable) {
+        return columna.requiresVariable
+          .split("|")
+          .some((variable) => reportedVariables.has(variable))
+      }
 
-    if (columna.requiresField) {
-      const nombres = columna.requiresField.split("|")
+      if (columna.requiresField) {
+        const nombres = columna.requiresField.split("|")
 
-      return rows.some((fila) => nombres.some((nombre) => tieneAlgo(fila?.[nombre])))
-    }
+        return rows.some((fila) => nombres.some((nombre) => tieneAlgo(fila?.[nombre])))
+      }
 
-    return true
-  })
+      return true
+    })
 }

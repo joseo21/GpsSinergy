@@ -47,6 +47,12 @@ export const itineraryTableColumns = [
   ...DEVICE_TELEMETRY_COLUMNS,
 
   {
+    key: "dateLabel",
+    label: "Fecha",
+    width: "115px",
+    defaultVisible: true,
+  },
+  {
     key: "timestamp",
     label: "Hora",
     width: "104px",
@@ -93,12 +99,6 @@ export const itineraryTableColumns = [
     key: "assetDeviceId",
     label: "Dispositivo",
     width: "130px",
-    defaultVisible: false,
-  },
-  {
-    key: "dateLabel",
-    label: "Fecha",
-    width: "115px",
     defaultVisible: false,
   },
   {
