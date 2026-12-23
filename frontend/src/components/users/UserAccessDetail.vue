@@ -329,16 +329,7 @@
                 </div>
 
                 <!-- AGREGAR ACCESO -->
-                <p
-                  v-if="canManageUserPermissions && accesosSinEndpoint"
-                  class="mt-3 rounded-lg bg-[#f8fafc] px-3 py-2 text-[11px] font-semibold text-slate-500"
-                  data-prueba="usuario-accesos-motivo"
-                >
-                  Sumar otra empresa o quitar un acceso todavía no está disponible: la persona
-                  tiene acceso a la empresa con que se la creó.
-                </p>
-
-                <div v-if="canManageUserPermissions && !accesosSinEndpoint" class="relative z-30 mt-4">
+                <div v-if="canManageUserPermissions" class="relative z-30 mt-4">
                   <p
                     class="mb-1.5 text-[10px] font-black uppercase tracking-[0.05em] text-slate-400"
                   >
@@ -357,13 +348,22 @@
                     <button
                       type="button"
                       class="h-10 shrink-0 rounded-lg bg-[#ff6600] px-5 text-[11px] font-black text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
-                      :disabled="!applicationToAddId"
+                      :disabled="!applicationToAddId || agregandoAcceso"
+                      data-prueba="usuario-acceso-agregar"
                       @click="handleAddApplicationAccess"
                     >
-                      Agregar
+                      {{ agregandoAcceso ? "Agregando…" : "Agregar" }}
                     </button>
                   </div>
                 </div>
+
+                <p
+                  v-if="accesosError"
+                  class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700"
+                  data-prueba="usuario-accesos-error"
+                >
+                  {{ accesosError }}
+                </p>
               </header>
 
               <!-- CABECERA LISTA -->
@@ -478,14 +478,12 @@
                 :module-functions="moduleFunctions"
                 :permissions="permissions"
                 :scopes="scopes"
-                :roles="roles"
+                :roles="rolesDeLaEmpresa(roles, selectedAccess.companyId)"
                 :assets="assets"
                 :asset-tags="assetTags"
                 :scopable-objects="scopableObjects"
                 :scope-items-by-object="scopeItemsByObject"
                 :can-manage-user-permissions="canManageUserPermissions"
-                :rol-fijo="accesses.length !== 1"
-                :accesos-sin-endpoint="accesosSinEndpoint"
                 @update-access-role="handleUpdateAccessRole"
                 @toggle-access-status="handleToggleAccessStatus"
                 @remove-application-access="handleRemoveApplicationAccess"
@@ -586,6 +584,7 @@
 
 <script setup>
 import { computed, ref, watch } from "vue"
+import { rolesDeLaEmpresa } from "../../utils/usuarios/rolesDeEmpresa.js"
 
 import UserApplicationSearchSelect from "./UserApplicationSearchSelect.vue"
 import UserCompanyAccessMatrix from "./UserCompanyAccessMatrix.vue"
@@ -691,9 +690,13 @@ const props = defineProps({
     type: String,
     default: "",
   },
-  // Sumar, quitar o apagar un acceso no tiene endpoint: se muestra
-  // deshabilitado con el motivo en vez de fallar en la consola.
-  accesosSinEndpoint: {
+  // Lo que la API contesto al agregar o quitar un acceso (multiempresa,
+  // 23-12-2026). Hasta esa fecha no habia endpoint y se mostraba deshabilitado.
+  accesosError: {
+    type: String,
+    default: "",
+  },
+  agregandoAcceso: {
     type: Boolean,
     default: false,
   },
@@ -960,11 +963,9 @@ const handleToggleAccessStatus = (accessId) => {
 const handleRemoveApplicationAccess = (accessId) => {
   if (!props.canManageUserPermissions) return
 
+  // Abre la confirmacion; si se quita, la lista se recarga y el `watch` de
+  // arriba vuelve a la lista. Si se cancela, se queda en el acceso.
   emit("remove-application-access", accessId)
-
-  if (String(selectedAccessId.value) === String(accessId)) {
-    selectedAccessId.value = null
-  }
 }
 
 const handleToggleModuleAccess = (accessId, moduleId) => {

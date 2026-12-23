@@ -174,7 +174,8 @@
               :permissions-save-error="saveError"
               :status-error="errorDeEstado"
               :motivo-sin-estado="motivoSinEstado"
-              :accesos-sin-endpoint="true"
+              :accesos-error="errorDeAccesos"
+              :agregando-acceso="agregandoAcceso"
               :bloqueo="bloqueoDelSeleccionado"
               :desbloqueando="Boolean(desbloqueando) && desbloqueando === String(selectedUser?.id || '')"
               :error-de-desbloqueo="errorDeDesbloqueo"
@@ -221,6 +222,17 @@
       @save="handleSaveUserFromModal"
     />
 
+    <QuitarAccesoModal
+      :abierto="Boolean(accesoAQuitar)"
+      :persona="selectedUser?.name || selectedUser?.email || ''"
+      :empresa="nombreDeEmpresaAQuitar"
+      :pedir-consecuencias="pedirConsecuenciasDeQuitar"
+      :quitar="quitarAccesoElegido"
+      :puede-suspender="canEditUsersForRoute && !motivoSinEstado && selectedUser?.status === 'active'"
+      @cerrar="accesoAQuitar = null"
+      @suspender="handleToggleSelectedUserStatus"
+    />
+
     <RoleManagerModal
       v-if="showRoleManager"
       v-model="showRoleManager"
@@ -244,6 +256,8 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { useRoute, useRouter } from "vue-router"
 
 import UserAccessDetail from "../components/users/UserAccessDetail.vue"
+import QuitarAccesoModal from "../components/users/QuitarAccesoModal.vue"
+import { rolPorDefecto } from "../utils/usuarios/rolesDeEmpresa.js"
 import UserFiltersBar from "../components/users/UserFiltersBar.vue"
 import UserListPanel from "../components/usuarios/UserListPanel.vue"
 import { useBloqueosDeCuentas } from "../composables/usuarios/useBloqueosDeCuentas.js"
@@ -362,6 +376,9 @@ const {
   saveUserFromModal,
 
   toggleSelectedUserStatus,
+  addApplicationAccess,
+  removeApplicationAccess,
+  accessConsequences,
   updateAccessRole,
   toggleModuleAccess,
   toggleFunctionAccess,
@@ -663,13 +680,50 @@ const handleToggleSelectedUserStatus = () => {
 }
 
 /*
- * SUMAR O QUITAR UNA EMPRESA, Y APAGAR UN ACCESO, NO TIENEN ENDPOINT: la
- * pantalla los ofrecia y el pedido moria en la consola. Se muestran
- * deshabilitados con el motivo (`sinEndpointDeAccesos`), porque conviene
- * saber que existen y por que no se pueden usar todavia.
+ * AGREGAR Y QUITAR EL ACCESO A UNA EMPRESA (multiempresa, 23-12-2026). Hasta
+ * esa fecha no tenian endpoint y se mostraban deshabilitados. Agregar espera
+ * la respuesta y, si la API rechaza, lo dice en la pestaña; quitar pasa por
+ * una confirmacion que cuenta lo que implica. APAGAR un acceso sigue sin
+ * endpoint: se quita, o se suspende al usuario.
  */
-const handleAddApplicationAccess = () => {}
-const handleRemoveApplicationAccess = () => {}
+const errorDeAccesos = ref("")
+const agregandoAcceso = ref(false)
+const accesoAQuitar = ref(null)
+watch(() => selectedUser.value?.id, () => {
+  errorDeAccesos.value = ""
+  accesoAQuitar.value = null
+})
+
+const handleAddApplicationAccess = async (applicationId) => {
+  if (!canManageSelectedUserPermissionsForRoute.value) return
+  errorDeAccesos.value = ""
+  agregandoAcceso.value = true
+  try {
+    await addApplicationAccess(applicationId, rolPorDefecto(roles.value))
+  } catch (e) {
+    errorDeAccesos.value = e?.message || "No se pudo agregar el acceso."
+  } finally {
+    agregandoAcceso.value = false
+  }
+}
+
+const handleRemoveApplicationAccess = (accessId) => {
+  if (!canManageSelectedUserPermissionsForRoute.value) return
+  errorDeAccesos.value = ""
+  accesoAQuitar.value = selectedUserAccesses.value.find((a) => String(a.id) === String(accessId)) || null
+}
+
+// El nombre sale del catalogo: los accesos de otra persona no lo traen.
+const nombreDeEmpresaAQuitar = computed(() => {
+  const id = String(accesoAQuitar.value?.companyId || "")
+  return companies.value.find((c) => String(c.id) === id)?.name || accesoAQuitar.value?.companyName || id
+})
+
+const pedirConsecuenciasDeQuitar = () =>
+  accessConsequences(selectedUser.value?.id, accesoAQuitar.value?.companyId)
+
+const quitarAccesoElegido = () => removeApplicationAccess(accesoAQuitar.value?.id)
+
 const handleToggleAccessStatus = () => {}
 
 const showRoleManager = ref(false)
@@ -770,7 +824,6 @@ const handleSaveAsRole = async (accessId) => {
  */
 const handleUpdateAccessRole = (accessId, roleId) => {
   if (!canManageSelectedUserPermissionsForRoute.value) return
-  if (selectedUserAccesses.value.length !== 1) return
 
   updateAccessRole(accessId, roleId)
 }
