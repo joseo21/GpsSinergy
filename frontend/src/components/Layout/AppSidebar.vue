@@ -620,13 +620,17 @@ const esActivo = (item) => {
     return route.name === "Activos" || route.name === "AppActivos"
   }
 
-  if (item.to.endsWith("/informes") || item.to === "/informes") {
-    return route.name === "Reports" || route.name === "AppReports"
-  }
-
-  if (item.to.endsWith("/auditoria") || item.to === "/auditoria") {
-    return route.name === "Audit" || route.name === "AppAudit"
-  }
+  /*
+   * LA ENTRADA GLOBAL Y LA DE LA EMPRESA NO SON LA MISMA (23-12-2026): las dos
+   * se marcaban activas en las dos rutas, asi que en Informes o Auditoria de
+   * «Todas las empresas» el menu abria «Operacion» o «Administracion» con la
+   * entrada de la empresa marcada, y parecia que se habia salido del modo
+   * global. La global es la que no lleva empresa (`/informes`).
+   */
+  if (item.to === "/informes") return route.name === "Reports"
+  if (item.to.endsWith("/informes")) return route.name === "AppReports"
+  if (item.to === "/auditoria") return route.name === "Audit"
+  if (item.to.endsWith("/auditoria")) return route.name === "AppAudit"
 
   if (item.to.endsWith("/mantenciones") || item.to === "/mantenciones") {
     return route.name === "Maintenance" || route.name === "AppMaintenance"

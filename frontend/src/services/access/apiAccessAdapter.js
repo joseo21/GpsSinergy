@@ -1,6 +1,6 @@
 import { ref, shallowRef } from "vue"
 
-import { pedirAutenticado, usuarioActual } from "../auth/apiAuthAdapter.js"
+import { cuandoCambienLasEmpresas, pedirAutenticado, usuarioActual } from "../auth/apiAuthAdapter.js"
 import { empresaActiva } from "../reports/empresaActiva.js"
 import { causaDeError, esPedidoCortado } from "../../utils/red/pedidoCortado.js"
 
@@ -178,6 +178,11 @@ export const recargarAcceso = async () => {
 
   return { companies, applications, assets, moduleFunctions }
 }
+
+// Una empresa eliminada (o una nueva) con la pestaña abierta: la lista de
+// empresas se vuelve a pedir en vez de seguir pidiendo la que ya no esta
+// (23-12-2026; la vista global de Sin reporte quedaba en cero).
+cuandoCambienLasEmpresas(() => recargarAcceso())
 
 export const createApiAccessAdapter = () => {
   // La carga NUNCA se dispara sola al instanciar el adaptador: el router

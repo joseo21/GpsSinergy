@@ -133,8 +133,25 @@ export const useUnreportedLifecycleStore = () => {
   const historialCargando = ref(true)
 
   // Lo de cada empresa, marcado con su empresa (`_empresa`).
-  const deCadaEmpresa = (pedir) =>
-    Promise.all(empresas.value.map(async (id) => ({ id, datos: await pedir(id) })))
+  //
+  // UNA EMPRESA QUE FALLA NO VACIA LA VISTA GLOBAL (23-12-2026). Con
+  // `Promise.all`, un solo rechazo dejaba la lista entera en cero: paso en
+  // produccion cuando se elimino una empresa con la pestaña abierta, que la
+  // seguia pidiendo y recibia 403. Ahora se muestra lo de las demas y la que
+  // fallo se dice en la consola con su causa. Con UNA empresa (la de la
+  // direccion) el error sigue subiendo, como antes.
+  const deCadaEmpresa = async (pedir) => {
+    const ids = empresas.value
+    const resultados = await Promise.allSettled(ids.map(async (id) => ({ id, datos: await pedir(id) })))
+    if (ids.length === 1 && resultados[0].status === "rejected") throw resultados[0].reason
+    const bien = []
+    resultados.forEach((r, i) => {
+      if (r.status === "fulfilled") bien.push(r.value)
+      else if (!esPedidoCortado(r.reason))
+        console.warn(`[sin reporte] se omitio la empresa ${ids[i]}: ${causaDeError(r.reason)}`)
+    })
+    return bien
+  }
   const cargarRegistros = async () => {
     const lista = await deCadaEmpresa(traerRegistrosSinReporte)
     // Las consultas y notas NO se marcan con la empresa: viajan de vuelta

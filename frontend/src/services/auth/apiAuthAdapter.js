@@ -36,6 +36,11 @@ const cuentaSuspendida = ref(null)
 // Las empresas a las que se le quito el acceso con la sesion abierta
 // (multiempresa, 23-12-2026). App.vue avisa y la saca de ahi.
 export const accesosPerdidos = ref([])
+// Quien tiene una lista que depende de las empresas (la de la cuenta de
+// plataforma sale de /api/companies, una vez por sesion) se anota aca para
+// volver a pedirla cuando aparece un 403 «Sin acceso a esa empresa».
+const alRevisarAccesos = new Set()
+export const cuandoCambienLasEmpresas = (fn) => alRevisarAccesos.add(fn)
 let ultimaRevisionDeAccesos = 0
 
 let refrescando = null
@@ -146,6 +151,7 @@ const revisarAccesos = async () => {
   }
   const perdidas = empresasPerdidas(antes, usuario.value?.accesses || [])
   if (perdidas.length) accesosPerdidos.value = perdidas
+  for (const fn of alRevisarAccesos) Promise.resolve().then(fn).catch(() => {})
 }
 
 export const pedirAutenticado = async (ruta, opciones = {}) => {
