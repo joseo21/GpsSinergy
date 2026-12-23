@@ -17,10 +17,12 @@ import {
 } from "../../utils/users/objectScopeUtils.js"
 import { alcanceDesdeScopeType } from "../../services/access/accessScopeMapping.js"
 import { borradorDe, borradorVacio, cambiosDeBorrador } from "../../utils/users/borradorDeUsuario.js"
+import { matrizDelRol, modulosParaGuardar } from "../../utils/users/permisosDeRol.js"
 
 export function useUserAccessDrafts({
   users,
   accesses,
+  roles,
   modules,
   moduleFunctions,
   assets,
@@ -71,6 +73,8 @@ export function useUserAccessDrafts({
       return normalizeUserAccessKey(user.id) === accessUserId && isPlatformAdminUserRecord(user)
     })
   }
+
+  const rolDe = (roleId) => (roles?.value || []).find((r) => String(r.id) === String(roleId)) || null
 
   const getAccessById = (accessId) => {
     return (
@@ -156,7 +160,7 @@ export function useUserAccessDrafts({
 
       await saveDatabaseUserPermissions(access.userId, {
         companyId: access.companyId,
-        modules: access.modules || [],
+        modules: modulosParaGuardar(access.modules || [], rolDe(access.role), moduleFunctions.value),
         functions: access.functions || [],
         objectScopes: buildObjectScopePayload(access.objectScopes || {}),
       })
@@ -525,6 +529,10 @@ export function useUserAccessDrafts({
     if (isPlatformAdminAccess(access)) return
 
     access.role = String(roleId)
+    // La matriz pasa a ser la del rol elegido (23-12-2026): con la del rol
+    // anterior, guardar la registraba como ajustes propios contra el nuevo.
+    const rol = rolDe(roleId)
+    if (rol) Object.assign(access, matrizDelRol(rol, moduleFunctions.value, modules.value))
     markAccessDirty(accessId)
   }
 

@@ -281,6 +281,7 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
   } = useUserAccessDrafts({
     users,
     accesses,
+    roles,
     applications,
     modules,
     moduleFunctions,
