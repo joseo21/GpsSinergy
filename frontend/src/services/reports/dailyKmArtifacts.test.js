@@ -675,3 +675,40 @@ test("todos los informes con artefactos muestran SU PDF en la vista previa", () 
     `estos informes descargan un PDF que la pantalla NO muestra: ${faltan.join(", ")}`,
   )
 })
+
+/*
+ * LA TABLA DE UN VEHICULO QUE CRUZA DE PAGINA (23-12-2026): el subtotal se
+ * repetia al pie de cada pagina y la pagina siguiente empezaba sin decir de
+ * quien eran las filas. Y el dia parcial no decia hasta que hora se conto.
+ */
+test("km diario básico: subtotal una vez, «(continuación)» y la hora del día parcial", async () => {
+  const dias = Array.from({ length: 80 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 8, 1 + i))
+    return fila({ fecha: d.toISOString().slice(0, 10), km_gps: 10 + i, parcial: i === 79 })
+  })
+  const report = await buildDailyKmReport({
+    desde: dias[0].fecha, hasta: dias[79].fecha, version: "basico", resumenes: dias,
+    ahora: new Date("2026-11-19T17:32:00Z"),
+  })
+  const artefactos = await buildDailyKmArtifacts(report)
+  const texto = Buffer.from(artefactos.pdfBytes).toString("latin1")
+  const cuenta = (re) => (texto.match(re) || []).length
+  assert.ok(artefactos.paginas >= 3, `el vehiculo ocupa ${artefactos.paginas} paginas`)
+  assert.equal(cuenta(/\(Subtotal\)/g), 1, "el subtotal sale una sola vez")
+  assert.equal(cuenta(/continuaci/g), artefactos.paginas - 1, "cada pagina siguiente dice de quién es")
+  // La celda parte el texto en dos lineas y el PDF escapa los parentesis.
+  assert.ok(/parcial, hasta\)[\s\S]{0,60}\(14:32/.test(texto), "el día parcial dice hasta qué hora de Chile")
+  assert.ok(/sin redondear/.test(texto), "y el informe dice cómo redondea")
+})
+
+test("km diario profesional: la hora de inicio y fin del día es la de Chile", async () => {
+  // Medido en produccion el 23-12-2026: ts_ini 2026-12-21T03:18:40+00:00 salia «03:18».
+  const report = await buildDailyKmReport({
+    desde: "2026-12-21", hasta: "2026-12-21", version: "profesional",
+    resumenes: [fila({ fecha: "2026-12-21", ts_ini: "2026-12-21T03:18:40+00:00", ts_fin: "2026-12-22T02:55:00+00:00" })],
+    ahora: new Date("2026-12-23T12:00:00Z"),
+  })
+  const texto = Buffer.from((await buildDailyKmArtifacts(report)).pdfBytes).toString("latin1")
+  assert.ok(/\(00:18\)/.test(texto) && /\(23:55\)/.test(texto), "00:18 y 23:55, no 03:18 y 02:55")
+  assert.ok(!/\(03:18\)/.test(texto))
+})

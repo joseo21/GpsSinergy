@@ -32,6 +32,7 @@ import {
   formatDuracion,
 } from "../itinerarios/routeReportPdf.js"
 import { PDF_COLORS } from "../itinerarios/itineraryExportService.js"
+import { formatearHoraCorta } from "../../utils/formatoHora.js"
 import {
   DIA_CON_MOVIMIENTO,
   DIA_SIN_MOVIMIENTO,
@@ -82,6 +83,27 @@ const nf = (decimales = 0) =>
   })
 
 const km1 = (valor) => nf(1).format(Number(valor) || 0)
+
+/*
+ * EL REDONDEO Y LA HORA, DICHOS EN EL INFORME (23-12-2026). Cada dia se
+ * muestra con una decima; el subtotal y el total suman los kilometros SIN
+ * redondear, asi que pueden diferir en una decima de sumar lo que se ve. Y un
+ * dia «parcial» (hoy, que no cerro) dice hasta que hora de Chile se conto,
+ * que es la hora en que se genero el informe.
+ */
+const NOTA_DE_PIE = "Fechas y horas en hora de Chile (America/Santiago)"
+const NOTA_DE_REDONDEO =
+  "Cada día se muestra con una décima de km; los subtotales y el total suman los kilómetros sin redondear, " +
+  "así que pueden diferir en una décima de la suma de lo que se ve."
+const etiquetaDeDia = (d, report) =>
+  fechaCorta(d.fecha) +
+  (d.parcial ? ` (parcial, hasta ${formatearHoraCorta(report.issuedAt || new Date(), "")})` : "")
+const continuacion = (doc, nombre) => {
+  doc.setTextColor(...PDF_COLORS.navy)
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(8)
+  doc.text(`${nombre} (continuación)`, MARGEN, 34)
+}
 const texto = (valor, porDefecto = "—") => {
   const limpio = String(valor ?? "").trim()
   return limpio || porDefecto
@@ -95,12 +117,9 @@ const fechaCorta = (clave) => {
   return `${d} ${MESES[Number(m) - 1] || ""}`
 }
 
-const horaDe = (iso) => {
-  if (!iso) return ""
-  const t = String(iso)
-  const i = t.indexOf("T")
-  return i > 0 ? t.slice(i + 1, i + 6) : ""
-}
+// En hora de Chile (23-12-2026): la API manda ts_ini/ts_fin en UTC y cortar
+// el texto daba 03:18 para un dia que empezo a las 00:18.
+const horaDe = (iso) => formatearHoraCorta(iso, "—")
 
 /**
  * El tramo de la rampa que le toca a un valor.
@@ -210,12 +229,15 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
       margin: MARGEN_DE_TABLA,
       head: [["Fecha", "Dirección de inicio", "Dirección de fin", "Km"]],
       body: dias.map((d) => [
-        fechaCorta(d.fecha) + (d.parcial ? " (parcial)" : ""),
+        etiquetaDeDia(d, report),
         texto(d.direccionInicio, "Sin dirección"),
         texto(d.direccionFin, "Sin dirección"),
         d.km > 0 ? km1(d.km) : "0,0",
       ]),
       foot: [["Subtotal", "", "", km1(fila.totalKm)]],
+      // El subtotal UNA vez, al final del vehiculo (23-12-2026): con el valor
+      // de fabrica de autotable se repetia al pie de cada pagina de su tabla.
+      showFoot: "lastPage",
       footStyles: {
         fillColor: PDF_COLORS.light,
         textColor: PDF_COLORS.navy,
@@ -223,12 +245,17 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
         fontSize: 7.2,
       },
       columnStyles: {
-        0: { cellWidth: 24 },
+        0: { cellWidth: 30 },
         1: { cellWidth: "auto" },
         2: { cellWidth: "auto" },
         3: { cellWidth: 20, halign: "right" },
       },
-      didDrawPage: cabecera,
+      // Si la tabla de un vehiculo sigue en otra pagina, esa pagina dice de
+      // quien es (23-12-2026): antes empezaba con filas sueltas sin nombre.
+      didDrawPage: (data) => {
+        cabecera()
+        if (data.pageNumber > 1) continuacion(doc, fila.label)
+      },
     })
 
     cursor = doc.lastAutoTable.finalY + 5
@@ -246,7 +273,8 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
   doc.text(`${km1(model.totals.totalKm)} km`, MARGEN + ancho - 4, cursor + 7.4, {
     align: "right",
   })
-  cursor += 15
+  cursor += 13
+  cursor = addNote({ doc, x: MARGEN, y: cursor, width: ancho, lines: [NOTA_DE_REDONDEO] }) + 2
 
   if (model.idleRows.length) {
     cursor = asegurar({ doc, cursor, alto: 20, cabecera })
@@ -272,7 +300,7 @@ export const renderDailyKmBasicPdf = async ({ jsPDF, autoTable, report }) => {
     })
   }
 
-  addRouteReportFooter(doc)
+  addRouteReportFooter(doc, { nota: NOTA_DE_PIE })
   return doc
 }
 
@@ -752,7 +780,8 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     },
     didDrawPage: cabecera,
   })
-  cursor = doc.lastAutoTable.finalY + 5
+  cursor = doc.lastAutoTable.finalY + 3
+  cursor = addNote({ doc, x: MARGEN, y: cursor, width: ancho, lines: [NOTA_DE_REDONDEO] }) + 3
 
   /* ── 5. Hallazgos: días anómalos y ralentí prolongado ── */
   if (model.attention.anomalous.length) {
@@ -850,7 +879,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
     head: [["Fecha", "Vehículo", "Desde", "Hasta", "Dirección de inicio",
             "Dirección de fin", "Km"]],
     body: model.detail.map((d) => [
-      fechaCorta(d.fecha) + (d.parcial ? " (parcial)" : ""),
+      etiquetaDeDia(d, report),
       d.label,
       horaDe(d.horaInicio),
       horaDe(d.horaFin),
@@ -891,7 +920,7 @@ export const renderDailyKmProPdf = async ({ jsPDF, autoTable, report }) => {
   addRouteReportFooter(doc, {
     // La hora importa: un informe de kilometraje diario se lee distinto
     // si los dias se cortaron a medianoche de Chile o de UTC.
-    nota: "Fechas y horas en hora de Chile (America/Santiago)",
+    nota: NOTA_DE_PIE,
   })
 
   return doc

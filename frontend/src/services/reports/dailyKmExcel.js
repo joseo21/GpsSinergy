@@ -11,6 +11,8 @@
  * en otro formato.
  */
 
+import { formatearHoraCorta } from "../../utils/formatoHora.js"
+
 const COLORES = {
   navy: "FF102372",
   orange: "FFFF6600",
@@ -199,8 +201,9 @@ const hojaDetalle = (libro, report) => {
     const r = hoja.getRow(fila)
     r.values = [
       d.fecha, d.label,
-      String(d.horaInicio || "").slice(11, 16),
-      String(d.horaFin || "").slice(11, 16),
+      // En hora de Chile (23-12-2026): la API manda ts_ini/ts_fin en UTC.
+      formatearHoraCorta(d.horaInicio, ""),
+      formatearHoraCorta(d.horaFin, ""),
       texto(d.direccionInicio, "Sin dirección"),
       texto(d.direccionFin, "Sin dirección"),
       d.km, Math.round(d.minutosMovimiento), Math.round(d.minutosRalenti),
