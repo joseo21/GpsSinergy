@@ -3,6 +3,7 @@ import { ref } from "vue"
 
 import { normalizarUsuario } from "../access/accessScopeMapping.js"
 import { suspensionDe } from "../../utils/auth/cuentaSuspendida.js"
+import { empresasPerdidas, esSinAccesoAEmpresa } from "../../utils/auth/accesosPerdidos.js"
 
 /**
  * Autenticacion contra la API.
@@ -32,6 +33,10 @@ const sesionExpirada = ref(false)
  * el aviso en vez de solo sacar a la persona.
  */
 const cuentaSuspendida = ref(null)
+// Las empresas a las que se le quito el acceso con la sesion abierta
+// (multiempresa, 23-12-2026). App.vue avisa y la saca de ahi.
+export const accesosPerdidos = ref([])
+let ultimaRevisionDeAccesos = 0
 
 let refrescando = null
 
@@ -109,17 +114,38 @@ const respuestaAutenticada = async (ruta, opciones = {}) => {
   }
 
   if (!r.ok) {
+    const detalle = await detalleDeError(r)
+    if (esSinAccesoAEmpresa(r.status, detalle)) revisarAccesos()
     // El codigo viaja con el error. Sin esto, quien llama solo tiene el
     // texto y no puede distinguir "no hay datos" de "el archivo esta
     // ocupado, proba de nuevo", que son cosas muy distintas para el que
     // esta mirando la pantalla.
-    const error = new Error(await detalleDeError(r))
+    const error = new Error(detalle)
     error.status = r.status
     error.ruta = ruta
     throw error
   }
 
   return r
+}
+
+/*
+ * UN 403 «SIN ACCESO A ESA EMPRESA» PUEDE SER QUE SE LO ACABAN DE QUITAR: se
+ * vuelve a pedir la sesion (a lo sumo cada 5 s: Flota hace varios pedidos a
+ * la vez) y se anotan las empresas que ya no estan. Si no se perdio ninguna,
+ * era un pedido a una empresa que nunca tuvo, y no se dice nada.
+ */
+const revisarAccesos = async () => {
+  if (Date.now() - ultimaRevisionDeAccesos < 5000) return
+  ultimaRevisionDeAccesos = Date.now()
+  const antes = usuario.value?.accesses || []
+  try {
+    await refrescar()
+  } catch {
+    return
+  }
+  const perdidas = empresasPerdidas(antes, usuario.value?.accesses || [])
+  if (perdidas.length) accesosPerdidos.value = perdidas
 }
 
 export const pedirAutenticado = async (ruta, opciones = {}) => {

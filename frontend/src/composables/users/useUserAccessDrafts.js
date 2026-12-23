@@ -4,10 +4,8 @@ import {
   USER_PERMISSIONS_FUNCTION_ID,
   USER_VIEW_FUNCTION_ID,
   USERS_MODULE_ID,
-  buildUniqueSequentialId,
   clonePlainObject,
   createCleanScope,
-  createDefaultAccess,
   createEmptyPermissions,
   normalizeUserAccessKey,
 } from "../../utils/users/userAccessStateUtils.js"
@@ -35,6 +33,7 @@ export function useUserAccessDrafts({
   createDatabaseUser,
   updateDatabaseUser,
   createDatabaseAccess,
+  updateDatabaseAccess,
   deleteDatabaseAccess,
   saveDatabaseUserPermissions,
   recargarUsuarios,
@@ -150,7 +149,9 @@ export function useUserAccessDrafts({
         (String(delServidor.role) !== String(access.role) ||
           alcance(delServidor.scope) !== alcance(access.scope))
       ) {
-        await updateDatabaseUser(access.userId, { roleId: access.role, scope: access.scope })
+        // Por el acceso DE ESA EMPRESA: el PATCH del usuario lo aplica al
+        // primero, y con varias empresas cambiaria el de otra.
+        await updateDatabaseAccess(access.userId, access.companyId, { roleId: access.role, scope: access.scope })
       }
 
       await saveDatabaseUserPermissions(access.userId, {
@@ -493,34 +494,28 @@ export function useUserAccessDrafts({
     }
   }
 
-  const addApplicationAccess = (applicationId) => {
+  /*
+   * AGREGAR Y QUITAR VAN A LA API (multiempresa, 23-12-2026) y devuelven la
+   * promesa: la pantalla espera y muestra el motivo si se rechaza. Agregar
+   * nace con el rol que manda la pantalla (Visualizador); el rol se
+   * cambia despues en el detalle, que es donde estan los permisos.
+   */
+  const addApplicationAccess = async (applicationId, roleId) => {
     if (!selectedUser.value || !applicationId) return
     if (selectedUserIsPlatformAdmin.value) return
 
-    const alreadyExists = accesses.value.some((access) => {
-      return access.userId === selectedUser.value.id && access.applicationId === applicationId
-    })
+    const companyId = applicationsById.value.get(normalizeUserAccessKey(applicationId))?.companyId
+    if (!companyId) return
 
-    if (alreadyExists) return
-
-    const accessId = buildUniqueSequentialId("access", accesses.value)
-
-    createDatabaseAccess(
-      createDefaultAccess({
-        id: accessId,
-        userId: selectedUser.value.id,
-        applicationId,
-        modules: modules.value,
-        moduleFunctions: moduleFunctions.value,
-      }),
-    )
+    await createDatabaseAccess(selectedUser.value.id, companyId, roleId)
   }
 
-  const removeApplicationAccess = (accessId) => {
+  const removeApplicationAccess = async (accessId) => {
     if (!canMutateAccess(accessId)) return
     if (!canRemoveSelfAccess(accessId)) return
 
-    deleteDatabaseAccess(accessId)
+    const access = getAccessById(accessId)
+    await deleteDatabaseAccess(access.userId, access.companyId)
   }
 
   const updateAccessRole = (accessId, roleId) => {

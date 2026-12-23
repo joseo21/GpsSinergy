@@ -213,17 +213,51 @@ export const createApiUsersAdapter = () => {
     return recargarUsuarios()
   }
 
-  // Sin endpoint en la API. Avisar es preferible a un no-op silencioso:
-  // el editor cambiaria en pantalla y se perderia en la siguiente carga.
-  const sinEndpoint = (operacion) => {
-    const mensaje = `[usuarios] ${operacion} no esta implementado en la API todavia`
-    error.value = mensaje
-    console.error(mensaje)
-    return Promise.reject(new Error(mensaje))
+  /*
+   * LOS ACCESOS A CADA EMPRESA (multiempresa, 23-12-2026): agregar, cambiar y
+   * quitar van a sus endpoints y DEVUELVEN LA PROMESA, asi la pantalla espera
+   * y muestra el motivo si la API rechaza (el ultimo acceso, una empresa
+   * ajena, un rol que no es de esa empresa). Hasta esa fecha no tenian
+   * endpoint y se mostraban deshabilitados.
+   */
+  const conRecarga = async (pedido) => {
+    try {
+      await pedido()
+    } catch (e) {
+      error.value = e.message
+      throw e
+    }
+    return recargarUsuarios()
   }
 
-  const createAccess = () => sinEndpoint("crear un acceso suelto")
-  const deleteAccess = () => sinEndpoint("eliminar un acceso")
+  const createAccess = (userId, companyId, roleId = null) =>
+    conRecarga(() =>
+      pedirAutenticado(`/api/users/${userId}/accesos`, {
+        method: "POST",
+        body: JSON.stringify({ companyId, roleId: roleId ? Number(roleId) : null }),
+      }),
+    )
+
+  // `roleId` y `alcance` van juntos, igual que en el PATCH del usuario.
+  const updateAccess = (userId, companyId, cambios = {}) =>
+    conRecarga(() =>
+      pedirAutenticado(`/api/users/${userId}/accesos/${companyId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          roleId: cambios.roleId !== undefined ? Number(cambios.roleId) : null,
+          alcance: alcanceDesdeScopeType(cambios.scope?.type),
+          assetTagIds: (cambios.scope?.assetTagIds || []).map(String),
+          assetIds: (cambios.scope?.assetIds || []).map(idDesnudo),
+        }),
+      }),
+    )
+
+  const deleteAccess = (userId, companyId) =>
+    conRecarga(() => pedirAutenticado(`/api/users/${userId}/accesos/${companyId}`, { method: "DELETE" }))
+
+  /** Lo que implica quitarlo, para decirlo antes de confirmar. */
+  const accessConsequences = (userId, companyId) =>
+    pedirAutenticado(`/api/users/${userId}/accesos/${companyId}/consecuencias`)
 
   /**
    * Guarda la matriz de permisos de un usuario.
@@ -283,7 +317,9 @@ export const createApiUsersAdapter = () => {
     createUser,
     updateUser,
     createAccess,
+    updateAccess,
     deleteAccess,
+    accessConsequences,
     saveUserPermissions,
   }
 }

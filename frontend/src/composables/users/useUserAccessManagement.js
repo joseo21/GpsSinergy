@@ -30,7 +30,9 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     createUser: createDatabaseUser,
     updateUser: updateDatabaseUser,
     createAccess: createDatabaseAccess,
+    updateAccess: updateDatabaseAccess,
     deleteAccess: deleteDatabaseAccess,
+    accessConsequences,
     saveUserPermissions: saveDatabaseUserPermissions,
     recargar: recargarUsuarios,
   } = useUsersService()
@@ -269,6 +271,7 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateObjectScopeType,
     toggleObjectScopeItem,
 
+    dirtyAccessIds,
     savingAccessId,
     saveError,
     hasUnsavedAccessChanges,
@@ -292,6 +295,7 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     createDatabaseUser,
     updateDatabaseUser,
     createDatabaseAccess,
+    updateDatabaseAccess,
     deleteDatabaseAccess,
     saveDatabaseUserPermissions,
     recargarUsuarios,
@@ -351,6 +355,7 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     toggleSelectedUserStatus,
     addApplicationAccess,
     removeApplicationAccess,
+    accessConsequences,
     updateAccessRole,
     toggleAccessStatus,
     toggleModuleAccess,
@@ -362,6 +367,7 @@ export function useUserAccessManagement({ routeCompanyId = null, assetTags = nul
     updateObjectScopeType,
     toggleObjectScopeItem,
 
+    dirtyAccessIds,
     savingAccessId,
     saveError,
     hasUnsavedAccessChanges,

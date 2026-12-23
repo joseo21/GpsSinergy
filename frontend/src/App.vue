@@ -41,6 +41,8 @@ import PreguntaDeDescarte from "./components/ui/PreguntaDeDescarte.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
 import ImpersonationBanner from "./components/auth/ImpersonationBanner.vue"
 import { borrarDatosDeSesion, salida } from "./services/auth/cierreDeSesion.js"
+import { accesosPerdidos } from "./services/auth/apiAuthAdapter.js"
+import { textoDeAccesoPerdido } from "./utils/auth/accesosPerdidos.js"
 import { avisoAlEntrar, useAuthSession } from "./composables/auth/useAuthSession.js"
 import { recargarEtiquetas } from "./services/activos/apiAssetTagsAdapter.js"
 import { recargarGeocercas } from "./services/activos/apiGeofencesAdapter.js"
@@ -55,17 +57,39 @@ const router = useRouter()
 // empresa por defecto con `?sinAccesoA=<la pedida>`; se muestra una vez y se
 // saca de la direccion, para que F5 no lo repita.
 const avisoDeEmpresa = ref("")
+// La empresa que se acaba de perder (ver «YA NO TIENES ACCESO A X» abajo).
+let perdidaReciente = null
 watch(
   () => route.query.sinAccesoA,
   (pedida) => {
     if (!pedida) return
-    avisoDeEmpresa.value = `No tienes acceso a la empresa «${pedida}». Te llevamos a tu empresa por defecto.`
+    avisoDeEmpresa.value =
+      perdidaReciente?.id === String(pedida)
+        ? textoDeAccesoPerdido([perdidaReciente], true)
+        : `No tienes acceso a la empresa «${pedida}». Te llevamos a tu empresa por defecto.`
+    perdidaReciente = null
     const { sinAccesoA: _quitar, ...resto } = route.query
     router.replace({ path: route.path, query: resto }).catch(() => {})
   },
   { immediate: true },
 )
 const { isAuthenticated, cuentaSuspendida } = useAuthSession()
+// «YA NO TIENES ACCESO A X» (multiempresa, 23-12-2026): se lo quitaron con la
+// sesion abierta. Si es la empresa que esta mirando, la misma direccion se
+// vuelve a navegar: el router ya no la deja pasar y la lleva a la de por
+// defecto con `sinAccesoA`, y el aviso de arriba dice «Ya no tienes» en vez de
+// «No tienes». Si es otra, solo se avisa.
+watch(accesosPerdidos, (perdidas) => {
+  if (!perdidas?.length) return
+  accesosPerdidos.value = []
+  const actual = perdidas.find((e) => e.id === String(route.params.empresaId || ""))
+  if (!actual) {
+    avisoDeEmpresa.value = textoDeAccesoPerdido(perdidas, false)
+    return
+  }
+  perdidaReciente = actual
+  router.replace({ path: route.path, query: { ...route.query, revisarAcceso: "1" } }).catch(() => {})
+})
 // «Tu última empresa está suspendida» (17-12-2026): lo deja el ingreso.
 watch(avisoAlEntrar, (texto) => {
   if (!texto) return

@@ -150,8 +150,10 @@ assert.deepEqual(suspension?.cuerpo, { status: "inactive" }, "Suspender manda el
 assert.equal(suspension.ruta, "/api/users/user-002")
 await a.p.getByRole("button", { name: "Accesos" }).first().click()
 await a.p.waitForTimeout(300)
-assert.ok(await a.p.locator("[data-prueba='usuario-accesos-motivo']").isVisible(), "sumar empresa dice por qué no")
-assert.equal(await a.p.getByRole("button", { name: "Agregar", exact: true }).count(), 0, "y no ofrece el botón")
+// Multiempresa (23-12-2026): agregar ya tiene endpoint. Lo que hace lo prueba
+// `pruebas-alertas/accesos.mjs` contra la API de verdad.
+assert.equal(await a.p.locator("[data-prueba='usuario-accesos-motivo']").count(), 0, "ya no dice que no se puede")
+assert.ok(await a.p.locator("[data-prueba='usuario-acceso-agregar']").isVisible(), "y ofrece «Agregar»")
 await a.p.screenshot({ path: `${SALIDA}/usuario-accesos.png` })
 
 // Empresas y Auditoría son las pantallas de Sebastián desde el 18-11-2026 y

@@ -71,6 +71,10 @@ const ACCIONES = {
   "users/eliminar": { titulo: "Usuario eliminado", acceso: true, sensible: true },
   "users/permisos": { titulo: "Permisos actualizados", acceso: true, sensible: true },
   "users/desbloquear": { titulo: "Cuenta desbloqueada", acceso: true, sensible: true },
+  // Multiempresa (22-12-2026): los accesos de una persona a cada empresa.
+  "users/acceso_agregar": { titulo: "Acceso a una empresa agregado", acceso: true, sensible: true },
+  "users/acceso_cambiar": { titulo: "Acceso a una empresa cambiado", acceso: true, sensible: true },
+  "users/acceso_quitar": { titulo: "Acceso a una empresa quitado", acceso: true, sensible: true },
 
   "companies/crear": { titulo: "Empresa creada" },
   "companies/editar": { titulo: "Ficha de la empresa editada" },
