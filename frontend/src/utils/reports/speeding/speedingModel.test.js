@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { buildSpeedingModel, buildSpeedingObservations } from "./speedingModel.js"
+import { buildSpeedingModel, buildSpeedingObservations, duracionDeExceso } from "./speedingModel.js"
 
 const ex = (over = {}) => ({
   device_id: 1,
@@ -159,4 +159,31 @@ test("la observacion del peor nombra el vehiculo, la fecha y el numero", () => {
   assert.ok(texto.includes("143 km/h"))
   assert.ok(texto.includes("límite 90"))
   assert.ok(texto.includes("22 minutos"))
+})
+
+/*
+ * LA HORA DE CHILE (23-12-2026): la API manda `inicio_ts` en UTC. Medido en
+ * produccion: un exceso del 22-12 a las 23:59 de Chile salia «02:59».
+ */
+test("la hora del exceso es la de Chile, no la UTC que manda la API", () => {
+  const m = buildSpeedingModel({
+    desde: "2026-12-22", hasta: "2026-12-22",
+    excesos: [{ device_id: 1, fecha: "2026-12-22", inicio_ts: "2026-12-23T02:59:17+00:00", duracion_s: 45,
+                limite_kmh: 90, vel_max: 101, exceso_max_kmh: 11, gravedad: "moderado" }],
+  })
+  assert.equal(m.detail[0].horaInicio, "23:59")
+  assert.equal(m.detail[0].fecha, "2026-12-22")
+  assert.equal(m.byHour.find((h) => h.total).hora, 23, "la distribución horaria también")
+})
+
+test("las duraciones cortas llevan segundos, para comprobar el mínimo de 30 s", () => {
+  assert.equal(duracionDeExceso(20), "20 s")
+  assert.equal(duracionDeExceso(30), "30 s")
+  assert.equal(duracionDeExceso(45), "45 s")
+  assert.equal(duracionDeExceso(90), "1 min 30 s")
+  assert.equal(duracionDeExceso(120), "2 min")
+  assert.equal(duracionDeExceso(599), "9 min 59 s")
+  assert.equal(duracionDeExceso(1500), "25 min")
+  assert.equal(duracionDeExceso(5400), "1 h 30 min")
+  assert.equal(duracionDeExceso(7200), "2 h")
 })

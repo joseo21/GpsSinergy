@@ -28,6 +28,7 @@ import {
   DETALLE_GRAVEDAD,
   ETIQUETA_GRAVEDAD,
   GRAVEDADES,
+  duracionDeExceso,
 } from "../../utils/reports/speeding/speedingModel.js"
 
 const MARGEN = 14
@@ -69,12 +70,6 @@ const MESES = ["ene", "feb", "mar", "abr", "may", "jun",
 const fechaCorta = (c) => {
   const [, m, d] = String(c).split("-")
   return `${d} ${MESES[Number(m) - 1] || ""}`
-}
-
-const hora = (iso) => {
-  const t = String(iso || "")
-  const i = t.indexOf("T")
-  return i > 0 ? t.slice(i + 1, i + 6) : ""
 }
 
 const nuevaPagina = (doc, cabecera) => {
@@ -157,14 +152,14 @@ export const renderSpeedingBasicPdf = async ({ jsPDF, autoTable, report }) => {
     // duracion del TRAMO, y leidas juntas se confunden en "fue todo ese
     // rato a esa velocidad".
     head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Dónde empezó",
-            "Duración del exceso", "Límite", "Máxima alcanzada", "Exceso"]],
+            "Duración del exceso", "Límite (km/h)", "Máxima alcanzada (km/h)", "Exceso (km/h)"]],
     body: model.detail.map((e) => [
       ETIQUETA_GRAVEDAD[e.gravedad],
       fechaCorta(e.fecha),
-      hora(e.inicio),
+      e.horaInicio,
       e.vehiculo,
       texto(e.direccionInicio, "Sin dirección"),
-      formatDuracion(e.duracionS / 60),
+      duracionDeExceso(e.duracionS),
       `${e.limite}`,
       `${Math.round(e.velMax)}`,
       `+${Math.round(e.excesoMax)}`,
@@ -343,8 +338,8 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     ...estilosDeTabla(7),
     startY: cursor,
     margin: MARGEN_DE_TABLA,
-    head: [["Vehículo", "Límite", "Graves", "Moderados", "Leves", "Total",
-            "Tiempo total excedido", "Máxima alcanzada", "Peor exceso"]],
+    head: [["Vehículo", "Límite (km/h)", "Graves", "Moderados", "Leves", "Total",
+            "Tiempo total excedido", "Máxima alcanzada (km/h)", "Peor exceso (km/h)"]],
     body: model.vehicles.slice(0, TOPE_RANKING).map((v) => [
       v.vehiculo, `${v.limite}`,
       n0(v.grave), n0(v.moderado), n0(v.leve), n0(v.total),
@@ -382,14 +377,14 @@ export const renderSpeedingProPdf = async ({ jsPDF, autoTable, report }) => {
     startY: cursor,
     margin: MARGEN_DE_TABLA,
     head: [["Gravedad", "Fecha", "Hora", "Vehículo", "Dónde empezó",
-            "Dónde alcanzó la máxima", "Duración del exceso", "Límite",
-            "Máxima alcanzada", "Exceso", "Km"]],
+            "Dónde alcanzó la máxima", "Duración del exceso", "Límite (km/h)",
+            "Máxima alcanzada (km/h)", "Exceso (km/h)", "Km"]],
     body: model.detail.map((e) => [
       ETIQUETA_GRAVEDAD[e.gravedad],
-      fechaCorta(e.fecha), hora(e.inicio), e.vehiculo,
+      fechaCorta(e.fecha), e.horaInicio, e.vehiculo,
       texto(e.direccionInicio, "Sin dirección"),
       texto(e.direccionMaxima, "Sin dirección"),
-      formatDuracion(e.duracionS / 60),
+      duracionDeExceso(e.duracionS),
       `${e.limite}`, `${Math.round(e.velMax)}`, `+${Math.round(e.excesoMax)}`,
       nf(1).format(e.km),
     ]),

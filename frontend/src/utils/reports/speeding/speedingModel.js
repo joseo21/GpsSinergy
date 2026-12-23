@@ -7,6 +7,8 @@
  * dias reales y compara tramo por tramo.
  */
 
+import { formatearHoraCorta, partesEnChile } from "../../formatoHora.js"
+
 /*
  * La gravedad llega calculada y guardada con cada exceso. No se recalcula
  * aca: si los umbrales cambiaran, un informe viejo cambiaria de contenido.
@@ -41,6 +43,7 @@ const deFila = (f) => ({
   patente: f.patente || "",
   fecha: soloFecha(f.fecha),
   inicio: f.inicio_ts || null,
+  horaInicio: horaCorta(f.inicio_ts),
   fin: f.fin_ts || null,
   duracionS: numero(f.duracion_s),
   limite: numero(f.limite_kmh),
@@ -62,11 +65,31 @@ const deFila = (f) => ({
   mismoViajeQue: f.mismo_viaje_que ?? null,
 })
 
-/** La hora local del inicio, 0-23, para la distribucion horaria. */
+/*
+ * LA HORA ES LA DE CHILE (23-12-2026). La API manda `inicio_ts` en UTC
+ * («2026-12-23T02:59:17+00:00») y esto cortaba el texto: un exceso de las
+ * 23:59 del 22-12 salia «22 dic · 02:59», despues de la emision del PDF, y la
+ * distribucion horaria quedaba corrida tres horas. La fecha (`fecha`) ya era
+ * el dia de Chile; ahora la hora tambien.
+ */
 const horaDe = (iso) => {
-  const t = String(iso || "")
-  const i = t.indexOf("T")
-  return i > 0 ? Number(t.slice(i + 1, i + 3)) : null
+  const p = partesEnChile(iso)
+  return p ? Number(p.hour) : null
+}
+const horaCorta = (iso) => (iso ? formatearHoraCorta(iso, "") : "")
+
+/*
+ * LA DURACION DE UN EXCESO CON SEGUNDOS CUANDO ES CORTA (23-12-2026): en
+ * minutos redondeados, 20 s decia «0 min» y 30 y 45 s decian «1 min», asi que
+ * no se podia comprobar la duracion minima de 30 s. Hasta 10 minutos se
+ * escribe con segundos; despues, en minutos y horas como el resto.
+ */
+export const duracionDeExceso = (segundos) => {
+  const s = Math.max(0, Math.round(Number(segundos) || 0))
+  if (s < 60) return `${s} s`
+  if (s < 600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`
+  const min = Math.round(s / 60), h = Math.floor(min / 60), r = min % 60
+  return !h ? `${r} min` : r ? `${h} h ${r} min` : `${h} h`
 }
 
 export const buildSpeedingModel = ({

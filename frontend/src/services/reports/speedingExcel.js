@@ -78,14 +78,14 @@ const hojaDetalle = (libro, report, nombre = "Excesos") => {
   let fila = encabezado(hoja, 5, [
     "Gravedad", "Fecha", "Hora", "Vehículo",
     "Dónde empezó", "Dónde alcanzó la máxima",
-    "Duración del exceso (s)", "Límite", "Máxima alcanzada", "Exceso", "Km",
+    "Duración del exceso (s)", "Límite (km/h)", "Máxima alcanzada (km/h)", "Exceso (km/h)", "Km",
   ])
 
   for (const e of m.detail) {
     const r = hoja.getRow(fila)
     r.values = [
       ETIQUETA[e.gravedad], e.fecha,
-      String(e.inicio || "").slice(11, 16),
+      e.horaInicio,
       e.vehiculo,
       texto(e.direccionInicio, "Sin dirección"),
       texto(e.direccionMaxima, "Sin dirección"),
@@ -112,8 +112,8 @@ const hojaVehiculos = (libro, report) => {
   titulo(hoja, "Excesos por vehículo", "ordenado por gravedad", 9)
 
   let fila = encabezado(hoja, 5, [
-    "Vehículo", "Límite", "Graves", "Moderados", "Leves", "Total",
-    "Tiempo total excedido (s)", "Máxima alcanzada", "Peor exceso",
+    "Vehículo", "Límite (km/h)", "Graves", "Moderados", "Leves", "Total",
+    "Tiempo total excedido (s)", "Máxima alcanzada (km/h)", "Peor exceso (km/h)",
   ])
   for (const v of m.vehicles) {
     hoja.getRow(fila).values = [
