@@ -159,22 +159,6 @@
                   <button
                     v-if="canAttendTab"
                     type="button"
-                    :disabled="!visibleRows.length"
-                    @click="selectAllGroups"
-                  >
-                    Seleccionar todos
-                  </button>
-                  <button
-                    v-if="canAttendTab"
-                    type="button"
-                    :disabled="!selectedGroupKeys.length"
-                    @click="selectedGroupKeys = []"
-                  >
-                    Quitar seleccion
-                  </button>
-                  <button
-                    v-if="canAttendTab"
-                    type="button"
                     data-prueba="atender-seleccion"
                     :disabled="!selectedGroupKeys.length"
                     @click="attendSelected"
@@ -204,6 +188,7 @@
                 :empty-title="loading ? 'Cargando alertas…' : emptyText.titulo"
                 :empty-detail="loading ? '' : emptyText.detalle"
                 @toggle-group="toggleGroup"
+                @toggle-all="(todas) => (todas ? selectAllGroups() : (selectedGroupKeys = []))"
                 @select-alarm="selectAlarm"
               />
               <div ref="paginationToolbar" class="inbox-pagination">
@@ -774,7 +759,10 @@ onUnmounted(() => {
  * igual que Auditoria y Usuarios: repartido el alto, la lista quedaba con
  * una fila. La pagina automatica se recalcula con el alto nuevo.
  */
-@media (max-height: 640px) {
+/* Y EN EL TELEFONO (23-12-2026): el encabezado y los filtros se llevaban casi
+   todo el alto y la lista quedaba de unos 40 px. Con la misma regla, se
+   desplaza la pagina y la lista tiene su alto. */
+@media (max-height: 640px), (max-width: 767px) {
   .bandeja-previa {
     overflow-y: auto;
   }

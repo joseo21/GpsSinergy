@@ -420,5 +420,37 @@ for (const [nombre, w, h] of [["1920", 1920, 1080], ["1440", 1440, 900], ["1366"
   assert.ok(m.cabeceraFija, `${nombre}: los encabezados quedan fijos al desplazar`)
   if (w >= 1280) assert.ok(m.detalleALaVista, `${nombre}: el detalle de la derecha queda a la vista`)
 }
+// ── SELECCIONAR CON LA CASILLA DEL ENCABEZADO, Y EL ACTIVO EN SU COLUMNA ─
+// (23-12-2026): los botones «Seleccionar todos» y «Quitar seleccion» se
+// cambiaron por una casilla; el activo tiene su propia columna desde 768 px.
+for (const [nombre, w, h, casilla] of [["1440", 1440, 900, "bandeja-marcar-todas"], ["telefono", 390, 844, "bandeja-marcar-todas-movil"]]) {
+  await p.setViewportSize({ width: w, height: h })
+  await p.waitForTimeout(600)
+  if (w < 1280) {
+    const cerrar = p.getByRole("button", { name: "Cerrar detalle de alerta" })
+    if (await cerrar.isVisible().catch(() => false)) await cerrar.click()
+    await p.waitForTimeout(300)
+  }
+  assert.equal(await p.getByRole("button", { name: /^Seleccionar todos$|^Quitar seleccion$/ }).count(), 0, `${nombre}: sin los dos botones viejos`)
+  const marcar = p.locator(`[data-prueba='${casilla}']`)
+  await marcar.check()
+  await p.waitForTimeout(300)
+  const enPagina = await p.locator("[data-prueba^='fila-'] input[type=checkbox]").count()
+  const marcadas = await p.locator("[data-prueba^='fila-'] input[type=checkbox]:checked").count()
+  const atender = await p.locator("[data-prueba='atender-seleccion']").innerText()
+  assert.ok(enPagina > 0 && marcadas === enPagina && atender.includes(`(${enPagina})`), `${nombre}: la casilla marca las ${enPagina} de la página (${marcadas}, «${atender}»)`)
+  await marcar.uncheck()
+  await p.waitForTimeout(300)
+  assert.equal(await p.locator("[data-prueba^='fila-'] input[type=checkbox]:checked").count(), 0, `${nombre}: y las desmarca`)
+  const columna = await p.locator("[data-prueba='columna-activo']").first().isVisible()
+  assert.equal(columna, w >= 768, `${nombre}: la columna Activo ${w >= 768 ? "se ve" : "no se ve (va en la celda de la alerta)"}`)
+  const desborde = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  assert.ok(desborde <= 0, `${nombre}: sin desborde (${desborde})`)
+  // En el telefono la lista tiene que verse: quedaba de unos 40 px.
+  const altoLista = await p.evaluate(() => Math.round(document.querySelector("[data-prueba='lista-de-alertas']")?.getBoundingClientRect().height || 0))
+  assert.ok(altoLista >= 300, `${nombre}: la lista mide ${altoLista} px`)
+  await p.screenshot({ path: `${SALIDA}/seleccion-${nombre}.png` })
+  console.log(`  ${nombre}: la casilla marca y desmarca la página; columna Activo ${columna ? "a la vista" : "en la celda"}`)
+}
 await nav.close()
 console.log("OK bandeja")

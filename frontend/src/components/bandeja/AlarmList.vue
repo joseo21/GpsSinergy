@@ -2,14 +2,46 @@
   <section
     class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#dfe6f0] bg-white shadow-sm"
   >
-    <div
-      class="alarm-table-heading alarm-row-grid hidden h-9 shrink-0 items-center border-b border-[#e5ebf3] bg-[#f8fbff] text-[10px] font-black uppercase text-[#5f7396] md:grid"
+    <!--
+      SELECCIONAR LA PAGINA CON UNA CASILLA (23-12-2026), en vez de los botones
+      «Seleccionar todos» y «Quitar seleccion». En el telefono el encabezado no
+      se ve: va en una fila arriba.
+    -->
+    <label
+      v-if="canSelect && rows.length"
+      class="flex h-8 shrink-0 items-center gap-2 border-b border-[#e5ebf3] bg-[#f8fbff] px-3 text-[11px] font-black text-[#102372] md:hidden"
     >
+      <input
+        type="checkbox"
+        class="h-4 w-4 accent-[#102372]"
+        :checked="todasMarcadas"
+        :indeterminate="algunasMarcadas"
+        data-prueba="bandeja-marcar-todas-movil"
+        @change="$emit('toggle-all', $event.target.checked)"
+      />
+      Seleccionar todas
+    </label>
+    <div
+      class="alarm-table-heading relative hidden h-9 shrink-0 items-center border-b border-[#e5ebf3] bg-[#f8fbff] text-[10px] font-black uppercase text-[#5f7396] md:flex"
+    >
+      <input
+        v-if="canSelect && rows.length"
+        type="checkbox"
+        class="absolute left-[14px] h-4 w-4 accent-[#102372]"
+        aria-label="Seleccionar todas las alertas de la página"
+        :checked="todasMarcadas"
+        :indeterminate="algunasMarcadas"
+        data-prueba="bandeja-marcar-todas"
+        @change="$emit('toggle-all', $event.target.checked)"
+      />
+      <span class="alarm-row-grid grid w-full items-center gap-2.5">
       <span></span>
       <span>Alerta</span>
+      <span>Activo</span>
       <span>Empresa</span>
       <span>Ubicacion</span>
       <span>Fecha</span>
+      </span>
     </div>
 
     <div class="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5" data-prueba="lista-de-alertas">
@@ -59,7 +91,7 @@
                 >{{ alarm.cuantas }} episodios</span
               >
             </span>
-            <span class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-[15px]">
+            <span class="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] leading-[15px] md:hidden">
               <span class="font-black text-[#102372]">{{ alarm.assetPlate }}</span>
               <span class="h-3.5 w-px bg-[#cfd8e6]"></span>
               <span class="min-w-0 truncate font-semibold text-[#49658f]">
@@ -104,6 +136,12 @@
                 alarm.episodeDisplay.detection
               }}</span>
             </span>
+          </span>
+
+          <!-- EL ACTIVO EN SU COLUMNA desde 768 px (23-12-2026). -->
+          <span class="hidden min-w-0 md:block" data-prueba="columna-activo">
+            <span class="block truncate text-[12px] font-black text-[#102372]">{{ alarm.assetPlate }}</span>
+            <span class="block truncate text-[11px] font-semibold text-[#49658f]">{{ alarm.assetName }}</span>
           </span>
 
           <span
@@ -169,10 +207,11 @@
  * viene traducida por `utils/bandeja/grupoComoAlarma.js` desde un grupo del
  * servidor, con nuestras frases. La hora en 24 h y en hora de Chile.
  */
+import { computed } from "vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import { aFecha, formatearFecha, formatearHoraCorta } from "../../utils/formatoHora.js"
 
-defineProps({
+const props = defineProps({
   rows: {
     type: Array,
     default: () => [],
@@ -187,7 +226,11 @@ defineProps({
   emptyTitle: { type: String, default: "Sin alertas para mostrar" },
   emptyDetail: { type: String, default: "Ajusta los filtros." },
 })
-defineEmits(["select-alarm", "toggle-group"])
+defineEmits(["select-alarm", "toggle-group", "toggle-all"])
+
+const marcadas = computed(() => props.rows.filter((r) => props.selectedGroupKeys.includes(r.groupKey)).length)
+const todasMarcadas = computed(() => props.rows.length > 0 && marcadas.value === props.rows.length)
+const algunasMarcadas = computed(() => marcadas.value > 0 && marcadas.value < props.rows.length)
 
 const attentionLabel = (alarm) => alarm.attentionLabel
 const displayRows = (rows) => rows
@@ -250,7 +293,7 @@ const formatRelativeDateTime = (value) => {
 }
 @media (min-width: 768px) {
   .alarm-row-grid {
-    grid-template-columns: 30px minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1.1fr) 150px;
+    grid-template-columns: 30px minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 1fr) 150px;
   }
 }
 .alarm-history-icon :deep(svg) {
