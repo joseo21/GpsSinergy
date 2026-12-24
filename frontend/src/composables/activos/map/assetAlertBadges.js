@@ -2,6 +2,58 @@ import L from "leaflet"
 
 import { posicionDeActivo } from "../../../utils/activos/posicionDeActivo.js"
 import { colorDeNivel } from "../../../utils/activos/itineraryAlertUtils.js"
+import { rotuloDeNivel } from "../../../utils/alertas/alertaTextos.js"
+import { formatearFechaHoraCorta } from "../../../utils/formatoHora.js"
+
+/*
+ * EL RESUMEN AL TOCAR LA MARCA (23-12-2026, pendiente «map-0»). Antes llevaba
+ * directo a la Bandeja; ahora abre, sobre el mapa, cuantas pendientes tiene,
+ * la mas grave y las ultimas tres, con «Ver en la Bandeja» para seguir. Se
+ * arma con nodos y textContent: nunca HTML con datos.
+ */
+const nodo = (tag, clase, texto) => {
+  const el = document.createElement(tag)
+  if (clase) el.className = clase
+  if (texto !== undefined) el.textContent = texto
+  return el
+}
+const pedirPorDefecto = async (activo) => {
+  const [{ traerAlertas }, { empresaActiva }] = await Promise.all([
+    import("../../../services/alertas/alertasService.js"),
+    import("../../../services/reports/empresaActiva.js"),
+  ])
+  const equipo = String(activo?.dbId ?? activo?.id ?? "").replace(/^asset-/, "")
+  return (await traerAlertas({ empresaId: empresaActiva(), equipo, estado: "pendientes", limite: 3 })) || []
+}
+export const armarResumenDeAlertas = ({ activo, datos, alVer }) => {
+  const caja = nodo("div", "resumen-alertas")
+  caja.dataset.prueba = "resumen-alertas"
+  caja.style.cssText = "min-width:210px;max-width:250px;font:12px/1.45 inherit;color:#172033"
+  const nombre = activo?.patente || activo?.name || activo?.nombre || "Vehículo"
+  const titulo = nodo("p", "", `${datos.pendientes} ${datos.pendientes === 1 ? "alerta pendiente" : "alertas pendientes"} · ${nombre}`)
+  titulo.style.cssText = "margin:0;font-weight:800;color:#102372"
+  const nivel = nodo("p", "", `La más grave: ${rotuloDeNivel(datos.nivel)}`)
+  nivel.style.cssText = `margin:2px 0 6px;font-weight:700;color:${colorDeNivel(datos.nivel)}`
+  const lista = nodo("ul", "")
+  lista.style.cssText = "margin:0 0 8px;padding:0;list-style:none"
+  lista.append(nodo("li", "", "Cargando las últimas…"))
+  const boton = nodo("button", "", "Ver en la Bandeja")
+  boton.type = "button"
+  boton.dataset.prueba = "resumen-alertas-ver"
+  boton.style.cssText = "width:100%;height:30px;border:0;border-radius:6px;background:#102372;color:#fff;font-weight:800;cursor:pointer"
+  boton.addEventListener("click", (e) => { e.stopPropagation(); alVer?.() })
+  caja.append(titulo, nivel, lista, boton)
+  const llenar = (alertas) => {
+    lista.replaceChildren()
+    if (!alertas.length) { lista.append(nodo("li", "", "Sin detalle disponible.")); return }
+    for (const a of alertas.slice(0, 3)) {
+      const li = nodo("li", "", `${a.reglaNombre || "Alerta"} · ${formatearFechaHoraCorta(a.inicio, "")}`)
+      li.style.cssText = "padding:2px 0;border-top:1px solid #edf1f5"
+      lista.append(li)
+    }
+  }
+  return { caja, llenar }
+}
 
 /**
  * LA MARCA DE ALERTAS SOBRE EL ÍCONO DEL VEHÍCULO.
@@ -35,7 +87,7 @@ import { colorDeNivel } from "../../../utils/activos/itineraryAlertUtils.js"
  */
 const DESPLAZAMIENTO = [22, -22]
 
-export function createAssetAlertBadges({ layers, alIrAAlertas }) {
+export function createAssetAlertBadges({ layers, alIrAAlertas, pedirResumen = pedirPorDefecto }) {
   // id del equipo -> su marcador, para poder mover en vez de redibujar.
   let marcas = new Map()
 
@@ -114,7 +166,13 @@ export function createAssetAlertBadges({ layers, alIrAAlertas }) {
 
       marker.on("click", (evento) => {
         evento?.originalEvent?.stopPropagation?.()
-        alIrAAlertas?.(activo)
+        const { caja, llenar } = armarResumenDeAlertas({ activo, datos, alVer: () => {
+          marker.closePopup()
+          alIrAAlertas?.(activo)
+        } })
+        marker.unbindPopup()
+        marker.bindPopup(caja, { maxWidth: 270, autoPan: true }).openPopup()
+        Promise.resolve(pedirResumen(activo)).then((lista) => llenar(Array.isArray(lista) ? lista : [])).catch(() => llenar([]))
       })
 
       marker.addTo(layers.alertBadgeLayer)

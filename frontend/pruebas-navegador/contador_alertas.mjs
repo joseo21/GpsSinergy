@@ -140,9 +140,20 @@ const filasVuelta = await p.evaluate(
 ok(filasVuelta === filasAntes, `y apretarlo de nuevo lo apaga (${filasVuelta})`)
 
 // ── 4 · El clic en la marca ────────────────────────────────────────
-console.log("\n4 · El clic en la marca lleva a la bandeja de ese vehículo")
+console.log("\n4 · El clic en la marca abre un resumen, y de ahí a la bandeja de ese vehículo")
 
+// UN RESUMEN BREVE ANTES DE LA BANDEJA (23-12-2026): cuantas, la mas grave y
+// las ultimas tres, con «Ver en la Bandeja».
 await marcas.first().click()
+await p.waitForTimeout(1200)
+const resumen = p.locator('[data-prueba="resumen-alertas"]')
+ok((await resumen.count()) > 0, "tocar la marca abre el resumen sobre el mapa")
+const textoResumen = (await resumen.count()) ? await resumen.innerText() : ""
+console.log(`       el resumen dice: ${textoResumen.replace(/\s+/g, " ").slice(0, 160)}`)
+ok(/pendiente/.test(textoResumen) && /más grave/i.test(textoResumen), "con cuántas pendientes y la más grave")
+ok(!/\/alertas/.test(p.url()), "y todavía no se fue de Flota")
+await captura("2b-resumen")
+await p.locator('[data-prueba="resumen-alertas-ver"]').click()
 await p.waitForTimeout(1800)
 
 const url = p.url()
