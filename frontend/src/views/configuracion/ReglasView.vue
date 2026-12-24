@@ -60,10 +60,7 @@
             <div class="configuration-rule-copy">
               <div class="configuration-rule-title">
                 <h2>{{ regla.nombre }}</h2>
-                <span class="rule-active-badge" :class="{ inactive: !regla.activa }">{{
-                  regla.activa ? "Activa" : "Inactiva"
-                }}</span
-                ><span
+                <span
                   class="rule-level-badge"
                   :class="{ critical: !nivelPorGravedad(regla) && regla.nivel === 'critica' }"
                   >{{ nivelPorGravedad(regla) ? "Nivel según gravedad" : rotuloDeNivel(regla.nivel) }}</span
@@ -132,6 +129,14 @@
                 >
                   <span></span>
                 </button>
+                <!-- EL ESTADO JUNTO AL INTERRUPTOR (23-12-2026, «alert-settings-0»):
+                     antes iba arriba, al lado del nombre, lejos de lo que lo cambia. -->
+                <span
+                  class="rule-active-badge"
+                  :class="{ inactive: !regla.activa }"
+                  :data-prueba="`estado-regla-${regla.id}`"
+                  >{{ regla.activa ? "Activa" : "Inactiva" }}</span
+                >
               </div>
             </div>
           </article>
@@ -714,6 +719,14 @@ const confirmarDesactivar = async () => {
   gap: 20px;
   padding-left: 20px;
   border-left: 1px solid #e2e9f4;
+}
+.configuration-rule-actions > .rule-active-badge {
+  min-width: 66px;
+  margin-left: -10px;
+  text-align: center;
+}
+@media (max-width: 1023px) {
+  .configuration-rule-actions > .rule-active-badge { margin-left: -4px; }
 }
 .configuration-rule-actions > button:not([role="switch"]) {
   min-height: 40px;
