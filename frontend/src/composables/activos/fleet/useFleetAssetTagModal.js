@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
-import { coincideTextoConAlguno, terminosDeBusqueda } from "../../../utils/activos/busquedaDeActivos.js"
+import { filtrarPorFrase } from "../../../utils/activos/busquedaDeActivos.js"
 
 const ASSETS_PER_PAGE = 25
 const SEARCH_DELAY_MS = 100
@@ -21,12 +21,9 @@ export function useFleetAssetTagModal({ props, emit }) {
   })
 
   const searchedAssets = computed(() => {
-    // La busqueda de Flota (16-12-2026): varios terminos, sin tildes ni guiones.
-    const terminos = terminosDeBusqueda(debouncedSearch.value)
-
-    if (!terminos.length) return props.assets
-
-    return props.assets.filter((asset) => coincideTextoConAlguno(asset.searchText, terminos))
+    // La busqueda de Flota (16-12-2026), con la FRASE COMPLETA primero
+    // (23-12-2026): «BYGY90 - CAN» traia todos los activos con «CAN».
+    return filtrarPorFrase(props.assets, debouncedSearch.value, (asset) => asset.searchText)
   })
 
   const filteredAssets = computed(() => {

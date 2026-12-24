@@ -226,6 +226,19 @@
       @close="editorOpen = false"
       @save="saveEditor"
     />
+    <!-- ELIMINAR PIDE CONFIRMAR, con a cuantos activos afecta (23-12-2026). -->
+    <ConfirmDialog
+      :model-value="Boolean(etiquetaAEliminar)"
+      title="Eliminar etiqueta"
+      :message="etiquetaAEliminar ? `¿Eliminar la etiqueta «${etiquetaAEliminar.name}»?` : ''"
+      :detail="etiquetaAEliminar ? detalleDeEliminar(etiquetaAEliminar) : ''"
+      confirm-label="Eliminar"
+      variant="danger"
+      data-prueba="confirmar-eliminar-etiqueta"
+      @update:model-value="(v) => { if (!v) etiquetaAEliminar = null }"
+      @cancel="etiquetaAEliminar = null"
+      @confirm="eliminarConfirmada"
+    />
   </section>
 </template>
 <script setup>
@@ -252,6 +265,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import EtiquetaModal from "../../components/etiquetas/EtiquetaModal.vue"
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue"
 import SvgIcon from "../../components/icons/SvgIcon.vue"
 import { useAssetTagsAdmin } from "../../composables/activos/etiquetas/useAssetTagsAdmin.js"
 import { useActivosPermissions } from "../../composables/activos/view/useActivosPermissions.js"
@@ -311,10 +325,24 @@ const conResultado = (manejador, payload) =>
     Promise.resolve(manejador({ ...payload, onResultado: resolve })).then((r) => r && resolve(r))
   })
 
-const deleteTag = async (id) => {
+/*
+ * ELIMINAR PIDE CONFIRMAR CON EL DIALOGO DE LA PLATAFORMA (23-12-2026), y no
+ * con el del navegador: dice a cuantos activos se les quita y que no se
+ * deshace. Antes era un `window.confirm` que se aceptaba con Enter.
+ */
+const etiquetaAEliminar = ref(null)
+const detalleDeEliminar = (tag) => {
+  const n = assignedCount(tag)
+  return `${n ? `Se quitará de ${n} ${n === 1 ? "activo" : "activos"}. ` : "No tiene activos asignados. "}Esta acción no se puede deshacer.`
+}
+const deleteTag = (id) => {
   if (!canManage.value) return
-  const tag = findTag(id)
-  if (!tag || !window.confirm(`¿Eliminar la etiqueta "${tag.name}"? Se quitará de los activos asignados.`)) return
+  etiquetaAEliminar.value = findTag(id) || null
+}
+const eliminarConfirmada = async () => {
+  const tag = etiquetaAEliminar.value
+  etiquetaAEliminar.value = null
+  if (!tag) return
   error.value = ""
   try {
     await handleAssetTagDelete(String(tag.id))

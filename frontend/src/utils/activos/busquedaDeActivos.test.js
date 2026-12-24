@@ -45,3 +45,19 @@ test("sobre un texto ya armado, la misma regla", async () => {
   assert.equal(coincideTextoConAlguno(texto, terminosDeBusqueda("BYGY90")), false)
   assert.equal(coincideTextoConAlguno(texto, []), true)
 })
+
+test("etiquetas: la frase completa primero; si no coincide nada, por términos", async () => {
+  const { filtrarPorFrase, textoDeBusqueda } = await import("./busquedaDeActivos.js")
+  const flota = [
+    { vehiculo: "BYGY90 - CAN", patente: "BYGY90" },
+    { vehiculo: "HWFY29 - CAN", patente: "HWFY29" },
+    { vehiculo: "PDSC14 - CAN", patente: "PDSC14" },
+    { vehiculo: "Rampla 12", patente: "BYGY91" },
+  ]
+  const nombres = (texto) => filtrarPorFrase(flota, texto, textoDeBusqueda).map((a) => a.vehiculo)
+  assert.deepEqual(nombres("BYGY90 - CAN"), ["BYGY90 - CAN"], "el reportado: solo el que coincide entero")
+  assert.deepEqual(nombres("bygy90 can"), ["BYGY90 - CAN"])
+  assert.deepEqual(nombres("HWFY29 PDSC14"), ["HWFY29 - CAN", "PDSC14 - CAN"], "varias patentes pegadas siguen andando")
+  assert.deepEqual(nombres("CAN"), ["BYGY90 - CAN", "HWFY29 - CAN", "PDSC14 - CAN"])
+  assert.equal(nombres("").length, 4)
+})

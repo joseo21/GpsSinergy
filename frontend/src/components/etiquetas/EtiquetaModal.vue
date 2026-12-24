@@ -77,15 +77,13 @@
                 </button>
               </div>
               <div class="tag-selection-actions">
-                <button v-if="selectedCount" type="button" @click="clearSelection">
-                  Limpiar selección</button><button
-                  type="button"
-                  :disabled="!pageAssets.length"
-                  @click="toggleCurrentPageSelection"
-                >
-                  <SvgIcon name="tables" />{{
-                    currentPageFullySelected ? "Quitar página" : "Seleccionar página"
-                  }}
+                <!--
+                  «Quitar selección» con la cuenta, y la pagina se elige con la
+                  casilla del encabezado (23-12-2026): el boton «Seleccionar
+                  pagina» hacia lo mismo que esa casilla.
+                -->
+                <button v-if="selectedCount" type="button" data-prueba="etiqueta-quitar-seleccion" @click="clearSelection">
+                  Quitar selección ({{ selectedCount }})
                 </button>
               </div>
             </div>

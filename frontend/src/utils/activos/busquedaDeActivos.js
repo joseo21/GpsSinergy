@@ -50,3 +50,23 @@ export const coincideTextoConAlguno = (texto = "", terminos = []) => {
 
 export const coincideConAlguno = (activo = {}, terminos = []) =>
   coincideTextoConAlguno(textoDeBusqueda(activo), terminos)
+
+/*
+ * LA FRASE COMPLETA PRIMERO (23-12-2026, etiquetas). «BYGY90 - CAN» se parte
+ * en «bygy90» y «can», y con la regla de ALGUNO entraban todos los activos con
+ * «CAN» en el nombre. Si algun texto coincide con la frase ENTERA (sin guiones
+ * ni espacios), entran solo esos; si ninguno, se busca por terminos como
+ * siempre (asi pegar varias patentes sigue andando).
+ */
+export const filtrarPorFrase = (lista = [], texto = "", textoDe = (x) => x) => {
+  const terminos = terminosDeBusqueda(texto)
+  if (!terminos.length) return lista
+  const frase = compactar(normalizarTexto(texto))
+  if (terminos.length > 1 && frase) {
+    const enteros = lista.filter((x) =>
+      normalizarTexto(textoDe(x)).split("\n").some((linea) => compactar(linea).includes(frase)),
+    )
+    if (enteros.length) return enteros
+  }
+  return lista.filter((x) => coincideTextoConAlguno(textoDe(x), terminos))
+}

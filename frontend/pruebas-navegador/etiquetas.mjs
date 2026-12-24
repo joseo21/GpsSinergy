@@ -120,14 +120,51 @@ assert.ok(!JSON.stringify(q[1].cuerpo.assetTagIds || []).includes('"1"'), `el ac
 console.log("  quitar: el activo queda sin la etiqueta")
 
 // ── 4 · eliminar ────────────────────────────────────────────────────
-const d = await enLaPantalla(async () => {
+// Pide confirmar con el dialogo de la plataforma, que dice a cuantos activos
+// afecta (23-12-2026); cancelar no borra nada.
+const cancelado = await enLaPantalla(async () => {
   await p.locator("[data-prueba='etiqueta-2']").click()
   await p.waitForTimeout(300)
   await p.locator("[data-prueba='etiqueta-eliminar']").click()
+  await p.waitForTimeout(400)
+  const texto = await p.locator("[role='dialog']").filter({ hasText: "Eliminar etiqueta" }).innerText()
+  assert.match(texto, /no se puede deshacer/i, `el diálogo dice que no se deshace: ${texto}`)
+  assert.match(texto, /activo|No tiene activos/i, "y a cuántos activos afecta")
+  await p.getByRole("button", { name: "Cancelar" }).filter({ visible: true }).last().click()
+  await p.waitForTimeout(500)
+})
+assert.deepEqual(que(cancelado), [], `cancelar no borra: ${que(cancelado)}`)
+const d = await enLaPantalla(async () => {
+  await p.locator("[data-prueba='etiqueta-eliminar']").click()
+  await p.waitForTimeout(400)
+  await p.locator("[role='dialog']").filter({ hasText: "Eliminar etiqueta" }).getByRole("button", { name: "Eliminar" }).click()
   await p.waitForTimeout(1500)
 })
 assert.deepEqual(que(d), ["DELETE /api/asset-tags/2"], `eliminar: ${que(d)}`)
-console.log("  eliminar: DELETE")
+console.log("  eliminar: pide confirmar (dice a cuántos activos y que no se deshace), cancelar no borra, confirmar DELETE")
+
+// ── 4b · el buscador del modal y la selección (23-12-2026) ──────────
+// La frase COMPLETA primero: «Camión 1» traia tambien «Camión 2» (los dos
+// tienen «camion»). «Quitar selección» dice cuantos, y la pagina se elige con
+// la casilla del encabezado (el boton «Seleccionar página» se saco).
+await ir(RUTA)
+await p.getByRole("button", { name: "Nueva etiqueta" }).first().click()
+await p.waitForTimeout(400)
+await modal().getByLabel("Buscar activos de la etiqueta").fill("Camión 1")
+await p.waitForTimeout(400)
+const filasModal = await modal().locator(".tag-modal-row").allInnerTexts()
+assert.ok(filasModal.length === 1 && /Camión 1/.test(filasModal[0]), `buscar «Camión 1» trae solo ese: ${filasModal.map((x) => x.split("\n")[0]).join(" | ")}`)
+await modal().getByLabel("Buscar activos de la etiqueta").fill("")
+await p.waitForTimeout(400)
+assert.equal(await modal().getByRole("button", { name: /Seleccionar página|Quitar página/ }).count(), 0, "sin el botón de página repetido")
+await modal().getByLabel("Seleccionar activos de esta página").check()
+await p.waitForTimeout(200)
+const quitar = modal().locator("[data-prueba='etiqueta-quitar-seleccion']")
+assert.match(await quitar.innerText(), /^Quitar selección \(\d+\)$/, `dice cuántos: ${await quitar.innerText()}`)
+await quitar.click()
+assert.equal(await quitar.count(), 0, "y al quitar desaparece")
+await p.keyboard.press("Escape")
+console.log("  modal: buscar por frase completa, «Quitar selección (N)», casilla del encabezado")
 
 // ── 5 · su diseño ───────────────────────────────────────────────────
 await ir(RUTA)
