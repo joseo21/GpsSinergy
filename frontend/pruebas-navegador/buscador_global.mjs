@@ -37,6 +37,10 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   // `administracion.mjs`): el resto de las pruebas ve una sola y ninguno.
   await ctx.route("**/api/**", (r) => {
     const ruta = new URL(r.request().url()).pathname
+    if (ruta === "/api/maintenance-work-orders") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([
+      { id: 9, number: 11, title: "Cambio de aceite", assetName: "Camión 1", assetPatente: "ABCD11", status: "finalizada" }]) })
+    if (ruta === "/api/conductores") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ conductores: [
+      { id: 5, companyId: "company-001", rut: "12.345.678-5", nombre: "Ana Pérez", activo: true, estado: "vigente", diasParaVencer: 300, licencia: null, historial: [] }] }) })
     const cuerpo = ruta === "/api/companies" ? EMPRESAS : ruta === "/api/users" ? USUARIOS
       : ruta === "/api/catalog" ? CATALOGO_ADMINISTRACION : para(r.request().url(), r.request().postData())
     return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(cuerpo) })
@@ -46,7 +50,8 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   const errores = []
   p.on("pageerror", (e) => errores.push(String(e)))
   const caja = () => p.locator('[data-prueba="buscador-global"]').first()
-  const abrir = () => p.locator('[data-prueba="buscador-global-abrir"]').first()
+  // SIN «ABRIR» desde el 28-12-2026 (search-1): Enter hace lo mismo.
+  const abrir = () => ({ click: () => caja().press("Enter") })
   const resultados = () => p.locator('[data-prueba="buscador-global-resultado"]')
   const desdeInformes = async (q) => {
     await p.goto(`${BASE}/app/company-001/informes`, { waitUntil: "networkidle" }).catch(() => {})
@@ -124,15 +129,68 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     if (!/informes\?ejecutar=/.test(d) || !modal) falla(`Kilometraje flecha+Enter: ${d} · Ejecutar abierto ${modal}`)
     return `${d} · «Ejecutar informe» abierto: ${modal}`
   })
-  await caso("zzqx (nada) · Abrir y Enter", async () => {
+  await caso("zzqx (nada) · Enter", async () => {
     await desdeInformes("zzqx"); await p.waitForTimeout(400)
-    const deshabilitado = await abrir().isDisabled()
     const vacio = await p.locator('[data-prueba="buscador-global-vacio"]').innerText()
     await caja().press("Enter"); const d = await destino()
-    if (!deshabilitado) falla("zzqx: Abrir habilitado")
     if (!/Sin resultados para «zzqx»/.test(vacio)) falla(`zzqx: la lista dice «${vacio}»`)
     if (d !== "/app/company-001/informes") falla(`zzqx Enter navego a ${d}`)
-    return `Abrir deshabilitado: ${deshabilitado} · «${vacio.trim()}» · se queda en ${d}`
+    return `«${vacio.trim()}» · se queda en ${d}`
+  })
+  // ── COMO EL DISEÑO DE SEBASTIAN (28-12-2026, search-1) ──
+  await caso("sin «Abrir», «Limpiar» con texto", async () => {
+    await desdeInformes("ABCD"); await p.waitForTimeout(400)
+    const hayAbrir = await p.locator('[data-prueba="buscador-global-abrir"]').count()
+    const limpiar = p.locator('[data-prueba="buscador-global-limpiar"]').first()
+    const texto = (await limpiar.innerText()).trim()
+    await limpiar.click(); await p.waitForTimeout(300)
+    const queda = await caja().inputValue()
+    if (hayAbrir || texto !== "Limpiar" || queda !== "") falla(`Abrir ${hayAbrir} · limpiar «${texto}» · queda «${queda}»`)
+    return `sin Abrir · «${texto}» limpia`
+  })
+  await caso("«Buscar en» con OT y Licencias", async () => {
+    await desdeInformes(""); await p.waitForTimeout(300)
+    const opciones = await p.locator('[data-prueba="buscador-global-tipo"]').first().locator("option").allInnerTexts()
+    if (!opciones.includes("OT") || !opciones.includes("Licencias")) falla(`«Buscar en»: ${opciones.join(", ")}`)
+    return opciones.join(" · ")
+  })
+  await caso("tocar afuera cierra", async () => {
+    await desdeInformes("ABCD1"); await p.waitForTimeout(400)
+    const antes = await resultados().first().isVisible()
+    await p.mouse.click(Math.round(w / 2), h - 10); await p.waitForTimeout(500)
+    const despues = await resultados().first().isVisible().catch(() => false)
+    if (!antes || despues) falla(`afuera: visible antes ${antes}, despues ${despues}`)
+    return `visible antes ${antes}, despues ${despues}`
+  })
+  await caso("OT-11 · Enter abre la OT en Mantenciones", async () => {
+    await desdeInformes("OT-11"); await p.waitForTimeout(1500)
+    const textos = (await resultados().allInnerTexts()).map((t) => t.replace(/\s+/g, " "))
+    await caja().press("Enter")
+    const d = await destino()
+    if (!/^\/app\/company-001\/mantenciones\?tab=orders&orderId=OT-11/.test(d)) falla(`OT-11: ${textos.join(" | ")} -> ${d}`)
+    return `${textos.length} resultado -> ${d}`
+  })
+  await caso("Ana (Licencias) · Enter abre Conductores con su RUT", async () => {
+    await desdeInformes(""); await p.locator('[data-prueba="buscador-global-tipo"]').first().selectOption("driver")
+    await caja().fill("Ana"); await p.waitForTimeout(1500)
+    await caja().press("Enter")
+    const d = await destino()
+    const enLaPantalla = await p.locator("input[placeholder='Buscar conductor o RUT...']").first().inputValue().catch(() => "")
+    if (!/\/app\/company-001\/conductores\?buscar=12\.345\.678-5/.test(d) || enLaPantalla !== "12.345.678-5") falla(`Ana: ${d} · el buscador de Conductores dice «${enLaPantalla}»`)
+    return `${d} · Conductores busca «${enLaPantalla}»`
+  })
+  await caso("Empresas y Auditoría: sin buscador global (tienen el suyo)", async () => {
+    const vistos = []
+    for (const ruta of ["/empresas", "/app/company-001/auditoria"]) {
+      await p.goto(`${BASE}${ruta}`, { waitUntil: "networkidle" }).catch(() => {})
+      await p.waitForTimeout(1200)
+      vistos.push(`${ruta}: ${await caja().count()}`)
+      if (await caja().count()) falla(`${ruta} muestra el buscador global`)
+    }
+    await p.goto(`${BASE}/app/company-001/informes`, { waitUntil: "networkidle" }).catch(() => {})
+    await p.waitForTimeout(1000)
+    if (!(await caja().count())) falla("en Informes falta el buscador global")
+    return vistos.join(" · ")
   })
   await caso("Escape cierra la lista", async () => {
     await desdeInformes("ABCD1"); await p.waitForTimeout(400)

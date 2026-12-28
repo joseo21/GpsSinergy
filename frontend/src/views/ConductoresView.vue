@@ -14,6 +14,7 @@
         :key="empresa"
         :company-id="empresa"
         :company-name="nombreDeEmpresa"
+        :busqueda-inicial="String(route.query.buscar || '')"
       />
     </main>
   </section>

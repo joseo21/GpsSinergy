@@ -616,6 +616,8 @@ import { useDebouncedValue } from "../../composables/ui/useDebouncedValue.js"
 const props = defineProps({
   companyId: { type: String, required: true },
   companyName: { type: String, default: "" },
+  // La busqueda global abre Conductores con un RUT o nombre (28-12-2026).
+  busquedaInicial: { type: String, default: "" },
 })
 const { canAccessFunction } = useAccessControl()
 const { currentUser } = useAuthSession()
@@ -670,10 +672,11 @@ const preparedList = computed(() => buildDriverLicenseList(records.value, today.
 const inactiveList = computed(() => buildDriverLicenseList(inactiveRecords.value, today.value))
 const rows = computed(() => (status.value === 'inactive' ? inactiveList.value.rows : preparedList.value.rows))
 const states = DRIVER_LICENSE_FILTERS
-const search = ref(""),
+const search = ref(props.busquedaInicial || ""),
   status = ref("all"),
   licenseClass = ref("all"),
   page = ref(1)
+watch(() => props.busquedaInicial, (texto) => { if (texto) search.value = texto })
 const managementOptions = DRIVER_MANAGEMENT_OPTIONS
 const licenseAlerts = ref([])
 const driversLoaded = ref(false)

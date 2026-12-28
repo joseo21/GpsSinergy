@@ -39,3 +39,8 @@ test("las flechas recorren y dan la vuelta", () => {
   assert.equal(moverResaltado(0, 3, -1), 2)
   assert.equal(moverResaltado(0, 0, 1), -1)
 })
+
+test("varias licencias: Conductores filtrado por lo escrito (28-12-2026)", () => {
+  const resultados = [{ type: "driver", path: "/app/company-001/conductores?buscar=1", companyId: "company-001" }, { type: "driver", path: "/x", companyId: "company-001" }]
+  assert.equal(queAbrir({ resultados, tipoFiltro: "driver", consulta: "ana", empresaActual: "company-001" }), "/app/company-001/conductores?buscar=ana")
+})

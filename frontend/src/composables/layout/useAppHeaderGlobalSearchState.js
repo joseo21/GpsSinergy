@@ -6,8 +6,8 @@ export const globalSearchTypeOptions = [
   {
     value: "all",
     label: "Todo",
-    placeholder: "Buscar activo, empresa, usuario o informe...",
-    emptyMessage: "Prueba por patente, empresa, usuario, informe o actividad.",
+    placeholder: "Buscar activo, OT, conductor, empresa o informe...",
+    emptyMessage: "Prueba por patente, número de OT, conductor, RUT, empresa o informe.",
   },
   {
     value: "company",
@@ -27,6 +27,10 @@ export const globalSearchTypeOptions = [
     placeholder: "Buscar informe por nombre o categoria...",
     emptyMessage: "No encontramos informes para ese criterio.",
   },
+  // OT Y LICENCIAS (28-12-2026, search-1, del diseño de Sebastián): de la API,
+  // de la empresa elegida y solo con el permiso de cada modulo.
+  { value: "order", label: "OT", placeholder: "Buscar OT por número, patente o trabajo...", emptyMessage: "No encontramos OT para ese criterio." },
+  { value: "driver", label: "Licencias", placeholder: "Buscar conductor por nombre o RUT...", emptyMessage: "No encontramos licencias para ese criterio." },
   {
     value: "user",
     label: "Usuarios",

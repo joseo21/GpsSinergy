@@ -1,5 +1,5 @@
 <template>
-  <div v-if="enabled">
+  <div v-if="enabled" ref="raizDelBuscador">
     <form class="relative" @submit.prevent="abrir">
       <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/45">
         <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" aria-hidden="true">
@@ -17,7 +17,7 @@
         type="search"
         autocomplete="off"
         :placeholder="globalSearchPlaceholder"
-        class="h-10 w-full rounded-xl border border-white/10 bg-white/[0.06] pl-9 pr-20 text-sm font-semibold text-white outline-none transition placeholder:text-white/40 focus:border-[#ff6600] focus:bg-white/[0.09] focus:ring-2 focus:ring-[#ff6600]/20"
+        class="global-search-input h-10 w-full rounded-xl border border-white/10 bg-white/[0.06] pl-9 pr-20 text-sm font-semibold text-white outline-none transition placeholder:text-white/40 focus:border-[#ff6600] focus:bg-white/[0.09] focus:ring-2 focus:ring-[#ff6600]/20"
         data-prueba="buscador-global"
         @focus="openDropdown"
         @input="openDropdown"
@@ -26,23 +26,19 @@
         @keydown.esc.prevent="closeSearchPanel"
       />
 
+      <!--
+        SIN «ABRIR» (28-12-2026, search-1): Enter y el clic en un resultado
+        hacen lo mismo (`queAbrir`). «Limpiar» con texto, como su diseño.
+      -->
       <button
         v-if="globalSearchQuery"
         type="button"
-        class="absolute right-[70px] top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-[15px] leading-none text-white/45 transition hover:bg-white/10 hover:text-white"
+        class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
         aria-label="Limpiar busqueda"
+        data-prueba="buscador-global-limpiar"
         @click="clearGlobalSearch"
       >
-        x
-      </button>
-
-      <button
-        type="submit"
-        class="absolute right-1.5 top-1/2 h-7 w-16 -translate-y-1/2 rounded-lg bg-[#ff6600] text-[10px] font-black text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:opacity-45"
-        data-prueba="buscador-global-abrir"
-        :disabled="!displayedGlobalSearchResults.length"
-      >
-        Abrir
+        Limpiar
       </button>
     </form>
 
@@ -59,7 +55,8 @@
     >
       <div
         v-show="isOpen"
-        class="absolute left-0 right-0 top-[46px] z-50 overflow-hidden rounded-xl border border-white/10 bg-[#1b2532]/95 text-white shadow-[0_20px_50px_rgba(0,0,0,0.35)] backdrop-blur-xl"
+        class="global-search-panel absolute left-0 right-0 top-[46px] z-50 overflow-hidden rounded-lg border border-white/15 bg-[#1b2532] text-white shadow-xl"
+        data-prueba="buscador-global-panel"
         @click.stop
         @pointerdown.stop
       >
@@ -73,40 +70,24 @@
             </span>
           </div>
 
-          <button
-            type="button"
-            class="shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-black text-white transition hover:brightness-95 active:scale-95"
-            style="
-              border: 1px solid #ff6600 !important;
-              background-color: #ff6600 !important;
-              color: #ffffff !important;
-              box-shadow: 0 8px 20px rgba(255, 102, 0, 0.28);
-            "
-            @click="closeSearchPanel"
+        </div>
+
+        <!-- «BUSCAR EN» COMO DESPLEGABLE (28-12-2026), como su diseño. -->
+        <div class="search-filter">
+          <label for="global-search-category">Buscar en</label>
+          <select
+            id="global-search-category"
+            data-prueba="buscador-global-tipo"
+            :value="globalSearchType"
+            @change="selectGlobalSearchType($event.target.value)"
           >
-            Cerrar
-          </button>
+            <option v-for="typeOption in tiposDisponibles" :key="typeOption.value" :value="typeOption.value">{{ typeOption.label }}</option>
+          </select>
         </div>
 
-        <div class="border-b border-white/10 px-2 py-2">
-          <div class="flex gap-1 overflow-x-auto">
-            <button
-              v-for="typeOption in globalSearchTypeOptions"
-              :key="typeOption.value"
-              type="button"
-              class="shrink-0 rounded-lg border px-2.5 py-1 text-[10px] font-black transition"
-              :class="
-                globalSearchType === typeOption.value
-                  ? 'border-[#ff6600] bg-[#ff6600] text-white shadow-[0_8px_18px_rgba(255,102,0,0.24)]'
-                  : 'border-white/10 bg-white/[0.04] text-white/55 hover:border-white/20 hover:bg-white/[0.08] hover:text-white'
-              "
-              @click="selectGlobalSearchType(typeOption.value)"
-            >
-              {{ typeOption.label }}
-            </button>
-          </div>
-        </div>
-
+        <p v-if="operacionalCargando || operacionalError" role="status" class="px-3 py-2 text-[11px] text-white/65">
+          {{ operacionalCargando ? "Buscando OT y licencias..." : operacionalError }}
+        </p>
         <div class="max-h-[330px] overflow-auto p-2">
           <button
             v-for="(result, indice) in displayedGlobalSearchResults"
@@ -158,7 +139,7 @@
 
 <script setup>
 import { elegirEmpresa } from "../../composables/empresa/empresaElegida.js"
-import { computed, nextTick, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
 import { useRouter } from "vue-router"
 
 import { useReportTemplates } from "../../composables/reports/useReportTemplates.js"
@@ -230,6 +211,15 @@ const openDropdown = () => {
   emit("open")
 }
 
+// CERRAR AL TOCAR AFUERA (28-12-2026, search-1, como su diseño): antes habia
+// un boton «Cerrar». Esc sigue cerrando.
+const raizDelBuscador = ref(null)
+const cerrarSiTocaAfuera = (evento) => {
+  if (props.isOpen && raizDelBuscador.value && !raizDelBuscador.value.contains(evento.target)) emit("close")
+}
+onMounted(() => document.addEventListener("pointerdown", cerrarSiTocaAfuera))
+onBeforeUnmount(() => document.removeEventListener("pointerdown", cerrarSiTocaAfuera))
+
 const {
   globalSearchType,
   globalSearchQuery,
@@ -268,6 +258,51 @@ const getAccessibleCompanyEntryPath = (...args) => {
 // Los informes de la biblioteca, para abrir UNO listo para ejecutar.
 const { reportTemplates } = useReportTemplates()
 
+/*
+ * OT Y LICENCIAS (28-12-2026, search-1): de la API y de la empresa elegida,
+ * solo con el permiso de cada modulo y solo cuando la busqueda las necesita
+ * (2 letras o el tipo elegido). Sin el permiso, el tipo no se ofrece.
+ */
+const puedeVerOT = computed(() => Boolean(props.activeCompanyId) && canAccessFunction("maintenance-view", String(props.activeCompanyId), "view"))
+const puedeVerConductores = computed(() => Boolean(props.activeCompanyId) && canAccessFunction("drivers-view", String(props.activeCompanyId), "view"))
+const tiposDisponibles = computed(() => globalSearchTypeOptions.filter((t) =>
+  (t.value !== "order" || puedeVerOT.value) && (t.value !== "driver" || puedeVerConductores.value)))
+const operacional = shallowRef({ empresaId: "", ordenes: [], conductores: [] })
+const operacionalCargando = ref(false)
+const operacionalError = ref("")
+let pedidoOperacional = 0
+let operacionalDe = ""
+watch(
+  [() => props.isOpen && props.enabled, () => String(props.activeCompanyId || ""), puedeVerOT, puedeVerConductores,
+    () => debouncedGlobalSearchQuery.value.trim().length >= 2 || ["order", "driver"].includes(globalSearchType.value)],
+  async ([abierto, empresa, ot, conductores, hace]) => {
+    if (!abierto || !hace || !empresa || (!ot && !conductores)) return
+    const firma = `${empresa}|${ot}|${conductores}`
+    if (firma === operacionalDe) return
+    const pedido = ++pedidoOperacional
+    operacionalCargando.value = true
+    operacionalError.value = ""
+    try {
+      const { traerDatosOperacionales } = await import("../../services/search/datosOperacionalesDeBusqueda.js")
+      const r = await traerDatosOperacionales({ empresaId: empresa, puedeVerOT: ot, puedeVerConductores: conductores })
+      if (pedido !== pedidoOperacional) return
+      operacional.value = r
+      operacionalDe = firma
+      if (r.errores.length) operacionalError.value = `No se pudieron consultar: ${r.errores.join(" y ")}.`
+    } catch {
+      if (pedido === pedidoOperacional) operacionalError.value = "No se pudieron consultar las OT ni las licencias."
+    } finally {
+      if (pedido === pedidoOperacional) operacionalCargando.value = false
+    }
+  },
+  { immediate: true },
+)
+// Al cambiar de empresa, lo de la anterior ya no vale.
+watch(() => props.activeCompanyId, () => {
+  operacional.value = { empresaId: "", ordenes: [], conductores: [] }
+  operacionalDe = ""
+})
+
 const { globalSearchResults } = useGlobalSearch({
   activeCompanyId,
   auditRecords,
@@ -282,6 +317,7 @@ const { globalSearchResults } = useGlobalSearch({
   users,
   visibleAssets,
   workspaces,
+  operationalRecords: operacional,
 })
 
 const displayedGlobalSearchResults = computed(() => {
@@ -361,3 +397,15 @@ const isActiveCompany = (result) => {
   return String(props.activeCompanyId || "") === String(result?.sourceId || result?.id || "")
 }
 </script>
+
+<style scoped>
+/* SUS ESTILOS (28-12-2026, search-1, del diseño de Sebastián). */
+.global-search-input::-webkit-search-cancel-button { display: none; }
+.global-search-panel { letter-spacing: 0; }
+.search-filter { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #ffffff1a; background: #17212d; }
+.search-filter label { flex-shrink: 0; color: #a9b6c6; font-size: 12px; }
+.search-filter select { min-width: 0; flex: 1; height: 34px; border: 1px solid #ffffff26; border-radius: 4px; background: #263240; padding: 0 10px; color: #edf2f7; font-size: 12px; color-scheme: dark; }
+.search-filter select:focus-visible { outline: 2px solid #ff6600; outline-offset: 2px; }
+.global-search-panel [data-prueba="buscador-global-resultado"] { min-height: 62px; border-radius: 4px; }
+.global-search-panel [role="status"] { color: #a9b6c6; }
+</style>

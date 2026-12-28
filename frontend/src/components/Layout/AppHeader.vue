@@ -82,6 +82,7 @@
           debajo del menu lateral (z 2.000) y se veian cortados.
         -->
         <div
+          v-if="!ocultarBuscadorGlobal"
           ref="buscadorRef"
           class="relative z-40 col-span-2 row-start-3 w-full min-w-0 min-[520px]:row-start-2 acostado:col-span-1 acostado:col-start-2 acostado:row-start-1 compacta:col-span-1 compacta:col-start-2 compacta:row-start-1 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:max-w-[460px] lg:justify-self-center xl:max-w-[520px] 2xl:max-w-[560px]"
           :class="
@@ -128,7 +129,7 @@
           class="col-start-2 row-start-1 flex min-w-0 shrink-0 items-center justify-end gap-1.5 justify-self-end sm:gap-2 acostado:col-start-3 compacta:col-start-3 lg:col-start-3"
         >
           <button
-            v-if="currentUser"
+            v-if="currentUser && !ocultarBuscadorGlobal"
             type="button"
             class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08] plegado:inline-flex"
             aria-label="Buscar"
@@ -520,6 +521,10 @@ const showWorkspaceDropdown = ref(false)
 const headerLayerRaised = ref(false)
 const headerRef = ref(null)
 const buscadorRef = ref(null)
+// EMPRESAS Y AUDITORIA TIENEN SU PROPIO BUSCADOR (28-12-2026, pendiente
+// 7fd4f5c7): ahi la busqueda global no se muestra, para no tener dos.
+const PANTALLAS_CON_BUSCADOR_PROPIO = ["CompanyManagement", "AppCompanyManagement", "Audit", "AppAudit"]
+const ocultarBuscadorGlobal = computed(() => PANTALLAS_CON_BUSCADOR_PROPIO.includes(String(route.name || "")))
 const buscadorAbierto = ref(false)
 
 // El buscador plegado (`plegado`, debajo de 1.024 px): al abrirlo el foco

@@ -617,7 +617,7 @@ const medirMapa = (p) =>
 }
 
 // ── LA BARRA DE BUSQUEDA GLOBAL ABRE ESE VEHICULO (11-12-2026) ────────
-// Desde Informes: «HWFY29» y «Abrir» llevan a Flota con HWFY29 seleccionado
+// Desde Informes: «HWFY29» y Enter llevan a Flota con HWFY29 seleccionado
 // y su fila a la vista. Hasta esa fecha «Abrir» abria el primero de la
 // lista, y el vehiculo pedido se perdia al entrar a Flota desde otra pantalla.
 {
@@ -627,7 +627,8 @@ const medirMapa = (p) =>
   await caja.click()
   await caja.fill("HWFY29")
   await p.waitForTimeout(700)
-  await p.locator('[data-prueba="buscador-global-abrir"]').first().click()
+  // Sin «Abrir» desde el 28-12-2026 (search-1): Enter hace lo mismo.
+  await caja.press("Enter")
   await p.waitForTimeout(4000)
   const url = new URL(p.url())
   const fila = await p.evaluate(() => {

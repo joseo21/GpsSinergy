@@ -23,6 +23,7 @@ export const destinoDeLaBusqueda = ({ tipo, consulta, empresaActual, resultados 
   if (tipo === "user") return empresa ? `/app/${empresa}/usuarios?buscar=${q}` : `/usuarios?buscar=${q}`
   if (tipo === "company") return `/empresas?buscar=${q}`
   if (tipo === "audit") return empresa ? `/app/${empresa}/auditoria?buscar=${q}` : `/auditoria?buscar=${q}`
+  if (tipo === "driver") return empresa ? `/app/${empresa}/conductores?buscar=${q}` : ""
   // Los espacios de trabajo no tienen una pantalla que liste: el primero.
   return resultados.find((r) => r.type === tipo)?.path || ""
 }

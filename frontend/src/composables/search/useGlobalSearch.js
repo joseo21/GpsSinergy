@@ -2,6 +2,9 @@ import { computed, unref } from "vue"
 
 import { HEADER_USER_SEARCH_SCOPE_KEY } from "../../utils/layout/appHeaderAccessScopeUtils.js"
 import { normalizeId } from "../../utils/idUtils.js"
+import { estadoDeOT } from "../../services/search/datosOperacionalesDeBusqueda.js"
+
+const ESTADO_DE_LICENCIA = { vigente: "Vigente", "por-vencer": "Por vencer", vencida: "Vencida", "sin-licencia": "Sin licencia" }
 
 const GLOBAL_SEARCH_RESULT_LIMIT = 36
 const GLOBAL_SEARCH_GROUP_LIMIT = 8
@@ -27,6 +30,8 @@ const RESULT_GROUPS = [
     key: "user",
     label: "Usuarios",
   },
+  { key: "order", label: "Órdenes de trabajo" },
+  { key: "driver", label: "Licencias de conducir" },
   {
     key: "audit",
     label: "Auditoria",
@@ -143,6 +148,9 @@ export const useGlobalSearch = ({
   workspaces,
   query,
   typeFilter,
+  // OT y licencias de la empresa elegida (28-12-2026, search-1), ya
+  // filtradas por permiso al pedirlas: { empresaId, ordenes, conductores }.
+  operationalRecords,
 }) => {
   const normalizedQuery = computed(() => normalizeSearchText(unref(query)))
   const normalizedTypeFilter = computed(() => {
@@ -435,6 +443,49 @@ export const useGlobalSearch = ({
     })
   })
 
+  /*
+   * OT Y LICENCIAS (28-12-2026, search-1): de la empresa elegida, ya pedidas
+   * con su permiso. La OT abre Mantenciones -> Ordenes con ESA OT
+   * (`?tab=orders&orderId=OT-<n>`, como su diseño); el conductor abre
+   * Conductores buscando su RUT.
+   */
+  const operationalResults = computed(() => {
+    const datos = unref(operationalRecords) || {}
+    const empresa = String(datos.empresaId || "")
+    const company = companyById.value.get(empresa) || null
+    const nombreEmpresa = company ? getCompanyName(company) : ""
+    const ordenes = toArray(datos.ordenes).filter((o) => o?.number != null).map((o) => {
+      const estado = estadoDeOT(o.status)
+      const vehiculo = [o.assetName, o.assetPatente].filter(Boolean).join(" · ")
+      return createSearchResult({
+        id: `${empresa}:${o.id}`,
+        type: "order",
+        typeLabel: "OT",
+        title: `OT-${o.number} · ${o.title || "Orden de trabajo"}`,
+        subtitle: [vehiculo, nombreEmpresa, estado].filter(Boolean).join(" - "),
+        meta: estado,
+        path: `/app/${encodeURIComponent(empresa)}/mantenciones?tab=orders&orderId=${encodeURIComponent(`OT-${o.number}`)}`,
+        companyId: empresa,
+        searchValues: [`OT-${o.number}`, String(o.number), o.title, o.assetName, o.assetPatente, o.assignedTo, o.workshop],
+      })
+    })
+    const conductores = toArray(datos.conductores).filter((c) => c?.id && c.activo !== false).map((c) => {
+      const estado = ESTADO_DE_LICENCIA[c.estado] || ""
+      return createSearchResult({
+        id: `${empresa}:${c.id}`,
+        type: "driver",
+        typeLabel: "Licencia",
+        title: c.nombre || "Conductor",
+        subtitle: [c.rut, nombreEmpresa, estado].filter(Boolean).join(" - "),
+        meta: estado,
+        path: `/app/${encodeURIComponent(empresa)}/conductores?buscar=${encodeURIComponent(c.rut || c.nombre || "")}`,
+        companyId: empresa,
+        searchValues: [c.rut, String(c.rut || "").replace(/[^0-9k]/gi, ""), ...(c.licencia?.clases || [])],
+      })
+    })
+    return { ordenes, conductores }
+  })
+
   const allSearchResults = computed(() => {
     return [
       ...assetResults.value,
@@ -443,6 +494,8 @@ export const useGlobalSearch = ({
       ...workspaceResults.value,
       ...userResults.value,
       ...auditResults.value,
+      ...operationalResults.value.ordenes,
+      ...operationalResults.value.conductores,
     ]
   })
 
