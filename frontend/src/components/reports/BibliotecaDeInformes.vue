@@ -106,7 +106,7 @@
               </button>
             </nav>
 
-            <div class="grid grid-cols-2 gap-2 @2xl/biblioteca:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @7xl/biblioteca:w-[640px]">
+            <div class="grid grid-cols-1 gap-2 @md/biblioteca:grid-cols-2 @2xl/biblioteca:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @7xl/biblioteca:w-[640px]">
               <label class="relative min-w-0">
                 <span class="sr-only">Filtrar categoria</span>
 
