@@ -112,14 +112,8 @@
                   </p>
                 </div>
 
-                <button
-                  v-if="canEditUsers"
-                  type="button"
-                  class="shrink-0 text-[11px] font-black text-[#102372] transition hover:text-[#ff6600]"
-                  @click="$emit('edit-user')"
-                >
-                  Editar
-                </button>
+                <!-- Sin un segundo «Editar» (28-12-2026, users-2): abria la misma
+                     edicion que el de la cabecera. -->
               </header>
 
               <dl class="grid sm:grid-cols-2">
