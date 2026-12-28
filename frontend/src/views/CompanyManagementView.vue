@@ -214,10 +214,6 @@
       </section>
     </div>
 
-    <!-- Las sugerencias del campo «Región» del editor (0068). -->
-    <datalist id="empresas-regiones">
-      <option v-for="region in REGIONES" :key="region" :value="region" />
-    </datalist>
 
     <CompanyEditorModal
       v-if="showEditorModal"
@@ -252,7 +248,6 @@ import {
 } from "../composables/empresas/useCompanyManagement.js"
 import { preloadWhenIdle } from "../composables/ui/useIdlePreload.js"
 import { getCompanyWorkspacePath } from "../utils/companies/companyUtils.js"
-import { REGIONES } from "../utils/companies/regiones.js"
 
 const loadCompanyConfigPanel = () => import("../components/empresas/CompanyConfigPanel.vue")
 const loadCompanyEditorModal = () => import("../components/empresas/CompanyEditorModal.vue")

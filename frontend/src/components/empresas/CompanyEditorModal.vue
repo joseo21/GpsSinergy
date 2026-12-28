@@ -175,32 +175,41 @@
               <p>Ciudad y region de la empresa</p>
             </header>
 
+            <!--
+              REGION Y COMUNA COMO DESPLEGABLES (28-12-2026, companies-1): primero
+              la region (las 16) y despues la comuna, de las de esa region. Una
+              ciudad ya guardada que no esta en la lista se sigue ofreciendo.
+            -->
             <div class="grid gap-2.5 p-2.5 sm:grid-cols-2">
               <label class="grid gap-1">
-                <span class="text-[9px] font-black uppercase text-[#FF6600]">Ciudad</span>
-                <input
-                  :disabled="!!bloqueados.city"
-                  :title="bloqueados.city || undefined"
-                  :value="draftCompany.city"
-                  type="text"
-                  placeholder="Santiago"
+                <span class="text-[9px] font-black uppercase text-[#FF6600]">Region</span>
+                <select
+                  :disabled="!!bloqueados.region"
+                  :title="bloqueados.region || undefined"
+                  :value="draftCompany.region || ''"
                   class="company-editor-field"
-                  @input="updateField('city', $event.target.value)"
-                />
+                  data-prueba="empresa-region"
+                  @change="cambiarRegion($event.target.value)"
+                >
+                  <option value="">Elige una región</option>
+                  <option v-if="draftCompany.region && !REGIONES.includes(draftCompany.region)" :value="draftCompany.region">{{ draftCompany.region }}</option>
+                  <option v-for="region in REGIONES" :key="region" :value="region">{{ region }}</option>
+                </select>
               </label>
 
               <label class="grid gap-1">
-                <span class="text-[9px] font-black uppercase text-[#FF6600]">Region</span>
-                <input
-                  list="empresas-regiones"
-                  :disabled="!!bloqueados.region"
-                  :title="bloqueados.region || undefined"
-                  :value="draftCompany.region"
-                  type="text"
-                  placeholder="Metropolitana"
+                <span class="text-[9px] font-black uppercase text-[#FF6600]">Comuna</span>
+                <select
+                  :disabled="!!bloqueados.city || !draftCompany.region"
+                  :title="bloqueados.city || (!draftCompany.region ? 'Elige primero la región' : undefined)"
+                  :value="draftCompany.city || ''"
                   class="company-editor-field"
-                  @input="updateField('region', $event.target.value)"
-                />
+                  data-prueba="empresa-comuna"
+                  @change="updateField('city', $event.target.value)"
+                >
+                  <option value="">{{ draftCompany.region ? "Elige una comuna" : "Elige primero la región" }}</option>
+                  <option v-for="comuna in comunasDeLaRegion" :key="comuna" :value="comuna">{{ comuna }}</option>
+                </select>
               </label>
             </div>
           </section>
@@ -239,7 +248,10 @@
 
 <script setup>
 import SvgIcon from "../icons/SvgIcon.vue"
+import { computed } from "vue"
 import { formatCompanyRut } from "../../utils/companies/companyRut.js"
+import { comunasDe } from "../../utils/companies/comunas.js"
+import { REGIONES } from "../../utils/companies/regiones.js"
 
 const props = defineProps({
   modelValue: {
@@ -279,6 +291,19 @@ const props = defineProps({
 })
 
 const emit = defineEmits(["update:draftCompany", "close", "save"])
+
+// Las comunas de la region elegida; una ciudad ya guardada que no esta en la
+// lista se ofrece igual, para no perderla al editar otra cosa.
+const comunasDeLaRegion = computed(() => {
+  const lista = comunasDe(props.draftCompany.region)
+  const actual = props.draftCompany.city
+  return actual && !lista.includes(actual) ? [actual, ...lista] : lista
+})
+// Cambiar de region deja la comuna en blanco si no es de la region nueva.
+const cambiarRegion = (region) => {
+  const sigue = comunasDe(region).includes(props.draftCompany.city)
+  emit("update:draftCompany", { ...props.draftCompany, region, city: sigue ? props.draftCompany.city : "" })
+}
 
 const updateField = (field, value, input) => {
   if (field === "rut") {

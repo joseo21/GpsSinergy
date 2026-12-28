@@ -106,15 +106,13 @@
           </div>
         </div>
 
-        <!-- REGION -->
-        <div>
-          <label
-            for="company-region-filter"
-            class="mb-1.5 block text-[10px] font-black uppercase tracking-[0.08em] text-slate-500"
-          >
-            Región
-          </label>
-
+        <!--
+          REGION Y COMUNA, UN SOLO FILTRO EN CASCADA (28-12-2026, companies-2):
+          la comuna se elige dentro de la region y queda apagada hasta elegirla.
+        -->
+        <fieldset class="grid gap-1.5" data-prueba="filtro-region-comuna">
+          <legend class="mb-1.5 block text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Región y comuna</legend>
+          <label for="company-region-filter" class="sr-only">Región</label>
           <select
             id="company-region-filter"
             :value="selectedRegion"
@@ -122,35 +120,25 @@
             @change="$emit('update:selected-region', $event.target.value)"
           >
             <option value="all">Todas las regiones</option>
-
             <option v-for="region in regionOptions" :key="region" :value="region">
               {{ region }}
             </option>
           </select>
-        </div>
-
-        <!-- CIUDAD -->
-        <div>
-          <label
-            for="company-city-filter"
-            class="mb-1.5 block text-[10px] font-black uppercase tracking-[0.08em] text-slate-500"
-          >
-            Ciudad
-          </label>
-
+          <label for="company-city-filter" class="sr-only">Comuna</label>
           <select
             id="company-city-filter"
             :value="selectedCity"
-            class="h-10 w-full cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[11px] font-bold text-[#172033] outline-none transition focus:border-[#102372] focus:ring-2 focus:ring-[#102372]/5"
+            :disabled="selectedRegion === 'all'"
+            :title="selectedRegion === 'all' ? 'Elige primero una región' : undefined"
+            class="h-10 w-full cursor-pointer rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[11px] font-bold text-[#172033] outline-none transition focus:border-[#102372] focus:ring-2 focus:ring-[#102372]/5 disabled:cursor-not-allowed disabled:bg-[#f1f4f8] disabled:text-slate-400"
             @change="$emit('update:selected-city', $event.target.value)"
           >
-            <option value="all">Todas las ciudades</option>
-
+            <option value="all">{{ selectedRegion === "all" ? "Elige primero una región" : "Todas las comunas" }}</option>
             <option v-for="city in cityOptions" :key="city" :value="city">
               {{ city }}
             </option>
           </select>
-        </div>
+        </fieldset>
       </div>
 
       <!-- LIMPIAR -->
