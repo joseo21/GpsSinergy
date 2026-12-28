@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { buildReportsViewRows, filterReportsViewRows } from "./reportsViewUtils.js"
+import { buildReportsViewRows, esInformeProfesional, filterReportsViewRows } from "./reportsViewUtils.js"
 
 const T = (id, name, extra = {}) => ({ id, name, reportTypeId: id, category: "operacion", status: "active", isDefault: true, ...extra })
 const filas = () => buildReportsViewRows({
@@ -27,4 +27,17 @@ test("«perfil» sin prioridad ordena por nombre", () => {
 test("Creados y Base filtran", () => {
   assert.deepEqual(nombres(filterReportsViewRows({ reportRows: filas(), selectedReportType: "custom" })), ["Carga"])
   assert.deepEqual(nombres(filterReportsViewRows({ reportRows: filas(), selectedReportType: "default" })), ["Alfa", "Beta"])
+})
+
+test("básicos y profesionales (28-12-2026): el renderizador «-pro» decide, y la copia lo hereda", () => {
+  assert.equal(esInformeProfesional({ id: "daily-km-pro" }), true)
+  assert.equal(esInformeProfesional({ id: "mi-copia", pdfRenderer: "daily-km-pro" }), true)
+  assert.equal(esInformeProfesional({ id: "daily-km-basic", pdfRenderer: "daily-km-basic" }), false)
+  const rows = buildReportsViewRows({
+    reportTemplates: [T("km", "Kilometraje"), T("km-pro", "Kilometraje pro", { pdfRenderer: "km-pro" })],
+    categoryLabelById: new Map([["operacion", "Operación"]]),
+  })
+  assert.deepEqual(nombres(filterReportsViewRows({ reportRows: rows, selectedLevel: "pro" })), ["Kilometraje pro"])
+  assert.deepEqual(nombres(filterReportsViewRows({ reportRows: rows, selectedLevel: "basic" })), ["Kilometraje"])
+  assert.equal(filterReportsViewRows({ reportRows: rows }).length, 2)
 })

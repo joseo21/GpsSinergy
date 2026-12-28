@@ -188,11 +188,25 @@ export const buildReportsViewRows = ({
     })
 }
 
+/*
+ * BASICO O PROFESIONAL (28-12-2026, reports-2). Un informe profesional es el
+ * que dibuja el renderizador «-pro» (indicadores, graficos y hallazgos); el
+ * resto es basico. Un informe creado a partir de uno profesional lo hereda.
+ */
+export const REPORTS_VIEW_LEVEL_FILTERS = [
+  { id: "all", label: "Todos" },
+  { id: "basic", label: "Básicos" },
+  { id: "pro", label: "Profesionales" },
+]
+export const esInformeProfesional = (template = {}) =>
+  [template.pdfRenderer, template.id, template.reportTypeId].some((v) => /-pro$/.test(String(v || "")))
+
 export const filterReportsViewRows = ({
   reportRows = [],
   reportSearch = "",
   selectedReportType = "all",
   selectedCategory = "all",
+  selectedLevel = "all",
   selectedSort = "alphabetical-asc",
   /*
    * EL ORDEN «PERFIL» (19-11-2026, al unificar la biblioteca de Informes con
@@ -208,6 +222,8 @@ export const filterReportsViewRows = ({
     if (selectedReportType === "custom" && report.template.isDefault) return false
     if (selectedReportType === "default" && !report.template.isDefault) return false
     if (selectedCategory !== "all" && report.categoryId !== selectedCategory) return false
+    if (selectedLevel === "pro" && !esInformeProfesional(report.template)) return false
+    if (selectedLevel === "basic" && esInformeProfesional(report.template)) return false
     if (!term) return true
 
     return report.searchText.includes(term)

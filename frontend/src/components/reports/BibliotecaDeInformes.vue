@@ -104,6 +104,22 @@
               >
                 {{ filter.label }}
               </button>
+              <!-- BASICOS O PROFESIONALES (28-12-2026, reports-2). -->
+              <span class="mx-1 h-5 w-px bg-[#d8dee8]" aria-hidden="true"></span>
+              <span class="flex flex-wrap items-center gap-1" role="group" aria-label="Nivel del informe">
+                <button
+                  v-for="nivel in reportLevelFilters"
+                  :key="nivel.id"
+                  type="button"
+                  class="h-8 rounded-none border-b-2 px-3 text-[13px] font-black transition"
+                  :class="selectedLevel === nivel.id ? 'border-[#102372] text-[#102372]' : 'border-transparent text-slate-500 hover:text-[#102372]'"
+                  :aria-pressed="selectedLevel === nivel.id"
+                  :data-prueba="`nivel-${nivel.id}`"
+                  @click="selectedLevel = nivel.id"
+                >
+                  {{ nivel.label }}
+                </button>
+              </span>
             </nav>
 
             <div class="grid grid-cols-1 gap-2 @md/biblioteca:grid-cols-2 @2xl/biblioteca:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @7xl/biblioteca:w-[640px]">
@@ -223,6 +239,13 @@
 
                   <span class="flex min-w-0 items-center gap-1.5">
                     <span
+                      v-if="esInformeProfesional(report.template)"
+                      class="rounded-md bg-[#eef0ff] px-2 py-0.5 text-[9px] font-black uppercase text-[#3730a3]"
+                      data-prueba="chip-profesional"
+                      title="Informe profesional: indicadores, gráficos y hallazgos"
+                      >Profesional</span
+                    >
+                    <span
                       v-if="esRecomendado(report.template)"
                       class="rounded-md bg-[#fff3eb] px-2 py-0.5 text-[9px] font-black uppercase text-[#c2410c]"
                       data-prueba="chip-perfil"
@@ -330,6 +353,12 @@
                     </span>
 
                     <p class="truncate text-[13px] font-black text-[#102372]">{{ report.name }}</p>
+                    <span
+                      v-if="esInformeProfesional(report.template)"
+                      class="shrink-0 rounded-md bg-[#eef0ff] px-2 py-0.5 text-[9px] font-black uppercase text-[#3730a3]"
+                      data-prueba="chip-profesional"
+                      >Profesional</span
+                    >
                     <span
                       v-if="esRecomendado(report.template)"
                       class="shrink-0 rounded-md bg-[#fff3eb] px-2 py-0.5 text-[9px] font-black uppercase text-[#c2410c]"
@@ -508,7 +537,9 @@ import {
 } from "../../utils/activos/operationalProfileOptions.js"
 import {
   REPORTS_VIEW_PAGE_SIZE,
+  REPORTS_VIEW_LEVEL_FILTERS,
   REPORTS_VIEW_TYPE_FILTERS,
+  esInformeProfesional,
   buildReportsViewRows,
   filterReportsViewRows,
 } from "../../utils/reports/views/reportsViewUtils.js"
@@ -526,6 +557,7 @@ const ReportTemplateModal = defineAsyncComponent(loadReportTemplateModal)
 
 const PAGE_SIZE = REPORTS_VIEW_PAGE_SIZE
 const reportTypeFilters = REPORTS_VIEW_TYPE_FILTERS
+const reportLevelFilters = REPORTS_VIEW_LEVEL_FILTERS
 
 /*
  * LA BIBLIOTECA DE INFORMES ES UNA SOLA (19-11-2026): la usan la pantalla
@@ -596,6 +628,7 @@ const geofences = computed(() => props.geofences ?? geocercasDeLaEmpresa.value)
 
 const reportSearch = ref("")
 const selectedReportType = ref("all")
+const selectedLevel = ref("all")
 const selectedCategory = ref("all")
 // En Flota arranca con los recomendados para el perfil, como su biblioteca.
 const selectedSort = ref(props.activos ? "perfil" : "alphabetical-asc")
@@ -778,6 +811,7 @@ const filteredReportRows = computed(() => {
     reportSearch: debouncedReportSearch.value,
     selectedReportType: selectedReportType.value,
     selectedCategory: selectedCategory.value,
+    selectedLevel: selectedLevel.value,
     selectedSort: selectedSort.value,
     prioridad,
   })
@@ -818,7 +852,7 @@ const pageNumbers = computed(() => {
   return pages
 })
 
-watch([debouncedReportSearch, selectedReportType, selectedCategory, selectedSort], () => {
+watch([debouncedReportSearch, selectedReportType, selectedLevel, selectedCategory, selectedSort], () => {
   currentPage.value = 1
 })
 
