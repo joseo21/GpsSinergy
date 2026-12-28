@@ -36,7 +36,7 @@
           <button
             type="button"
             :disabled="!editable || !ready || defaultCount === 7"
-            @click="reset"
+            @click="pedirRestablecer"
           >
             <SvgIcon name="limits-reset" /><span data-prueba="avanzado-restablecer">Restablecer todo</span>
           </button>
@@ -178,6 +178,7 @@
                       :min="field.min"
                       :max="field.max"
                       :disabled="!editable || !ready"
+                      :class="{ 'is-changed': isFieldChanged(field) }"
                       :aria-label="field.label"
                       :aria-invalid="Boolean(errors[field.id])"
                       :aria-describedby="
@@ -354,6 +355,22 @@
         </footer>
       </dialog>
     </form>
+    <!--
+      RESTABLECER TODO SE CONFIRMA (28-12-2026, «advanced-0»): dice que
+      parametros cambian, de cuanto a cuanto, y que se aplican recien al
+      guardar.
+    -->
+    <ConfirmDialog
+      :model-value="confirmarRestablecer"
+      title="Restablecer valores de fábrica"
+      :message="`¿Restablecer ${cambiosDeRestablecer.length} ${cambiosDeRestablecer.length === 1 ? 'parámetro' : 'parámetros'} a su valor de fábrica?`"
+      :detail="`${cambiosDeRestablecer.join(' · ')}. Se aplican recién al apretar «Guardar cambios».`"
+      confirm-label="Restablecer"
+      data-prueba="confirmar-restablecer"
+      @update:model-value="(v) => (confirmarRestablecer = v)"
+      @cancel="confirmarRestablecer = false"
+      @confirm="confirmarRestablecer = false; reset()"
+    />
   </section>
 </template>
 
@@ -376,6 +393,8 @@ import { computed, onMounted, onUnmounted, ref } from "vue"
 import { onBeforeRouteLeave, useRoute } from "vue-router"
 
 import SvgIcon from "../../components/icons/SvgIcon.vue"
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue"
+import { formatearNumero } from "../../utils/numeros/numeroChileno.js"
 import { useAuthSession } from "../../composables/auth/useAuthSession.js"
 import {
   guardarAjustes,
@@ -577,6 +596,20 @@ const discard = () => {
   draft.value = { ...baseline.value }
   attempted.value = false
   message.value = "Cambios descartados."
+}
+const confirmarRestablecer = ref(false)
+// Lo que restablecer cambiaria en el borrador: «Nombre: 3 → 5 °C».
+const cambiosDeRestablecer = computed(() =>
+  ADVANCED_FIELDS.filter((field) => Number(draft.value[field.id]) !== Number(fabrica.value[field.id])).map(
+    (field) => {
+      const n = (v) => formatearNumero(Number(v), { decimales: Number(field.step) < 1 ? 1 : 0 })
+      return `${field.label}: ${draft.value[field.id] === "" ? "sin valor" : n(draft.value[field.id])} → ${n(fabrica.value[field.id])} ${field.unit || ""}`.trim()
+    },
+  ),
+)
+const pedirRestablecer = () => {
+  if (!editable.value || !ready.value || !cambiosDeRestablecer.value.length) return
+  confirmarRestablecer.value = true
 }
 const reset = () => {
   if (!editable.value || !ready.value) return
@@ -1107,10 +1140,20 @@ button:disabled {
   border-radius: 50%;
   background: currentColor;
 }
+/* EN NARANJA (28-12-2026, «advanced-2»): hay cambios sin guardar. */
 .advanced-save-status.is-dirty {
-  border-color: #f0dfbc;
-  background: #fff7e9;
-  color: #975600;
+  border-color: #ffb27a;
+  background: #fff1e6;
+  color: #c2410c;
+}
+.advanced-save-status.is-dirty .advanced-status-dot {
+  background: #ff6600;
+}
+/* El campo cambiado se destaca (28-12-2026, «advanced-1»); debajo va el valor guardado. */
+.advanced-field-row :deep(input.is-changed) {
+  border-color: #ff6600;
+  background: #fff7f0;
+  box-shadow: 0 0 0 1px #ff6600;
 }
 .advanced-save-status.is-unavailable {
   border-color: #e0e5eb;

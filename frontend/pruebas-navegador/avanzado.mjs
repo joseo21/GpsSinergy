@@ -76,6 +76,9 @@ await ir(RUTA)
 await p.locator("[data-prueba='campo-cargaMinPts']").fill("12")
 await p.locator("[data-prueba='avanzado-restablecer']").click()
 await p.waitForTimeout(300)
+// Desde el 28-12-2026 pregunta antes (avanzado_cambios.mjs lo mide entero).
+await p.locator("[role='dialog']").filter({ hasText: "Restablecer valores de fábrica" }).last().getByRole("button", { name: "Restablecer", exact: true }).click()
+await p.waitForTimeout(300)
 await p.locator("[data-prueba='campo-cargaVentanaMin']").fill("40")
 await guardar()
 assert.deepEqual(puts.at(-1)?.cuerpo, {
