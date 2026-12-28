@@ -175,6 +175,7 @@
 </template>
 
 <script setup>
+import { rolPorId } from "../../utils/usuarios/rolesDeEmpresa.js"
 import { computed, ref } from "vue"
 
 import {
@@ -228,7 +229,7 @@ const actualizar = (campo, valor) => {
 
   // Cambiar de empresa invalida un rol propio de la anterior.
   if (campo === "companyId") {
-    const rol = props.roles.find((r) => String(r.id) === String(siguiente.roleId))
+    const rol = rolPorId(props.roles, siguiente.roleId)
     if (rol?.companyId && String(rol.companyId) !== String(valor)) siguiente.roleId = ""
   }
 

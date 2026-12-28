@@ -203,6 +203,7 @@
 </template>
 
 <script setup>
+import { rolPorId } from "../../utils/usuarios/rolesDeEmpresa.js"
 import { computed, ref, watch } from "vue"
 
 import UserModulePermissionGrid from "./UserModulePermissionGrid.vue"
@@ -289,7 +290,7 @@ const sortedRoles = computed(() => {
 })
 
 const selectedRole = computed(() => {
-  return props.roles.find((role) => String(role.id) === String(selectedRoleId.value)) || null
+  return rolPorId(props.roles, selectedRoleId.value)
 })
 
 const canEditDraft = computed(() => {
@@ -352,7 +353,7 @@ const hayCambiosDeRol = computed(() => JSON.stringify(draft.value ?? null) !== b
 const selectRole = (roleId) => {
   feedback.value = ""
   selectedRoleId.value = roleId
-  draft.value = buildDraft(props.roles.find((role) => String(role.id) === String(roleId)))
+  draft.value = buildDraft(rolPorId(props.roles, roleId))
 }
 
 const startNewRole = () => {

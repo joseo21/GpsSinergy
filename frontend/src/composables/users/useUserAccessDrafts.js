@@ -1,3 +1,4 @@
+import { rolPorId } from "../../utils/usuarios/rolesDeEmpresa.js"
 import { computed, ref } from "vue"
 
 import {
@@ -74,7 +75,7 @@ export function useUserAccessDrafts({
     })
   }
 
-  const rolDe = (roleId) => (roles?.value || []).find((r) => String(r.id) === String(roleId)) || null
+  const rolDe = (roleId) => rolPorId(roles?.value || [], roleId)
 
   const getAccessById = (accessId) => {
     return (

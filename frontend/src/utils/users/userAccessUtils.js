@@ -1,3 +1,4 @@
+import { rolPorId } from "../usuarios/rolesDeEmpresa.js"
 const normalizeText = (value) => {
   return String(value || "")
     .trim()
@@ -36,7 +37,7 @@ export const getAvatarClass = (status) => {
 }
 
 const getRoleLabel = (roles = [], roleId) => {
-  return roles.find((role) => role.id === roleId)?.name || "Sin rol"
+  return rolPorId(roles, roleId)?.name || "Sin rol"
 }
 
 const getCompanyById = (companies = [], companyId) => {

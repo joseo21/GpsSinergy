@@ -17,3 +17,11 @@ export const rolPorDefecto = (roles = []) => {
   const visualizador = deFabrica.find((r) => String(r?.name || "").trim().toLowerCase() === "visualizador")
   return (visualizador || deFabrica[0] || null)?.id ?? null
 }
+
+/*
+ * UN ROL POR SU ID (28-12-2026, users-3): una sola funcion para los cinco
+ * lugares que lo buscaban, comparando como texto (el id llega como numero o
+ * como texto segun de donde venga). `getRoleLabel` comparaba con `===`.
+ */
+export const rolPorId = (roles = [], id) =>
+  id === null || id === undefined || id === "" ? null : (roles || []).find((r) => String(r?.id) === String(id)) || null
