@@ -443,6 +443,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { avisar } from "../../composables/ui/avisoFlotante.js"
 import { useRoute, useRouter } from "vue-router"
 import { RouterLink } from "vue-router"
 
@@ -1180,8 +1181,12 @@ const handleDeleteWorkspace = (workspaceId) => {
   deleteWorkspace(workspaceId)
 }
 
-const handleSaveCurrentWorkspace = () => {
-  saveCurrentWorkspaceView()
+// CONFIRMAR AL GUARDAR UNA VISTA (28-12-2026, pendiente 854e29a1): antes no
+// decia nada, ni si salia bien ni si fallaba.
+const handleSaveCurrentWorkspace = async () => {
+  const guardada = await saveCurrentWorkspaceView()
+  if (guardada) avisar(`Vista «${guardada.name || "sin nombre"}» guardada.`, { tipo: "exito", ms: 4000, prueba: "aviso-vista-guardada" })
+  else avisar("No se pudo guardar la vista. Intenta de nuevo.", { tipo: "error", prueba: "aviso-vista-guardada" })
 }
 
 watch(

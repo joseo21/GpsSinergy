@@ -12,19 +12,12 @@
         class="min-h-0 flex-1 overflow-hidden bg-[#f3f3f3]"
         :class="{ 'module-readable': !isAssetsRoute }"
       >
-        <div
-          v-if="avisoDeEmpresa"
-          role="alert"
-          data-prueba="aviso-sin-acceso-empresa"
-          class="mx-4 mt-3 flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-[12px] font-semibold text-amber-900"
-        >
-          <span>{{ avisoDeEmpresa }}</span>
-          <button type="button" class="shrink-0 font-bold underline" @click="avisoDeEmpresa = ''">Cerrar</button>
-        </div>
         <router-view :app-sidebar-open="showSidebar" />
       </main>
     </div>
   </div>
+  <!-- Los avisos flotantes: empresa sin acceso, vista guardada (28-12-2026). -->
+  <AvisoFlotante />
   <!-- El calendario de todos los campos de fecha (17-12-2026). -->
   <CalendarioFlotante />
   <!-- «¿Descartar los cambios?» de todos los cuadros (tanda 5). -->
@@ -37,6 +30,8 @@ import { useRoute, useRouter } from "vue-router"
 
 import AppHeader from "./components/Layout/AppHeader.vue"
 import CalendarioFlotante from "./components/ui/CalendarioFlotante.vue"
+import AvisoFlotante from "./components/ui/AvisoFlotante.vue"
+import { avisar } from "./composables/ui/avisoFlotante.js"
 import PreguntaDeDescarte from "./components/ui/PreguntaDeDescarte.vue"
 import AppSidebar from "./components/Layout/AppSidebar.vue"
 import ImpersonationBanner from "./components/auth/ImpersonationBanner.vue"
@@ -56,17 +51,20 @@ const router = useRouter()
 // EL AVISO DE UNA EMPRESA SIN PERMISO (01-12-2026): el router manda a la
 // empresa por defecto con `?sinAccesoA=<la pedida>`; se muestra una vez y se
 // saca de la direccion, para que F5 no lo repita.
-const avisoDeEmpresa = ref("")
+// Flotante desde el 28-12-2026 (pendiente 0a38281d): antes era una franja fija
+// arriba de la pantalla. Queda hasta que lo cierren o pasen 15 s.
+const avisarEmpresa = (texto) => avisar(texto, { tipo: "aviso", ms: 15000, prueba: "aviso-sin-acceso-empresa" })
 // La empresa que se acaba de perder (ver «YA NO TIENES ACCESO A X» abajo).
 let perdidaReciente = null
 watch(
   () => route.query.sinAccesoA,
   (pedida) => {
     if (!pedida) return
-    avisoDeEmpresa.value =
+    avisarEmpresa(
       perdidaReciente?.id === String(pedida)
         ? textoDeAccesoPerdido([perdidaReciente], true)
-        : `No tienes acceso a la empresa «${pedida}». Te llevamos a tu empresa por defecto.`
+        : `No tienes acceso a la empresa «${pedida}». Te llevamos a tu empresa por defecto.`,
+    )
     perdidaReciente = null
     const { sinAccesoA: _quitar, ...resto } = route.query
     router.replace({ path: route.path, query: resto }).catch(() => {})
@@ -84,7 +82,7 @@ watch(accesosPerdidos, (perdidas) => {
   accesosPerdidos.value = []
   const actual = perdidas.find((e) => e.id === String(route.params.empresaId || ""))
   if (!actual) {
-    avisoDeEmpresa.value = textoDeAccesoPerdido(perdidas, false)
+    avisarEmpresa(textoDeAccesoPerdido(perdidas, false))
     return
   }
   perdidaReciente = actual
@@ -93,7 +91,7 @@ watch(accesosPerdidos, (perdidas) => {
 // «Tu última empresa está suspendida» (17-12-2026): lo deja el ingreso.
 watch(avisoAlEntrar, (texto) => {
   if (!texto) return
-  avisoDeEmpresa.value = texto
+  avisarEmpresa(texto)
   avisoAlEntrar.value = ""
 }, { immediate: true })
 const showSidebar = ref(false)
