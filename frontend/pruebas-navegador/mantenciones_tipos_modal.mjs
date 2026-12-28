@@ -66,6 +66,27 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
   if (!altosIguales) fallas.push(`${nombre}: alturas ${m.altos.join("/")}`)
   if (m.misma && !m.derecha) fallas.push(`${nombre}: la paginación no está a la derecha junto al selector`)
   if (m.malos.length) fallas.push(`${nombre}: textos sin tilde ${m.malos.join(", ")}`)
+  // «Crear copia para mi empresa» dice que hace, y la nota se lee entera.
+  for (const fila of ["Cambio de aceite y filtros", "Servicio de motor"]) {
+    await p.locator(".maintenance-types-row", { hasText: fila }).first().locator(".maintenance-type-menu-trigger").click()
+    await p.waitForTimeout(250)
+    const nota = p.locator("[data-prueba='nota-copiar-tipo']").filter({ visible: true }).first()
+    const m = (await nota.count()) ? await nota.evaluate((e) => {
+      const r = e.getBoundingClientRect()
+      let c = e.parentElement, recorte = { top: 0, bottom: innerHeight, left: 0, right: innerWidth }
+      for (; c; c = c.parentElement) {
+        const st = getComputedStyle(c)
+        if (/(hidden|auto|scroll|clip)/.test(st.overflow + st.overflowX + st.overflowY)) {
+          const cr = c.getBoundingClientRect()
+          recorte = { top: Math.max(recorte.top, cr.top), bottom: Math.min(recorte.bottom, cr.bottom), left: Math.max(recorte.left, cr.left), right: Math.min(recorte.right, cr.right) }
+        }
+      }
+      return { entera: r.top >= recorte.top - 1 && r.bottom <= recorte.bottom + 1 && r.left >= recorte.left - 1 && r.right <= recorte.right + 1, texto: e.innerText }
+    }) : null
+    if (!m || !m.entera || !/Editable en tu empresa/.test(m.texto)) fallas.push(`${nombre}: la nota de «Crear copia» de «${fila}» ${m ? "queda cortada" : "no está"}`)
+    await p.locator(".maintenance-types-row", { hasText: fila }).first().locator(".maintenance-type-menu-trigger").click()
+    await p.waitForTimeout(150)
+  }
   await p.screenshot({ path: `/salida/tipos-${nombre}.png` })
   if (errores.length) fallas.push(`${nombre}: ${errores.join(" | ")}`)
   await ctx.close()

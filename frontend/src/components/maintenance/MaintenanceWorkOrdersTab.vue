@@ -47,15 +47,16 @@
       <div class="orders-table-tools">
       <!-- EL HISTORIAL COMPLETO DE UN VEHICULO (24-11-2026): todas sus OT
            finalizadas y anuladas, sin los filtros de fecha. Se elige el
-           vehiculo en «Activos»; sin elegir, los botones dicen por que no. -->
+           vehiculo en «Activos»; sin elegir, desde el 28-12-2026 (orders-1)
+           exporta el de toda la flota, con el vehiculo en cada fila. -->
       <template v-if="isHistory">
         <button
           v-for="formato in ['excel', 'pdf']"
           :key="formato"
           type="button"
           class="history-export-button"
-          :disabled="selectedAsset === 'all' || Boolean(exportandoHistorial)"
-          :title="selectedAsset === 'all' ? 'Elige un activo en «Activos» para exportar su historial' : undefined"
+          :disabled="Boolean(exportandoHistorial)"
+          :title="selectedAsset === 'all' ? 'El historial de toda la flota; elige un activo en «Activos» para el de uno solo' : undefined"
           :data-prueba="`exportar-historial-${formato}`"
           @click="exportarHistorial(formato)"
         >{{ exportandoHistorial === formato ? 'Generando...' : `Historial en ${formato === 'pdf' ? 'PDF' : 'Excel'}` }}</button>
@@ -211,17 +212,21 @@ const activeList = ref("open")
 const exportandoHistorial = ref("")
 const errorDeHistorial = ref("")
 const exportarHistorial = async (formato) => {
-  if (selectedAsset.value === "all" || exportandoHistorial.value) return
+  if (exportandoHistorial.value) return
+  const flota = selectedAsset.value === "all"
   exportandoHistorial.value = formato
   errorDeHistorial.value = ""
   try {
     const ordenes = props.workOrders
-      .filter((order) => order.plate === selectedAsset.value && matchesWorkOrderList(order.status, "finished"))
+      .filter((order) => (flota || order.plate === selectedAsset.value) && matchesWorkOrderList(order.status, "finished"))
       .sort((a, b) => String(b.closedAt || "").localeCompare(String(a.closedAt || "")))
     const muestra = ordenes[0] || {}
     const { exportMaintenanceHistory } = await import("../../services/maintenance/maintenanceHistoryExportService.js")
-    await exportMaintenanceHistory(ordenes, { plate: selectedAsset.value, assetName: muestra.assetName || "", companyName: muestra.companyName || "" },
-      formato, { getStatusLabel: props.getOrderStatusLabel, reportWidthPx: Math.max(1000, Math.min(2560, (window.screen?.availWidth || window.innerWidth) - 24)) })
+    const vehiculo = flota
+      ? { plate: "", assetName: `Toda la flota (${new Set(ordenes.map((o) => o.plate || o.assetName)).size} vehículos)`, companyName: muestra.companyName || "" }
+      : { plate: selectedAsset.value, assetName: muestra.assetName || "", companyName: muestra.companyName || "" }
+    await exportMaintenanceHistory(ordenes, vehiculo,
+      formato, { flota, getStatusLabel: props.getOrderStatusLabel, reportWidthPx: Math.max(1000, Math.min(2560, (window.screen?.availWidth || window.innerWidth) - 24)) })
   } catch (error) {
     errorDeHistorial.value = `No se pudo exportar el historial: ${error?.message || "error desconocido"}`
   } finally {

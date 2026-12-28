@@ -172,8 +172,20 @@ await esperar()
 await p.getByRole("button", { name: /^Historial$/ }).first().click()
 await esperar()
 const exportarXlsx = p.locator('[data-prueba="exportar-historial-excel"]')
-assert.ok(await exportarXlsx.isDisabled(), "sin elegir un activo, el boton del historial esta deshabilitado")
-assert.match(await exportarXlsx.getAttribute("title"), /Elige un activo/, "y dice por que")
+// SIN ELEGIR UN ACTIVO, EL DE TODA LA FLOTA (28-12-2026, orders-1): antes
+// quedaba deshabilitado. La segunda columna dice el vehiculo.
+assert.ok(!(await exportarXlsx.isDisabled()), "sin elegir un activo, el boton del historial exporta la flota")
+assert.match(await exportarXlsx.getAttribute("title"), /toda la flota/, "y lo dice")
+const xf = await descargar(() => exportarXlsx.click(), "historial-flota.xlsx")
+const hojaF = leerXlsx(xf.bytes).hojas.Historial
+const cabF = hojaF.findIndex((r) => r.includes("OT"))
+const filaF = hojaF.find((r) => r[hojaF[cabF].indexOf("OT")] === "OT-11")
+assert.ok(hojaF[cabF].includes("Vehículo · Mantención") && filaF && /BHVR49/.test(filaF[hojaF[cabF].indexOf("Vehículo · Mantención")]),
+  `el de la flota trae la OT-11 con su vehiculo: ${JSON.stringify(filaF)}`)
+assert.ok(hojaF.some((r) => r.some((c) => /Toda la flota/.test(String(c)))), "y dice «Toda la flota»")
+const pf = await descargar(() => p.locator('[data-prueba="exportar-historial-pdf"]').click(), "historial-flota.pdf")
+assert.ok(textoDePdf(pf.bytes).includes("HISTORIAL DE MANTENCIONES DE LA FLOTA"), "el PDF de la flota se titula asi")
+console.log("  historial de la flota: Excel y PDF, con el vehiculo en cada fila")
 await p.locator(".orders-filters select").first().selectOption("BHVR49 - 25 - TF")
 await esperar()
 const filaHist = limpio(await p.locator("tr", { hasText: "OT-11" }).first().innerText())

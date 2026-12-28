@@ -525,7 +525,7 @@
                     </div>
                   </div>
                   <div
-                    v-for="(type, index) in pagedMaintenanceTypes"
+                    v-for="type in pagedMaintenanceTypes"
                     :key="type"
                     class="maintenance-types-row"
                   >
@@ -548,7 +548,7 @@
                       >
                         ⋮
                       </button>
-                      <div v-if="openTypeMenu === type" class="maintenance-type-menu" :class="{ 'menu-up': index >= pagedMaintenanceTypes.length - 2 }">
+                      <div v-if="openTypeMenu === type" ref="typeMenu" class="maintenance-type-menu" :class="{ 'menu-up': typeMenuUp }">
                         <!--
                           UN TIPO DE FABRICA NO SE EDITA NI SE BORRA: es de toda
                           la plataforma. Se ofrece una copia de la empresa, que
@@ -568,7 +568,9 @@
                           :data-prueba="`copiar-tipo-${type}`"
                           @click="openTypeMenu = ''; emit('copy-maintenance-type', type)"
                         >
-                          <SvgIcon name="plus" /> Crear copia para mi empresa
+                          <SvgIcon name="plus" /> <span class="maintenance-type-copy-text">Crear copia para mi empresa
+                          <!-- QUE HACE, en una linea (28-12-2026, maintenance-types-1). -->
+                          <small data-prueba="nota-copiar-tipo">Editable en tu empresa; el original no cambia</small></span>
                         </button>
                       </div>
                     </div>
@@ -2252,8 +2254,27 @@ const submitCatalogRow = () => {
   }
   emit("submit")
 }
-const toggleTypeMenu = (type) => {
+/*
+ * HACIA DONDE ABRE EL MENU (28-12-2026): se mide el espacio dentro de la tabla
+ * (que se desplaza y recorta). Antes «las dos ultimas filas abren hacia
+ * arriba», y con dos tipos las dos abrian hacia arriba, cortadas por la tabla.
+ */
+const typeMenuUp = ref(false)
+const typeMenu = ref(null)
+const toggleTypeMenu = async (type) => {
   openTypeMenu.value = openTypeMenu.value === type ? "" : type
+  typeMenuUp.value = false
+  if (!openTypeMenu.value) return
+  await nextTick()
+  const menu = Array.isArray(typeMenu.value) ? typeMenu.value[0] : typeMenu.value
+  const caja = menu?.closest(".maintenance-types-table")?.getBoundingClientRect()
+  const r = menu?.getBoundingClientRect()
+  if (!caja || !r) return
+  const encabezado = menu.closest(".maintenance-types-table")?.querySelector(".maintenance-types-table-header")?.getBoundingClientRect().height || 0
+  const alto = r.height + 8
+  const abajo = caja.bottom - r.top
+  const arriba = r.top - 34 - (caja.top + encabezado)
+  typeMenuUp.value = abajo < alto && arriba >= alto
 }
 const deleteMaintenanceType = (type) => {
   emit("delete-maintenance-type", type)

@@ -31,7 +31,14 @@ const lectura = (order) => {
   if (typeof n !== "number" || !Number.isFinite(n)) return String(v)
   return unidadDe(order) ? conUnidad(n, unidadDe(order), { decimales: 1 }) : formatearNumero(n, { decimales: 1 })
 }
-const values = (order, getStatusLabel = (s) => s) => [order.id, order.job, reportDate(order.closedAt, true), lectura(order), order.readingSourceLabel === "Fecha/Hora" ? "Tiempo" : order.readingSourceLabel, order.closedBy || order.owner, order.workshop, parseMaintenanceOrderCost(order.estimatedCost), parseMaintenanceOrderCost(order.actualCost), reportDate(order.scheduledDate), getStatusLabel(order.status)]
+/*
+ * EL HISTORIAL DE TODA LA FLOTA (28-12-2026, orders-1): sin un activo elegido
+ * los botones ya no quedan apagados. La hoja no cambia de forma (sus columnas
+ * van de la B a la L): la segunda columna dice el vehiculo y la mantencion.
+ */
+const encabezados = (flota) => (flota ? headers.map((h, i) => (i === 1 ? "Vehículo · Mantención" : h)) : headers)
+const nombreDeVehiculo = (order) => [order.plate, order.assetName].filter(Boolean).join(" ") || "Sin vehículo"
+const values = (order, getStatusLabel = (s) => s, flota = false) => [order.id, flota ? `${nombreDeVehiculo(order)} · ${order.job}` : order.job, reportDate(order.closedAt, true), lectura(order), order.readingSourceLabel === "Fecha/Hora" ? "Tiempo" : order.readingSourceLabel, order.closedBy || order.owner, order.workshop, parseMaintenanceOrderCost(order.estimatedCost), parseMaintenanceOrderCost(order.actualCost), reportDate(order.scheduledDate), getStatusLabel(order.status)]
 const pesos = (n) => `$ ${formatearNumero(n, { decimales: 0 })}`
 const generatedAt = () => formatearFechaHoraCorta(new Date())
 
@@ -83,7 +90,7 @@ export const createMaintenanceHistoryWorkbook = async (orders, vehicle, context 
   sheet.getCell("B7").font = { name: "Calibri", size: 9, color: { argb: "FF526B94" } }
   sheet.getCell("B7").alignment = { vertical: "middle", indent: 1 }
   sheet.getRow(7).height = 22
-  sheet.getRow(9).values = [undefined, ...headers]
+  sheet.getRow(9).values = [undefined, ...encabezados(context.flota)]
   sheet.getRow(9).height = 28
   sheet.getRow(9).eachCell(cell => {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF102372" } }
@@ -92,7 +99,7 @@ export const createMaintenanceHistoryWorkbook = async (orders, vehicle, context 
   })
   orders.forEach((order, index) => {
     const row = sheet.getRow(index + 10)
-    row.values = [undefined, ...values(order, context.getStatusLabel).map(value => value ?? "Sin registro")]
+    row.values = [undefined, ...values(order, context.getStatusLabel, context.flota).map(value => value ?? "Sin registro")]
     row.height = 26
     row.eachCell(cell => {
       cell.font = { name: "Calibri", size: 9, color: { argb: "FF102372" } }
@@ -118,7 +125,7 @@ export const createMaintenanceHistoryPdf = async (orders, vehicle, context = {})
   const generated = generatedAt()
   autoTable(document, {
     startY: 43, margin: { top: 43, bottom: 17, left: 14, right: 14 }, theme: "grid",
-    head: [headers], body: orders.map(order => values(order, context.getStatusLabel).map((value, index) => index === 7 || index === 8 ? pesos(value) : String(value ?? "Sin registro"))),
+    head: [encabezados(context.flota)], body: orders.map(order => values(order, context.getStatusLabel, context.flota).map((value, index) => index === 7 || index === 8 ? pesos(value) : String(value ?? "Sin registro"))),
     styles: { fontSize: 7.5, cellPadding: 2.5, textColor: [16, 35, 114], overflow: "linebreak" },
     headStyles: { fillColor: [16, 35, 114], textColor: [255, 255, 255], fontStyle: "bold" }, showHead: "everyPage",
     alternateRowStyles: { fillColor: [247, 249, 252] }, rowPageBreak: "avoid",
@@ -127,7 +134,7 @@ export const createMaintenanceHistoryPdf = async (orders, vehicle, context = {})
       document.setFontSize(13)
       document.setFont("helvetica", "bold")
       document.setTextColor(16, 35, 114)
-      document.text("HISTORIAL DE MANTENCIONES DEL VEHICULO", 63, 13)
+      document.text(context.flota ? "HISTORIAL DE MANTENCIONES DE LA FLOTA" : "HISTORIAL DE MANTENCIONES DEL VEHICULO", 63, 13)
       document.setFontSize(8)
       document.setFont("helvetica", "normal")
       document.text(`Generado: ${generated}`, 63, 21)
@@ -146,7 +153,7 @@ export const createMaintenanceHistoryPdf = async (orders, vehicle, context = {})
 }
 
 export const exportMaintenanceHistory = async (orders, vehicle, format, context = {}) => {
-  const filename = `historial-${String(vehicle.plate || "vehiculo").replace(/[^a-z0-9-]/gi, "_")}`
+  const filename = context.flota ? "historial-flota" : `historial-${String(vehicle.plate || "vehiculo").replace(/[^a-z0-9-]/gi, "_")}`
   if (format === "pdf") {
     const document = await createMaintenanceHistoryPdf(orders, vehicle, context)
     // Por descargarArchivo, como todas las descargas: `save()` de jsPDF no

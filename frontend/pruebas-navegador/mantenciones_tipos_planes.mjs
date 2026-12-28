@@ -141,6 +141,7 @@ await fila("Cambio de aceite y filtros").locator(".maintenance-type-menu-trigger
 const menuFabrica = (await p.locator(".maintenance-type-menu").innerText()).replace(/\s+/g, " ")
 console.log(`  menu de un tipo de fabrica: ${menuFabrica}`)
 assert.doesNotMatch(menuFabrica, /Editar|Eliminar/, "un tipo de fabrica no se edita ni se borra")
+assert.match(menuFabrica, /Editable en tu empresa; el original no cambia/, "y dice que hace «Crear copia para mi empresa» (28-12-2026)")
 await p.getByRole("button", { name: /Crear copia para mi empresa/ }).click()
 await p.waitForTimeout(1200)
 assert.deepEqual(ultimas(1).map((e) => [e.metodo, e.ruta]), [["POST", "/api/maintenance-plan-types/cambio-aceite/copia"]], "la copia va a la API")
