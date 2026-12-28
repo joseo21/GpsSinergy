@@ -5,8 +5,15 @@
   el maximo del campo, «Hoy» y «Borrar».
 -->
 <template>
+  <!--
+    DENTRO DEL DIALOGO QUE CONTIENE AL CAMPO (28-12-2026, pendiente 9854b603):
+    con un <dialog> modal abierto, el navegador deja inerte todo lo que no esta
+    adentro, asi que el calendario montado en App.vue se veia encima pero los
+    clics lo atravesaban («Registrar renovacion»: elegir un dia no completaba
+    el campo). Es lo mismo que paso con la ventana de señales el 19-11-2026.
+  -->
+  <Teleport v-if="estado" :to="destino">
   <div
-    v-if="estado"
     ref="caja"
     popover="manual"
     class="calendario-flotante"
@@ -40,6 +47,7 @@
       <button type="button" data-prueba="calendario-borrar" @click="elegir('')">Borrar</button>
     </footer>
   </div>
+</Teleport>
 </template>
 
 <script setup>
@@ -54,6 +62,7 @@ const caja = ref(null)
 const hoy = diaDeChile()
 const mes = ref({ anio: 2026, mes: 1 })
 const posicion = ref({})
+const destino = computed(() => estado.value?.ancla?.closest?.("dialog[open]") || "body")
 
 const semanas = computed(() => semanasDelMes(mes.value.anio, mes.value.mes))
 const fuera = (dia) => Boolean((estado.value?.min && dia < estado.value.min) || (estado.value?.max && dia > estado.value.max))

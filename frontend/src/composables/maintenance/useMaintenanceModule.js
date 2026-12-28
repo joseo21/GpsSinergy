@@ -1023,7 +1023,7 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
     return (
       maintenanceTypeCriterionOptions.find((criterion) => {
         return criterion.value === readingSourceLabel
-      })?.label || "Por odometro"
+      })?.label || "Por odómetro"
     )
   }
 

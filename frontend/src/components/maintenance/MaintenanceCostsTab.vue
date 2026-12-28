@@ -23,11 +23,14 @@
           </div>
           <p v-else class="analysis-empty" role="status">Sin costos registrados en este periodo.</p>
         </article>
-        <article v-memo="[costComposition, expandedChart]" class="card cost-composition-card" :class="{ 'chart-expanded': expandedChart === 'composition' }">
+        <article v-memo="[costComposition, expandedChart, segmentoCosto]" class="card cost-composition-card" :class="{ 'chart-expanded': expandedChart === 'composition' }">
           <header><div><h2><SvgIcon name="reporte" />Composicion del costo</h2><p>Gasto desglosado en OT finalizadas</p></div><button v-if="activeCostCategoryCount" type="button" class="expand-chart-button" title="Ampliar grafico" @click="toggleExpandedChart('composition')"><SvgIcon :name="expandedChart === 'composition' ? 'close' : 'expand'" /></button></header>
           <div v-if="activeCostCategoryCount" class="cost-composition">
             <div v-if="activeCostCategoryCount > 1" class="cost-donut">
-              <svg class="cost-donut-segments" viewBox="0 0 100 100" aria-label="Composicion del costo"><circle v-for="row in costComposition" :key="row.label" cx="50" cy="50" r="40" fill="none" :stroke="row.color" stroke-width="20" :stroke-dasharray="`${row.percent * Math.PI * 0.8} ${Math.PI * 80}`" :stroke-dashoffset="-row.offset * Math.PI * 0.8"><title>{{ row.label }}: {{ formatDecimalNumber(row.percent) }}% · {{ currency(row.value) }}</title></circle></svg>
+              <svg class="cost-donut-segments" viewBox="0 0 100 100" aria-label="Composicion del costo"><circle v-for="row in nonzeroCostComposition" :key="row.label" cx="50" cy="50" r="40" fill="none" :stroke="row.color" stroke-width="20" :stroke-dasharray="`${row.percent * Math.PI * 0.8} ${Math.PI * 80}`" :stroke-dashoffset="-row.offset * Math.PI * 0.8" tabindex="0" :aria-label="textoDeSegmento(row)" data-prueba="segmento-costo" @mouseenter="mostrarSegmento(row, $event)" @mousemove="mostrarSegmento(row, $event)" @mouseleave="segmentoCosto = null" @focus="mostrarSegmento(row)" @blur="segmentoCosto = null" /></svg>
+              <!-- EL GLOBO DE CADA PARTE (28-12-2026, «maintenance-analysis-0»): era el
+                   <title> nativo, que tarda y no se parece al de «Costo mensual». -->
+              <div v-if="segmentoCosto" class="cost-donut-tooltip" role="tooltip" data-prueba="globo-costo" :style="segmentoCosto.estilo">{{ textoDeSegmento(segmentoCosto.row) }}</div>
               <span><strong>{{ currency(totalCompositionCost) }}</strong><small>Total desglosado</small></span>
             </div>
             <div v-else class="single-cost-summary"><strong>{{ currency(totalCompositionCost) }}</strong><span>{{ primaryCostCategory.label }}</span></div>
@@ -153,6 +156,17 @@ import { resolveAnalysisRange } from "../../utils/maintenance/maintenanceAnalysi
 import { downloadBlob } from "../../services/itinerarios/itineraryExportFormatUtils.js"
 
 import SvgIcon from "../icons/SvgIcon.vue"
+
+const segmentoCosto = ref(null)
+const textoDeSegmento = (row) => `${row.label}: ${formatDecimalNumber(row.percent)}% · ${currency(row.value)}`
+// Junto al cursor; con el teclado, arriba al centro del anillo.
+const mostrarSegmento = (row, evento) => {
+  const caja = evento?.currentTarget?.closest?.(".cost-donut")?.getBoundingClientRect()
+  const estilo = caja && evento?.clientX !== undefined
+    ? { left: `${evento.clientX - caja.left}px`, top: `${evento.clientY - caja.top - 10}px` }
+    : { left: "50%", top: "0px" }
+  segmentoCosto.value = { row, estilo }
+}
 import MaintenanceAnalysisPreviewControl from './MaintenanceAnalysisPreviewControl.vue'
 import { buildMaintenanceAnalysisDemo } from '../../utils/maintenance/maintenanceAnalysisDemo.js'
 import { maintenanceDay } from '../../utils/maintenance/maintenanceHistoricalReading.js'
@@ -862,12 +876,34 @@ watch(noOrderPageCount, (count) => { noOrderPage.value = Math.min(noOrderPage.va
   gap: 22px;
 }
 .cost-donut {
+  position: relative;
   display: grid;
   width: min(175px, 100%);
   aspect-ratio: 1;
   place-items: center;
   justify-self: center;
   border-radius: 50%;
+}
+.cost-donut-tooltip {
+  position: absolute;
+  z-index: 50;
+  width: max-content;
+  max-width: 220px;
+  transform: translate(-50%, -100%);
+  border-radius: 5px;
+  background: #15243a;
+  padding: 7px 9px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgb(15 23 42 / 24%);
+}
+.cost-donut-segments circle:focus-visible {
+  outline: none;
+  stroke-width: 24;
 }
 .cost-donut-segments {
   width: 100%;

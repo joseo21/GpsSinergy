@@ -1575,6 +1575,9 @@
 }
 
 .maintenance-types-catalog {
+  /* min-width 0 (28-12-2026): sin esto la tabla de 650 px del telefono
+     ensanchaba la seccion y el modal entero quedaba cortado a la derecha. */
+  min-width: 0;
   min-height: 0;
   background: #f8faff;
   padding: 20px 24px 24px;
@@ -1894,21 +1897,22 @@
 
 .maintenance-types-select-filter {
   display: grid !important;
+  align-content: center;
   gap: 0;
-  height: 52px;
+  height: 44px;
   border: 1px solid #cbd9eb;
   border-radius: 6px;
   background: #fff;
-  padding: 6px 12px;
+  padding: 2px 12px;
 }
-.maintenance-types-select-filter > span { font-size: 11px; color: #345284; }
+.maintenance-types-select-filter > span { font-size: 10px; line-height: 13px; color: #345284; }
 .maintenance-types-toolbar .maintenance-types-select-filter select {
-  height: 26px;
+  height: 22px;
   border: 0;
   padding: 0;
   background: transparent;
 }
-.maintenance-type-new-button { height: 46px; }
+.maintenance-type-new-button { height: 44px; }
 .maintenance-types-count { margin: 20px 0 10px; font-size: 14px; font-weight: 700; color: #102372; }
 .maintenance-types-sort { display: flex; align-items: center; gap: 6px; text-transform: uppercase; text-align: left; }
 .maintenance-types-sort svg { width: 14px; height: 14px; }
@@ -1919,7 +1923,7 @@
 .maintenance-type-menu-trigger { width: 36px; height: 34px; }
 .maintenance-type-menu.menu-up { top: auto; bottom: 38px; }
 .maintenance-types-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 26px; color: #345284; font-size: 13px; }
-.maintenance-types-pagination nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.maintenance-types-pagination nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .maintenance-types-pagination button, .maintenance-types-pagination select { height: 42px; min-width: 42px; padding: 0 12px; background: #fff; border: 1px solid #cbd9eb; border-radius: 6px; color: #102372; }
 .maintenance-types-pagination button { display: grid; place-items: center; }
 .maintenance-types-pagination button.active { background: #102372; border-color: #102372; color: white; }

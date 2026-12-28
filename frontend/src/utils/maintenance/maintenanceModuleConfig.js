@@ -24,13 +24,13 @@ export const DEFAULT_MAINTENANCE_TYPE_READING_SOURCES = {
 
 export const MAINTENANCE_TYPE_CRITERION_OPTIONS = [
   {
-    description: "Se activa segun kilometraje recorrido.",
-    label: "Por odometro",
+    description: "Se activa según kilometraje recorrido.",
+    label: "Por odómetro",
     value: "Odometro",
   },
   {
-    description: "Se activa segun horas de uso del motor o equipo.",
-    label: "Por horometro",
+    description: "Se activa según horas de uso del motor o equipo.",
+    label: "Por horómetro",
     value: "Horometro",
   },
   {

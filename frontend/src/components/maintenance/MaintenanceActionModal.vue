@@ -92,7 +92,7 @@
                 v-if="modalType === 'maintenance-type'"
                 class="maintenance-types-description"
               >
-                Administra los tipos de mantencion que se pueden asignar a los vehiculos.
+                Administra los tipos de mantención que se pueden asignar a los vehículos.
               </p>
 
               <p
@@ -383,9 +383,9 @@
                   <option v-for="source in maintenanceReadingSources" :key="source" :value="source" :disabled="vehiculoNuncaReporto && pideLectura(source)">
                     {{
                       source === "Odometro"
-                        ? "Por odometro"
+                        ? "Por odómetro"
                         : source === "Horometro"
-                          ? "Por horometro"
+                          ? "Por horómetro"
                           : source
                     }}
                   </option>
@@ -448,7 +448,7 @@
                     ><SvgIcon name="search" /><input
                       v-model="maintenanceTypeSearch"
                       type="search"
-                      placeholder="Buscar tipo de mantencion..."
+                      placeholder="Buscar tipo de mantención…"
                   /></label>
                   <label class="maintenance-types-select-filter">
                     <span>Criterio</span>
@@ -470,7 +470,7 @@
                     <span>Origen</span>
                     <select v-model="maintenanceTypeOriginFilter" aria-label="Filtrar por origen">
                       <option value="all">Todos</option>
-                      <option value="factory">De fabrica</option>
+                      <option value="factory">De fábrica</option>
                       <option value="custom">Personalizado</option>
                     </select>
                   </label>
@@ -482,7 +482,7 @@
                     <SvgIcon name="plus" /> Nuevo tipo
                   </button>
                 </div>
-                <p class="maintenance-types-count">{{ filteredMaintenanceTypes.length }} tipos de mantencion</p>
+                <p class="maintenance-types-count">{{ filteredMaintenanceTypes.length }} tipos de mantención</p>
                 <div class="maintenance-types-table">
                   <div class="maintenance-types-table-header">
                     <button type="button" class="maintenance-types-sort" @click="toggleTypeSort">Nombre <SvgIcon name="chevron-down" :class="{ ascending: maintenanceTypeSortDirection === 1 }" /></button><span>Criterio</span><span>Origen</span
@@ -507,7 +507,7 @@
                         {{ criterion.label }}
                       </option>
                     </select>
-                    <span class="maintenance-type-origin" :class="{ custom: typeCatalogMode === 'new' || maintenanceTypeOrigins[selectedMaintenanceType] === 'custom' }">{{ typeCatalogMode === 'new' || maintenanceTypeOrigins[selectedMaintenanceType] === 'custom' ? 'Personalizado' : 'De fabrica' }}</span>
+                    <span class="maintenance-type-origin" :class="{ custom: typeCatalogMode === 'new' || maintenanceTypeOrigins[selectedMaintenanceType] === 'custom' }">{{ typeCatalogMode === 'new' || maintenanceTypeOrigins[selectedMaintenanceType] === 'custom' ? 'Personalizado' : 'De fábrica' }}</span>
                     <div class="maintenance-types-new-actions">
                       <SvgIcon name="chevron-right" />
                       <button
@@ -537,13 +537,13 @@
                       <SvgIcon :name="getMaintenanceTypeReadingSource(type) === 'Odometro' ? 'maintenance-odometer' : getMaintenanceTypeReadingSource(type) === 'Horometro' ? 'maintenance-hours' : 'maintenance-time'" />
                       {{ getMaintenanceTypeCriterionLabel(type) }}
                     </span>
-                    <span class="maintenance-type-origin" :class="{ custom: maintenanceTypeOrigins[type] === 'custom' }">{{ maintenanceTypeOrigins[type] === 'custom' ? 'Personalizado' : 'De fabrica' }}</span>
+                    <span class="maintenance-type-origin" :class="{ custom: maintenanceTypeOrigins[type] === 'custom' }">{{ maintenanceTypeOrigins[type] === 'custom' ? 'Personalizado' : 'De fábrica' }}</span>
                     <div class="maintenance-type-row-actions">
                       <button
                         type="button"
                         class="maintenance-type-menu-trigger"
-                        title="Mas acciones"
-                        aria-label="Mas acciones"
+                        title="Más acciones"
+                        aria-label="Más acciones"
                         @click.stop="toggleTypeMenu(type)"
                       >
                         ⋮
@@ -578,13 +578,13 @@
                   </div>
                 </div>
                 <footer class="maintenance-types-pagination">
-                  <span>Mostrando {{ filteredMaintenanceTypes.length ? (maintenanceTypePage - 1) * maintenanceTypePageSize + 1 : 0 }} a {{ Math.min(maintenanceTypePage * maintenanceTypePageSize, filteredMaintenanceTypes.length) }} de {{ filteredMaintenanceTypes.length }} tipos de mantencion</span>
-                  <nav aria-label="Paginas de tipos de mantencion">
-                    <button type="button" title="Pagina anterior" :disabled="maintenanceTypePage === 1" @click="maintenanceTypePage--"><SvgIcon name="chevron-left" /></button>
+                  <span>Mostrando {{ filteredMaintenanceTypes.length ? (maintenanceTypePage - 1) * maintenanceTypePageSize + 1 : 0 }} a {{ Math.min(maintenanceTypePage * maintenanceTypePageSize, filteredMaintenanceTypes.length) }} de {{ filteredMaintenanceTypes.length }} tipos de mantención</span>
+                  <nav aria-label="Páginas de tipos de mantención">
+                    <button type="button" title="Página anterior" :disabled="maintenanceTypePage === 1" @click="maintenanceTypePage--"><SvgIcon name="chevron-left" /></button>
                     <button v-for="page in maintenanceTypePageCount" :key="page" type="button" :class="{ active: maintenanceTypePage === page }" :aria-current="maintenanceTypePage === page ? 'page' : undefined" @click="maintenanceTypePage = page">{{ page }}</button>
-                    <button type="button" title="Pagina siguiente" :disabled="maintenanceTypePage === maintenanceTypePageCount" @click="maintenanceTypePage++"><SvgIcon name="chevron-right" /></button>
+                    <button type="button" title="Página siguiente" :disabled="maintenanceTypePage === maintenanceTypePageCount" @click="maintenanceTypePage++"><SvgIcon name="chevron-right" /></button>
                   </nav>
-                  <select v-model.number="maintenanceTypePageSize" aria-label="Tipos por pagina"><option :value="10">10 por pagina</option><option :value="20">20 por pagina</option><option :value="50">50 por pagina</option></select>
+                  <select v-model.number="maintenanceTypePageSize" aria-label="Tipos por página"><option :value="10">10 por página</option><option :value="20">20 por página</option><option :value="50">50 por página</option></select>
                 </footer>
               </section>
               <section
@@ -1275,7 +1275,7 @@
         >
           <div v-if="modalType === 'maintenance'" class="maintenance-picker-selection" role="status">
             <small>{{ selectedDraftVehicleLabel }}</small>
-            <strong>{{ draft.type || 'Sin mantencion seleccionada' }}</strong>
+            <strong>{{ tipoEnElPie }}</strong>
           </div>
           <span v-if="orderExportError" class="mr-auto text-[11px] font-bold text-rose-600">
             {{ orderExportError }}
@@ -2074,6 +2074,16 @@ const vehiculosDelPlan = computed(() =>
   opcionesDeVehiculos(props.maintenanceItems, { criterio: draft.value.type ? draft.value.readingSourceLabel : "" }))
 const vehiculosDeLaOrden = computed(() => opcionesDeVehiculos(props.maintenanceItems))
 const tipoBloqueadoPorNunca = (type) => vehiculoNuncaReporto.value && pideLectura(getMaintenanceTypeReadingSource(type))
+
+// EL PIE DICE LA SELECCION REAL (28-12-2026): el borrador nace con el primer
+// tipo de la lista y, sin vehiculo, ese tipo no esta marcado (todos quedan
+// deshabilitados); el pie decia «Revision tecnica» igual. Ahora dice el tipo
+// solo si esta marcado, o el del plan al editar.
+const tipoEnElPie = computed(() => {
+  const tipo = draft.value.type || ""
+  if (draft.value.editMode || props.modalType === "edit-maintenance") return tipo || draft.value.originalType || "Sin mantencion seleccionada"
+  return tipo && !isCreateMaintenanceTypeDisabled(tipo) ? tipo : "Sin mantencion seleccionada"
+})
 
 const isCreateMaintenanceTypeDisabled = (type) => {
   const vehicleId = draft.value.vehicleId
