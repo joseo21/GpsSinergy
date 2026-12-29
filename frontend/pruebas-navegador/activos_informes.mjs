@@ -122,21 +122,44 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     await p.locator("button", { hasText: "Bus" }).filter({ visible: true }).first().click()
     await p.locator("input[placeholder='sin cargar']").fill("400")
     await p.locator("textarea").filter({ visible: true }).first().fill("Rampla de frío")
-    // Fechas y métricas: deshabilitadas con el motivo.
-    await p.getByRole("button", { name: /Fechas/ }).filter({ visible: true }).first().click(); await p.waitForTimeout(250)
-    if (!(await p.locator("[data-prueba='activo-fechas-motivo']").isVisible())) falla("Editar: las fechas no dicen por qué no se editan")
-    if (!(await p.locator("form input[data-campo-fecha]").first().isDisabled())) falla("Editar: las fechas se pueden escribir y no se guardan")
-    await alFinal()
-    if (!(await p.locator("[data-prueba='activo-metricas-motivo']").isVisible())) falla("Editar: las métricas no dicen por qué no se editan")
+    // Un solo «Nombre» y la patente (29-12-2026): sin «Nombre interno».
+    if (await p.locator("input[placeholder='GPS CAMIONETA JAC']").count()) falla("Editar: sigue el campo «Nombre interno»")
+    await p.locator("[data-prueba='activo-patente']").fill("zz 99")
+    // El paso «Alta»: la fecha de alta en dd-mm-aaaa y de donde salen las lecturas.
+    await p.getByRole("button", { name: /Alta/ }).filter({ visible: true }).first().click(); await p.waitForTimeout(250)
+    const alta = (await p.locator("[data-prueba='activo-fecha-alta']").innerText()).trim()
+    if (!/^(\d{2}-\d{2}-\d{4}|—)$/.test(alta)) falla(`Editar: la fecha de alta dice «${alta}»`)
+    if (!(await p.locator("[data-prueba='activo-lecturas']").isVisible())) falla("Editar: el paso Alta no explica de donde salen las lecturas")
+    if (await p.locator("form input[data-campo-fecha]").count()) falla("Editar: siguen los campos de fechas que no se guardan")
+    // «Guardar cambios» en todos los pasos: se guarda desde aca, sin llegar al final.
     await p.locator("[data-prueba='activo-guardar']").click(); await p.waitForTimeout(1200)
     const patch = escrituras.find((x) => x.metodo === "PATCH")
     const cuerpo = patch && JSON.parse(patch.cuerpo)
     if (!cuerpo || cuerpo.vehiculo !== "Camión norte" || cuerpo.assetType !== "bus" || cuerpo.capacidadEstanqueL !== 400
-        || cuerpo.notas !== "Rampla de frío" || "name" in cuerpo || JSON.stringify(cuerpo).includes('"-"'))
+        || cuerpo.notas !== "Rampla de frío" || cuerpo.patente !== "ZZ 99" || "name" in cuerpo || JSON.stringify(cuerpo).includes('"-"'))
       falla(`Editar: el PATCH lleva ${patch?.cuerpo}`)
     if (await p.locator("[data-prueba='activo-guardar']").count()) falla("Editar: guardado, el formulario sigue abierto")
     if (!/Camión norte/.test(await p.locator("main").innerText())) falla("Editar: la tabla no muestra el nombre nuevo")
   } catch (e) { falla(`Editar: ${String(e.message).split("\n")[0]}`) }
+
+  // ── EDITAR: sin nombre, nombre repetido y patente repetida (29-12-2026) ──
+  try {
+    await abrirEdicion()
+    const nombre = p.locator("[data-prueba='activo-nombre']")
+    await nombre.fill("")
+    await p.getByRole("button", { name: /Dispositivo/ }).filter({ visible: true }).first().click(); await p.waitForTimeout(250)
+    await p.locator("[data-prueba='activo-guardar']").click(); await p.waitForTimeout(400)
+    const error = p.locator("[data-prueba='activo-error']")
+    if (!(await nombre.isVisible()) || !/Falta el nombre/.test(await error.innerText().catch(() => ""))) falla("Editar sin nombre: no dice que falta ni vuelve al paso del nombre")
+    await nombre.fill("Camión 2")
+    if (!(await p.locator("[data-prueba='aviso-nombre-repetido']").isVisible())) falla("Editar: el nombre repetido no avisa")
+    await p.locator("[data-prueba='activo-patente']").fill("abcd12")
+    if (!(await p.locator("[data-prueba='aviso-patente-repetida']").isVisible())) falla("Editar: la patente repetida no avisa")
+    const antes = escrituras.length
+    await p.locator("[data-prueba='activo-guardar']").click(); await p.waitForTimeout(600)
+    if (escrituras.length !== antes || !/ya la tiene/.test(await error.innerText().catch(() => ""))) falla("Editar: con la patente repetida igual se mandó, o no lo dijo")
+    await p.keyboard.press("Escape")
+  } catch (e) { falla(`Editar avisos: ${String(e.message).split("\n")[0]}`) }
 
   // ── EDITAR rechazado: IMEI repetido ──
   try {
@@ -159,7 +182,6 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   try {
     await ir("activos")
     await p.locator("button[title='Agregar activo']").filter({ visible: true }).first().click(); await p.waitForTimeout(600)
-    await p.locator("input[placeholder='GPS CAMIONETA JAC']").filter({ visible: true }).first().fill("Camión nuevo")
     await p.locator("input[placeholder='CAMIONETA JAC']").filter({ visible: true }).first().fill("Camión nuevo")
     const modelo = p.locator("select").filter({ has: p.locator("option", { hasText: "Seleccionar modelo GPS" }) }).filter({ visible: true }).first()
     for (let i = 0; i < 4 && !(await modelo.isVisible()); i += 1) {
@@ -188,9 +210,10 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     const todas = await p.locator("main tbody tr").count()
     await buscar.fill("Camión 1"); await p.waitForTimeout(500)
     const cambiar = async (nombre) => {
-      const global = p.getByPlaceholder("Buscar activo, empresa, usuario o informe...").filter({ visible: true }).first()
+      // El buscador del diseño de Sebastián (28-12-2026), por su marca.
+      const global = p.locator("[data-prueba='buscador-global']").filter({ visible: true }).first()
       if (!(await global.count())) await p.locator("header button[aria-label*='uscar']").first().click().catch(() => {})
-      await p.getByPlaceholder("Buscar activo, empresa, usuario o informe...").filter({ visible: true }).first().fill(nombre)
+      await p.locator("[data-prueba='buscador-global']").filter({ visible: true }).first().fill(nombre)
       await p.waitForTimeout(700)
       await p.locator("button, [role=option]").filter({ hasText: nombre }).filter({ visible: true }).first().click()
       await p.waitForTimeout(1200)

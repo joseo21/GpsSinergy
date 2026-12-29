@@ -74,6 +74,7 @@
 
         <ColumnVisibilityMenu
           :is-open="showColumns"
+          :posicion="posicionColumnas"
           :visible-columns="visibleColumns"
           :configurable-columns="configurableColumns"
           :filtered-configurable-columns="filteredConfigurableColumns"
@@ -81,7 +82,7 @@
           :search="columnSearch"
           title="Columnas de itinerario"
           button-title="Configurar columnas de itinerario"
-          @toggle="showColumns = !showColumns"
+          @toggle="posicionColumnas = null; showColumns = !showColumns"
           @reset="resetColumns"
           @tidy="tidyColumns"
           @update-search="columnSearch = $event"
@@ -228,6 +229,11 @@
               @dragover.prevent
               @drop="handleColumnDrop(column.key)"
               @dragend="handleColumnDragEnd"
+              @contextmenu.prevent="abrirColumnasEn({ x: $event.clientX, y: $event.clientY })"
+              @pointerdown="pulsacion.empezar($event)"
+              @pointermove="pulsacion.mover($event)"
+              @pointerup="pulsacion.cancelar()"
+              @pointercancel="pulsacion.cancelar()"
             >
               <button
                 type="button"
@@ -235,7 +241,7 @@
                 :class="column.align === 'right' ? 'justify-end' : 'justify-start'"
                 :title="`Ordenar por ${column.label}`"
                 @click="toggleSort(column.key)"
-                @contextmenu.stop.prevent
+                @contextmenu.stop.prevent="abrirColumnasEn({ x: $event.clientX, y: $event.clientY })"
               >
                 <span class="truncate">
                   {{ column.label }}
@@ -407,6 +413,7 @@
 </template>
 
 <script setup>
+import { usePulsacionLarga } from "../../../composables/ui/usePulsacionLarga.js"
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import { detalleEnPalabras } from "../../../utils/alertas/alertaTextos.js"
@@ -458,6 +465,13 @@ const props = defineProps({
 defineEmits(["select-point", "select-alerta"])
 
 const showColumns = ref(false)
+// Clic derecho en el encabezado o mantener presionado (29-12-2026).
+const posicionColumnas = ref(null)
+const abrirColumnasEn = (punto) => {
+  posicionColumnas.value = punto
+  showColumns.value = true
+}
+const pulsacion = usePulsacionLarga(abrirColumnasEn)
 const draggedColumnKey = ref("")
 
 // El catalogo de variables se pide una vez y queda cacheado en el

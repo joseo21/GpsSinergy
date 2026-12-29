@@ -14,9 +14,14 @@
         Direccion se trunca, que es lo que corresponde con el panel
         angosto.
       -->
+      <!-- Si ninguna columna crece (porque se eligieron los anchos a mano), la
+           tabla mide EXACTO la suma: no reparte el sobrante entre las columnas, y
+           si no entra aparece el desplazamiento horizontal (fleet-0, 29-12-2026). -->
       <table
-        class="w-full table-fixed border-collapse text-[11px] text-[#172033]"
-        :style="{ minWidth: minTableWidth }"
+        class="table-fixed border-collapse text-[11px] text-[#172033]"
+        :class="algunaCrece ? 'w-full' : ''"
+        :style="algunaCrece ? { minWidth: minTableWidth } : { width: minTableWidth, minWidth: minTableWidth }"
+        data-prueba="tabla-flota"
       >
         <colgroup>
           <col
@@ -38,6 +43,11 @@
               @dragover.prevent
               @drop="handleColumnDrop(column.key)"
               @dragend="handleColumnDragEnd"
+              @contextmenu.prevent="abrirColumnas($event)"
+              @pointerdown="pulsacion.empezar($event)"
+              @pointermove="pulsacion.mover($event)"
+              @pointerup="pulsacion.cancelar()"
+              @pointercancel="pulsacion.cancelar()"
             >
               <button
                 type="button"
@@ -49,7 +59,7 @@
                 ]"
                 :title="`Ordenar por ${column.label}`"
                 @click="ordenarSiNoSeRedimensiono(column.key)"
-                @contextmenu.stop.prevent
+                @contextmenu.stop.prevent="abrirColumnas($event)"
                 @dragstart.stop="handleColumnDragStart($event, column.key)"
                 @dragover.prevent
                 @drop.stop="handleColumnDrop(column.key)"
@@ -142,6 +152,18 @@
                   "
                 >
                   <span class="truncate">{{ cell.value }}</span>
+                </span>
+              </template>
+
+              <!-- El color de la antigüedad, como en el terminal: ámbar desde
+                   una hora, rojo desde un día. -->
+              <template v-else-if="cell.column.key === 'datosUlt'">
+                <span
+                  class="block truncate font-semibold"
+                  :class="CLASE_DE_ANTIGUEDAD[nivelDeReporte(row.activo)]"
+                  :data-antiguedad="nivelDeReporte(row.activo)"
+                >
+                  {{ cell.value }}
                 </span>
               </template>
 
@@ -299,11 +321,13 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
+import { usePulsacionLarga } from "../../../composables/ui/usePulsacionLarga.js"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import { withGeofenceLocationAddress } from "../../../utils/activos/geofenceMembershipUtils.js"
 import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
 import {
   formatLastReportTitle,
+  celdaDeUltimoReporte,
   getLastReportTime,
 } from "../../../utils/activos/lastReportLabel.js"
 
@@ -352,6 +376,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
+  "abrir-columnas",
+  "congelar-anchos",
   "select",
   "toggle-sort",
   "open-context-menu",
@@ -500,6 +526,12 @@ const resolveCellValue = (activo, column) => {
     return statusLabel(activo.estado)
   }
 
+  // «28-12-2026 14:05 · hace 5 min» (29-12-2026, tanda 10).
+  if (column.key === "datosUlt") {
+    const instante = getLastReportTime(activo)
+    if (instante !== null) return celdaDeUltimoReporte(new Date(instante))?.texto || props.getCellValue(activo, column)
+  }
+
   /*
    * Consumo y rendimiento del periodo elegido. No salen del estado del
    * activo -- ahi no hay periodo -- sino de lo que sumo la base, que el
@@ -532,6 +564,12 @@ const resolveCellValue = (activo, column) => {
   }
 
   return props.getCellValue(activo, column)
+}
+
+const CLASE_DE_ANTIGUEDAD = { normal: "text-slate-600", ambar: "text-amber-700", rojo: "text-red-700" }
+const nivelDeReporte = (activo) => {
+  const instante = getLastReportTime(activo)
+  return instante === null ? "normal" : celdaDeUltimoReporte(new Date(instante))?.nivel || "normal"
 }
 
 const resolveLastReportTitle = (activo, value) => {
@@ -637,12 +675,30 @@ const handleColumnResize = (event) => {
   emit("resize-column", resizeState.columnKey, nextWidth)
 }
 
+// CLIC DERECHO EN EL ENCABEZADO (29-12-2026): el panel de columnas, junto al
+// lugar del clic; en el telefono, manteniendo presionado.
+const abrirColumnas = (e) => emit("abrir-columnas", { x: e.clientX, y: e.clientY })
+const pulsacion = usePulsacionLarga((p) => emit("abrir-columnas", p))
+
+const algunaCrece = computed(() => props.visibleColumns.some((column) => column.grow))
+
 const startColumnResize = (event, column) => {
   stopColumnResize()
   if (event.pointerType === "mouse" && event.button !== 0) return
 
   const asa = event.currentTarget
   const headerCell = asa.closest("th")
+
+  // Las demas columnas quedan con el ancho que se ve: asi cambia solo esta.
+  const fila = headerCell?.parentElement
+  if (fila) {
+    const anchos = {}
+    ;[...fila.children].forEach((th, i) => {
+      const key = props.visibleColumns[i]?.key
+      if (key) anchos[key] = Math.round(th.getBoundingClientRect().width)
+    })
+    emit("congelar-anchos", anchos)
+  }
 
   resizeState = {
     columnKey: column.key,

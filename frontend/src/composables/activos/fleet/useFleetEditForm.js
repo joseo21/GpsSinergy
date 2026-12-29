@@ -11,6 +11,7 @@ import {
 } from "../../../utils/activos/fleetAssetFormUtils.js"
 import { getAssetTypeMapIcon, getAssetTypeOption } from "../../../utils/activos/assetTypeOptions.js"
 import { getOperationalProfile } from "../../../utils/activos/operationalProfileOptions.js"
+import { avisosDeFicha, fechaDeAlta, normalizarPatente, primerFaltante } from "../../../utils/activos/fichaDelActivo.js"
 import {
   conModeloActual,
   modelosSinDiccionario,
@@ -105,9 +106,21 @@ export function useFleetEditForm({ props, emit }) {
     return selectedAssetTagNames.value.join(", ")
   })
 
+  // UN SOLO «NOMBRE» (29-12-2026): la API guarda un nombre.
   const isAssetStepValid = computed(() => {
-    return Boolean(form.value.name.trim() && form.value.displayName.trim())
+    return Boolean(String(form.value.displayName || "").trim())
   })
+
+  // Los avisos contra la flota de la empresa: nombre repetido (no bloquea) y
+  // patente repetida (la API la rechaza con 409).
+  const avisos = computed(() => avisosDeFicha({
+    nombre: form.value.displayName,
+    patente: form.value.patente,
+    id: props.activo?.id,
+    empresa: props.activo?.companyId,
+    activos: props.activos,
+  }))
+  const fechaDeAltaTexto = computed(() => fechaDeAlta(props.activo?.fechaIngreso))
 
   const isDeviceStepValid = computed(() => {
     return Boolean(form.value.imei.trim())
@@ -138,8 +151,8 @@ export function useFleetEditForm({ props, emit }) {
       value: selectedAssetType.value?.label,
     },
     {
-      label: "Perfil",
-      value: selectedOperationalProfile.value?.label,
+      label: "Patente",
+      value: normalizarPatente(form.value.patente) || "Sin patente",
     },
     {
       label: "Etiquetas",
@@ -158,12 +171,8 @@ export function useFleetEditForm({ props, emit }) {
       value: form.value.protocol.toUpperCase(),
     },
     {
-      label: "Ingreso",
-      value: form.value.entryDate,
-    },
-    {
-      label: "Odómetro",
-      value: form.value.odometer,
+      label: "Alta",
+      value: fechaDeAltaTexto.value,
     },
   ])
 
@@ -234,16 +243,6 @@ export function useFleetEditForm({ props, emit }) {
       return isDeviceStepValid.value
     }
 
-    if (index === 3) {
-      return Boolean(
-        form.value.entryDate || form.value.deactivationDate || form.value.suspensionDate,
-      )
-    }
-
-    if (index === 4) {
-      return Boolean(form.value.dailyHourmeter || form.value.totalHourmeter || form.value.odometer)
-    }
-
     return false
   }
 
@@ -266,9 +265,24 @@ export function useFleetEditForm({ props, emit }) {
    * abierto, el error va arriba y junto a su campo, y se abre el paso donde
    * está ese campo para que no quede fuera de la vista.
    */
-  const PASO_DEL_CAMPO = { displayName: 0, capacidadEstanqueL: 0, imei: 2 }
+  const PASO_DEL_CAMPO = { displayName: 0, patente: 0, capacidadEstanqueL: 0, imei: 2 }
+  // «GUARDAR CAMBIOS» ESTA EN TODOS LOS PASOS (29-12-2026): si falta algo,
+  // dice que y abre el paso donde esta, en vez de quedar apagado sin explicar.
   const submitForm = () => {
-    if (!canSaveActivo.value || !props.activo || guardando.value) return
+    if (!props.activo || guardando.value) return
+    const falta = primerFaltante(form.value)
+    if (falta) {
+      errorDeGuardado.value = falta.mensaje
+      campoConError.value = falta.campo
+      currentStep.value = falta.paso
+      return
+    }
+    if (avisos.value.patenteRepetida) {
+      errorDeGuardado.value = `La patente ${normalizarPatente(form.value.patente)} ya la tiene «${avisos.value.patenteRepetida}» en esta empresa.`
+      campoConError.value = "patente"
+      currentStep.value = 0
+      return
+    }
 
     const cuerpo = cuerpoDeEdicionDeActivo(form.value, formOriginal.value)
     if (!Object.keys(cuerpo).length) {
@@ -296,6 +310,8 @@ export function useFleetEditForm({ props, emit }) {
   }
 
   return {
+    avisos,
+    fechaDeAltaTexto,
     steps,
     trackerModelOptions,
     modelosOcultos,

@@ -163,22 +163,11 @@
 
                 <!-- PASO 1: ACTIVO -->
                 <div v-if="currentStep === 0" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <!-- UN SOLO «NOMBRE» Y LA PATENTE (29-12-2026, decisiones de José). El
+                       nombre repetido solo avisa; la patente repetida no se guarda. -->
                   <label class="flex flex-col gap-1">
                     <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Nombre interno *
-                    </span>
-
-                    <input
-                      v-model="form.name"
-                      type="text"
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                      placeholder="GPS CAMIONETA JAC"
-                    />
-                  </label>
-
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Nombre en pantalla *
+                      Nombre *
                     </span>
 
                     <input
@@ -187,7 +176,30 @@
                       :class="campoConError === 'displayName' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
                       class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
                       placeholder="CAMIONETA JAC"
+                      data-prueba="activo-nombre"
                     />
+                    <span v-if="avisos.nombreRepetido" class="text-[10px] font-bold text-amber-700" data-prueba="aviso-nombre-repetido">
+                      Ya hay otro activo llamado «{{ avisos.nombreRepetido }}» en esta empresa. Se puede guardar igual.
+                    </span>
+                  </label>
+
+                  <label class="flex flex-col gap-1">
+                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
+                      Patente
+                    </span>
+
+                    <input
+                      v-model="form.patente"
+                      type="text"
+                      autocapitalize="characters"
+                      :class="campoConError === 'patente' || avisos.patenteRepetida ? 'border-red-400 ring-2 ring-red-400/20' : ''"
+                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold uppercase text-[#172033] outline-none transition placeholder:normal-case placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
+                      placeholder="Opcional, p. ej. ABCD12"
+                      data-prueba="activo-patente"
+                    />
+                    <span v-if="avisos.patenteRepetida" class="text-[10px] font-bold text-red-600" data-prueba="aviso-patente-repetida">
+                      Esa patente ya la tiene «{{ avisos.patenteRepetida }}» en esta empresa.
+                    </span>
                   </label>
 
                   <div class="flex flex-col gap-1 sm:col-span-2">
@@ -225,66 +237,6 @@
                           {{ option.description }}
                         </span>
                       </button>
-                    </div>
-                  </div>
-
-                  <div class="rounded-xl border border-[#102372]/15 bg-[#f8fafc] p-3 sm:col-span-2">
-                    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div class="min-w-0">
-                        <p
-                          class="text-[10px] font-black uppercase tracking-[0.12em] text-[#FF6600]"
-                        >
-                          Perfil operativo
-                        </p>
-
-                        <h4 class="mt-1 text-[13px] font-black text-[#102372]">
-                          {{ selectedOperationalProfile.label }}
-                        </h4>
-
-                        <p class="mt-1 text-[10px] font-semibold leading-relaxed text-slate-500">
-                          {{ selectedOperationalProfile.summary }}
-                        </p>
-                      </div>
-
-                      <span
-                        class="shrink-0 rounded-full bg-[#102372] px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.08em] text-white"
-                      >
-                        Automatico
-                      </span>
-                    </div>
-
-                    <div class="mt-3 grid gap-2 md:grid-cols-2">
-                      <div class="rounded-lg border border-[#d8dee8] bg-white p-2.5">
-                        <p class="text-[9px] font-black uppercase tracking-[0.1em] text-slate-400">
-                          Informes predeterminados
-                        </p>
-
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                          <span
-                            v-for="report in selectedOperationalProfile.reports"
-                            :key="report.id"
-                            class="rounded-md bg-[#eef3ff] px-2 py-1 text-[9px] font-black text-[#102372]"
-                          >
-                            {{ report.label }}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div class="rounded-lg border border-[#d8dee8] bg-white p-2.5">
-                        <p class="text-[9px] font-black uppercase tracking-[0.1em] text-slate-400">
-                          KPIs sugeridos
-                        </p>
-
-                        <div class="mt-2 flex flex-wrap gap-1.5">
-                          <span
-                            v-for="kpi in selectedOperationalProfile.kpis"
-                            :key="kpi"
-                            class="rounded-md bg-[#fff7ed] px-2 py-1 text-[9px] font-black text-[#FF6600]"
-                          >
-                            {{ kpi }}
-                          </span>
-                        </div>
-                      </div>
                     </div>
                   </div>
 
@@ -615,119 +567,26 @@
                   </div>
                 </div>
 
-                <!-- PASO 4: FECHAS. La plataforma todavía no las guarda: se
-                     muestran deshabilitadas con el motivo (17-12-2026). -->
-                <div v-else-if="currentStep === 3" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <p class="text-[11px] font-semibold text-slate-500 sm:col-span-3" data-prueba="activo-fechas-motivo">
-                    La plataforma todavía no guarda estas fechas: por eso no se pueden editar.
-                  </p>
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Ingreso
-                    </span>
-
-                    <CampoFecha
-                      v-model="form.entryDate"
-                      disabled
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                    />
-                  </label>
-
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Baja
-                    </span>
-
-                    <CampoFecha
-                      v-model="form.deactivationDate"
-                      disabled
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                    />
-                  </label>
-
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Suspensión
-                    </span>
-
-                    <CampoFecha
-                      v-model="form.suspensionDate"
-                      disabled
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                    />
-                  </label>
-                </div>
-
-                <!-- PASO 5: MÉTRICAS. El horómetro y el odómetro salen del
-                     equipo; un valor inicial no tiene dónde guardarse. -->
-                <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <p class="text-[11px] font-semibold text-slate-500 sm:col-span-3" data-prueba="activo-metricas-motivo">
-                    El horómetro y el odómetro salen del equipo GPS: la plataforma no guarda un valor
-                    inicial escrito a mano.
-                  </p>
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Horómetro diario
-                    </span>
-
-                    <CampoNumero
-                      v-model="form.dailyHourmeter"
-                      disabled
-                      :decimales="1"
-                      min="0"
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                      placeholder="6.5"
-                    />
-                  </label>
-
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Horómetro total
-                    </span>
-
-                    <CampoNumero
-                      v-model="form.totalHourmeter"
-                      disabled
-                      :decimales="1"
-                      min="0"
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                      placeholder="1240.8"
-                    />
-                  </label>
-
-                  <label class="flex flex-col gap-1">
-                    <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-                      Odómetro
-                    </span>
-
-                    <CampoNumero
-                      v-model="form.odometer"
-                      disabled
-                      :decimales="0"
-                      min="0"
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                      placeholder="125430"
-                    />
-                  </label>
-
-                  <div class="rounded-xl border border-[#d8dee8] bg-[#f8fafc] p-3 sm:col-span-3">
-                    <p class="text-[11px] font-black text-[#102372]">Resumen de cambios</p>
-
-                    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <div
-                        v-for="item in summaryItems"
-                        :key="item.label"
-                        class="rounded-lg border border-[#e2e8f0] bg-white px-3 py-2"
-                      >
-                        <p class="text-[9px] font-black uppercase tracking-[0.1em] text-slate-400">
-                          {{ item.label }}
-                        </p>
-
-                        <p class="mt-1 truncate text-[11px] font-black text-[#172033]">
-                          {{ item.value || "-" }}
-                        </p>
-                      </div>
-                    </div>
+                <!-- PASO 4: FECHA DE ALTA Y LECTURAS (29-12-2026). Solo lectura: las
+                     fechas y métricas iniciales no tienen dónde guardarse. -->
+                <div v-else class="grid grid-cols-1 gap-3" data-prueba="activo-paso-alta">
+                  <div class="rounded-xl border border-[#d8dee8] bg-white p-3">
+                    <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Fecha de alta</p>
+                    <p class="mt-1 text-[14px] font-black text-[#102372]" data-prueba="activo-fecha-alta">{{ fechaDeAltaTexto }}</p>
+                    <p class="mt-1 text-[10px] font-semibold text-slate-500">La registra la plataforma al crear el activo; no se edita.</p>
+                  </div>
+                  <div class="rounded-xl border border-[#d8dee8] bg-white p-3" data-prueba="activo-lecturas">
+                    <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Odómetro y horómetro</p>
+                    <p class="mt-1 text-[11px] font-semibold leading-relaxed text-[#172033]">
+                      Salen del equipo GPS (del tablero, si el vehículo tiene CAN) y se actualizan solos: aquí no se
+                      escriben. Las mantenciones por kilometraje u horas usan esa misma lectura.
+                    </p>
+                    <a
+                      v-if="activo?.companyId"
+                      :href="`/app/${activo.companyId}/mantenciones`"
+                      class="mt-2 inline-flex text-[11px] font-black text-[#102372] underline hover:text-[#FF6600]"
+                      data-prueba="activo-ir-mantenciones"
+                    >Ver las mantenciones de la flota</a>
                   </div>
                 </div>
               </div>
@@ -753,17 +612,17 @@
               <button
                 v-if="currentStep < steps.length - 1"
                 type="button"
-                class="h-10 cursor-pointer rounded-lg bg-[#102372] px-4 text-[11px] font-black text-white shadow-sm transition hover:bg-[#0c1b59]"
+                class="h-10 cursor-pointer rounded-lg border border-[#102372]/25 bg-white px-4 text-[11px] font-black text-[#102372] shadow-sm transition hover:border-[#FF6600] hover:text-[#FF6600]"
                 @click="nextStep"
               >
                 Continuar
               </button>
 
+              <!-- EN TODOS LOS PASOS (29-12-2026): si falta algo, lo dice y abre el paso. -->
               <button
-                v-else
                 type="button"
                 class="h-10 cursor-pointer rounded-lg bg-[#FF6600] px-4 text-[11px] font-black text-white shadow-sm transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
-                :disabled="!canSaveActivo || guardando"
+                :disabled="guardando"
                 data-prueba="activo-guardar"
                 @click="submitForm"
               >
@@ -778,7 +637,6 @@
 </template>
 
 <script setup>
-import CampoFecha from "../../ui/CampoFecha.vue"
 import CampoNumero from "../../ui/CampoNumero.vue"
 import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"
@@ -820,6 +678,11 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // La flota de la empresa, para avisar un nombre o una patente repetidos.
+  activos: {
+    type: Array,
+    default: () => [],
+  },
 })
 
 const emit = defineEmits(["update:modelValue", "update-activo"])
@@ -839,7 +702,6 @@ const {
   selectedTrackerModel,
   selectedTrackerModelLabel,
   selectedAssetType,
-  selectedOperationalProfile,
   selectedAssetTags,
   selectedAssetTagNames,
   canSaveActivo,
@@ -852,6 +714,8 @@ const {
   guardando,
   errorDeGuardado,
   campoConError,
+  avisos,
+  fechaDeAltaTexto,
 } = useFleetEditForm({ props, emit })
 
 const isAssetTagSelected = (tagId) => {

@@ -16,6 +16,8 @@
  * sobre algo que para el operador paso anoche.
  */
 
+import { antiguedadEnPalabras } from "../formatoHora.js"
+
 const ZONA = "America/Santiago"
 
 const FORMATO = new Intl.DateTimeFormat("es-CL", {
@@ -86,6 +88,25 @@ export const formatLastReportLabel = (valor, { ahora = new Date(), fallback = "-
   if (p.year === hoy.year) return `${p.day}-${p.month} ${p.hour}:${p.minute}`
 
   return `${p.day}-${p.month}-${p.year}`
+}
+
+/**
+ * LA CELDA «ULT. REPORTE» DE FLOTA (29-12-2026, decision de José):
+ * «28-12-2026 14:05 · hace 5 min», con el nivel de antiguedad del terminal:
+ * hasta una hora «normal», desde una hora «ambar», desde un dia «rojo».
+ */
+export const celdaDeUltimoReporte = (valor, { ahora = new Date() } = {}) => {
+  const fecha = parseReportDate(valor)
+
+  if (!fecha) return null
+
+  const p = partesEnChile(fecha)
+  const segundos = Math.max(0, ((parseReportDate(ahora) || new Date()).getTime() - fecha.getTime()) / 1000)
+
+  return {
+    texto: `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute} · ${antiguedadEnPalabras(segundos)}`,
+    nivel: segundos >= 86400 ? "rojo" : segundos >= 3600 ? "ambar" : "normal",
+  }
 }
 
 /** La fecha y hora completas, para el tooltip. Nunca es relativa. */

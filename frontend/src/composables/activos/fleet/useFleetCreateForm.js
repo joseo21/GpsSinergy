@@ -1,5 +1,6 @@
 import { computed, ref, watch } from "vue"
 import { campoDelError } from "../../../utils/activos/edicionDeActivo.js"
+import { avisosDeFicha, normalizarPatente, primerFaltante } from "../../../utils/activos/fichaDelActivo.js"
 
 import {
   buildFleetCreatePayload,
@@ -123,9 +124,17 @@ export function useFleetCreateForm({ props, emit }) {
     return selectedAssetTagNames.value.join(" · ")
   })
 
+  // UN SOLO «NOMBRE» (29-12-2026).
   const isAssetStepValid = computed(() => {
-    return Boolean(form.value.name.trim() && form.value.displayName.trim())
+    return Boolean(String(form.value.displayName || "").trim())
   })
+
+  const avisos = computed(() => avisosDeFicha({
+    nombre: form.value.displayName,
+    patente: form.value.patente,
+    empresa: props.empresa,
+    activos: props.activos,
+  }))
 
   const isDeviceStepValid = computed(() => {
     return Boolean(form.value.trackerModel && form.value.imei.trim())
@@ -156,8 +165,8 @@ export function useFleetCreateForm({ props, emit }) {
       value: selectedAssetType.value?.label,
     },
     {
-      label: "Perfil",
-      value: selectedOperationalProfile.value?.label,
+      label: "Patente",
+      value: normalizarPatente(form.value.patente) || "Sin patente",
     },
     {
       label: "Etiquetas",
@@ -246,16 +255,6 @@ export function useFleetCreateForm({ props, emit }) {
       return isDeviceStepValid.value
     }
 
-    if (index === 3) {
-      return Boolean(
-        form.value.entryDate || form.value.deactivationDate || form.value.suspensionDate,
-      )
-    }
-
-    if (index === 4) {
-      return Boolean(form.value.dailyHourmeter || form.value.totalHourmeter || form.value.odometer)
-    }
-
     return false
   }
 
@@ -284,9 +283,24 @@ export function useFleetCreateForm({ props, emit }) {
    * formulario se cerraba igual y lo escrito se perdía. Ahora se queda
    * abierto, en el paso del campo con el error.
    */
-  const PASO_DEL_CAMPO = { displayName: 0, capacidadEstanqueL: 0, imei: 2 }
+  const PASO_DEL_CAMPO = { displayName: 0, patente: 0, capacidadEstanqueL: 0, imei: 2 }
+  // «Crear activo» en todos los pasos (29-12-2026): si falta algo, lo dice y
+  // abre el paso donde esta.
   const submitForm = () => {
-    if (!canSaveActivo.value || guardando.value) return
+    if (guardando.value) return
+    const falta = primerFaltante(form.value, { pideModelo: true })
+    if (falta) {
+      errorDeGuardado.value = falta.mensaje
+      campoConError.value = falta.campo
+      currentStep.value = falta.paso
+      return
+    }
+    if (avisos.value.patenteRepetida) {
+      errorDeGuardado.value = `La patente ${normalizarPatente(form.value.patente)} ya la tiene «${avisos.value.patenteRepetida}» en esta empresa.`
+      campoConError.value = "patente"
+      currentStep.value = 0
+      return
+    }
 
     guardando.value = true
     errorDeGuardado.value = ""
@@ -308,6 +322,7 @@ export function useFleetCreateForm({ props, emit }) {
   }
 
   return {
+    avisos,
     steps,
     trackerModelOptions,
     modelosOcultos,

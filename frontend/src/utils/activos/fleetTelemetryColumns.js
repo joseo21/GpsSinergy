@@ -23,7 +23,7 @@ export const FLEET_TELEMETRY_COLUMNS = [
   { key: "vehiculo", label: "Activo", width: "160px", locked: true },
   { key: "velocidad", label: "Vel.", width: "82px", align: "right" },
   { key: "lastPosition", label: "Direccion", width: "240px", grow: true, minWidth: "180px" },
-  { key: "datosUlt", label: "Ult. reporte", width: "110px" },
+  { key: "datosUlt", label: "Ult. reporte", width: "175px" },
   { key: "canSummary", label: "Resumen CAN", width: "175px", defaultVisible: false },
   { key: "coordinates", label: "Coord.", width: "145px", defaultVisible: false },
   { key: "gpsFix", label: "Fix GPS", width: "90px", defaultVisible: false },

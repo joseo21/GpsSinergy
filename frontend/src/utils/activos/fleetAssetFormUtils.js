@@ -60,19 +60,15 @@ export const fleetCreateFormSteps = [
     eyebrow: "Módulo 03",
     title: "Dispositivo GPS",
   },
+  // FECHAS Y METRICAS INICIALES SE SACARON (29-12-2026, decision de José):
+  // la plataforma no tiene donde guardarlas. Queda un paso de solo lectura con
+  // la fecha de alta y de donde salen el odometro y el horometro.
   {
-    key: "admin",
-    label: "Fechas",
-    helper: "Ciclo",
+    key: "alta",
+    label: "Alta",
+    helper: "Fecha y lecturas",
     eyebrow: "Módulo 04",
-    title: "Fechas administrativas",
-  },
-  {
-    key: "metrics",
-    label: "Métricas",
-    helper: "Iniciales",
-    eyebrow: "Módulo 05",
-    title: "Métricas iniciales",
+    title: "Fecha de alta y lecturas",
   },
 ]
 
@@ -140,6 +136,7 @@ export const createEmptyFleetEditForm = () => ({
   protocol: "tcp",
   name: "",
   displayName: "",
+  patente: "",
   description: "",
   entryDate: "",
   deactivationDate: "",
@@ -160,6 +157,7 @@ export const createEmptyFleetCreateForm = () => ({
   protocol: "tcp",
   name: "",
   displayName: "",
+  patente: "",
   description: "",
   entryDate: new Date().toISOString().slice(0, 10),
   deactivationDate: "",
@@ -261,6 +259,8 @@ export const createFleetEditFormFromActivo = (
         : "",
 
     imei: activo.imei && activo.imei !== "-" ? String(activo.imei) : "",
+
+    patente: String(activo.patente || activo.patent || "").trim(),
 
     protocol:
       activo.protocol && activo.protocol !== "-" ? String(activo.protocol).toLowerCase() : "tcp",
@@ -443,9 +443,12 @@ export const buildFleetCreatePayload = ({
 
     protocol: form.protocol || "tcp",
 
-    name: form.name.trim(),
+    // Un solo nombre (29-12-2026): el que se escribe en «Nombre».
+    name: form.displayName.trim(),
 
     displayName: form.displayName.trim(),
+
+    patente: String(form.patente || "").replace(/\s+/g, " ").trim().toUpperCase(),
 
     description: form.description.trim(),
 

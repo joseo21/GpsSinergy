@@ -83,7 +83,17 @@
               <SvgIcon name="tables" /> Columnas
               <SvgIcon name="chevron-right" class="columns-chevron" />
             </button>
-            <div v-if="showColumnMenu" class="columns-menu">
+            <!-- Desde el encabezado de la tabla (clic derecho o mantener
+                 presionado, 29-12-2026) se abre junto al punto, en el `body`. -->
+            <Teleport to="body" :disabled="!columnMenuPos">
+            <div
+              v-if="showColumnMenu"
+              ref="columnMenuPanel"
+              class="columns-menu"
+              :class="{ 'columns-menu--fijo': columnMenuPos }"
+              :style="columnMenuPos ? { left: `${Math.min(columnMenuPos.x, innerWidthActual - 218)}px`, top: `${columnMenuPos.y}px` } : null"
+              data-prueba="panel-columnas"
+            >
               <strong>Columnas visibles</strong>
               <button
                 v-for="column in configurableColumns"
@@ -96,6 +106,7 @@
                 {{ column.label }}
               </button>
             </div>
+            </Teleport>
           </div>
         </header>
         <div ref="tableScroll" class="table-scroll">
@@ -108,7 +119,13 @@
               <col v-if="isColumnVisible('mileage')" class="col-mileage" />
               <col v-if="isColumnVisible('actions')" class="col-actions" />
             </colgroup>
-            <thead>
+            <thead
+              @contextmenu.prevent="abrirColumnasEn({ x: $event.clientX, y: $event.clientY })"
+              @pointerdown="pulsacion.empezar($event)"
+              @pointermove="pulsacion.mover($event)"
+              @pointerup="pulsacion.cancelar()"
+              @pointercancel="pulsacion.cancelar()"
+            >
               <tr>
                 <th v-for="column in visibleSortableColumns" :key="column.key" :class="`columna-${column.key}`" :aria-sort="fleetSort.key === column.key ? (fleetSort.direction === 1 ? 'ascending' : 'descending') : 'none'">
                   <button type="button" class="fleet-sort-button" @click="sortFleet(column.key)">
@@ -316,6 +333,7 @@
 </template>
 
 <script setup>
+import { usePulsacionLarga } from "../../composables/ui/usePulsacionLarga.js"
 import CampoFecha from "../ui/CampoFecha.vue"
 import { computed, nextTick, onActivated, onDeactivated, onBeforeUnmount, onMounted, ref, watch } from "vue"
 const filtrosAbiertos = ref(false)
@@ -389,10 +407,26 @@ const toggleColumn = (columnKey) => {
 }
 const toggleColumnMenu = () => {
   activeMaintenanceMenu.value = null
+  columnMenuPos.value = null
   showColumnMenu.value = !showColumnMenu.value
 }
+const columnMenuPos = ref(null)
+const columnMenuPanel = ref(null)
+const innerWidthActual = typeof window === "undefined" ? 1440 : window.innerWidth
+const abrirColumnasEn = (punto) => {
+  activeMaintenanceMenu.value = null
+  columnMenuPos.value = punto
+  showColumnMenu.value = true
+}
+const pulsacion = usePulsacionLarga(abrirColumnasEn)
+const cerrarColumnasConEsc = (e) => { if (e.key === "Escape") showColumnMenu.value = false }
+watch(showColumnMenu, (abierto) => {
+  window.removeEventListener("keydown", cerrarColumnasConEsc)
+  if (abierto) window.addEventListener("keydown", cerrarColumnasConEsc)
+})
+onBeforeUnmount(() => window.removeEventListener("keydown", cerrarColumnasConEsc))
 const closeMenusOnOutsideClick = (event) => {
-  if (showColumnMenu.value && !columnMenuRoot.value?.contains(event.target)) {
+  if (showColumnMenu.value && !columnMenuRoot.value?.contains(event.target) && !columnMenuPanel.value?.contains(event.target)) {
     showColumnMenu.value = false
   }
   if (!event.target.closest?.(".maintenance-selector")) {
@@ -1106,6 +1140,11 @@ watch([fleetPage, fleetPageSize, sortedFleetItems], () => {
 }
 .columns-button[aria-expanded="true"] .columns-chevron {
   transform: rotate(-90deg);
+}
+.columns-menu.columns-menu--fijo {
+  position: fixed;
+  right: auto;
+  z-index: var(--capa-menu-contextual);
 }
 .columns-menu {
   position: absolute;

@@ -11,11 +11,9 @@
  *   y además        «-» en las fechas, horómetros y descripción vacíos
  *
  * Ahora va SOLO lo que cambió, con el nombre de campo de la API
- * (`CAMPOS_EDITABLES` de `api/main.py`). La API guarda UN nombre (`nombre`):
- * el formulario tiene «Nombre interno» y «Nombre en pantalla», y se guarda
- * el que se cambió (si cambian los dos, el de pantalla, que es el que se ve).
- * Las fechas y las métricas iniciales no tienen dónde guardarse y el
- * formulario las muestra deshabilitadas con su motivo.
+ * (`CAMPOS_EDITABLES` de `api/main.py`). La API guarda UN nombre (`nombre`)
+ * y desde el 29-12-2026 el formulario tiene un solo campo «Nombre», mas la
+ * patente. Las fechas y métricas iniciales se sacaron del formulario.
  */
 const texto = (v) => String(v ?? "").trim()
 const ids = (lista) => [...new Set((Array.isArray(lista) ? lista : []).map(String))].sort()
@@ -23,10 +21,13 @@ const numeroOVacio = (v) => (v === "" || v === null || v === undefined ? null : 
 
 export const cuerpoDeEdicionDeActivo = (form = {}, original = {}) => {
   const cuerpo = {}
-  const nombrePantalla = texto(form.displayName)
-  const nombreInterno = texto(form.name)
-  if (nombrePantalla && nombrePantalla !== texto(original.displayName)) cuerpo.vehiculo = nombrePantalla
-  else if (nombreInterno && nombreInterno !== texto(original.name)) cuerpo.vehiculo = nombreInterno
+  // UN SOLO «NOMBRE» (29-12-2026, decision de José): el formulario ya no tiene
+  // «Nombre interno»; lo escrito en «Nombre» es el nombre del activo.
+  const nombre = texto(form.displayName)
+  if (nombre && nombre !== texto(original.displayName)) cuerpo.vehiculo = nombre
+  // La patente (0075): en mayusculas y sin espacios de mas; vacia es null.
+  const patente = texto(form.patente).replace(/\s+/g, " ").toUpperCase()
+  if (patente !== texto(original.patente).replace(/\s+/g, " ").toUpperCase()) cuerpo.patente = patente || null
 
   if (form.assetType && form.assetType !== original.assetType) {
     cuerpo.assetType = form.assetType
@@ -54,6 +55,7 @@ export const cuerpoDeEdicionDeActivo = (form = {}, original = {}) => {
 export const campoDelError = (mensaje = "") => {
   const m = String(mensaje).toLowerCase()
   if (m.includes("imei")) return "imei"
+  if (m.includes("patente")) return "patente"
   if (m.includes("capacidad") || m.includes("estanque")) return "capacidadEstanqueL"
   if (m.includes("nombre")) return "displayName"
   return ""

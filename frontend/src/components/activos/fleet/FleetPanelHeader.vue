@@ -189,6 +189,7 @@
       <ColumnVisibilityMenu
         v-if="activeSection === 'activos'"
         :is-open="showColumns"
+        :posicion="posicionColumnas"
         :visible-columns="visibleColumns"
         :configurable-columns="configurableColumns"
         :filtered-configurable-columns="filteredConfigurableColumns"
@@ -210,6 +211,7 @@ import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
 import SegmentedTabs from "../../ui/SegmentedTabs.vue"
 
 const props = defineProps({
+  posicionColumnas: { type: Object, default: null },
   tablaCompleta: { type: Boolean, default: false },
   activeSection: {
     type: String,

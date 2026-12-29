@@ -15,10 +15,14 @@ test("sin cambios no manda nada", () => {
 
 test("el nombre va como `vehiculo`, el campo que la API guarda", () => {
   assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, displayName: "Camión norte" }, ORIGINAL), { vehiculo: "Camión norte" })
-  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, name: "Interno 7" }, ORIGINAL), { vehiculo: "Interno 7" },
-    "cambiar solo el nombre interno también se guarda")
-  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, name: "Interno 7", displayName: "Pantalla 7" }, ORIGINAL),
-    { vehiculo: "Pantalla 7" }, "si cambian los dos, el de pantalla")
+  // Un solo «Nombre» desde el 29-12-2026: `name` ya no es un campo del formulario.
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, name: "Interno 7" }, ORIGINAL), {})
+})
+
+test("la patente va en mayusculas y sin espacios de mas; borrarla manda null", () => {
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, patente: " abcd  12 " }, ORIGINAL), { patente: "ABCD 12" })
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, patente: "" }, { ...ORIGINAL, patente: "ABCD12" }), { patente: null })
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...ORIGINAL, patente: "abcd12" }, { ...ORIGINAL, patente: "ABCD12" }), {})
 })
 
 test("tipo, modelo, IMEI, descripción, etiquetas, estanque y marcas, con los nombres de la API", () => {

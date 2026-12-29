@@ -5,6 +5,8 @@
       class="flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-lg border bg-[#f8fafc] text-[#102372] transition hover:bg-white hover:text-[#FF6600]"
       :class="isOpen ? 'border-[#FF6600] bg-[#fff7ed] text-[#FF6600]' : 'border-[#d8dee8]'"
       :title="buttonTitle"
+      data-prueba="boton-columnas"
+      @pointerdown.stop
       @click.stop="$emit('toggle')"
     >
       <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" aria-hidden="true">
@@ -17,11 +19,20 @@
       </svg>
     </button>
 
+    <!-- ABRIR DONDE SE HIZO CLIC (29-12-2026): con `posicion` (clic derecho en el
+         encabezado, o mantener presionado en el telefono) el panel va al `body`,
+         fijo junto al punto y dentro de la pantalla; sin ella, bajo el boton. -->
+    <Teleport to="body" :disabled="!posicion">
     <div
       v-if="isOpen"
-      class="absolute right-0 top-[42px] z-50 w-[270px] overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-2xl"
+      ref="panel"
+      class="z-50 w-[270px] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-2xl"
+      :class="posicion ? 'fixed' : 'absolute right-0 top-[42px]'"
+      :style="estiloFijo"
+      data-prueba="panel-columnas"
       @click.stop
       @pointerdown.stop
+      @contextmenu.prevent
     >
       <div class="border-b border-[#edf1f5] bg-[#f8fafc] px-3 py-2">
         <div class="flex items-center justify-between gap-2">
@@ -126,11 +137,14 @@
         </div>
       </div>
     </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-defineProps({
+import { computed, onBeforeUnmount, watch } from "vue"
+
+const props = defineProps({
   isOpen: {
     type: Boolean,
     default: false,
@@ -163,7 +177,38 @@ defineProps({
     type: String,
     default: "Filtrar columnas visibles",
   },
+  /** { x, y } en la pantalla: el panel se abre ahi en vez de bajo el boton. */
+  posicion: {
+    type: Object,
+    default: null,
+  },
 })
 
-defineEmits(["toggle", "reset", "tidy", "update-search", "toggle-column"])
+const emit = defineEmits(["toggle", "reset", "tidy", "update-search", "toggle-column"])
+
+const ANCHO = 270
+const ALTO = 360
+const estiloFijo = computed(() => {
+  if (!props.posicion || typeof window === "undefined") return {}
+  const x = Math.min(Math.max(8, props.posicion.x), window.innerWidth - Math.min(ANCHO, window.innerWidth - 16) - 8)
+  const y = Math.min(Math.max(8, props.posicion.y), Math.max(8, window.innerHeight - ALTO - 8))
+  return { left: `${x}px`, top: `${y}px`, zIndex: "var(--capa-menu-contextual)" }
+})
+
+// Esc y el clic afuera lo cierran (el que lo abre escucha `toggle`).
+const alTeclado = (e) => { if (e.key === "Escape") emit("toggle") }
+const alClicAfuera = () => emit("toggle")
+const soltar = () => {
+  window.removeEventListener("keydown", alTeclado)
+  document.removeEventListener("pointerdown", alClicAfuera)
+}
+watch(() => props.isOpen, (abierto) => {
+  soltar()
+  if (abierto && typeof window !== "undefined") {
+    window.addEventListener("keydown", alTeclado)
+    // El clic que lo abrio no lo cierra: se escucha desde el siguiente.
+    setTimeout(() => { if (props.isOpen) document.addEventListener("pointerdown", alClicAfuera) }, 0)
+  }
+})
+onBeforeUnmount(soltar)
 </script>

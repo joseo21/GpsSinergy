@@ -46,6 +46,8 @@
           :use-geofence-location-address="useGeofenceLocationAddress"
           :column-preferences="fleetTableColumnPreferences"
           :tabla-completa="tablaCompleta"
+          :anchos-de-persona="anchosDePersona"
+          @anchos-de-persona="guardarAnchosDePersona"
           @alternar-tabla-completa="tablaCompleta = !tablaCompleta"
           :itinerary-context-request="itineraryContextRequest"
           class="min-h-0 flex-1"
@@ -160,6 +162,8 @@
       v-model="showActivoModal"
       :asset-tags="activeAssetTags"
       :imei-inicial="imeiParaAlta"
+      :activos="permittedMapActivos"
+      :empresa="activeCompanyId"
       @add-activo="handleAddActivo"
     />
 
@@ -168,6 +172,7 @@
       v-model="showEditActivoModal"
       :activo="editingActivo"
       :asset-tags="activeAssetTags"
+      :activos="permittedMapActivos"
       @update-activo="handleUpdateActivo"
     />
 
@@ -593,6 +598,23 @@ const cambiarEleccionDelMapa = (eleccion) => {
 onBeforeUnmount(() => clearTimeout(relojDelMapa))
 const activosDibujadosEnMapa = computed(() =>
   permittedMapActivos.value.filter((a) => seVe(eleccionDelMapa.value, a.id) || String(a.id) === String(selectedId.value)))
+
+// LOS ANCHOS DE COLUMNA DE LA PERSONA (29-12-2026, fleet-0): se recuerdan en
+// `/api/me/preferences` sin tener que guardar la vista, y solo al arrastrar.
+const CLAVE_ANCHOS = "flota-anchos-columnas"
+const anchosDePersona = ref({})
+asegurarPreferencias().then(() => {
+  const guardados = leerPreferencia(CLAVE_ANCHOS)
+  if (guardados && typeof guardados === "object" && !Array.isArray(guardados)) anchosDePersona.value = guardados
+}).catch(() => {})
+let relojAnchos
+const guardarAnchosDePersona = (anchos) => {
+  clearTimeout(relojAnchos)
+  relojAnchos = setTimeout(() => {
+    guardarPreferencia(CLAVE_ANCHOS, anchos || {}).catch((e) => avisarPedido("[anchos] no se pudieron guardar:", e))
+  }, 600)
+}
+onBeforeUnmount(() => clearTimeout(relojAnchos))
 
 // LA TABLA EN PANTALLA COMPLETA (28-12-2026, funcion autorizada «h»): esconde
 // el mapa (v-show: no se desmonta) y vuelve con Esc o al salir de Activos.

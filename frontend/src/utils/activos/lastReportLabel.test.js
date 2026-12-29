@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import {
+import { celdaDeUltimoReporte,
   formatLastReportLabel,
   formatLastReportTitle,
   getLastReportTime,
@@ -77,4 +77,12 @@ test("ordenar usa el instante real y no la etiqueta", () => {
 test("se aceptan los distintos nombres del campo", () => {
   assert.equal(getLastReportTime({ lastReport: "2026-09-23T14:00:00Z" }), 1790172000000)
   assert.equal(getLastReportTime({}), null)
+})
+
+test("la celda de Flota: fecha, hora y antiguedad, con el color del terminal", () => {
+  const ahora = new Date("2026-12-28T17:10:00Z") // 14:10 en Chile (verano)
+  assert.deepEqual(celdaDeUltimoReporte("2026-12-28T17:05:00Z", { ahora }), { texto: "28-12-2026 14:05 · hace 5 min", nivel: "normal" })
+  assert.equal(celdaDeUltimoReporte("2026-12-28T15:00:00Z", { ahora }).nivel, "ambar")
+  assert.deepEqual(celdaDeUltimoReporte("2026-12-25T17:05:00Z", { ahora }), { texto: "25-12-2026 14:05 · hace 3 días", nivel: "rojo" })
+  assert.equal(celdaDeUltimoReporte(null, { ahora }), null)
 })

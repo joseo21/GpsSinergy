@@ -224,6 +224,18 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     }
   }
 
+  // CONGELAR LOS ANCHOS (29-12-2026, fleet-0): al empezar a arrastrar un
+  // borde, cada columna queda con el ancho que se VE; asi cambia solo la
+  // arrastrada y la tabla deja de repartir el sobrante entre las demas.
+  const setColumnWidths = (anchos = {}) => {
+    const siguientes = { ...columnWidthsByKey.value }
+    for (const [key, width] of Object.entries(anchos || {})) {
+      const column = safeColumns.value.find((item) => item.key === key)
+      if (column) siguientes[key] = clampColumnWidth(width, parseColumnWidth(column.width))
+    }
+    columnWidthsByKey.value = siguientes
+  }
+
   const moveColumn = (sourceColumnKey, targetColumnKey) => {
     if (!sourceColumnKey || !targetColumnKey || sourceColumnKey === targetColumnKey) return
 
@@ -274,6 +286,7 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     getColumnPreferences,
     applyColumnPreferences,
     setColumnWidth,
+    setColumnWidths,
     moveColumn,
   }
 }

@@ -11,6 +11,7 @@
       :sort-column-key="sortColumnKey"
       :can-create-assets="canCreateAssets"
       :show-columns="showColumns"
+      :posicion-columnas="posicionColumnas"
       :visible-columns="activeHeaderVisibleColumns"
       :configurable-columns="activeHeaderConfigurableColumns"
       :filtered-configurable-columns="activeHeaderFilteredConfigurableColumns"
@@ -72,6 +73,8 @@
       @select="handleRowClick"
       @toggle-sort="handleToggleSort"
       @resize-column="handleSetColumnWidth"
+      @congelar-anchos="handleFreezeWidths"
+      @abrir-columnas="abrirColumnasEn"
       @move-column="handleMoveColumn"
       @open-context-menu="handleTableContextMenu"
       @route-selected="$emit('route-selected', $event)"
@@ -160,6 +163,8 @@ import {
 const { isPlatformAdmin: esAdminDePlataforma } = useAuthSession()
 
 const props = defineProps({
+  // Los anchos de columna de la persona (/api/me/preferences), ganan a los de la vista.
+  anchosDePersona: { type: Object, default: () => ({}) },
   tablaCompleta: { type: Boolean, default: false },
   activos: {
     type: Array,
@@ -277,6 +282,7 @@ const emit = defineEmits([
   "select-vehicle-asset-group",
   "update:column-preferences",
   "alternar-tabla-completa",
+  "anchos-de-persona",
 ])
 
 const showColumns = ref(false)
@@ -436,6 +442,7 @@ const {
   getColumnPreferences,
   applyColumnPreferences,
   setColumnWidth,
+  setColumnWidths,
   moveColumn,
 } = useFleetColumns({
   columns: fleetColumns,
@@ -564,18 +571,31 @@ const {
   search: computed(() => props.search),
 })
 
+const posicionColumnas = ref(null)
 const toggleColumnsDropdown = () => {
   closeDeviceContextMenu()
+  posicionColumnas.value = null
   showColumns.value = !showColumns.value
+}
+// Desde el encabezado de la tabla (clic derecho o mantener presionado).
+const abrirColumnasEn = (punto) => {
+  closeDeviceContextMenu()
+  posicionColumnas.value = punto
+  showColumns.value = true
 }
 
 const emitColumnPreferences = () => {
   emit("update:column-preferences", getColumnPreferences())
 }
 
+// LOS ANCHOS DE CADA PERSONA (29-12-2026): viajan aparte de la vista guardada
+// para que se recuerden sin tener que guardar la vista.
+const emitAnchosDePersona = () => emit("anchos-de-persona", { ...getColumnPreferences().columnWidthsByKey })
+
 const handleResetColumns = () => {
   resetColumns()
   emitColumnPreferences()
+  emitAnchosDePersona()
 }
 
 // Reacomoda conservando la seleccion; hay que persistir igual, porque el
@@ -583,6 +603,7 @@ const handleResetColumns = () => {
 const handleTidyColumns = () => {
   tidyColumns()
   emitColumnPreferences()
+  emitAnchosDePersona()
 }
 
 const toggleColumnKey = (columnKey) => {
@@ -603,6 +624,11 @@ const toggleColumnKey = (columnKey) => {
 const handleSetColumnWidth = (columnKey, width) => {
   setColumnWidth(columnKey, width)
   emitColumnPreferences()
+  emitAnchosDePersona()
+}
+
+const handleFreezeWidths = (anchos) => {
+  setColumnWidths(anchos)
 }
 
 const handleMoveColumn = (sourceColumnKey, targetColumnKey) => {
@@ -634,16 +660,24 @@ const handleShowAllAssets = () => {
   emit("ver-todos")
 }
 
+const aplicarAnchosDePersona = () => {
+  if (props.anchosDePersona && Object.keys(props.anchosDePersona).length) {
+    applyColumnPreferences({ columnWidthsByKey: props.anchosDePersona })
+  }
+}
+
 watch(
   () => props.columnPreferences,
   (preferences) => {
     applyColumnPreferences(preferences)
+    aplicarAnchosDePersona()
   },
   {
     deep: true,
     immediate: true,
   },
 )
+watch(() => props.anchosDePersona, aplicarAnchosDePersona, { deep: true })
 
 onMounted(() => {
   emitColumnPreferences()
