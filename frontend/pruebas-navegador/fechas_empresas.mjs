@@ -18,6 +18,9 @@ import { strict as assert } from "node:assert"
 import { firefox } from "playwright"
 
 import { CATALOGO_ADMINISTRACION, EMPRESAS, USUARIO, para } from "./datos.mjs"
+// El periodo de la Bandeja es UN control desde el 29-12-2026 (alerts-0): se abre su panel.
+const abrirFecha = async (pg) => { if (!(await pg.locator("[data-prueba='bandeja-fecha-panel']").isVisible())) await pg.locator("[data-prueba='bandeja-fecha-boton']").click() }
+
 
 const BASE = process.env.BASE_URL
 const ANCHOS = [["1440", 1440, 900, 1], ["1024", 1024, 768, 1], ["zoom125", 1229, 691, 1.25],
@@ -69,9 +72,9 @@ for (const idioma of IDIOMAS) {
       const desde = p.locator("[data-prueba='bandeja-desde']")
       const hasta = p.locator("[data-prueba='bandeja-hasta']")
       if ((await desde.getAttribute("placeholder")) !== "dd-mm-aaaa") falla(`Bandeja: el campo dice «${await desde.getAttribute("placeholder")}»`)
-      await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer"); await p.waitForTimeout(500)
+      await abrirFecha(p); await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer"); await p.waitForTimeout(500)
       if ((await desde.inputValue()) !== cl(AYER)) falla(`Bandeja: «Ayer» muestra «${await desde.inputValue()}»`)
-      await desde.fill(""); await desde.type("05-12-2026"); await desde.press("Tab"); await p.waitForTimeout(700)
+      await abrirFecha(p); await desde.fill(""); await desde.type("05-12-2026"); await desde.press("Tab"); await p.waitForTimeout(700)
       if (ultimo("/api/alertas/grupos")?.query.fechaDesde !== "2026-12-05") falla(`Bandeja: escribir 05-12-2026 pidió ${JSON.stringify(ultimo("/api/alertas/grupos")?.query)}`)
       await hasta.click(); await p.waitForTimeout(300)
       const cal = p.locator("[data-prueba='calendario']")

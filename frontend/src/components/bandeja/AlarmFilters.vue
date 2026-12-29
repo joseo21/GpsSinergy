@@ -5,7 +5,7 @@
       :class="
         hideStatus && hideCompany
           ? withDates
-            ? 'xl:grid-cols-[minmax(0,1fr)_170px_150px_150px_96px_136px]'
+            ? 'xl:grid-cols-[minmax(0,1fr)_170px_240px_96px_136px]'
             : 'xl:grid-cols-[minmax(0,1fr)_190px_112px]'
           : hideStatus
             ? 'xl:grid-cols-[minmax(0,1fr)_170px_170px_112px]'
@@ -69,7 +69,75 @@
         </select>
       </label>
 
-      <label class="alarm-filter-field">
+      <!--
+        UN SOLO CONTROL DE FECHA (29-12-2026, pendiente alerts-0): el periodo
+        resumido («Últimas 24 h», «22-12 al 29-12») y, al apretarlo, el panel con
+        los atajos y Desde / Hasta. Antes eran tres columnas.
+      -->
+      <div v-if="withDates" ref="cajaFecha" class="relative min-w-0" @keydown.esc="panelFecha = false">
+        <button
+          type="button"
+          class="alarm-filter-field w-full cursor-pointer text-left"
+          data-prueba="bandeja-fecha-boton"
+          :aria-expanded="panelFecha ? 'true' : 'false'"
+          aria-haspopup="dialog"
+          @click="panelFecha = !panelFecha"
+        >
+          <span>Fecha</span>
+          <strong class="min-w-0 flex-1 truncate text-[12px] font-black text-[#172033]" data-prueba="bandeja-fecha-resumen">{{ resumenFecha }}</strong>
+          <SvgIcon name="chevron-down" class="h-3.5 w-3.5 shrink-0 text-[#7f93b3]" />
+        </button>
+        <div
+          v-show="panelFecha"
+          class="absolute right-0 top-[46px] z-30 grid w-[min(300px,calc(100vw-32px))] gap-2 rounded-lg border border-[#d8e0eb] bg-white p-3 shadow-[0_12px_30px_rgba(15,23,42,0.18)]"
+          role="dialog"
+          aria-label="Período de las alertas"
+          data-prueba="bandeja-fecha-panel"
+        >
+          <label class="alarm-filter-field">
+            <span>Período</span>
+            <select
+              :value="selectedDateRange"
+              data-prueba="bandeja-fecha"
+              @change="$emit('update:selected-date-range', $event.target.value); panelFecha = false"
+            >
+              <option v-for="option in dateRangeOptions" :key="option.id" :value="option.id">
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+          <!-- DESDE / HASTA (16-12-2026): dias de Chile, «Hasta» con el dia entero. -->
+          <label class="alarm-filter-field">
+            <span>Desde</span>
+            <CampoFecha
+              :model-value="fechaDesde"
+              :max="fechaHasta || undefined"
+              data-prueba="bandeja-desde"
+              aria-label="Desde"
+              @update:model-value="$emit('update:fecha-desde', $event)"
+            />
+          </label>
+          <label class="alarm-filter-field">
+            <span>Hasta</span>
+            <CampoFecha
+              :model-value="fechaHasta"
+              :min="fechaDesde || undefined"
+              data-prueba="bandeja-hasta"
+              aria-label="Hasta"
+              @update:model-value="$emit('update:fecha-hasta', $event)"
+            />
+          </label>
+          <button
+            type="button"
+            class="h-9 rounded-lg bg-[#102372] px-3 text-[12px] font-black text-white transition hover:bg-[#ff6600]"
+            data-prueba="bandeja-fecha-listo"
+            @click="panelFecha = false"
+          >
+            Listo
+          </button>
+        </div>
+      </div>
+      <label v-else class="alarm-filter-field">
         <span>Fecha</span>
         <select
           :value="selectedDateRange"
@@ -81,30 +149,6 @@
           </option>
         </select>
       </label>
-
-      <!-- DESDE / HASTA (16-12-2026): dias de Chile, «Hasta» con el dia entero. -->
-      <template v-if="withDates">
-        <label class="alarm-filter-field">
-          <span>Desde</span>
-          <CampoFecha
-            :model-value="fechaDesde"
-            :max="fechaHasta || undefined"
-            data-prueba="bandeja-desde"
-            aria-label="Desde"
-            @update:model-value="$emit('update:fecha-desde', $event)"
-          />
-        </label>
-        <label class="alarm-filter-field">
-          <span>Hasta</span>
-          <CampoFecha
-            :model-value="fechaHasta"
-            :min="fechaDesde || undefined"
-            data-prueba="bandeja-hasta"
-            aria-label="Hasta"
-            @update:model-value="$emit('update:fecha-hasta', $event)"
-          />
-        </label>
-      </template>
 
       <button
         type="button"
@@ -132,10 +176,13 @@
 </template>
 
 <script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+
 import CampoFecha from "../ui/CampoFecha.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
+import { diaChileno } from "../../utils/bandeja/periodoDeLaBandeja.js"
 
-defineProps({
+const props = defineProps({
   hideStatus: { type: Boolean, default: false },
   hideCompany: { type: Boolean, default: false },
   searchTerm: {
@@ -188,6 +235,29 @@ defineEmits([
   "clear-filters",
   "export",
 ])
+
+const panelFecha = ref(false)
+const cajaFecha = ref(null)
+const corta = (dia) => diaChileno(dia).slice(0, 5)
+const resumenFecha = computed(() => {
+  const atajo = props.dateRangeOptions.find((o) => o.id === props.selectedDateRange)
+  if (atajo && props.selectedDateRange !== "personalizado") return atajo.label
+  const { fechaDesde: d, fechaHasta: h } = props
+  if (d && h) return d === h ? diaChileno(d) : `${corta(d)} al ${corta(h)}`
+  if (d) return `Desde ${diaChileno(d)}`
+  if (h) return `Hasta ${diaChileno(h)}`
+  return "Todas"
+})
+// Un clic afuera lo cierra; el calendario flotante vive en otra parte de la
+// pagina (la capa superior) y cuenta como adentro.
+const alPulsar = (e) => {
+  if (!panelFecha.value) return
+  const t = e.target
+  if (cajaFecha.value?.contains(t) || (t instanceof Element && t.closest("[data-prueba='calendario']"))) return
+  panelFecha.value = false
+}
+onMounted(() => document.addEventListener("pointerdown", alPulsar, true))
+onBeforeUnmount(() => document.removeEventListener("pointerdown", alPulsar, true))
 </script>
 
 <style scoped>

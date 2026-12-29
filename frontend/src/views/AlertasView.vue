@@ -832,10 +832,10 @@ onUnmounted(() => {
   background: transparent;
   box-shadow: none;
 }
-/* Buscar · Tipo · Fecha · Desde · Hasta · Limpiar · Exportar (16-12-2026; el
-   Tipo desde el 28-12-2026). */
+/* Buscar · Tipo · Fecha · Limpiar · Exportar. La fecha es UN control desde el
+   29-12-2026 (alerts-0): antes Fecha, Desde y Hasta eran tres columnas. */
 .inbox-header-filters :deep(> div) {
-  grid-template-columns: minmax(0, 1fr) 170px 130px 150px 150px 88px 128px;
+  grid-template-columns: minmax(0, 1fr) 170px 240px 88px 128px;
   gap: 10px;
 }
 .inbox-header-filters :deep(input[type="search"]),
@@ -856,6 +856,13 @@ onUnmounted(() => {
 }
 .inbox-header-filters :deep(button[data-prueba="bandeja-exportar"]:hover) { background: #ff6600; }
 .inbox-header-filters :deep(button[data-prueba="bandeja-exportar"]:disabled) { background: #cbd5e1; }
+.inbox-header-filters :deep(button[data-prueba="bandeja-fecha-listo"]) {
+  height: 36px;
+  border: 0;
+  background: #102372;
+  color: white;
+}
+.inbox-header-filters :deep(button[data-prueba="bandeja-fecha-listo"]:hover) { background: #ff6600; }
 .inbox-header-filters :deep(.alarm-filter-field) {
   padding: 0 12px;
 }
@@ -1015,7 +1022,7 @@ onUnmounted(() => {
     width: 100%;
   }
   .inbox-header-filters :deep(> div) {
-    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) 150px 210px 88px 128px;
   }
 }
 @media (max-width: 767px) {

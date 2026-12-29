@@ -20,6 +20,9 @@ import { strict as assert } from "node:assert"
 import { mkdirSync, readFileSync } from "node:fs"
 import { firefox } from "playwright"
 import { leerXlsx } from "./leerXlsx.mjs"
+// El periodo de la Bandeja es UN control desde el 29-12-2026 (alerts-0): se abre su panel.
+const abrirFecha = async (pg) => { if (!(await pg.locator("[data-prueba='bandeja-fecha-panel']").isVisible())) await pg.locator("[data-prueba='bandeja-fecha-boton']").click() }
+
 
 const BASE = process.env.BASE_URL || "https://gps.sinergychile.cl"
 const USUARIO = process.env.VERIFICADOR_USUARIO
@@ -885,10 +888,10 @@ const medirMapa = (p) =>
   {
     const ayer = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date(Date.now() - 86400000))
     await ir(p, "alertas")
-    await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer")
+    await abrirFecha(p); await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer")
     await p.waitForTimeout(2500)
-    const desde = await p.locator("[data-prueba='bandeja-desde']").inputValue()
-    const hasta = await p.locator("[data-prueba='bandeja-hasta']").inputValue()
+    await abrirFecha(p); const desde = await p.locator("[data-prueba='bandeja-desde']").inputValue()
+    await abrirFecha(p); const hasta = await p.locator("[data-prueba='bandeja-hasta']").inputValue()
     const cuenta = await p.locator("[data-prueba='cuenta-bandeja']").innerText().catch(() => "")
     const api = await (await p.request.get(`${BASE}/api/alertas/grupos?companyId=${EMPRESA}&estado=sin_atender&historicas=no&fechaDesde=${ayer}&fechaHasta=${ayer}&limite=1`)).json()
     const res = await (await p.request.get(`${BASE}/api/alertas/resumen?companyId=${EMPRESA}&fechaDesde=${ayer}&fechaHasta=${ayer}`)).json()

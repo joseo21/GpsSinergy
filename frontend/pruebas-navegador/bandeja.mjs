@@ -28,6 +28,9 @@ import { mkdirSync } from "node:fs"
 import { firefox } from "playwright"
 
 import { para } from "./datos.mjs"
+// El periodo de la Bandeja es UN control desde el 29-12-2026 (alerts-0): se abre su panel.
+const abrirFecha = async (pg) => { if (!(await pg.locator("[data-prueba='bandeja-fecha-panel']").isVisible())) await pg.locator("[data-prueba='bandeja-fecha-boton']").click() }
+
 
 const BASE = process.env.BASE_URL
 const RUTA = `${BASE}/app/company-001/alertas`
@@ -226,11 +229,12 @@ await p.locator("[data-prueba='bandeja-buscar']").fill("abcd")
 await p.waitForTimeout(800)
 assert.equal(ultimo().buscar, "abcd", "buscar viaja a la API")
 assert.match(await cuenta.innerText(), /^1 grupo · 2 alertas/, "y la lista es lo que la API filtró")
-await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
+await abrirFecha(p); await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
+assert.equal((await p.locator("[data-prueba='bandeja-fecha-resumen']").innerText()).trim(), "Hoy", "el control de fecha resume el periodo elegido")
 await p.waitForTimeout(600)
 assert.equal(ultimo().fechaDesde, HOY, "«Hoy» viaja como Desde")
 assert.equal(ultimo().fechaHasta, HOY, "y Hasta, el mismo día")
-assert.equal(await p.locator("[data-prueba='bandeja-desde']").inputValue(), `${HOY.slice(8, 10)}-${HOY.slice(5, 7)}-${HOY.slice(0, 4)}`, "y llena el campo Desde, en dd-mm-aaaa")
+await abrirFecha(p); assert.equal(await p.locator("[data-prueba='bandeja-desde']").inputValue(), `${HOY.slice(8, 10)}-${HOY.slice(5, 7)}-${HOY.slice(0, 4)}`, "y llena el campo Desde, en dd-mm-aaaa")
 assert.equal(ultimo().buscar, "abcd", "junto con la búsqueda")
 await p.getByRole("button", { name: "Limpiar" }).click()
 await p.waitForTimeout(800)
@@ -238,7 +242,7 @@ assert.ok(!ultimo().buscar && !ultimo().fechaDesde && !ultimo().fechaHasta, "Lim
 console.log("  buscar y fecha: viajan a la API")
 
 // ── el detalle de una alerta suelta ───────────────────────────────────
-await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
+await abrirFecha(p); await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy")
 await p.waitForTimeout(600)
 const suelta = p.locator(`[data-prueba='fila-7|1|${HOY}']`)
 await suelta.locator("button").first().click()

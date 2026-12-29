@@ -19,6 +19,9 @@ import { firefox } from "playwright"
 
 import { USUARIO, para } from "./datos.mjs"
 import { leerXlsx } from "./leerXlsx.mjs"
+// El periodo de la Bandeja es UN control desde el 29-12-2026 (alerts-0): se abre su panel.
+const abrirFecha = async (pg) => { if (!(await pg.locator("[data-prueba='bandeja-fecha-panel']").isVisible())) await pg.locator("[data-prueba='bandeja-fecha-boton']").click() }
+
 
 const BASE = process.env.BASE_URL
 const ANCHOS = [["1440", 1440, 900, 1], ["1024", 1024, 768, 1], ["zoom125", 1229, 691, 1.25],
@@ -90,27 +93,27 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
       // ── a) BANDEJA ──
       try {
         await ir("alertas")
-        await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer"); await p.waitForTimeout(700)
+        await abrirFecha(p); await p.locator("[data-prueba='bandeja-fecha']").selectOption("ayer"); await p.waitForTimeout(700)
         const g = ultimoDe("/api/alertas/grupos")
-        const desde = await p.locator("[data-prueba='bandeja-desde']").inputValue()
+        await abrirFecha(p); const desde = await p.locator("[data-prueba='bandeja-desde']").inputValue()
         if (g?.query.fechaDesde !== AYER || g?.query.fechaHasta !== AYER || desde !== `${AYER.slice(8, 10)}-${AYER.slice(5, 7)}-${AYER.slice(0, 4)}`) falla(`Bandeja: «Ayer» pidió ${JSON.stringify(g?.query)} con Desde ${desde}`)
         const tira = await p.locator("[data-prueba='tira-sin-iniciar']").innerText()
         const nota = await p.locator("[data-prueba='tira-con-filtro']").count()
         if (tira !== "1" || !nota) falla(`Bandeja: con filtro la tira dice ${tira} (nota ${nota})`)
-        await p.locator("[data-prueba='bandeja-desde']").fill(AYER)
-        await p.locator("[data-prueba='bandeja-hasta']").fill(HOY); await p.locator("[data-prueba='bandeja-hasta']").press("Tab"); await p.waitForTimeout(700)
+        await abrirFecha(p); await p.locator("[data-prueba='bandeja-desde']").fill(AYER)
+        await abrirFecha(p); await p.locator("[data-prueba='bandeja-hasta']").fill(HOY); await p.locator("[data-prueba='bandeja-hasta']").press("Tab"); await p.waitForTimeout(700)
         const g2 = ultimoDe("/api/alertas/grupos")
         if (g2?.query.fechaHasta !== HOY) falla(`Bandeja: a mano pidió ${JSON.stringify(g2?.query)}`)
-        await p.locator("[data-prueba='bandeja-desde']").fill(HOY); await p.locator("[data-prueba='bandeja-desde']").press("Tab"); await p.waitForTimeout(700)
+        await abrirFecha(p); await p.locator("[data-prueba='bandeja-desde']").fill(HOY); await p.locator("[data-prueba='bandeja-desde']").press("Tab"); await p.waitForTimeout(700)
         const antes = pedidos.length
-        await p.locator("[data-prueba='bandeja-hasta']").fill(AYER); await p.locator("[data-prueba='bandeja-hasta']").press("Tab"); await p.waitForTimeout(700)
+        await abrirFecha(p); await p.locator("[data-prueba='bandeja-hasta']").fill(AYER); await p.locator("[data-prueba='bandeja-hasta']").press("Tab"); await p.waitForTimeout(700)
         // El campo lo rechaza solo (su minimo es Desde) y dice por que (17-12-2026).
         const error = (await p.locator("[data-prueba='bandeja-error-fecha']").innerText().catch(() => ""))
           || ((await p.locator("[data-prueba='bandeja-hasta']").getAttribute("aria-invalid")) === "true"
             ? await p.locator("[data-prueba='bandeja-hasta']").getAttribute("title") : "")
         const pidio = pedidos.slice(antes).some((x) => x.ruta === "/api/alertas/grupos")
         if (!/anterior|antes del/.test(error || "") || pidio) falla(`Bandeja: «Hasta» antes de «Desde»: «${error}», pidió ${pidio}`)
-        await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy"); await p.waitForTimeout(700)
+        await abrirFecha(p); await p.locator("[data-prueba='bandeja-fecha']").selectOption("hoy"); await p.waitForTimeout(700)
         descargas.length = 0
         await p.locator("[data-prueba='bandeja-exportar']").click()
         const t = Date.now(); while (!descargas.length && Date.now() - t < 20000) await p.waitForTimeout(200)
