@@ -236,7 +236,36 @@ test("el espacio activo se recuerda como preferencia del usuario", async () => {
     await esperar()
 
     assert.equal(activeWorkspaceId.value, creado.id)
-    assert.equal(servidor.preferencias["espacios.activo"], creado.id)
+    // Una preferencia POR EMPRESA (29-12-2026)
+    assert.equal(servidor.preferencias["espacios.activo.company-001"], creado.id)
+  })
+})
+
+test("cada empresa tiene sus vistas y su vista activa (29-12-2026)", async () => {
+  await conEntorno(async () => {
+    const empresa = ref("company-001")
+    const { createWorkspace, selectWorkspace, workspaces, activeWorkspaceId, saveCurrentWorkspaceView } = montar({ currentCompanyId: empresa })
+    await esperar()
+    const a1 = await createWorkspace({ name: "Norte" })
+    const a2 = await createWorkspace({ name: "Sur" })
+    await esperar()
+    selectWorkspace(a1.id)
+    empresa.value = "company-101"
+    await esperar()
+    // En la otra empresa no se ven ni se abren las de la primera
+    assert.deepEqual(workspaces.value.map((w) => w.name), [])
+    assert.equal(activeWorkspaceId.value, null)
+    // Guardar ahi crea la suya, no mueve la de la otra empresa
+    const b = await saveCurrentWorkspaceView()
+    await esperar()
+    assert.equal(b.companyId, "company-101")
+    assert.deepEqual(workspaces.value.map((w) => w.companyId), ["company-101"])
+    // Volver a la primera: sigue su eleccion («Norte»), no la de la otra
+    empresa.value = "company-001"
+    await esperar()
+    assert.equal(activeWorkspaceId.value, a1.id)
+    assert.deepEqual(workspaces.value.map((w) => w.name).sort(), ["Norte", "Sur"])
+    assert.ok(a2)
   })
 })
 

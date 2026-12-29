@@ -37,8 +37,19 @@ const DEFAULT_WORKSPACE_NAME = "Vista principal"
 
 const { workspaces: registros } = useWorkspacesService()
 
-const activeWorkspaceId = ref(null)
+/*
+ * LA VISTA ACTIVA ES POR EMPRESA (29-12-2026, pendiente 8780bbf5). Hasta esa
+ * fecha habia UNA por persona: elegir una vista en una empresa la cambiaba en
+ * todas, la lista mostraba las vistas de las otras empresas y, sin vista
+ * propia en esta, se abria la primera de cualquier empresa -- y guardar ahi
+ * la MOVIA a la empresa actual. Ahora cada empresa tiene su lista (las vistas
+ * de ESA empresa, propias y compartidas) y su vista activa, recordada en una
+ * preferencia por empresa: una persona con mil empresas tiene mil elecciones.
+ */
+const activoPorEmpresa = ref({})
 const listo = ref(false)
+
+const claveDeActivo = (empresa) => `${ACTIVE_WORKSPACE_PREFERENCE}.${String(empresa || "").toLowerCase()}`
 
 const normalizeName = (value) => String(value || "").trim()
 
@@ -86,7 +97,7 @@ const aEstadoGuardable = (snapshot) => ({
 
 export function resetWorkspacesForTest() {
   registros.value = []
-  activeWorkspaceId.value = null
+  activoPorEmpresa.value = {}
   listo.value = false
 }
 
@@ -108,7 +119,21 @@ export function useWorkspaces({
     viewSettings: overrides.viewSettings ?? unref(currentViewSettings),
   })
 
-  const userWorkspaces = computed(() => registros.value.map(aEspacioDePantalla))
+  const empresaActual = computed(() => normalizeId(unref(currentCompanyId)) || "")
+
+  // Solo las de la empresa abierta (sin empresa, todas: no hay con que filtrar).
+  const userWorkspaces = computed(() =>
+    registros.value
+      .filter((r) => !empresaActual.value || normalizeId(r.companyId) === empresaActual.value)
+      .map(aEspacioDePantalla),
+  )
+
+  const activeWorkspaceId = computed({
+    get: () => activoPorEmpresa.value[empresaActual.value] ?? null,
+    set: (id) => {
+      activoPorEmpresa.value = { ...activoPorEmpresa.value, [empresaActual.value]: id }
+    },
+  })
 
   const activeWorkspace = computed(() => {
     const activo = normalizeId(activeWorkspaceId.value)
@@ -125,7 +150,8 @@ export function useWorkspaces({
 
     // Cual quedo abierto es preferencia de pantalla, no parte del
     // espacio: por eso viaja por el mismo camino que el resto.
-    guardarPreferencia(ACTIVE_WORKSPACE_PREFERENCE, activeWorkspaceId.value).catch((e) => {
+    if (!empresaActual.value) return
+    guardarPreferencia(claveDeActivo(empresaActual.value), activeWorkspaceId.value).catch((e) => {
       avisarPedido("[espacios] no se pudo recordar el espacio activo:", e)
     })
   }
@@ -301,13 +327,26 @@ export function useWorkspaces({
        * escribe recien cuando la persona guarda una vista.
        */
 
-      const recordado = normalizeId(leerPreferencia(ACTIVE_WORKSPACE_PREFERENCE, ""))
-      const existe = registros.value.some((espacio) => normalizeId(espacio.id) === recordado)
-
-      activeWorkspaceId.value = existe ? recordado : registros.value[0]?.id || null
+      elegirRecordado()
     },
     { immediate: true },
   )
+
+  /*
+   * Al entrar a una empresa: la que se eligio EN ESA empresa; si no hay, la
+   * de la preferencia vieja (una por persona) cuando es de esta empresa; y si
+   * no, la primera de esta empresa. Nunca una de otra empresa.
+   */
+  function elegirRecordado() {
+    if (!listo.value || activeWorkspaceId.value) return
+    const deEstaEmpresa = (id) => userWorkspaces.value.some((espacio) => normalizeId(espacio.id) === normalizeId(id))
+    const propio = normalizeId(leerPreferencia(claveDeActivo(empresaActual.value), ""))
+    const viejo = normalizeId(leerPreferencia(ACTIVE_WORKSPACE_PREFERENCE, ""))
+    const elegido = [propio, viejo].find((id) => id && deEstaEmpresa(id)) || userWorkspaces.value[0]?.id || null
+    if (elegido) activeWorkspaceId.value = elegido
+  }
+
+  watch(empresaActual, () => elegirRecordado())
 
   watch(userWorkspaces, (espacios) => {
     if (!espacios.length) return

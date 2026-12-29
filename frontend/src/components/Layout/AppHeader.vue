@@ -476,7 +476,7 @@ import ConfirmDialog from "../ui/ConfirmDialog.vue"
 import MisAvisosCorreoModal from "../correo/MisAvisosCorreoModal.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import { rotuloDeContexto, tituloDelModulo } from "../../utils/layout/ubicacionActual.js"
-import { mismaPantallaEnOtraEmpresa } from "../../composables/empresa/empresaElegida.js"
+import { empresaElegidaDe, mismaPantallaEnOtraEmpresa } from "../../composables/empresa/empresaElegida.js"
 
 const emit = defineEmits(["toggle-sidebar"])
 
@@ -579,6 +579,10 @@ const showAnyDropdown = computed(() => {
 const activeCompanyId = computed(() => {
   return String(route.params.empresaId || "")
 })
+
+// Las vistas guardadas son POR EMPRESA (29-12-2026): la de la direccion o, en
+// una pantalla sin empresa, la ultima elegida.
+const empresaDeLasVistas = computed(() => empresaElegidaDe(route))
 
 const currentUserId = computed(() => {
   return currentUser.value?.id || ""
@@ -883,7 +887,7 @@ const {
   userId: currentUserId,
   currentRoutePath: currentWorkspaceRoutePath,
   currentRouteName: currentWorkspaceRouteName,
-  currentCompanyId: activeCompanyId,
+  currentCompanyId: empresaDeLasVistas,
   currentAssetGroupId: selectedCityAssetGroupId,
   currentViewSettings: currentWorkspaceViewSettings,
 })
