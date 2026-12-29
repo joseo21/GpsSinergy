@@ -218,7 +218,7 @@ const ranking = await p.evaluate(() => [...document.querySelectorAll(".cost-rank
 const xa = await descargar(() => p.locator(".maintenance-context-toolbar").getByRole("button", { name: "Exportar", exact: true }).click(), "analisis.xlsx")
 assert.match(xa.nombre, /^Analisis-de-mantenciones_.*\.xlsx$/, `nombre del Excel: ${xa.nombre}`)
 const libroA = leerXlsx(xa.bytes).hojas
-assert.deepEqual(Object.keys(libroA), ["Resumen", "Por vehículo", "Por mes", "Composición"], `hojas: ${Object.keys(libroA)}`)
+assert.deepEqual(Object.keys(libroA), ["Resumen", "Por vehículo", "Por tipo", "Por mes", "Composición"], `hojas: ${Object.keys(libroA)}`)
 const porVehiculo = libroA["Por vehículo"]
 for (const fila of ranking.filter((r) => r.length > 3)) {
   const enXlsx = porVehiculo.find((l) => l[0] === fila[1])
@@ -226,7 +226,7 @@ for (const fila of ranking.filter((r) => r.length > 3)) {
   assert.equal(Number(enXlsx[3]), Number(fila[4]), `${fila[1]}: las OT finalizadas del Excel son las de la pantalla`)
 }
 const lineas = porVehiculo
-console.log(`  Excel del análisis: 4 hojas, ${lineas.length - 4} vehículos para ${ranking.length} de la pantalla`)
+console.log(`  Excel del análisis: 5 hojas, ${lineas.length - 4} vehículos para ${ranking.length} de la pantalla`)
 
 assert.deepEqual(escrituras, [], "exportar no escribe nada")
 assert.deepEqual(errores, [], `sin errores de pagina: ${errores.join(" | ")}`)

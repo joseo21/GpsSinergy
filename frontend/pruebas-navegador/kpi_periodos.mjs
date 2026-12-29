@@ -71,8 +71,9 @@ const itinerarios = async (p, ancho) => {
   await p.locator('[data-prueba="abrir-vehiculos"]').click()
   await p.getByRole("button", { name: /^Buscar/ }).first().click()
   await p.locator('[data-prueba="kpi-listos"]').waitFor({ timeout: 20000 })
-  const kpi = async () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-prueba^='kpi-'] article")]
-    .map((a) => a.innerText.split("\n").map((x) => x.trim()).filter(Boolean)).map(([r, v]) => [r.toLowerCase(), v])))
+  // La franja delgada (29-12-2026) pone valor y rotulo en una linea: se leen por atributo.
+  const kpi = async () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-prueba='kpi-itinerario']")]
+    .map((a) => [a.dataset.rotulo.toLowerCase(), a.dataset.valor])))
   // Dos periodos seguidos: P1 (lento) y, apenas sale su pedido, P2.
   await fechas.nth(0).fill(P1[0]); await fechas.nth(1).fill(P1[1])
   await p.waitForTimeout(700)

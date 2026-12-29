@@ -30,6 +30,8 @@
       @point-selected="emit('point-selected', $event)"
       @clear-route="emit('clear-route', $event)"
       @alertas-itinerario="emit('alertas-itinerario', $event)"
+      :tabla-completa="tablaCompleta"
+      @alternar-tabla-completa="emit('alternar-tabla-completa')"
     />
   </div>
 
@@ -142,6 +144,7 @@ let idlePreloadId = null
 let preloadTimer = null
 
 const props = defineProps({
+  tablaCompleta: { type: Boolean, default: false },
   activeSection: {
     type: String,
     default: "activos",
@@ -233,6 +236,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
+  "alternar-tabla-completa",
   "select",
   "toggle-sort",
   "resize-column",

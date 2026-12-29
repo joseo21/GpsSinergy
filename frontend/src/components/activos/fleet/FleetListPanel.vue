@@ -48,6 +48,8 @@
     />
 
     <FleetSectionContent
+      :tabla-completa="tablaCompleta"
+      @alternar-tabla-completa="$emit('alternar-tabla-completa')"
       :fuel-by-asset-id="fuelPorActivo"
       :active-section="localActiveSection"
       :allowed-sections="allowedSections"

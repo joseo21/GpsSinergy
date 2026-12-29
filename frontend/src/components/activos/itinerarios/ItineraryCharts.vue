@@ -1,7 +1,18 @@
 <template>
-  <section class="rounded-xl border border-[#d8dee8] bg-white p-3 shadow-sm">
+  <!--
+    `compacto` (29-12-2026, Itinerarios): sin la tarjeta «Gráficos del
+    itinerario». Se agregan y quitan desde el botón de la barra de la tabla, y
+    aca solo se dibujan los agregados, cada uno plegable. Sin graficos no se
+    dibuja nada.
+  -->
+  <section
+    v-if="!compacto || chartConfigs.length"
+    :class="compacto ? 'space-y-2' : 'rounded-xl border border-[#d8dee8] bg-white p-3 shadow-sm'"
+    data-prueba="graficos-itinerario"
+  >
     <!-- Angosto: titulo arriba, acciones abajo y alineadas. -->
     <div
+      v-if="!compacto"
       class="mb-3 flex min-w-0 items-start justify-between gap-3 @max-md/panel:flex-col @max-md/panel:gap-2"
     >
       <div class="min-w-0">
@@ -38,21 +49,31 @@
     </div>
 
     <div
-      v-if="chartConfigs.length === 0"
+      v-if="chartConfigs.length === 0 && !compacto"
       class="rounded-lg border border-dashed border-[#cbd5e1] bg-slate-50 px-3 py-4 text-center text-[10px] font-bold text-slate-500"
     >
       {{ emptyLabel }}
     </div>
 
-    <div v-else-if="chartRows.length" class="grid min-w-0 gap-3 xl:grid-cols-2">
+    <div v-else-if="chartRows.length" class="grid min-w-0 gap-3" :class="compacto ? '' : 'xl:grid-cols-2'">
       <article
         v-for="(config, index) in chartConfigs"
         :key="config.id"
         class="min-w-0 rounded-xl border border-[#dbe4f0] bg-[#fbfdff] p-3"
-        :class="chartConfigs.length === 1 ? 'xl:col-span-2' : ''"
+        :class="[chartConfigs.length === 1 ? 'xl:col-span-2' : '', compacto ? 'bg-white p-2' : '']"
+        data-prueba="grafico-itinerario"
       >
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div class="flex min-w-0 items-center gap-2">
+            <button
+              v-if="compacto"
+              type="button"
+              class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[12px] font-black text-[#102372] hover:bg-[#eef3ff]"
+              :aria-expanded="!plegados.has(config.id)"
+              :aria-label="plegados.has(config.id) ? 'Mostrar el gráfico' : 'Plegar el gráfico'"
+              data-prueba="plegar-grafico"
+              @click="alternarPlegado(config.id)"
+            >{{ plegados.has(config.id) ? "▸" : "▾" }}</button>
             <span
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#102372]/10 text-[11px] font-black text-[#102372] ring-1 ring-[#102372]/10"
             >
@@ -109,7 +130,7 @@
           </div>
         </div>
 
-        <div class="h-[240px] min-h-[240px]">
+        <div v-show="!plegados.has(config.id)" :class="compacto ? 'h-[200px] min-h-[200px]' : 'h-[240px] min-h-[240px]'">
           <canvas
             :ref="(element) => setCanvasRef(config.id, element)"
             class="h-full w-full"
@@ -452,11 +473,23 @@ const props = defineProps({
     type: Object,
     default: () => ({}),
   },
+  compacto: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(["update:chart-count"])
 
 const chartConfigs = ref([])
+// Los plegados del modo compacto (por grafico).
+const plegados = ref(new Set())
+const alternarPlegado = (id) => {
+  const s = new Set(plegados.value)
+  s.has(id) ? s.delete(id) : s.add(id)
+  plegados.value = s
+  if (!s.has(id)) scheduleChartRender()
+}
 const canvasRefs = new Map()
 const chartInstances = new Map()
 const chartInstanceSignatures = new Map()
@@ -1429,10 +1462,17 @@ const hasCharts = () => {
   return chartConfigs.value.length > 0
 }
 
+// Para el boton «Gráficos» de la barra de la tabla (29-12-2026).
+const listaDeGraficos = () => chartConfigs.value.map((config) => ({ id: config.id, titulo: getChartTitle(config) }))
+
 defineExpose({
   getExportCharts,
   getChartCount,
   hasCharts,
+  addChart,
+  removeChart,
+  listaDeGraficos,
+  MAX_CHARTS,
 })
 
 onBeforeUnmount(() => {

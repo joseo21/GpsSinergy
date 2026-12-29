@@ -90,8 +90,8 @@
               v-if="showColumnMenu"
               ref="columnMenuPanel"
               class="columns-menu"
-              :class="{ 'columns-menu--fijo': columnMenuPos }"
-              :style="columnMenuPos ? { left: `${Math.min(columnMenuPos.x, innerWidthActual - 218)}px`, top: `${columnMenuPos.y}px` } : null"
+              :class="{ 'columns-menu--fijo': columnMenuPos, 'columns-menu--arriba': menuArriba }"
+              :style="[columnMenuPos ? { left: `${Math.min(columnMenuPos.x, innerWidthActual - 218)}px`, top: `${menuY}px` } : null, menuAlto ? { maxHeight: `${menuAlto}px`, overflowY: 'auto' } : null]"
               data-prueba="panel-columnas"
             >
               <strong>Columnas visibles</strong>
@@ -420,9 +420,36 @@ const abrirColumnasEn = (punto) => {
 }
 const pulsacion = usePulsacionLarga(abrirColumnasEn)
 const cerrarColumnasConEsc = (e) => { if (e.key === "Escape") showColumnMenu.value = false }
+// Nunca cortado por el borde (29-12-2026): arriba si no cabe abajo, o alto
+// maximo con desplazamiento si tampoco.
+const menuArriba = ref(false)
+const menuAlto = ref(0)
+const menuY = ref(0)
+const acomodarMenuDeColumnas = async () => {
+  menuArriba.value = false
+  menuAlto.value = 0
+  menuY.value = columnMenuPos.value?.y || 0
+  await nextTick()
+  const el = columnMenuPanel.value
+  if (!el) return
+  const alto = el.scrollHeight
+  const ancla = columnMenuPos.value
+    ? { top: columnMenuPos.value.y, bottom: columnMenuPos.value.y }
+    : (() => { const r = columnMenuRoot.value.getBoundingClientRect(); return { top: r.top, bottom: r.bottom + 7 } })()
+  const abajo = window.innerHeight - ancla.bottom - 8
+  const arriba = ancla.top - 8
+  const subir = alto > abajo && arriba > abajo
+  const lugar = subir ? arriba : abajo
+  if (alto > lugar) menuAlto.value = Math.max(140, lugar)
+  if (columnMenuPos.value) menuY.value = subir ? Math.max(8, ancla.top - Math.min(alto, lugar)) : ancla.bottom
+  else menuArriba.value = subir
+}
 watch(showColumnMenu, (abierto) => {
   window.removeEventListener("keydown", cerrarColumnasConEsc)
-  if (abierto) window.addEventListener("keydown", cerrarColumnasConEsc)
+  if (abierto) {
+    window.addEventListener("keydown", cerrarColumnasConEsc)
+    acomodarMenuDeColumnas()
+  }
 })
 onBeforeUnmount(() => window.removeEventListener("keydown", cerrarColumnasConEsc))
 const closeMenusOnOutsideClick = (event) => {
@@ -1140,6 +1167,10 @@ watch([fleetPage, fleetPageSize, sortedFleetItems], () => {
 }
 .columns-button[aria-expanded="true"] .columns-chevron {
   transform: rotate(-90deg);
+}
+.columns-menu.columns-menu--arriba {
+  top: auto;
+  bottom: calc(100% + 0.45rem);
 }
 .columns-menu.columns-menu--fijo {
   position: fixed;

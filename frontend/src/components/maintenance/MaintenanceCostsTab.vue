@@ -393,8 +393,8 @@ const pagedCostAssets = computed(() => costlyAssets.value.slice((costPage.value 
 watch([costlyAssets, costPageSize], () => { costPage.value = 1 })
 // «EXPORTAR» DE ANALISIS (29-12-2026, maintenance-analysis-1): antes un CSV
 // con el costo por activo y nada mas; ahora un Excel con las tablas de la
-// pantalla, con el MISMO periodo: resumen, por vehiculo, por mes y la
-// composicion del costo. Los montos van como numeros (pesos, sin decimales).
+// pantalla, con el MISMO periodo: resumen, por vehiculo, por tipo de
+// mantencion, por mes y la composicion del costo. Los montos van como numeros (pesos, sin decimales).
 const exportAnalysis = async () => {
   if (analysisRange.value.error) return
   const ExcelJS = (await import("exceljs")).default || (await import("exceljs"))
@@ -419,6 +419,9 @@ const exportAnalysis = async () => {
   ], [28, 20]).getColumn(2).numFmt = PESOS
   hoja("Por vehículo", ["Activo", "Nombre", "Costo registrado", "OT finalizadas", "Último cierre"],
     costlyAssets.value.map((r) => [r.plate, r.name, r.cost, r.orders, r.lastMaintenance]), [18, 30, 18, 14, 16]).getColumn(3).numFmt = PESOS
+  hoja("Por tipo", ["Tipo de mantención", "Costo", "OT finalizadas"],
+    [...(periodAnalysis.value.types || new Map()).entries()].sort((a, b) => b[1].cost - a[1].cost).map(([tipo, t]) => [tipo, t.cost, t.orders]),
+    [32, 18, 14]).getColumn(2).numFmt = PESOS
   hoja("Por mes", ["Mes", "Costo"], monthlyCosts.value.map((r) => [r.label, r.value]), [14, 18]).getColumn(2).numFmt = PESOS
   hoja("Composición", ["Categoría", "Costo"], costComposition.value.map((r) => [r.label, r.value]), [20, 18]).getColumn(2).numFmt = PESOS
   const bytes = await libro.xlsx.writeBuffer()

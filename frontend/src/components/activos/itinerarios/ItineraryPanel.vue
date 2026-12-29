@@ -1,5 +1,5 @@
 <template>
-  <section class="flex h-full min-h-0 flex-col overflow-hidden bg-[#f8fafc]">
+  <section ref="raizRef" class="flex h-full min-h-0 flex-col overflow-hidden bg-[#f8fafc]">
     <!-- Filtros compartidos -->
     <header class="shrink-0 border-b border-[#d8dee8] bg-white p-2">
       <!-- Menú interno: solo cambia el contenido inferior -->
@@ -382,17 +382,27 @@
     </header>
 
     <!-- Contenido variable -->
-    <main class="min-h-0 flex-1 overflow-auto p-2">
-      <div v-if="routeResult && activePanelView === 'itinerarios'" class="space-y-2">
+    <!--
+      EL PANEL MAS LIBRE (29-12-2026, pedido de José): con espacio, la zona de
+      arriba (KPI, detenciones y viajes, alertas, «Filtrar por hora» y los
+      graficos) y la tabla se reparten el alto con una division arrastrable;
+      doble clic vuelve al tamaño por defecto. En el telefono no hay division:
+      las secciones se pliegan y se desplaza la pagina. Se recuerda por persona.
+    -->
+    <main class="min-h-0 flex-1 p-2" :class="dividido ? 'flex flex-col overflow-hidden' : 'overflow-auto'" ref="cuerpoRef">
+      <div v-if="routeResult && activePanelView === 'itinerarios'" :class="dividido ? 'flex min-h-0 flex-1 flex-col' : 'space-y-2'">
+        <div
+          class="space-y-2"
+          :class="dividido ? 'min-h-0 shrink-0 overflow-y-auto overflow-x-hidden pb-1' : ''"
+          :style="dividido ? estiloZonaArriba : null"
+          data-prueba="zona-arriba-itinerario"
+        >
         <ItinerarySummary :summary="routeResult.summary" :cargando="cargandoRecorrido" />
 
-        <ItineraryTramos :routes="routeResult.routes || [routeResult]" />
-
-        <ItineraryCharts
-          v-if="routeResult.rows.length"
-          ref="itineraryChartsRef"
-          :rows="routeResult.rows"
-          :summary="routeResult.summary"
+        <ItineraryTramos
+          :routes="routeResult.routes || [routeResult]"
+          :abierto="!panelPrefs.tramosPlegado"
+          @update:abierto="(v) => cambiarPrefs({ tramosPlegado: !v })"
         />
 
         <div
@@ -507,13 +517,24 @@
         </div>
 
         <!-- EL FILTRO POR HORA (28-12-2026, funcion autorizada «d»): deja los
-             eventos de la tabla entre dos horas de Chile, en cada dia del periodo. -->
+             eventos de la tabla entre dos horas de Chile, en cada dia del periodo.
+             Se pliega con un clic en su titulo (29-12-2026). -->
         <div
           v-if="routeResult.rows.length"
-          class="flex flex-wrap items-end gap-x-3 gap-y-1 rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-sm"
+          class="rounded-xl border border-[#d8dee8] bg-white shadow-sm"
           data-prueba="filtro-hora"
         >
-          <span class="w-full text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Filtrar por hora</span>
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
+            :aria-expanded="!panelPrefs.horaPlegado"
+            data-prueba="titulo-filtro-hora"
+            @click="cambiarPrefs({ horaPlegado: !panelPrefs.horaPlegado })"
+          >
+            <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Filtrar por hora</span>
+            <span v-if="panelPrefs.horaPlegado" class="truncate text-[11px] font-bold text-[#102372]" data-prueba="resumen-hora-plegado">{{ resumenCortoDelHorario }}</span>
+          </button>
+          <div v-show="!panelPrefs.horaPlegado" class="flex flex-wrap items-end gap-x-3 gap-y-1 border-t border-[#eef1f6] px-3 pb-2 pt-1">
           <label class="flex min-w-[120px] flex-col text-[10px] font-bold text-slate-500">
             Desde
             <CampoHora v-model="horaDesde" opcional etiqueta="Desde" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
@@ -532,7 +553,19 @@
             Quitar
           </button>
           <span class="min-w-0 flex-1 basis-full text-[10px] font-semibold text-slate-500" data-prueba="resumen-hora">{{ resumenDelHorario }}</span>
+          </div>
         </div>
+
+        <!-- LOS GRAFICOS AGREGADOS, sobre la tabla y plegables; se agregan con el
+             boton «Gráficos» de la barra de la tabla (29-12-2026). -->
+        <ItineraryCharts
+          v-if="routeResult.rows.length"
+          ref="itineraryChartsRef"
+          compacto
+          :rows="routeResult.rows"
+          :summary="routeResult.summary"
+          @update:chart-count="(n) => (cantidadGraficos = n)"
+        />
 
         <p
           v-if="routeResult.rows.length && !filasDelHorario.length"
@@ -541,10 +574,36 @@
         >
           Ningún evento entre esas horas en el período.
         </p>
+        </div>
+
+        <!-- LA DIVISION: el mismo estilo que la barra naranja entre el panel y el
+             mapa; mouse y dedo, y doble clic vuelve al tamaño por defecto. -->
+        <div
+          v-if="dividido && filasDelHorario.length"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Cambiar el alto de la zona de arriba"
+          title="Arrastrá para cambiar el alto · doble clic vuelve al tamaño por defecto"
+          class="group relative my-1 h-2 shrink-0 cursor-row-resize touch-none rounded-full bg-[#d8dee8] transition hover:bg-[#FF6600]"
+          data-prueba="division-itinerario"
+          @pointerdown="empezarDivision"
+          @dblclick="cambiarPrefs({ alto: null })"
+        >
+          <div class="absolute left-1/2 top-1/2 flex h-3 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#cbd5e1] bg-white shadow-sm">
+            <span class="h-[2px] w-7 rounded-full bg-[#102372] group-hover:bg-[#FF6600]"></span>
+          </div>
+        </div>
 
         <ItineraryTable
           v-if="filasDelHorario.length"
           ref="itineraryTableRef"
+          :class="dividido ? 'min-h-0 flex-1' : ''"
+          :llenar="dividido"
+          :cantidad-graficos="cantidadGraficos"
+          :max-graficos="4"
+          :tabla-completa="tablaCompleta"
+          @graficos="abrirGraficos"
+          @pantalla-completa="emit('alternar-tabla-completa')"
           :rows="filasDelHorario"
           :route="routeResult"
           :selected-point-id="selectedPointId"
@@ -610,10 +669,41 @@
       :selected-route-id="selectedPlannedRouteId"
       @open-route-configurator="openRoutePlanConfigurator"
     />
+
+    <!-- EL PANEL DE GRAFICOS (29-12-2026): «Agregar gráfico» y los agregados. -->
+    <Teleport to="body">
+      <div
+        v-if="graficosAbiertos"
+        class="fixed w-[260px] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-2xl"
+        :style="{ left: `${posGraficos.x}px`, top: `${posGraficos.y}px`, zIndex: 'var(--capa-menu-contextual)' }"
+        data-prueba="panel-graficos"
+      >
+        <div class="flex items-center justify-between gap-2 border-b border-[#edf1f5] bg-[#f8fafc] px-3 py-2">
+          <p class="text-[10px] font-black uppercase tracking-[0.12em] text-[#102372]">Gráficos ({{ cantidadGraficos }}/4)</p>
+          <button
+            type="button"
+            class="rounded-md bg-[#102372] px-2.5 py-1 text-[10px] font-black text-white hover:bg-[#182f8c] disabled:cursor-not-allowed disabled:bg-slate-300"
+            :disabled="cantidadGraficos >= 4"
+            data-prueba="agregar-grafico"
+            @click="agregarGrafico"
+          >
+            + Agregar gráfico
+          </button>
+        </div>
+        <ul class="max-h-[220px] overflow-auto p-2">
+          <li v-for="g in listaDeGraficos" :key="g.id" class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#172033] hover:bg-[#f8fafc]">
+            <span class="min-w-0 truncate">{{ g.titulo }}</span>
+            <button type="button" class="shrink-0 rounded-md px-1.5 text-[11px] font-black text-red-600 hover:bg-red-50" :aria-label="`Quitar ${g.titulo}`" @click="quitarGrafico(g.id)">×</button>
+          </li>
+          <li v-if="!listaDeGraficos.length" class="px-2 py-3 text-center text-[11px] font-semibold text-slate-500">Sin gráficos. Se muestran sobre la tabla.</li>
+        </ul>
+      </div>
+    </Teleport>
   </section>
 </template>
 
 <script setup>
+import { asegurarPreferencias, guardarPreferencia, leerPreferencia } from "../../../services/preferences/apiPreferencesAdapter.js"
 import CampoFecha from "../../ui/CampoFecha.vue"
 import CampoHora from "../../ui/CampoHora.vue"
 import { rutaEnKml, tramosParaKml } from "../../../utils/activos/rutaEnKml.js"
@@ -687,6 +777,8 @@ const selectedPlannedRouteId = ref("")
 const routePlanAssetId = ref("")
 
 const props = defineProps({
+  // La tabla en pantalla completa (la decide Flota, 29-12-2026).
+  tablaCompleta: { type: Boolean, default: false },
   activos: {
     type: Array,
     default: () => [],
@@ -706,7 +798,124 @@ const emit = defineEmits([
   // asi que reemitirlo al mover un filtro le borraria a la persona el
   // punto que estaba mirando. Es el mismo molde que `point-selected`.
   "alertas-itinerario",
+  "alternar-tabla-completa",
 ])
+
+/* ── EL PANEL MAS LIBRE (29-12-2026) ─────────────────────────────────────
+ * La division entre la zona de arriba y la tabla, el plegado de «Detenciones
+ * y viajes» y de «Filtrar por hora», y los graficos de la barra. Se recuerda
+ * por persona en `/api/me/preferences` (`itinerario-panel`), solo al tocar.
+ */
+const CLAVE_PANEL = "itinerario-panel"
+const panelPrefs = ref({ alto: null, tramosPlegado: false, horaPlegado: false })
+asegurarPreferencias().then(() => {
+  const g = leerPreferencia(CLAVE_PANEL)
+  if (g && typeof g === "object") panelPrefs.value = { ...panelPrefs.value, ...g }
+}).catch(() => {})
+let relojPanel
+const cambiarPrefs = (cambios) => {
+  panelPrefs.value = { ...panelPrefs.value, ...cambios }
+  clearTimeout(relojPanel)
+  relojPanel = setTimeout(() => {
+    guardarPreferencia(CLAVE_PANEL, panelPrefs.value).catch(() => {})
+  }, 600)
+}
+onBeforeUnmount(() => clearTimeout(relojPanel))
+
+// En el telefono no hay division: la pagina se desplaza.
+const CONSULTA_MOVIL = "(max-width: 767.98px)"
+const esMovil = ref(typeof window !== "undefined" && Boolean(window.matchMedia?.(CONSULTA_MOVIL).matches))
+let consultaMovil = null
+const alCambiarMovil = (e) => { esMovil.value = e.matches }
+onMounted(() => {
+  consultaMovil = window.matchMedia?.(CONSULTA_MOVIL)
+  consultaMovil?.addEventListener?.("change", alCambiarMovil)
+})
+onBeforeUnmount(() => consultaMovil?.removeEventListener?.("change", alCambiarMovil))
+
+const cuerpoRef = ref(null)
+// LA DIVISION SOLO CON LUGAR: con el panel de alto fijo (por debajo de 1.280 px,
+// o una ventana chata) la cabecera de Itinerarios se lleva casi todo y la tabla
+// quedaria de unos pocos pixeles. Ahi se apila y se desplaza, como antes.
+const raizRef = ref(null)
+const altoDelPanel = ref(0)
+let observadorDelPanel = null
+onMounted(() => {
+  if (typeof ResizeObserver === "undefined" || !raizRef.value) return
+  observadorDelPanel = new ResizeObserver(([e]) => { altoDelPanel.value = Math.round(e.contentRect.height) })
+  observadorDelPanel.observe(raizRef.value)
+})
+onBeforeUnmount(() => observadorDelPanel?.disconnect())
+const ALTO_PARA_DIVIDIR = 600
+const dividido = computed(() => Boolean(routeResult.value && activePanelView.value === "itinerarios" && !esMovil.value
+  && altoDelPanel.value >= ALTO_PARA_DIVIDIR && routeResult.value.rows?.length))
+const estiloZonaArriba = computed(() => (panelPrefs.value.alto ? { height: `${panelPrefs.value.alto}px` } : { maxHeight: "45%" }))
+
+const empezarDivision = (e) => {
+  if (e.pointerType === "mouse" && e.button !== 0) return
+  const zona = cuerpoRef.value?.querySelector('[data-prueba="zona-arriba-itinerario"]')
+  const cuerpo = cuerpoRef.value
+  if (!zona || !cuerpo) return
+  const inicioY = e.clientY
+  const inicioAlto = zona.getBoundingClientRect().height
+  // La tabla conserva al menos 120 px; si ya no habia mas lugar, igual se
+  // puede crecer desde donde esta (la tabla se desplaza adentro).
+  const tope = Math.max(inicioAlto, cuerpo.getBoundingClientRect().height - 120)
+  const asa = e.currentTarget
+  try { asa.setPointerCapture(e.pointerId) } catch { /* sin captura igual anda */ }
+  const mover = (ev) => {
+    const alto = Math.round(Math.min(Math.max(48, inicioAlto + ev.clientY - inicioY), Math.max(48, tope)))
+    panelPrefs.value = { ...panelPrefs.value, alto }
+  }
+  const soltar = () => {
+    asa.removeEventListener("pointermove", mover)
+    asa.removeEventListener("pointerup", soltar)
+    asa.removeEventListener("pointercancel", soltar)
+    cambiarPrefs({ alto: panelPrefs.value.alto })
+  }
+  asa.addEventListener("pointermove", mover)
+  asa.addEventListener("pointerup", soltar)
+  asa.addEventListener("pointercancel", soltar)
+}
+
+// Los graficos, desde el boton de la barra de la tabla.
+const cantidadGraficos = ref(0)
+const graficosAbiertos = ref(false)
+const posGraficos = ref({ x: 0, y: 0 })
+const listaDeGraficos = computed(() => {
+  void cantidadGraficos.value
+  return itineraryChartsRef.value?.listaDeGraficos?.() || []
+})
+const abrirGraficos = (rect) => {
+  const ancho = 260
+  posGraficos.value = {
+    x: Math.max(8, Math.min(rect.right - ancho, window.innerWidth - ancho - 8)),
+    y: rect.bottom + 6 + 220 > window.innerHeight ? Math.max(8, rect.top - 6 - 220) : rect.bottom + 6,
+  }
+  graficosAbiertos.value = !graficosAbiertos.value
+}
+// Al agregar, el grafico nuevo se trae a la vista (la zona de arriba se desplaza).
+const agregarGrafico = async () => {
+  itineraryChartsRef.value?.addChart?.()
+  await nextTick()
+  const graficos = cuerpoRef.value?.querySelectorAll('[data-prueba="grafico-itinerario"]')
+  graficos?.[graficos.length - 1]?.scrollIntoView?.({ block: "nearest" })
+}
+const quitarGrafico = (id) => itineraryChartsRef.value?.removeChart?.(id)
+const cerrarGraficosConEsc = (e) => { if (e.key === "Escape") graficosAbiertos.value = false }
+const cerrarGraficosAfuera = (e) => { if (!e.target.closest?.('[data-prueba="panel-graficos"]')) graficosAbiertos.value = false }
+watch(graficosAbiertos, (abierto) => {
+  window.removeEventListener("keydown", cerrarGraficosConEsc)
+  document.removeEventListener("pointerdown", cerrarGraficosAfuera)
+  if (abierto) {
+    window.addEventListener("keydown", cerrarGraficosConEsc)
+    setTimeout(() => document.addEventListener("pointerdown", cerrarGraficosAfuera), 0)
+  }
+})
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", cerrarGraficosConEsc)
+  document.removeEventListener("pointerdown", cerrarGraficosAfuera)
+})
 
 /*
  * LAS ALERTAS DEL PERIODO, con estado LOCAL: ver el comentario de
@@ -881,6 +1090,8 @@ const {
 const horaDesde = ref("")
 const horaHasta = ref("")
 const filasDelHorario = computed(() => filtrarPorHora(routeResult.value?.rows || [], horaDesde.value, horaHasta.value))
+const resumenCortoDelHorario = computed(() =>
+  horarioActivo(horaDesde.value, horaHasta.value) ? `${horaDesde.value} a ${horaHasta.value} · ${filasDelHorario.value.length.toLocaleString("es-CL")} eventos` : "Sin filtro")
 const resumenDelHorario = computed(() => {
   const total = routeResult.value?.rows?.length || 0
   if (!horarioActivo(horaDesde.value, horaHasta.value)) {

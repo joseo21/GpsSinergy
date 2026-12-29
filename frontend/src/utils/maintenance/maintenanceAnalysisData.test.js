@@ -153,3 +153,14 @@ test("empty or invalid histories produce empty aggregates", () => {
   assert.equal(result.vehicles.size, 0)
   assert.deepEqual(result.composition, { labor: 0, parts: 0, other: 0 })
 })
+
+test("el costo por tipo de mantencion suma las OT cerradas del periodo", () => {
+  const source = [
+    { vehicleId: "a", status: "finished", closedAt: "2026-11-02T15:00:00-03:00", actualCost: 100, type: "Cambio de aceite" },
+    { vehicleId: "b", status: "finished", closedAt: "2026-11-03T15:00:00-03:00", actualCost: 50, type: "Cambio de aceite" },
+    { vehicleId: "a", status: "finished", closedAt: "2026-11-04T15:00:00-03:00", actualCost: 70, job: "Frenos" },
+    { vehicleId: "a", status: "open", closedAt: "2026-11-04T15:00:00-03:00", actualCost: 999, type: "Frenos" },
+  ]
+  const r = aggregateMaintenanceAnalysisPeriod(buildMaintenanceAnalysisIndex(source), new Date(2026, 10, 1), new Date("2026-11-30T12:00:00-03:00"))
+  assert.deepEqual(Object.fromEntries(r.types), { "Cambio de aceite": { cost: 150, orders: 2 }, Frenos: { cost: 70, orders: 1 } })
+})

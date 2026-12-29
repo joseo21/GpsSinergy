@@ -37,6 +37,8 @@ export const aggregateMaintenanceAnalysisPeriod = (index, start, end = new Date(
   const vehicles = new Map()
   const composition = { labor: 0, parts: 0, other: 0 }
   const monthlyCosts = new Map()
+  // El costo POR TIPO DE MANTENCION (29-12-2026, Excel de Analisis).
+  const types = new Map()
   const orders = []
   const endDay = parseMaintenanceAnalysisDate(maintenanceDay(end))
   for (const order of index.completed) {
@@ -56,11 +58,16 @@ export const aggregateMaintenanceAnalysisPeriod = (index, start, end = new Date(
       vehicle.measurable += 1
       if (order.closed <= order.deadline) vehicle.onTime += 1
     }
+    const tipo = String(order.order.type || order.order.job || "Sin tipo")
+    const t = types.get(tipo) || { cost: 0, orders: 0 }
+    t.cost += order.cost
+    t.orders += 1
+    types.set(tipo, t)
     composition.labor += order.labor
     composition.parts += order.parts
     composition.other += order.other
   }
-  return { vehicles, composition, monthlyCosts, statistics: summarizeMaintenanceOrders(orders, end) }
+  return { vehicles, composition, monthlyCosts, types, statistics: summarizeMaintenanceOrders(orders, end) }
 }
 
 export const maintenanceAnalysisCostCeiling = (maximum) => {

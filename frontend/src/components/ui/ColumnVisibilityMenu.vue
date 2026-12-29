@@ -26,9 +26,9 @@
     <div
       v-if="isOpen"
       ref="panel"
-      class="z-50 w-[270px] max-w-[calc(100vw-16px)] overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-2xl"
-      :class="posicion ? 'fixed' : 'absolute right-0 top-[42px]'"
-      :style="estiloFijo"
+      class="z-50 flex w-[270px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-2xl"
+      :class="posicion ? 'fixed' : ['absolute right-0', haciaArriba ? 'bottom-[42px]' : 'top-[42px]']"
+      :style="[estiloFijo, altoMaximo ? { maxHeight: `${altoMaximo}px` } : null]"
       data-prueba="panel-columnas"
       @click.stop
       @pointerdown.stop
@@ -100,7 +100,7 @@
         </div>
       </div>
 
-      <div class="max-h-[250px] overflow-auto p-2">
+      <div class="max-h-[250px] min-h-0 flex-1 overflow-auto p-2">
         <label
           v-for="column in filteredConfigurableColumns"
           :key="column.key"
@@ -142,7 +142,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 
 const props = defineProps({
   isOpen: {
@@ -186,14 +186,42 @@ const props = defineProps({
 
 const emit = defineEmits(["toggle", "reset", "tidy", "update-search", "toggle-column"])
 
+/*
+ * NUNCA CORTADO POR EL BORDE (29-12-2026, Itinerarios 3.5): se mide al abrir.
+ * Si no cabe hacia abajo se abre hacia arriba; si tampoco, usa el lado con mas
+ * lugar con alto maximo y la lista se desplaza adentro. Con `posicion`, lo
+ * mismo alrededor del punto del clic.
+ */
 const ANCHO = 270
-const ALTO = 360
+const MARGEN = 8
+const panel = ref(null)
+const haciaArriba = ref(false)
+const altoMaximo = ref(0)
+const yFija = ref(0)
 const estiloFijo = computed(() => {
   if (!props.posicion || typeof window === "undefined") return {}
-  const x = Math.min(Math.max(8, props.posicion.x), window.innerWidth - Math.min(ANCHO, window.innerWidth - 16) - 8)
-  const y = Math.min(Math.max(8, props.posicion.y), Math.max(8, window.innerHeight - ALTO - 8))
-  return { left: `${x}px`, top: `${y}px`, zIndex: "var(--capa-menu-contextual)" }
+  const x = Math.min(Math.max(MARGEN, props.posicion.x), window.innerWidth - Math.min(ANCHO, window.innerWidth - 16) - MARGEN)
+  return { left: `${x}px`, top: `${yFija.value}px`, zIndex: "var(--capa-menu-contextual)" }
 })
+const acomodar = async () => {
+  altoMaximo.value = 0
+  haciaArriba.value = false
+  yFija.value = props.posicion ? props.posicion.y : 0
+  await nextTick()
+  const el = panel.value
+  if (!el || typeof window === "undefined") return
+  const alto = el.scrollHeight
+  const ancla = props.posicion
+    ? { top: props.posicion.y, bottom: props.posicion.y }
+    : (() => { const r = el.parentElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom + 6 } })()
+  const abajo = window.innerHeight - ancla.bottom - MARGEN
+  const arriba = ancla.top - MARGEN
+  const subir = alto > abajo && arriba > abajo
+  const lugar = subir ? arriba : abajo
+  if (alto > lugar) altoMaximo.value = Math.max(160, lugar)
+  if (props.posicion) yFija.value = subir ? Math.max(MARGEN, ancla.top - Math.min(alto, lugar)) : ancla.bottom
+  else haciaArriba.value = subir
+}
 
 // Esc y el clic afuera lo cierran (el que lo abre escucha `toggle`).
 const alTeclado = (e) => { if (e.key === "Escape") emit("toggle") }
@@ -202,8 +230,9 @@ const soltar = () => {
   window.removeEventListener("keydown", alTeclado)
   document.removeEventListener("pointerdown", alClicAfuera)
 }
-watch(() => props.isOpen, (abierto) => {
+watch(() => [props.isOpen, props.posicion], ([abierto]) => {
   soltar()
+  if (abierto) acomodar()
   if (abierto && typeof window !== "undefined") {
     window.addEventListener("keydown", alTeclado)
     // El clic que lo abrio no lo cierra: se escucha desde el siguiente.

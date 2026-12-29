@@ -1,38 +1,31 @@
 <template>
   <!--
-    Cuatro columnas en un panel de 320 px daban "DI...", "M...", "4...".
-    El corte lo decide el ancho del PANEL, no el de la pantalla: antes
-    esto decia `lg:grid-cols-4` y en un monitor grande se quedaba en
-    cuatro por angosto que estuviera el panel.
+    UNA FRANJA DELGADA (29-12-2026, pedido de José): Distancia, Movimiento,
+    Detenido y Velocidad máxima con el valor y la etiqueta en UNA línea; el
+    texto de ayuda va en el globo. Si el panel es angosto la franja se
+    desplaza de costado en vez de partir en filas.
   -->
   <section
-    class="grid grid-cols-2 gap-2 @max-[360px]/panel:grid-cols-1 @lg/panel:grid-cols-4"
+    class="flex min-w-0 items-stretch gap-1.5 overflow-x-auto rounded-xl border border-[#d8dee8] bg-white px-1.5 py-1 shadow-sm [scrollbar-width:thin]"
     :aria-busy="cargando ? 'true' : 'false'"
     :data-prueba="cargando ? 'kpi-cargando' : 'kpi-listos'"
   >
     <article
       v-for="item in summaryItems"
       :key="item.label"
-      class="rounded-xl border border-[#d8dee8] bg-white p-3 shadow-sm"
+      class="flex min-w-max flex-1 items-center gap-1.5 rounded-lg px-2 py-1"
+      :title="cargando ? 'calculando el período' : `${item.label}: ${item.footer}`"
+      data-prueba="kpi-itinerario"
+      :data-rotulo="item.label"
+      :data-valor="cargando ? '' : item.value"
     >
-      <div class="flex items-center justify-between gap-2">
-        <p class="truncate text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
-          {{ item.label }}
-        </p>
-
-        <span class="h-2.5 w-2.5 rounded-full" :class="item.dot"></span>
-      </div>
-
-      <p
-        class="mt-2 truncate text-[20px] font-black leading-none @max-md/panel:text-[16px]"
-        :class="item.valueClass"
-      >
+      <span class="h-2 w-2 shrink-0 rounded-full" :class="item.dot"></span>
+      <span class="whitespace-nowrap text-[13px] font-black leading-none" :class="item.valueClass">
         {{ cargando ? "…" : item.value }}
-      </p>
-
-      <p class="mt-1 truncate text-[10px] font-semibold text-slate-500">
-        {{ cargando ? "calculando el período" : item.footer }}
-      </p>
+      </span>
+      <span class="whitespace-nowrap text-[9px] font-black uppercase tracking-[0.06em] text-slate-500">
+        {{ item.label }}
+      </span>
     </article>
   </section>
 </template>

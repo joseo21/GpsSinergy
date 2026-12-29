@@ -621,8 +621,9 @@ onBeforeUnmount(() => clearTimeout(relojAnchos))
 // LA TABLA EN PANTALLA COMPLETA (28-12-2026, funcion autorizada «h»): esconde
 // el mapa (v-show: no se desmonta) y vuelve con Esc o al salir de Activos.
 const tablaCompleta = ref(false)
-watch(activeSidebarSection, (seccion) => {
-  if (seccion !== "activos") tablaCompleta.value = false
+// Al cambiar de seccion (Activos, Itinerarios...) se vuelve al mapa.
+watch(activeSidebarSection, () => {
+  tablaCompleta.value = false
 })
 const salirConEsc = (e) => {
   if (e.key === "Escape" && tablaCompleta.value && !document.querySelector("dialog[open], [role=dialog]")) tablaCompleta.value = false

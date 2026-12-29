@@ -15,7 +15,8 @@
       type="button"
       class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
       :aria-expanded="abierto"
-      @click="abierto = !abierto"
+      data-prueba="titulo-tramos"
+      @click="emit('update:abierto', !abierto)"
     >
       <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
         Detenciones y viajes
@@ -73,7 +74,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed } from "vue"
 import { bordeDeTramo, textoDeTramo } from "../../../utils/activos/viajesDelServidor.js"
 
 const props = defineProps({
@@ -81,9 +82,13 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // Plegado o no, recordado por persona (29-12-2026): lo decide el panel.
+  abierto: {
+    type: Boolean,
+    default: true,
+  },
 })
-
-const abierto = ref(true)
+const emit = defineEmits(["update:abierto"])
 
 const grupos = computed(() =>
   props.routes

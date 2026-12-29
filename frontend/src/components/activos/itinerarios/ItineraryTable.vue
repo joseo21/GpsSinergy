@@ -19,7 +19,7 @@
         </p>
       </div>
 
-      <div class="flex shrink-0 items-center gap-1.5 @max-md/panel:justify-between">
+      <div class="flex shrink-0 flex-wrap items-center gap-1.5 @max-md/panel:justify-between">
         <label
           v-if="rows.length"
           class="flex h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-[#d8dee8] bg-white px-2 text-[10px] font-black"
@@ -72,6 +72,39 @@
           Orden
         </button>
 
+        <!-- GRÁFICOS Y PANTALLA COMPLETA EN LA BARRA (29-12-2026, Itinerarios). -->
+        <button
+          type="button"
+          class="relative flex h-[36px] min-w-[36px] shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 text-[10px] font-black transition"
+          :class="cantidadGraficos ? 'border-[#FF6600]/40 bg-[#fff7ed] text-[#FF6600]' : 'border-[#d8dee8] bg-[#f8fafc] text-[#102372] hover:bg-white hover:text-[#FF6600]'"
+          :title="`Gráficos (${cantidadGraficos}/${maxGraficos})`"
+          :aria-label="`Gráficos (${cantidadGraficos}/${maxGraficos})`"
+          data-prueba="boton-graficos"
+          @pointerdown.stop
+          @click.stop="$emit('graficos', $event.currentTarget.getBoundingClientRect())"
+        >
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 19h16M7 16V10M12 16V6M17 16v-4" />
+          </svg>
+          <span v-if="cantidadGraficos" data-prueba="cuenta-graficos">{{ cantidadGraficos }}/{{ maxGraficos }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="flex h-[36px] w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-lg border transition"
+          :class="tablaCompleta ? 'border-[#FF6600] bg-[#fff7ed] text-[#FF6600]' : 'border-[#d8dee8] bg-[#f8fafc] text-[#102372] hover:bg-white hover:text-[#FF6600]'"
+          :title="tablaCompleta ? 'Salir de pantalla completa (Esc)' : 'Tabla en pantalla completa'"
+          :aria-label="tablaCompleta ? 'Salir de pantalla completa' : 'Tabla en pantalla completa'"
+          :aria-pressed="tablaCompleta"
+          data-prueba="tabla-completa"
+          @click="$emit('pantalla-completa')"
+        >
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path v-if="!tablaCompleta" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            <path v-else d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+          </svg>
+        </button>
+
         <ColumnVisibilityMenu
           :is-open="showColumns"
           :posicion="posicionColumnas"
@@ -119,7 +152,8 @@
     -->
     <div
       v-if="rows.length"
-      class="min-h-0 max-h-[360px] overflow-auto lg:hidden"
+      class="min-h-0 overflow-auto lg:hidden"
+      :class="llenar ? 'flex-1' : 'max-h-[360px]'"
       data-prueba="itinerario-tarjetas"
     >
       <div class="grid gap-2 p-2">
@@ -204,7 +238,7 @@
       </div>
     </div>
 
-    <div v-if="rows.length" class="hidden min-h-0 max-h-[420px] overflow-auto lg:block">
+    <div v-if="rows.length" class="hidden min-h-0 overflow-auto lg:block" :class="llenar ? 'flex-1' : 'max-h-[420px]'">
       <table
         class="w-full table-fixed border-collapse text-left text-[11px]"
         :style="{ minWidth: minTableWidth }"
@@ -438,6 +472,12 @@ import {
 } from "../../../services/activos/apiIoDefinitionsService.js"
 
 const props = defineProps({
+  // Los botones de la barra (29-12-2026).
+  cantidadGraficos: { type: Number, default: 0 },
+  // Con la division del panel la tabla llena el alto que le queda.
+  llenar: { type: Boolean, default: false },
+  maxGraficos: { type: Number, default: 4 },
+  tablaCompleta: { type: Boolean, default: false },
   rows: {
     type: Array,
     default: () => [],
@@ -462,7 +502,7 @@ const props = defineProps({
   },
 })
 
-defineEmits(["select-point", "select-alerta"])
+defineEmits(["select-point", "select-alerta", "graficos", "pantalla-completa"])
 
 const showColumns = ref(false)
 // Clic derecho en el encabezado o mantener presionado (29-12-2026).
