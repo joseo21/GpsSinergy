@@ -31,12 +31,16 @@ const TIPOS = [
   { id: "revision-tecnica", name: "Revision tecnica", criterion: "fecha", interval: 365, warning: 30, companyId: null, system: true, description: "", customOrder: 2 },
   { id: "filtro-combustible", name: "Filtro de combustible", criterion: "horometro", interval: 450, warning: 50, companyId: null, system: true, description: "", customOrder: 3 },
 ]
+// EL PLAN POR FECHA PARTE HACE 60 DIAS, contado desde hoy (29-12-2026): con
+// la fecha fija del 15-01-2026 pasaba a «por vencer» el 16-12-2026 y ofrecia
+// «Crear OT», y la prueba fallaba sola segun el almanaque.
+const HACE_60_DIAS = new Date(Date.now() - 60 * 864e5).toISOString()
 const PLANES = [
   { id: "71", assetId: "asset-1", assetName: "BHVR49 - 25 - TF", assetPatente: "ABCD11", typeId: "cambio-aceite", name: "Cambio de aceite y filtros",
     criterion: "odometro", interval: 10000, warning: 1000, baseValue: 150000, baseDate: "2026-10-01T15:00:00+00:00", baseManual: false,
     notes: "", currentReading: 165754.9, readingSource: "equipo", status: "vencida" },
   { id: "72", assetId: "asset-2", assetName: "866948061373067", assetPatente: "", typeId: "revision-tecnica", name: "Revision tecnica",
-    criterion: "fecha", interval: 365, warning: 30, baseValue: null, baseDate: "2026-01-15T15:00:00+00:00", baseManual: false,
+    criterion: "fecha", interval: 365, warning: 30, baseValue: null, baseDate: HACE_60_DIAS, baseManual: false,
     notes: "", status: "al-dia" },
   { id: "73", assetId: "asset-2", assetName: "866948061373067", assetPatente: "", typeId: "filtro-combustible", name: "Filtro de combustible",
     criterion: "horometro", interval: 450, warning: 50, baseValue: 1000, baseDate: "2026-11-10T11:00:00+00:00", baseManual: false,

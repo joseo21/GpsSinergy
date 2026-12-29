@@ -154,6 +154,7 @@
 import { computed, onMounted, onActivated, onDeactivated, onBeforeUnmount, ref, watch } from "vue"
 import { resolveAnalysisRange } from "../../utils/maintenance/maintenanceAnalysisRange.js"
 import { downloadBlob } from "../../services/itinerarios/itineraryExportFormatUtils.js"
+import { nombreDeDescarga } from "../../utils/reports/nombreDeDescarga.js"
 
 import SvgIcon from "../icons/SvgIcon.vue"
 
@@ -390,19 +391,40 @@ const costlyAssets = computed(() =>
 const costPageCount = computed(() => Math.max(1, Math.ceil(costlyAssets.value.length / costPageSize.value)))
 const pagedCostAssets = computed(() => costlyAssets.value.slice((costPage.value - 1) * costPageSize.value, costPage.value * costPageSize.value))
 watch([costlyAssets, costPageSize], () => { costPage.value = 1 })
-const exportAnalysis = () => {
+// «EXPORTAR» DE ANALISIS (29-12-2026, maintenance-analysis-1): antes un CSV
+// con el costo por activo y nada mas; ahora un Excel con las tablas de la
+// pantalla, con el MISMO periodo: resumen, por vehiculo, por mes y la
+// composicion del costo. Los montos van como numeros (pesos, sin decimales).
+const exportAnalysis = async () => {
   if (analysisRange.value.error) return
-  const cell = (value) => {
-    const text = String(value ?? '')
-    return '"' + (/^[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"', '""') + '"'
+  const ExcelJS = (await import("exceljs")).default || (await import("exceljs"))
+  const libro = new ExcelJS.Workbook()
+  const PESOS = '"$" #,##0'
+  const hoja = (nombre, columnas, filas, anchos) => {
+    const h = libro.addWorksheet(nombre)
+    h.addRow([`Análisis de mantenciones · ${periodLabel.value}`]).font = { bold: true, size: 13 }
+    h.addRow([analysisDemoActive.value ? "Muestra ficticia" : "Registros reales"])
+    h.addRow([])
+    const enc = h.addRow(columnas)
+    enc.font = { bold: true, color: { argb: "FFFFFFFF" } }
+    enc.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF102372" } } })
+    filas.forEach((f) => h.addRow(f))
+    h.columns.forEach((c, k) => { c.width = anchos[k] || 16 })
+    return h
   }
-  const rows = [
-    ['Periodo', periodLabel.value],
-    ['Datos', analysisDemoActive.value ? 'Muestra ficticia' : 'Registros reales'],
-    ['Activo', 'Patente', 'Costo registrado', 'OT finalizadas', 'Ultimo cierre'],
-    ...costlyAssets.value.map(row => [row.plate, row.name, row.orders ? row.cost : 'Sin registros', row.orders, row.lastMaintenance]),
-  ]
-  downloadBlob(new Blob(['\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'costos-por-activo.csv')
+  hoja("Resumen", ["Dato", "Valor"], [
+    ["OT finalizadas", completedOrderCount.value],
+    ["OT medibles a tiempo", `${onTimeOrderCount.value} de ${measurableOrderCount.value}`],
+    ["Costo total", totalCompositionCost.value],
+  ], [28, 20]).getColumn(2).numFmt = PESOS
+  hoja("Por vehículo", ["Activo", "Nombre", "Costo registrado", "OT finalizadas", "Último cierre"],
+    costlyAssets.value.map((r) => [r.plate, r.name, r.cost, r.orders, r.lastMaintenance]), [18, 30, 18, 14, 16]).getColumn(3).numFmt = PESOS
+  hoja("Por mes", ["Mes", "Costo"], monthlyCosts.value.map((r) => [r.label, r.value]), [14, 18]).getColumn(2).numFmt = PESOS
+  hoja("Composición", ["Categoría", "Costo"], costComposition.value.map((r) => [r.label, r.value]), [20, 18]).getColumn(2).numFmt = PESOS
+  const bytes = await libro.xlsx.writeBuffer()
+  const r = analysisRange.value
+  downloadBlob(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    nombreDeDescarga({ informe: "Analisis de mantenciones", desde: maintenanceDay(r.start), hasta: maintenanceDay(r.end), extension: "xlsx" }))
 }
 defineExpose({ exportAnalysis })
 const activeCostCategoryCount = computed(

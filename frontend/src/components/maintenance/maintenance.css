@@ -1758,16 +1758,21 @@
 .maintenance-types-row strong {
   color: #102372;
 }
-.maintenance-type-criterion {
+/* CRITERIO Y ORIGEN CON LA MISMA FORMA (29-12-2026, maintenance-types-3):
+   mismo tamaño, alto y espaciado, y un peso mas liviano. */
+.maintenance-type-criterion,
+.maintenance-type-origin {
   display: inline-flex;
   width: max-content;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 5px 9px;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 8px;
   border: 1px solid transparent;
   border-radius: 5px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
 }
 .maintenance-type-criterion.is-primary {
   border-color: #cfe0ff;
@@ -1785,15 +1790,12 @@
   color: #345284;
 }
 .maintenance-type-origin {
-  width: max-content;
-  border-radius: 4px;
+  border-color: #d6e2f0;
   background: #e8f0f8;
-  padding: 4px 7px;
   color: #315d91;
-  font-size: 13px;
-  font-weight: 600;
 }
 .maintenance-type-origin.custom {
+  border-color: #ffd9bd;
   background: #fff3e8;
   color: #ff6600;
 }
@@ -1918,7 +1920,7 @@
 .maintenance-types-sort { display: flex; align-items: center; gap: 6px; text-transform: uppercase; text-align: left; }
 .maintenance-types-sort svg { width: 14px; height: 14px; }
 .maintenance-types-sort .ascending { transform: rotate(180deg); }
-.maintenance-type-criterion svg { width: 18px; height: 18px; }
+.maintenance-type-criterion svg { width: 15px; height: 15px; }
 .maintenance-type-criterion.is-hours { color: #6031b4; background: #eee5ff; border-color: #e0d2ff; }
 .maintenance-type-row-actions { justify-self: center; }
 .maintenance-type-menu-trigger { width: 36px; height: 34px; }

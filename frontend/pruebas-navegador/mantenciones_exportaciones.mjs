@@ -11,7 +11,7 @@
  *   2 · lo mismo en PDF (sobre el texto del documento)
  *   3 · Ordenes -> Historial -> una OT cerrada -> «Exportar OT»: el PDF lleva
  *       el numero, quien cerro, la lectura, los costos y el historial
- *   4 · Analisis -> Exportar: el CSV trae las filas del ranking de costos
+ *   4 · Analisis -> Exportar: el Excel (resumen, por vehiculo, por mes y composicion) trae las filas del ranking de costos
  *
  * No escribe nada: la API simulada anota cualquier escritura y la prueba
  * exige cero.
@@ -215,14 +215,18 @@ await p.screenshot({ path: `${SALIDA}/analisis.png` })
 
 const ranking = await p.evaluate(() => [...document.querySelectorAll(".cost-ranking-wrap tbody tr")]
   .map((tr) => [...tr.children].map((td) => td.innerText.replace(/\s+/g, " ").trim())))
-const csv = await descargar(() => p.locator(".maintenance-context-toolbar").getByRole("button", { name: "Exportar", exact: true }).click(), "costos.csv")
-const lineas = csv.bytes.toString("utf8").replace(/^\uFEFF/, "").split(/\r\n/).map((l) => l.split(";").map((c) => c.replace(/^"'?|"$/g, "")))
+const xa = await descargar(() => p.locator(".maintenance-context-toolbar").getByRole("button", { name: "Exportar", exact: true }).click(), "analisis.xlsx")
+assert.match(xa.nombre, /^Analisis-de-mantenciones_.*\.xlsx$/, `nombre del Excel: ${xa.nombre}`)
+const libroA = leerXlsx(xa.bytes).hojas
+assert.deepEqual(Object.keys(libroA), ["Resumen", "Por vehículo", "Por mes", "Composición"], `hojas: ${Object.keys(libroA)}`)
+const porVehiculo = libroA["Por vehículo"]
 for (const fila of ranking.filter((r) => r.length > 3)) {
-  const enCsv = lineas.find((l) => l[0] === fila[1])
-  assert.ok(enCsv, `«${fila[1]}» del ranking esta en el CSV`)
-  assert.equal(Number(enCsv[3]), Number(fila[4]), `${fila[1]}: las OT finalizadas del CSV son las de la pantalla`)
+  const enXlsx = porVehiculo.find((l) => l[0] === fila[1])
+  assert.ok(enXlsx, `«${fila[1]}» del ranking esta en el Excel`)
+  assert.equal(Number(enXlsx[3]), Number(fila[4]), `${fila[1]}: las OT finalizadas del Excel son las de la pantalla`)
 }
-console.log(`  CSV de costos: ${lineas.length - 3} filas para ${ranking.length} de la pantalla`)
+const lineas = porVehiculo
+console.log(`  Excel del análisis: 4 hojas, ${lineas.length - 4} vehículos para ${ranking.length} de la pantalla`)
 
 assert.deepEqual(escrituras, [], "exportar no escribe nada")
 assert.deepEqual(errores, [], `sin errores de pagina: ${errores.join(" | ")}`)

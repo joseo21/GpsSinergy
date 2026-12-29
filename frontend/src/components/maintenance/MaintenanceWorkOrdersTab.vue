@@ -17,7 +17,7 @@
       <input
         v-model="pendingSearch"
         type="search"
-        placeholder="Buscar OT, activo, mantencion o descripcion..."
+        placeholder="Buscar OT, activo o mantención..."
       />
       <label
         ><span>Activos</span

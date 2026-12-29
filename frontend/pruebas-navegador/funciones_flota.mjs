@@ -149,6 +149,8 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
   try {
     await ir("mantenciones")
     const abrir = p.locator('[data-prueba="abrir-filtros-flota"]').filter({ visible: true })
+    // maintenance-1: el boton «Filtros» solo donde el panel esta plegado (< 1.400 px).
+    if (Boolean(await abrir.count()) !== (w < 1400)) falla(`planes: el botón Filtros ${await abrir.count() ? "se ve" : "no se ve"} a ${w} px`)
     if (await abrir.count()) await abrir.first().click()
     const filtros = visible('[data-prueba="filtros-flota"]')
     const cuenta = async (rotulo) => Number((await filtros.locator("fieldset button", { hasText: rotulo }).locator(".status-option-count").innerText()).replace(/\./g, ""))

@@ -1719,8 +1719,10 @@ tbody tr:hover {
  * 3. La tabla de planes de un vehiculo tampoco: con `table-layout: fixed`
  *    sus columnas se reparten el ancho y el texto baja de linea.
  */
-.filtros-boton,
-.filtros-fondo {
+.filtros-fondo,
+/* Con la especificidad de `.maintenance-table header button`, que lo mostraba
+   tambien con el panel a la vista (maintenance-1, 29-12-2026). */
+.maintenance-table header .filtros-boton {
   display: none;
 }
 .filtros-boton--activo {
@@ -1732,7 +1734,7 @@ tbody tr:hover {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
   }
-  .filtros-boton {
+  .maintenance-table header .filtros-boton {
     display: inline-flex;
   }
   .filter-panel {
