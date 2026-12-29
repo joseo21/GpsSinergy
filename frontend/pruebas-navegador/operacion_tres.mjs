@@ -128,6 +128,20 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     // ── b) y c) INFORMES ──
     try {
       await ir("informes")
+      // «Eliminar» A LA VISTA en la tarjeta (29-12-2026, fd0d3fc0): solo con permiso y en los propios.
+      const delTarjeta = p.locator(`[data-prueba="eliminar-${PLANTILLA.id}"], [data-prueba="eliminar-lista-${PLANTILLA.id}"]`).filter({ visible: true })
+      const delCatalogo = p.locator("article, div").filter({ has: p.getByText("Kilometraje diario", { exact: true }) }).last().locator('[data-prueba^="eliminar-"]')
+      if (quien === "sin-borrar" && await delTarjeta.count()) falla("Informes: sin permiso de eliminar la tarjeta ofrece «Eliminar»")
+      if (quien !== "sin-borrar" && !(await delTarjeta.count())) falla("Informes: la tarjeta de un informe propio no ofrece «Eliminar»")
+      if (await delCatalogo.count()) falla("Informes: una del catálogo ofrece «Eliminar» en la tarjeta")
+      if (quien !== "sin-borrar" && await delTarjeta.count()) {
+        pedidos.length = 0
+        await delTarjeta.first().click(); await p.waitForTimeout(1000)
+        const delDirecto = ultimoDe(`/api/report-templates/${PLANTILLA.id}`, "DELETE")
+        if (!/Se eliminará el informe/.test(preguntas.at(-1) || "") || !delDirecto) falla(`Informes: «Eliminar» de la tarjeta preguntó «${preguntas.at(-1)}» y DELETE ${Boolean(delDirecto)}`)
+        else console.log(`  ${ancho.padEnd(9)} Informes: «Eliminar» en la tarjeta pregunta y borra`)
+        await ir("informes")
+      }
       const tarjeta = p.locator("article, div").filter({ has: p.getByText("Mi informe", { exact: true }) }).filter({ has: p.getByRole("button", { name: "Editar" }) }).last()
       await tarjeta.getByRole("button", { name: "Editar" }).click(); await p.waitForTimeout(600)
       const eliminar = p.locator('[data-prueba="plantilla-eliminar"]')

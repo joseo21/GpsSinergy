@@ -297,6 +297,16 @@
                       >
                         Editar
                       </button>
+                      <!-- A LA VISTA (29-12-2026, pendiente fd0d3fc0): antes habia que entrar a «Editar». -->
+                      <button
+                        v-if="puedeEliminar(report)"
+                        type="button"
+                        class="rounded-lg px-2 py-1 text-[11px] font-black text-red-600 transition hover:bg-red-50"
+                        :data-prueba="`eliminar-${report.id}`"
+                        @click.stop="deleteReport(report.template.id)"
+                      >
+                        Eliminar
+                      </button>
 
                       <button
                         type="button"
@@ -398,6 +408,15 @@
                     @click="openEditModal(report.template)"
                   >
                     Editar
+                  </button>
+                  <button
+                    v-if="puedeEliminar(report)"
+                    type="button"
+                    class="rounded-lg px-2 py-1 text-[12px] font-black text-red-600 transition hover:bg-red-50"
+                    :data-prueba="`eliminar-lista-${report.id}`"
+                    @click="deleteReport(report.template.id)"
+                  >
+                    Eliminar
                   </button>
 
                   <button
@@ -520,7 +539,7 @@ import { useGeofences } from "../../composables/activos/geocercas/useGeofences.j
 import { useAuditTrail } from "../../composables/audit/useAuditTrail.js"
 import { useAccessControl } from "../../composables/auth/useAccessControl.js"
 import { useScheduledReportRuns } from "../../composables/reports/useScheduledReportRuns.js"
-import { useReportTemplates } from "../../composables/reports/useReportTemplates.js"
+import { canDeleteReportTemplate, useReportTemplates } from "../../composables/reports/useReportTemplates.js"
 import { useDebouncedValue } from "../../composables/ui/useDebouncedValue.js"
 import { preloadWhenIdle } from "../../composables/ui/useIdlePreload.js"
 import { useReportsService } from "../../services/reports/useReportsService.js"
@@ -573,7 +592,8 @@ const reportLevelFilters = REPORTS_VIEW_LEVEL_FILTERS
  *                    orden «Recomendados para el perfil»), y «Programar» en
  *                    cada informe
  *
- * Eliminar un informe creado sigue estando, dentro de «Editar».
+ * Eliminar un informe creado esta a la vista, junto a «Editar» (29-12-2026),
+ * con la misma regla que el boton del editor: el permiso y que sea propio.
  *
  * SE ACOMODA POR SU PROPIO ANCHO (`@container/biblioteca`) y no por el de la
  * pantalla: la misma biblioteca vive en una página de 1.920 px y en el panel
@@ -971,6 +991,9 @@ const saveReport = ({ templateId, payload }) => {
  * hace la API en una transaccion, con Auditoria.
  */
 const { programaciones: programacionesGuardadas, corridas: corridasGuardadas, recargarReportes } = createApiReportsAdapter()
+const puedeEliminar = (report) =>
+  Boolean(report?.canEdit && acciones.value?.plantillaBorrar && canDeleteReportTemplate(report.template))
+
 const deleteReport = async (templateId) => {
   const template = reportTemplates.value.find((reportTemplate) => {
     return String(reportTemplate.id) === String(templateId)
