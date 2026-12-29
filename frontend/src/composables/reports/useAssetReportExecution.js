@@ -154,6 +154,10 @@ export function useAssetReportExecution({
   const debouncedAssetSearch = useDebouncedValue(assetSearch, 120)
 
   const selectedVehicleGroupId = ref("all")
+  // LA ETIQUETA (28-12-2026, funcion autorizada «e»): «all» o el id de una
+  // etiqueta de activos; filtra DESPUES del grupo, asi «N de M» y «ninguno
+  // elegido = todos» cuentan sobre lo mismo.
+  const selectedTagId = ref("all")
   const selectedAssetIds = ref([])
   const executedAt = ref(null)
 
@@ -363,14 +367,20 @@ export function useAssetReportExecution({
    * y antes de la busqueda, asi la cuenta "N de M" que ve el usuario y
    * lo que elige "Seleccionar visibles" son lo mismo.
    */
+  const tagFilteredAssets = computed(() => {
+    const tag = String(selectedTagId.value || "all")
+    if (tag === "all") return groupFilteredAssets.value
+    return groupFilteredAssets.value.filter((asset) => (asset.assetTagIds || []).map(String).includes(tag))
+  })
+
   const assetsDelInforme = computed(() => {
     if (!ES_REGISTRO_TEMPERATURA.has(template.value?.pdfRenderer)) {
-      return groupFilteredAssets.value
+      return tagFilteredAssets.value
     }
     const conSonda = equiposConSonda.value
-    if (!conSonda) return groupFilteredAssets.value
+    if (!conSonda) return tagFilteredAssets.value
 
-    return groupFilteredAssets.value.filter((asset) => conSonda.has(
+    return tagFilteredAssets.value.filter((asset) => conSonda.has(
       normalizeReportId(asset.dbId ?? String(asset.id).replace(/^asset-/, "")),
     ))
   })
@@ -2097,6 +2107,7 @@ export function useAssetReportExecution({
      */
     selectedGroupId: selectedVehicleGroupId,
     selectedVehicleGroupId,
+    selectedTagId,
 
     selectedAssetIds,
     selectedAssetIdSet,

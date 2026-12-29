@@ -112,10 +112,23 @@ console.log("  la ficha: antes y después, sin ID")
 // ── exportar ───────────────────────────────────────────────────────────
 const [bajada] = await Promise.all([
   p.waitForEvent("download", { timeout: 8000 }),
-  p.getByRole("button", { name: "Exportar" }).click(),
+  p.getByRole("button", { name: "CSV", exact: true }).click(),
 ])
 assert.equal(bajada.suggestedFilename(), "auditoria-sinergy.csv")
-console.log("  exportar: el CSV baja en Firefox")
+// Y el Excel (28-12-2026): las mismas filas, la fecha en dd-mm-aaaa.
+const [libro] = await Promise.all([
+  p.waitForEvent("download", { timeout: 15000 }),
+  p.getByRole("button", { name: "Exportar Excel" }).click(),
+])
+assert.match(libro.suggestedFilename(), /^Auditoria_.*\.xlsx$/)
+const { leerXlsx } = await import("./leerXlsx.mjs")
+const ruta = await libro.path()
+const { hojas } = leerXlsx((await import("node:fs")).readFileSync(ruta))
+const filasXlsx = Object.values(hojas)[0]
+const enc = filasXlsx.findIndex((f) => f[0] === "Fecha")
+assert.ok(enc > 0 && filasXlsx.length > enc + 1, "el Excel trae encabezado y filas")
+assert.match(String(filasXlsx[enc + 1][0]), /^\d{2}-\d{2}-\d{4} \d{2}:\d{2}$/, `fecha dd-mm-aaaa: ${filasXlsx[enc + 1][0]}`)
+console.log(`  exportar: el CSV y el Excel bajan en Firefox (${filasXlsx.length - enc - 1} filas, «${filasXlsx[enc + 1][0]}»)`)
 assert.deepEqual(errores, [], `sin errores: ${errores.join(" | ")}`)
 
 // ── anchos ─────────────────────────────────────────────────────────────

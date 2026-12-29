@@ -29,6 +29,20 @@ const errores = []
 p.on("pageerror", (e) => errores.push(String(e)))
 p.on("dialog", (d) => d.accept().catch(() => {}))
 const escrituras = []
+// Memoria de las etiquetas de cada activo, solo mientras se prueba «Deshacer»:
+// la API de verdad devuelve lo que se escribio; la simulada siempre lo mismo.
+let memoria = null
+const conMemoria = (x) => {
+  if (!memoria) return x
+  if (Array.isArray(x)) return x.map(conMemoria)
+  if (x && typeof x === "object") {
+    const id = String(x.id ?? "").replace(/^asset-/, "")
+    const y = Object.fromEntries(Object.entries(x).map(([k, v]) => [k, conMemoria(v)]))
+    if ("assetTagIds" in x && memoria.has(id)) y.assetTagIds = memoria.get(id)
+    return y
+  }
+  return x
+}
 await ctx.route("**/*", async (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
 await ctx.route("**/api/**", async (r) => {
   const q = r.request()
@@ -44,9 +58,12 @@ await ctx.route("**/api/**", async (r) => {
       return json({ id: u.pathname.split("/").pop(), companyId: "company-001", active: true, ...cuerpo })
     }
     if (q.method() === "DELETE") return r.fulfill({ status: 204, body: "" })
+    if (memoria && q.method() === "PATCH" && /^\/api\/assets\/\d+$/.test(u.pathname) && cuerpo?.assetTagIds) {
+      memoria.set(u.pathname.split("/").pop(), cuerpo.assetTagIds.map(String))
+    }
     return json({ ok: true, ...(cuerpo || {}) })
   }
-  return json(para(q.url(), q.postData()))
+  return json(conMemoria(para(q.url(), q.postData())))
 })
 
 const RUTA = `${BASE}/app/company-001/configuracion/etiquetas`
@@ -108,6 +125,7 @@ assert.ok(JSON.stringify(e[1].cuerpo).includes('"1"'), "y el activo agregado que
 console.log("  editar: el nombre y el activo agregado")
 
 // ── 3 · quitar un activo ────────────────────────────────────────────
+memoria = new Map()
 const q = await enLaPantalla(async () => {
   await p.locator("[data-prueba='etiqueta-1']").click()
   await p.waitForTimeout(300)
@@ -117,7 +135,14 @@ const q = await enLaPantalla(async () => {
 })
 assert.deepEqual(que(q), ["PATCH /api/asset-tags/1", "PATCH /api/assets/1"], `quitar: ${que(q)}`)
 assert.ok(!JSON.stringify(q[1].cuerpo.assetTagIds || []).includes('"1"'), `el activo queda SIN la etiqueta: ${JSON.stringify(q[1].cuerpo)}`)
-console.log("  quitar: el activo queda sin la etiqueta")
+// Y el aviso ofrece DESHACER (28-12-2026): vuelve a poner al activo.
+const desdeD = escrituras.length
+await p.locator("[data-prueba='aviso-etiqueta-quitada'] [data-prueba='aviso-deshacer']").click()
+await p.waitForTimeout(1500)
+const deshecho = escrituras.slice(desdeD)
+memoria = null
+assert.ok(deshecho.some((x) => x.metodo === "PATCH" && x.ruta === "/api/assets/1" && JSON.stringify(x.cuerpo.assetTagIds || []).includes('"1"')), `deshacer vuelve a poner la etiqueta: ${JSON.stringify(deshecho)}`)
+console.log("  quitar: el activo queda sin la etiqueta, y «Deshacer» la vuelve a poner")
 
 // ── 4 · eliminar ────────────────────────────────────────────────────
 // Pide confirmar con el dialogo de la plataforma, que dice a cuantos activos
@@ -161,8 +186,15 @@ await modal().getByLabel("Seleccionar activos de esta página").check()
 await p.waitForTimeout(200)
 const quitar = modal().locator("[data-prueba='etiqueta-quitar-seleccion']")
 assert.match(await quitar.innerText(), /^Quitar selección \(\d+\)$/, `dice cuántos: ${await quitar.innerText()}`)
+const cuantos = (await quitar.innerText()).match(/\d+/)[0]
 await quitar.click()
 assert.equal(await quitar.count(), 0, "y al quitar desaparece")
+// DESHACER (28-12-2026, tags-4): vuelve la seleccion que habia.
+const deshacer = modal().locator("[data-prueba='etiqueta-deshacer-seleccion']")
+assert.equal(await deshacer.innerText(), `Deshacer (${cuantos})`, "ofrece deshacer con la cuenta")
+await deshacer.click()
+assert.equal(await quitar.innerText(), `Quitar selección (${cuantos})`, "y deshacer devuelve la selección")
+await quitar.click()
 await p.keyboard.press("Escape")
 console.log("  modal: buscar por frase completa, «Quitar selección (N)», casilla del encabezado")
 

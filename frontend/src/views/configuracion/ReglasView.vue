@@ -116,6 +116,20 @@
                 >
                   Editar
                 </button>
+                <!-- ELIMINAR (28-12-2026, funcion autorizada «b»): con el mismo
+                     permiso que pide la API, con confirmacion y a Auditoria; las
+                     alertas que ya emitio se conservan. -->
+                <button
+                  v-if="puedeConfigurar"
+                  type="button"
+                  class="configuration-rule-delete"
+                  :title="`Eliminar ${regla.nombre}`"
+                  :aria-label="`Eliminar ${regla.nombre}`"
+                  :data-prueba="`eliminar-regla-${regla.id}`"
+                  @click="reglaAEliminar = regla"
+                >
+                  <SvgIcon name="trash" />
+                </button>
                 <button
                   type="button"
                   role="switch"
@@ -223,6 +237,17 @@
         </div>
       </div>
     </div>
+    <ConfirmDialog
+      :model-value="Boolean(reglaAEliminar)"
+      title="Eliminar regla"
+      :message="`¿Eliminar la regla «${reglaAEliminar?.nombre || ''}»?`"
+      detail="Deja de avisar desde ya. Las alertas que ya emitió se conservan en la Bandeja y en los informes, y la eliminación queda en Auditoría. No se puede deshacer."
+      confirm-label="Eliminar"
+      data-prueba="confirmar-eliminar-regla"
+      @update:model-value="(v) => { if (!v) reglaAEliminar = null }"
+      @cancel="reglaAEliminar = null"
+      @confirm="confirmarEliminacion"
+    />
   </section>
 </template>
 
@@ -234,6 +259,8 @@ import { useRoute } from "vue-router"
 import ReglaEventoEditor from "../../components/configuracion/ReglaEventoEditor.vue"
 import AlarmRuleFilters from "../../components/reglas/AlarmRuleFilters.vue"
 import SvgIcon from "../../components/icons/SvgIcon.vue"
+import ConfirmDialog from "../../components/ui/ConfirmDialog.vue"
+import { avisar } from "../../composables/ui/avisoFlotante.js"
 import { useAssetTagsAdmin } from "../../composables/activos/etiquetas/useAssetTagsAdmin.js"
 import { useAccionesPermitidas } from "../../composables/auth/useAccionesPermitidas.js"
 import { useReglasEvento } from "../../composables/reports/useReglasEvento.js"
@@ -270,7 +297,25 @@ const {
   error,
   recargar,
   cambiarActiva,
+  eliminar,
 } = useReglasEvento()
+
+const reglaAEliminar = ref(null)
+const eliminando = ref(false)
+const confirmarEliminacion = async () => {
+  const regla = reglaAEliminar.value
+  reglaAEliminar.value = null
+  if (!regla || eliminando.value) return
+  eliminando.value = true
+  try {
+    await eliminar(regla.id)
+    avisar(`Regla «${regla.nombre}» eliminada. Sus alertas siguen en la Bandeja.`, { tipo: "exito", prueba: "aviso-regla-eliminada" })
+  } catch (e) {
+    avisar(`No se pudo eliminar «${regla.nombre}»: ${e?.message || e}`, { tipo: "error", ms: 0, prueba: "aviso-regla-eliminada" })
+  } finally {
+    eliminando.value = false
+  }
+}
 
 // LA MISMA FLOTA que la pantalla actual le pasa al editor (Configuración
 // la saca de aca): el alcance tiene que ofrecer los mismos vehiculos.
@@ -740,6 +785,23 @@ const confirmarDesactivar = async () => {
   font-weight: 800;
   cursor: pointer;
 }
+.configuration-rule-actions > button.configuration-rule-delete:not([role="switch"]) {
+  min-width: 40px;
+  width: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #b32e2e;
+}
+.configuration-rule-actions > button.configuration-rule-delete:not([role="switch"]):hover {
+  border-color: #b32e2e;
+  background: #fff5f5;
+}
+.configuration-rule-actions > button.configuration-rule-delete:not([role="switch"]) :deep(svg) {
+  width: 16px;
+  height: 16px;
+}
 .configuration-rule-switch {
   position: relative;
   display: block;
@@ -843,6 +905,20 @@ const confirmarDesactivar = async () => {
 .configuration-rule-list a:focus-visible {
   outline: 2px solid #ff6600;
   outline-offset: 2px;
+}
+/* Con la papelera (28-12-2026) la fila completa no entra a 1.440 px: hasta
+   1.520 se usan las columnas compactas del resumen y de las acciones. */
+@media (max-width: 1520px) {
+  .configuration-rule-summary dl {
+    grid-template-columns: 85px 145px 95px;
+  }
+  .configuration-rule-summary dl > div {
+    padding: 0 12px;
+  }
+  .configuration-rule-actions {
+    gap: 12px;
+    padding-left: 14px;
+  }
 }
 @media (max-width: 1350px) {
   .configuration-rule-header {

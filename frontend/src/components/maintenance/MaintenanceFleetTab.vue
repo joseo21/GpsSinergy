@@ -30,6 +30,12 @@
             <option v-for="type in maintenanceTypes" :key="type" :value="type">{{ type }}</option>
           </select></label
         >
+        <!-- SOLO CON PLANES (28-12-2026, funcion autorizada «f»): esconde los
+             vehiculos sin ningun plan; se recuerda en este navegador. -->
+        <label class="solo-con-planes" data-prueba="solo-con-planes">
+          <input v-model="soloConPlanes" type="checkbox" />
+          <span>Solo vehículos con planes</span>
+        </label>
         <fieldset>
           <legend>Estado de mantencion</legend>
           <button
@@ -442,8 +448,18 @@ const enElRangoDeVencimiento = (item, index) => {
   const selectedDueDate = parseDisplayDate(selectedMaintenance(item, index).date)
   return (!from || selectedDueDate >= from) && (!to || selectedDueDate <= to)
 }
+const CLAVE_SOLO_CON_PLANES = "sinergy.mantenciones.soloConPlanes"
+const leerSoloConPlanes = () => {
+  try { return localStorage.getItem(CLAVE_SOLO_CON_PLANES) === "1" } catch { return false }
+}
+const soloConPlanes = ref(leerSoloConPlanes())
+watch(soloConPlanes, (v) => {
+  try { localStorage.setItem(CLAVE_SOLO_CON_PLANES, v ? "1" : "0") } catch { /* sin almacenamiento */ }
+})
+const tienePlanes = (item) => (fleetRows.value.get(item.id)?.plans?.length || 0) > 0
 const baseDeLasCuentas = computed(() =>
-  props.filteredMaintenanceItems.filter((item, index) => enElRangoDeVencimiento(item, index)))
+  props.filteredMaintenanceItems.filter((item, index) =>
+    (!soloConPlanes.value || tienePlanes(item)) && enElRangoDeVencimiento(item, index)))
 const statusCount = (status) =>
   status === "all"
     ? baseDeLasCuentas.value.length
@@ -462,6 +478,7 @@ const displayedItems = computed(() => {
     const selectedDueDate = parseDisplayDate(selectedMaintenance(item, index).date)
 
     return (
+      (!soloConPlanes.value || tienePlanes(item)) &&
       (!statuses.length ||
         statuses.includes(item.status) ||
         (statuses.includes("renewal-pending") &&
@@ -726,6 +743,7 @@ const selectStatus = (status) => {
 }
 const clearLocalFilters = () => {
   activeStatuses.value = ["all"]
+  soloConPlanes.value = false
   dueDateFrom.value = ""
   dueDateTo.value = ""
   emit("clear-filters")
@@ -749,6 +767,22 @@ watch([fleetPage, fleetPageSize, sortedFleetItems], () => {
 </script>
 
 <style scoped>
+.solo-con-planes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #102372;
+  cursor: pointer;
+}
+.solo-con-planes input {
+  width: 16px;
+  height: 16px;
+  accent-color: #ff6600;
+}
+
 .overview-layout {
   display: grid;
   height: 100%;

@@ -85,6 +85,14 @@
                 <button v-if="selectedCount" type="button" data-prueba="etiqueta-quitar-seleccion" @click="clearSelection">
                   Quitar selección ({{ selectedCount }})
                 </button>
+                <button
+                  v-else-if="seleccionQuitada && seleccionQuitada.size"
+                  type="button"
+                  data-prueba="etiqueta-deshacer-seleccion"
+                  @click="undoClearSelection"
+                >
+                  Deshacer ({{ seleccionQuitada.size }})
+                </button>
               </div>
             </div>
             <div class="tag-modal-table" role="table" aria-label="Activos disponibles">
@@ -220,6 +228,8 @@ const {
   setFilter,
   toggleAsset,
   clearSelection,
+  undoClearSelection,
+  seleccionQuitada,
   toggleCurrentPageSelection,
   previousPage,
   nextPage,

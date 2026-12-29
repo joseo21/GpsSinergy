@@ -83,6 +83,16 @@
       @undo-route-point="undoRoutePoint"
       @cancel="handleCancel"
       @change-map-type="handleChangeMapType"
+      @abrir-activos-mapa="selectorDeActivosAbierto = true"
+    />
+
+    <ActivosEnElMapa
+      v-if="selectorDeActivosAbierto"
+      :activos="activosParaElegir"
+      :eleccion="eleccionDelMapa"
+      :error="errorDelMapa"
+      @update:eleccion="$emit('update:eleccion-del-mapa', $event)"
+      @cerrar="selectorDeActivosAbierto = false"
     />
 
     <div
@@ -187,6 +197,7 @@
 </template>
 
 <script setup>
+import ActivosEnElMapa from "./ActivosEnElMapa.vue"
 import { idDesnudo } from "../../../utils/ids.js"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import FleetContextMenu from "../fleet/FleetContextMenu.vue"
@@ -213,6 +224,11 @@ import { normalizeId } from "../../../utils/idUtils.js"
 import { usePlannedRouteMapEditor } from "../../../composables/activos/routes/usePlannedRouteMapEditor.js"
 
 const props = defineProps({
+  // Que activos se ven en el mapa (28-12-2026): la lista entera para elegir,
+  // la eleccion de la persona y el error si no se pudo guardar.
+  activosParaElegir: { type: Array, default: () => [] },
+  eleccionDelMapa: { type: Object, default: () => ({ modo: "ocultos", ids: [] }) },
+  errorDelMapa: { type: String, default: "" },
   // Los permisos que filtran las acciones del menu contextual del mapa. Van
   // escritos aca y no en una constante: `defineProps` se iza fuera de
   // `setup()` y no puede referenciar variables locales.
@@ -306,6 +322,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits([
+  "update:eleccion-del-mapa",
   "select",
   "select-filter",
   "ir-a-alertas",
@@ -367,6 +384,7 @@ const {
 const panelRef = ref(null)
 const mapRef = ref(null)
 const showKpis = ref(true)
+const selectorDeActivosAbierto = ref(false)
 const mapType = ref("standard")
 const {
   plannedRouteMapDraft,

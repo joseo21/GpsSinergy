@@ -85,6 +85,24 @@
 
       <button
         type="button"
+        title="Activos en el mapa"
+        class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-white text-[15px] font-black text-[#102372] transition hover:bg-[#fff7ed] hover:text-[#FF6600]"
+        data-prueba="abrir-activos-mapa"
+        @click.stop="emitAndClose('abrir-activos-mapa')"
+      >
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+        </svg>
+
+        <span
+          class="pointer-events-none absolute left-[46px] top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[#102372] px-2 py-1 text-[10px] font-black text-white shadow-lg group-hover:block"
+        >
+          Activos en el mapa
+        </span>
+      </button>
+
+      <button
+        type="button"
         title="Capas"
         class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[15px] font-black transition"
         :class="
@@ -461,6 +479,7 @@ const emit = defineEmits([
   "undo-route-point",
   "cancel",
   "change-map-type",
+  "abrir-activos-mapa",
 ])
 
 const toolsMenuOpen = ref(false)

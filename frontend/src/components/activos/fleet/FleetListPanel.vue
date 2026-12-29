@@ -27,6 +27,8 @@
       @clear-sort="clearSort"
       @open-add-activo="$emit('open-add-activo')"
       @toggle-columns="toggleColumnsDropdown"
+      :tabla-completa="tablaCompleta"
+      @alternar-tabla-completa="$emit('alternar-tabla-completa')"
       @reset-columns="handleResetColumns"
       @tidy-columns="handleTidyColumns"
       @update-column-search="columnSearch = $event"
@@ -158,6 +160,7 @@ import {
 const { isPlatformAdmin: esAdminDePlataforma } = useAuthSession()
 
 const props = defineProps({
+  tablaCompleta: { type: Boolean, default: false },
   activos: {
     type: Array,
     default: () => [],
@@ -273,6 +276,7 @@ const emit = defineEmits([
   "select-city-asset-group",
   "select-vehicle-asset-group",
   "update:column-preferences",
+  "alternar-tabla-completa",
 ])
 
 const showColumns = ref(false)

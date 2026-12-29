@@ -21,9 +21,11 @@ export const cerrarAviso = () => {
   avisoFlotante.value = null
 }
 
-export const avisar = (texto, { tipo = "aviso", ms = 8000, prueba = "aviso-flotante" } = {}) => {
+// `accion` (28-12-2026): { texto, alHacer } dibuja un boton mas, p. ej.
+// «Deshacer» despues de quitar algo que la API deja volver a poner.
+export const avisar = (texto, { tipo = "aviso", ms = 8000, prueba = "aviso-flotante", accion = null } = {}) => {
   if (!texto) return
   clearTimeout(temporizador)
-  avisoFlotante.value = { texto, tipo, prueba, id: Date.now() }
+  avisoFlotante.value = { texto, tipo, prueba, accion, id: Date.now() }
   if (ms) temporizador = setTimeout(cerrarAviso, ms)
 }

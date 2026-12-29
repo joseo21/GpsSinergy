@@ -311,68 +311,15 @@
             que la persona ve, y el texto lo dice.
           -->
           <div v-if="esVisitasDeGeocercas" class="w-full space-y-1.5" data-prueba="geocercas-del-informe">
-            <span :class="etiquetaDeFiltro">
-              Geocercas ·
-              {{ geocercasElegidas.length || gruposElegidos.length
-                ? `${geocercasElegidas.length} elegidas, ${gruposElegidos.length} grupos`
-                : `todas (${(opcionesDeVisitas?.geocercas || []).length})` }}
-            </span>
-            <div v-if="opcionesDeVisitas?.grupos?.length" class="flex flex-wrap gap-1.5">
-              <label
-                v-for="g in opcionesDeVisitas.grupos"
-                :key="`grupo-${g.id}`"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
-                :class="gruposElegidos.includes(g.id)
-                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
-                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
-              >
-                <input
-                  type="checkbox"
-                  class="h-3.5 w-3.5 accent-[#ff6600]"
-                  :checked="gruposElegidos.includes(g.id)"
-                  :data-prueba="`grupo-${g.id}`"
-                  @change="alternarGrupo(g.id)"
-                />
-                <span>Grupo {{ g.nombre }}</span>
-                <span class="font-semibold text-slate-400">{{ g.cuantas }}</span>
-              </label>
-            </div>
-            <input
-              v-if="(opcionesDeVisitas?.geocercas || []).length > 12"
-              v-model="buscarGeocerca"
-              type="search"
-              placeholder="Buscar geocerca"
-              class="h-8 w-full max-w-xs rounded-md border border-[#d8dee8] px-2.5 text-[11px] text-[#102372] outline-none focus:border-[#ff6600]"
-              data-prueba="buscar-geocerca"
+            <span :class="etiquetaDeFiltro">Geocercas</span>
+            <ElegirGeocercas
+              :geocercas="opcionesDeVisitas?.geocercas || []"
+              :grupos="opcionesDeVisitas?.grupos || []"
+              :seleccion="geocercasElegidas"
+              :grupos-elegidos="gruposElegidos"
+              @update:seleccion="(ids) => (geocercasElegidas = ids)"
+              @quitar-grupo="alternarGrupo"
             />
-            <div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
-              <label
-                v-for="g in geocercasVisibles"
-                :key="`geo-${g.id}`"
-                class="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
-                :class="geocercasElegidas.includes(g.id)
-                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
-                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
-              >
-                <input
-                  type="checkbox"
-                  class="h-3.5 w-3.5 accent-[#ff6600]"
-                  :checked="geocercasElegidas.includes(g.id)"
-                  :data-prueba="`geocerca-${g.id}`"
-                  @change="alternarGeocerca(g.id)"
-                />
-                <span class="truncate">{{ g.nombre }}</span>
-                <span class="font-semibold text-slate-400">
-                  {{ g.tipo === "route" ? "ruta" : "área" }}{{ g.activa ? "" : " · desactivada" }}
-                </span>
-              </label>
-              <p
-                v-if="opcionesDeVisitas && !opcionesDeVisitas.geocercas.length"
-                class="text-[10px] font-semibold text-slate-400"
-              >
-                Esta empresa no tiene geocercas: se dibujan en Flota → Geocercas.
-              </p>
-            </div>
             <p
               v-if="avisoDeVisitas"
               class="text-[10px] font-black"
@@ -414,10 +361,13 @@
               :busqueda="assetSearch"
               :grupo="String(selectedGroupId)"
               :grupos="gruposDeVehiculos"
+              :etiqueta="String(selectedTagId)"
+              :etiquetas="etiquetasDeVehiculos"
               :un-solo="singleAssetReport"
               @update:seleccion="aplicarSeleccion"
               @update:busqueda="assetSearch = $event"
               @update:grupo="selectedGroupId = $event"
+              @update:etiqueta="selectedTagId = $event"
               @visibles="idsVisibles = $event"
             />
           </div>
@@ -729,68 +679,15 @@
             que la persona ve, y el texto lo dice.
           -->
           <div v-if="esVisitasDeGeocercas" class="w-full space-y-1.5" data-prueba="geocercas-del-informe">
-            <span :class="etiquetaDeFiltro">
-              Geocercas ·
-              {{ geocercasElegidas.length || gruposElegidos.length
-                ? `${geocercasElegidas.length} elegidas, ${gruposElegidos.length} grupos`
-                : `todas (${(opcionesDeVisitas?.geocercas || []).length})` }}
-            </span>
-            <div v-if="opcionesDeVisitas?.grupos?.length" class="flex flex-wrap gap-1.5">
-              <label
-                v-for="g in opcionesDeVisitas.grupos"
-                :key="`grupo-${g.id}`"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
-                :class="gruposElegidos.includes(g.id)
-                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
-                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
-              >
-                <input
-                  type="checkbox"
-                  class="h-3.5 w-3.5 accent-[#ff6600]"
-                  :checked="gruposElegidos.includes(g.id)"
-                  :data-prueba="`grupo-${g.id}`"
-                  @change="alternarGrupo(g.id)"
-                />
-                <span>Grupo {{ g.nombre }}</span>
-                <span class="font-semibold text-slate-400">{{ g.cuantas }}</span>
-              </label>
-            </div>
-            <input
-              v-if="(opcionesDeVisitas?.geocercas || []).length > 12"
-              v-model="buscarGeocerca"
-              type="search"
-              placeholder="Buscar geocerca"
-              class="h-8 w-full max-w-xs rounded-md border border-[#d8dee8] px-2.5 text-[11px] text-[#102372] outline-none focus:border-[#ff6600]"
-              data-prueba="buscar-geocerca"
+            <span :class="etiquetaDeFiltro">Geocercas</span>
+            <ElegirGeocercas
+              :geocercas="opcionesDeVisitas?.geocercas || []"
+              :grupos="opcionesDeVisitas?.grupos || []"
+              :seleccion="geocercasElegidas"
+              :grupos-elegidos="gruposElegidos"
+              @update:seleccion="(ids) => (geocercasElegidas = ids)"
+              @quitar-grupo="alternarGrupo"
             />
-            <div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
-              <label
-                v-for="g in geocercasVisibles"
-                :key="`geo-${g.id}`"
-                class="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-[10px] font-black transition"
-                :class="geocercasElegidas.includes(g.id)
-                  ? 'border-[#ff6600] bg-[#fff7ed] text-[#102372]'
-                  : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#ff6600]'"
-              >
-                <input
-                  type="checkbox"
-                  class="h-3.5 w-3.5 accent-[#ff6600]"
-                  :checked="geocercasElegidas.includes(g.id)"
-                  :data-prueba="`geocerca-${g.id}`"
-                  @change="alternarGeocerca(g.id)"
-                />
-                <span class="truncate">{{ g.nombre }}</span>
-                <span class="font-semibold text-slate-400">
-                  {{ g.tipo === "route" ? "ruta" : "área" }}{{ g.activa ? "" : " · desactivada" }}
-                </span>
-              </label>
-              <p
-                v-if="opcionesDeVisitas && !opcionesDeVisitas.geocercas.length"
-                class="text-[10px] font-semibold text-slate-400"
-              >
-                Esta empresa no tiene geocercas: se dibujan en Flota → Geocercas.
-              </p>
-            </div>
             <p
               v-if="avisoDeVisitas"
               class="text-[10px] font-black"
@@ -855,10 +752,13 @@
           :busqueda="assetSearch"
           :grupo="String(selectedGroupId)"
           :grupos="gruposDeVehiculos"
+          :etiqueta="String(selectedTagId)"
+          :etiquetas="etiquetasDeVehiculos"
           :un-solo="singleAssetReport"
           @update:seleccion="aplicarSeleccion"
           @update:busqueda="assetSearch = $event"
           @update:grupo="selectedGroupId = $event"
+          @update:etiqueta="selectedTagId = $event"
           @visibles="idsVisibles = $event"
           @cerrar="eligiendo = false"
         />
@@ -1707,10 +1607,12 @@
 </template>
 
 <script setup>
+import { createApiAssetTagsAdapter } from "../../services/activos/apiAssetTagsAdapter.js"
 import CampoFecha from "../ui/CampoFecha.vue"
 import { useGruposDelInforme } from "../../composables/reports/useGruposDelInforme.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import ElegirVehiculosMovil from "./ejecutar/ElegirVehiculosMovil.vue"
+import ElegirGeocercas from "./ejecutar/ElegirGeocercas.vue"
 import TablaDeVehiculos from "./ejecutar/TablaDeVehiculos.vue"
 import { vehiculoEnUnaLinea } from "../../utils/activos/nombreDeVehiculo.js"
 import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
@@ -2011,6 +1913,7 @@ const {
   dateTo,
   assetSearch,
   selectedGroupId,
+  selectedTagId,
   selectedAssetIdSet,
   selectedAssetIds,
   aplicarSeleccion,
@@ -2149,6 +2052,18 @@ const filasDeVehiculos = computed(() =>
     lugar: lugarVisible(lugarPorId.value.get(String(a.id))),
   })),
 )
+// LAS ETIQUETAS DE ACTIVOS (28-12-2026, funcion autorizada «e»): las de esta
+// empresa que tiene algun vehiculo del informe, con su cuenta.
+const { assetTags: etiquetasDeActivos } = createApiAssetTagsAdapter()
+const etiquetasDeVehiculos = computed(() => {
+  const cuenta = new Map()
+  for (const a of assetsRef.value || []) for (const t of a.assetTagIds || []) cuenta.set(String(t), (cuenta.get(String(t)) || 0) + 1)
+  return (etiquetasDeActivos.value || [])
+    .filter((t) => t.active !== false && cuenta.get(String(t.id)))
+    .map((t) => ({ id: String(t.id), nombre: t.name, cuenta: cuenta.get(String(t.id)) }))
+    .sort((x, y) => x.nombre.localeCompare(y.nombre, "es"))
+})
+
 const gruposDeVehiculos = computed(() =>
   groupOptions.value.map((g) => ({ id: g.id, nombre: g.name, cuenta: g.assetCount })),
 )
@@ -2269,19 +2184,6 @@ watch(
   },
 )
 
-/*
- * El buscador de geocercas: sobre el nombre, y las elegidas siempre a la
- * vista aunque no coincidan, para que se puedan desmarcar. DESPUES de la
- * desestructuracion por la misma razon que el umbral de ralenti de abajo.
- */
-const buscarGeocerca = ref("")
-const geocercasVisibles = computed(() => {
-  const todas = opcionesDeVisitas.value?.geocercas || []
-  const q = buscarGeocerca.value.trim().toLowerCase()
-  if (!q) return todas
-  return todas.filter((g) => geocercasElegidas.value.includes(g.id)
-    || String(g.nombre).toLowerCase().includes(q))
-})
 
 /*
  * EL UMBRAL DE RALENTI Y EL TOPE DE FECHA.

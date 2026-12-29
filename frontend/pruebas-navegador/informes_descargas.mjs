@@ -140,9 +140,13 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
   const cerrarDialogo = async () => {
     await p.keyboard.press("Escape")
     await p.waitForTimeout(300)
+    // Con un filtro tocado el cuadro pregunta antes de descartar (tanda 5).
+    const descartar = p.getByRole("button", { name: "Descartar" }).filter({ visible: true })
+    if (await descartar.count()) { await descartar.first().click(); await p.waitForTimeout(300) }
     if (await p.locator('[data-prueba="dialogo-ejecutar"], [data-prueba="dialogo-programar"]').first().isVisible().catch(() => false)) {
       await p.getByRole("button", { name: /^(Cancelar|Cerrar)$/ }).last().click().catch(() => {})
       await p.waitForTimeout(300)
+      if (await descartar.count()) { await descartar.first().click(); await p.waitForTimeout(300) }
     }
   }
   // Baja con un clic (o con dos seguidos) y dice que salio.

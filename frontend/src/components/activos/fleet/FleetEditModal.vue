@@ -541,15 +541,33 @@
                       IMEI *
                     </span>
 
-                    <input
-                      v-model="form.imei"
-                      type="text"
-                      inputmode="numeric"
-                      :class="campoConError === 'imei' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
-                      class="h-10 rounded-lg border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
-                      placeholder="867123456789012"
-                      data-prueba="activo-imei"
-                    />
+                    <!-- COPIAR EL IMEI (28-12-2026, funcion autorizada «c»): el boton va
+                         dentro del campo, a la derecha; si el portapapeles no se deja,
+                         queda seleccionado para copiarlo a mano. -->
+                    <span class="relative flex">
+                      <input
+                        ref="campoImei"
+                        v-model="form.imei"
+                        type="text"
+                        inputmode="numeric"
+                        :class="campoConError === 'imei' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
+                        class="h-10 w-full min-w-0 rounded-lg border border-[#cbd5e1] bg-white py-0 pl-3 pr-11 text-[12px] font-semibold text-[#172033] outline-none transition placeholder:text-slate-400 focus:border-[#FF6600] focus:ring-2 focus:ring-[#FF6600]/10"
+                        placeholder="867123456789012"
+                        data-prueba="activo-imei"
+                      />
+                      <button
+                        type="button"
+                        class="absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-md text-[#526b94] transition hover:bg-[#edf3ff] hover:text-[#102372] disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="!String(form.imei || '').trim()"
+                        :title="avisoImei || 'Copiar IMEI'"
+                        :aria-label="avisoImei || 'Copiar IMEI'"
+                        data-prueba="copiar-imei"
+                        @click.prevent="copiarImei"
+                      >
+                        <SvgIcon :name="imeiCopiado ? 'check' : 'copy'" class="h-4 w-4" />
+                      </button>
+                    </span>
+                    <span v-if="avisoImei" class="text-[10px] font-bold text-[#102372]" role="status" data-prueba="aviso-imei">{{ avisoImei }}</span>
                     <span
                       v-if="campoConError === 'imei'"
                       class="text-[10px] font-bold text-red-600"
@@ -764,6 +782,30 @@ import CampoFecha from "../../ui/CampoFecha.vue"
 import CampoNumero from "../../ui/CampoNumero.vue"
 import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"
+import SvgIcon from "../../icons/SvgIcon.vue"
+import { onBeforeUnmount, ref } from "vue"
+
+// Copiar el IMEI: el aviso dura tres segundos.
+const campoImei = ref(null)
+const imeiCopiado = ref(false)
+const avisoImei = ref("")
+let relojImei
+const copiarImei = async () => {
+  const imei = String(form.value?.imei || "").trim()
+  if (!imei) return
+  clearTimeout(relojImei)
+  try {
+    await navigator.clipboard.writeText(imei)
+    imeiCopiado.value = true
+    avisoImei.value = "IMEI copiado"
+  } catch {
+    imeiCopiado.value = false
+    campoImei.value?.select()
+    avisoImei.value = "No se pudo copiar: quedó seleccionado, cópialo con Ctrl+C"
+  }
+  relojImei = setTimeout(() => { imeiCopiado.value = false; avisoImei.value = "" }, 3000)
+}
+onBeforeUnmount(() => clearTimeout(relojImei))
 
 const props = defineProps({
   modelValue: {

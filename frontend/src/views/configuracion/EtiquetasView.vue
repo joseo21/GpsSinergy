@@ -242,6 +242,7 @@
   </section>
 </template>
 <script setup>
+import { avisar } from "../../composables/ui/avisoFlotante.js"
 /*
  * ETIQUETAS: SU PANTALLA SOBRE NUESTRA API (vista previa, 19-11-2026).
  *
@@ -530,7 +531,25 @@ const removeAssignment = async (asset) => {
     changes: { name: tag.name },
     assetIds: restantes,
   })
-  if (!resultado?.ok) error.value = resultado?.mensaje || "No se pudo quitar el activo."
+  if (!resultado?.ok) {
+    error.value = resultado?.mensaje || "No se pudo quitar el activo."
+    return
+  }
+  // DESHACER (28-12-2026, funcion autorizada «k»): vuelve a poner la lista
+  // que habia, por el mismo camino (y con su Auditoria).
+  const antes = [...restantes, String(asset.id)]
+  avisar(`«${assetName(asset)}» quitado de «${tag.name}».`, {
+    tipo: "exito",
+    prueba: "aviso-etiqueta-quitada",
+    accion: {
+      texto: "Deshacer",
+      alHacer: async () => {
+        const vuelta = await conResultado(handleAssetTagUpdate, { id: String(tag.id), changes: { name: tag.name }, assetIds: antes })
+        if (vuelta?.ok) avisar(`«${assetName(asset)}» volvió a «${tag.name}».`, { tipo: "exito", prueba: "aviso-etiqueta-quitada" })
+        else error.value = vuelta?.mensaje || "No se pudo deshacer."
+      },
+    },
+  })
 }
 </script>
 

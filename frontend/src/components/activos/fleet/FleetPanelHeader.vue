@@ -167,6 +167,25 @@
         <span class="whitespace-nowrap"> Agregar activo </span>
       </button>
 
+      <!-- PANTALLA COMPLETA (28-12-2026, funcion autorizada «h»): la tabla
+           ocupa todo el ancho y el mapa se esconde; Esc o el mismo boton vuelve. -->
+      <button
+        v-if="activeSection === 'activos'"
+        type="button"
+        class="flex h-[36px] w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-lg border transition"
+        :class="tablaCompleta ? 'border-[#FF6600] bg-[#fff7ed] text-[#FF6600]' : 'border-[#d8dee8] bg-white text-[#102372] hover:border-[#FF6600] hover:text-[#FF6600]'"
+        :title="tablaCompleta ? 'Salir de pantalla completa (Esc)' : 'Tabla en pantalla completa'"
+        :aria-label="tablaCompleta ? 'Salir de pantalla completa' : 'Tabla en pantalla completa'"
+        :aria-pressed="tablaCompleta"
+        data-prueba="tabla-completa"
+        @click="$emit('alternar-tabla-completa')"
+      >
+        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path v-if="!tablaCompleta" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          <path v-else d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+        </svg>
+      </button>
+
       <ColumnVisibilityMenu
         v-if="activeSection === 'activos'"
         :is-open="showColumns"
@@ -191,6 +210,7 @@ import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
 import SegmentedTabs from "../../ui/SegmentedTabs.vue"
 
 const props = defineProps({
+  tablaCompleta: { type: Boolean, default: false },
   activeSection: {
     type: String,
     required: true,
@@ -275,6 +295,7 @@ const emit = defineEmits([
   "update-column-search",
   "toggle-column-key",
   "update:fuel-period-id",
+  "alternar-tabla-completa",
 ])
 
 const sectionOrder = ref([])

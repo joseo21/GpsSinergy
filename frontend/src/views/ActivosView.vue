@@ -12,12 +12,15 @@
     <div
       ref="layoutRef"
       class="grid min-h-0 grid-cols-1 xl:h-full xl:grid-cols-[var(--fleet-grid)]"
+      :class="tablaCompleta ? 'h-full' : ''"
       :style="{
-        '--fleet-grid': `${leftPanelWidth}px 8px minmax(0, 1fr)`,
+        '--fleet-grid': tablaCompleta ? 'minmax(0, 1fr)' : `${leftPanelWidth}px 8px minmax(0, 1fr)`,
       }"
     >
       <div
-        class="relative flex h-[min(72svh,640px)] min-h-0 flex-col overflow-hidden bg-white xl:h-auto"
+        class="relative flex min-h-0 flex-col overflow-hidden bg-white xl:h-auto"
+        :class="tablaCompleta ? 'h-full' : 'h-[min(72svh,640px)]'"
+        data-prueba="panel-de-flota"
       >
         <FleetListPanel
           ref="fleetListRef"
@@ -42,6 +45,8 @@
           :can-edit-geofences="canEditGeofences"
           :use-geofence-location-address="useGeofenceLocationAddress"
           :column-preferences="fleetTableColumnPreferences"
+          :tabla-completa="tablaCompleta"
+          @alternar-tabla-completa="tablaCompleta = !tablaCompleta"
           :itinerary-context-request="itineraryContextRequest"
           class="min-h-0 flex-1"
           @select="selectActivo"
@@ -81,6 +86,7 @@
         quedaba igual.
       -->
       <div
+        v-show="!tablaCompleta"
         data-prueba="barra-panel"
         class="group hidden cursor-col-resize bg-[#d8dee8] transition hover:bg-[#FF6600] xl:block"
         @pointerdown="startFleetResize"
@@ -99,12 +105,17 @@
       </div>
 
       <div
+        v-show="!tablaCompleta"
         class="flex h-[max(344px,62svh)] min-h-0 flex-col overflow-hidden bg-[#eef2f7] xl:h-auto"
       >
         <div class="relative grid min-h-0 flex-1 overflow-hidden p-3">
           <ActivosMapPanel
             ref="mapPanelRef"
-            :activos="permittedMapActivos"
+            :activos="activosDibujadosEnMapa"
+            :activos-para-elegir="permittedMapActivos"
+            :eleccion-del-mapa="eleccionDelMapa"
+            :error-del-mapa="errorDelMapa"
+            @update:eleccion-del-mapa="cambiarEleccionDelMapa"
             :all-activos="permittedMapStatsActivos"
             :selected-id="selectedId"
             :selected-geofence-id="selectedGeofenceId"
@@ -192,6 +203,8 @@
 </template>
 
 <script setup>
+import { claveDeActivosEnMapa, normalizarEleccion, seVe, SIN_ELECCION } from "../utils/activos/activosEnElMapa.js"
+import { asegurarPreferencias, guardarPreferencia, leerPreferencia } from "../services/preferences/apiPreferencesAdapter.js"
 import { avisarPedido } from "../utils/red/pedidoCortado.js"
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router"
@@ -551,6 +564,47 @@ const {
   setSidebarSection,
   setStatusFilter,
 } = filters
+
+// QUE ACTIVOS SE VEN EN EL MAPA (28-12-2026, funcion autorizada «j»): por
+// persona y por empresa, en `/api/me/preferences`. Se escribe solo cuando la
+// persona cambia algo (entrar no escribe nada). El vehiculo ELEGIDO se dibuja
+// aunque este escondido: elegirlo en la tabla es pedir verlo.
+const eleccionDelMapa = ref(SIN_ELECCION)
+const errorDelMapa = ref("")
+const claveDelMapa = computed(() => claveDeActivosEnMapa(activeCompanyId.value))
+watch(claveDelMapa, async (clave) => {
+  await asegurarPreferencias()
+  eleccionDelMapa.value = normalizarEleccion(leerPreferencia(clave))
+}, { immediate: true })
+let relojDelMapa
+const cambiarEleccionDelMapa = (eleccion) => {
+  eleccionDelMapa.value = eleccion
+  errorDelMapa.value = ""
+  clearTimeout(relojDelMapa)
+  const clave = claveDelMapa.value
+  relojDelMapa = setTimeout(async () => {
+    try {
+      await guardarPreferencia(clave, eleccion)
+    } catch (e) {
+      errorDelMapa.value = `No se pudo guardar tu elección: ${e?.message || e}. Se mantiene en esta pantalla.`
+    }
+  }, 600)
+}
+onBeforeUnmount(() => clearTimeout(relojDelMapa))
+const activosDibujadosEnMapa = computed(() =>
+  permittedMapActivos.value.filter((a) => seVe(eleccionDelMapa.value, a.id) || String(a.id) === String(selectedId.value)))
+
+// LA TABLA EN PANTALLA COMPLETA (28-12-2026, funcion autorizada «h»): esconde
+// el mapa (v-show: no se desmonta) y vuelve con Esc o al salir de Activos.
+const tablaCompleta = ref(false)
+watch(activeSidebarSection, (seccion) => {
+  if (seccion !== "activos") tablaCompleta.value = false
+})
+const salirConEsc = (e) => {
+  if (e.key === "Escape" && tablaCompleta.value && !document.querySelector("dialog[open], [role=dialog]")) tablaCompleta.value = false
+}
+onMounted(() => window.addEventListener("keydown", salirConEsc))
+onBeforeUnmount(() => window.removeEventListener("keydown", salirConEsc))
 
 /*
  * AL CAMBIAR DE EMPRESA SE EMPIEZA DE CERO (17-12-2026): la búsqueda, el

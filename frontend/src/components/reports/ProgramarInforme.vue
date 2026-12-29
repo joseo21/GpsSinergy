@@ -328,46 +328,17 @@
               <span class="text-[10px] font-black uppercase text-slate-400">
                 Geocercas del informe
               </span>
-              <div class="max-h-48 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
-                <label
-                  v-for="g in opcionesDeVisitas.grupos"
-                  :key="`grupo-${g.id}`"
-                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="(draft.parametros.grupos || []).includes(g.id)"
-                    @change="alternarEn('grupos', g.id)"
-                  />
-                  <span>Grupo {{ g.nombre }}</span>
-                  <span class="text-slate-400">{{ g.cuantas }} geocercas</span>
-                </label>
-                <label
-                  v-for="g in opcionesDeVisitas.geocercas"
-                  :key="`geo-${g.id}`"
-                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="(draft.parametros.geocercas || []).includes(g.id)"
-                    @change="alternarEn('geocercas', g.id)"
-                  />
-                  <span>{{ g.nombre }}</span>
-                  <span class="text-slate-400">
-                    {{ g.tipo === "route" ? "ruta" : "área" }}{{ g.activa ? "" : " · desactivada" }}
-                  </span>
-                </label>
-                <p
-                  v-if="!opcionesDeVisitas.geocercas.length"
-                  class="py-1 text-[11px] font-semibold text-slate-400"
-                >
-                  Esta empresa no tiene geocercas.
-                </p>
-              </div>
+              <ElegirGeocercas
+                :geocercas="opcionesDeVisitas.geocercas || []"
+                :grupos="opcionesDeVisitas.grupos || []"
+                :seleccion="draft.parametros.geocercas || []"
+                :grupos-elegidos="draft.parametros.grupos || []"
+                elegir-grupos
+                @update:seleccion="(ids) => (draft.parametros.geocercas = ids)"
+                @quitar-grupo="(id) => alternarEn('grupos', id)"
+              />
               <span class="block text-[9px] font-semibold text-slate-400">
-                {{ (draft.parametros.geocercas || []).length || (draft.parametros.grupos || []).length
-                  ? `${(draft.parametros.geocercas || []).length} geocercas y ${(draft.parametros.grupos || []).length} grupos elegidos.`
-                  : "Sin elegir ninguna entran todas las geocercas de la empresa, también las que se dibujen después." }}
+                Un grupo elegido se guarda como grupo: las geocercas que se le agreguen después entran solas. Sin elegir nada entran todas, también las que se dibujen después.
               </span>
             </div>
 
@@ -830,46 +801,17 @@
               <span class="text-[10px] font-black uppercase text-slate-400">
                 Geocercas del informe
               </span>
-              <div class="max-h-48 overflow-auto rounded-lg border border-[#d8dee8] bg-white p-2">
-                <label
-                  v-for="g in opcionesDeVisitas.grupos"
-                  :key="`grupo-${g.id}`"
-                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="(draft.parametros.grupos || []).includes(g.id)"
-                    @change="alternarEn('grupos', g.id)"
-                  />
-                  <span>Grupo {{ g.nombre }}</span>
-                  <span class="text-slate-400">{{ g.cuantas }} geocercas</span>
-                </label>
-                <label
-                  v-for="g in opcionesDeVisitas.geocercas"
-                  :key="`geo-${g.id}`"
-                  class="flex items-center gap-2 py-0.5 text-[11px] font-semibold text-[#102372]"
-                >
-                  <input
-                    type="checkbox"
-                    :checked="(draft.parametros.geocercas || []).includes(g.id)"
-                    @change="alternarEn('geocercas', g.id)"
-                  />
-                  <span>{{ g.nombre }}</span>
-                  <span class="text-slate-400">
-                    {{ g.tipo === "route" ? "ruta" : "área" }}{{ g.activa ? "" : " · desactivada" }}
-                  </span>
-                </label>
-                <p
-                  v-if="!opcionesDeVisitas.geocercas.length"
-                  class="py-1 text-[11px] font-semibold text-slate-400"
-                >
-                  Esta empresa no tiene geocercas.
-                </p>
-              </div>
+              <ElegirGeocercas
+                :geocercas="opcionesDeVisitas.geocercas || []"
+                :grupos="opcionesDeVisitas.grupos || []"
+                :seleccion="draft.parametros.geocercas || []"
+                :grupos-elegidos="draft.parametros.grupos || []"
+                elegir-grupos
+                @update:seleccion="(ids) => (draft.parametros.geocercas = ids)"
+                @quitar-grupo="(id) => alternarEn('grupos', id)"
+              />
               <span class="block text-[9px] font-semibold text-slate-400">
-                {{ (draft.parametros.geocercas || []).length || (draft.parametros.grupos || []).length
-                  ? `${(draft.parametros.geocercas || []).length} geocercas y ${(draft.parametros.grupos || []).length} grupos elegidos.`
-                  : "Sin elegir ninguna entran todas las geocercas de la empresa, también las que se dibujen después." }}
+                Un grupo elegido se guarda como grupo: las geocercas que se le agreguen después entran solas. Sin elegir nada entran todas, también las que se dibujen después.
               </span>
             </div>
 
@@ -1076,6 +1018,7 @@
 </template>
 
 <script setup>
+import ElegirGeocercas from "./ejecutar/ElegirGeocercas.vue"
 import CampoHora from "../ui/CampoHora.vue"
 import { useGruposDelInforme } from "../../composables/reports/useGruposDelInforme.js"
 import CampoNumero from "../ui/CampoNumero.vue"

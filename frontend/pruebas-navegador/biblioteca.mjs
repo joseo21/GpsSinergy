@@ -52,7 +52,7 @@ const lo = async () => {
     programados: await b.getByRole("button", { name: "Programados" }).count(),
     generados: await b.getByRole("button", { name: "Generados" }).count(),
     nuevo: await b.getByRole("button", { name: "Nuevo" }).count(),
-    solapas: (await b.locator("nav[aria-label='Tipo de informe'] button").allInnerTexts()).map((t) => t.trim()),
+    solapas: (await b.locator("nav[aria-label='Tipo de informe'] > button").allInnerTexts()).map((t) => t.trim()),
     orden: await b.locator("select").nth(1).inputValue(),
     buscadorPropio: await b.locator("input[type=search]").count(),
   }

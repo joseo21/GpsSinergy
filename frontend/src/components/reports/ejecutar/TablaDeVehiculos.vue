@@ -29,6 +29,17 @@
         <option v-for="g in grupos" :key="g.id" :value="String(g.id)">{{ g.nombre }} ({{ g.cuenta }})</option>
       </select>
       <select
+        v-if="etiquetas.length"
+        :value="etiqueta"
+        class="h-9 rounded-lg border border-[#d8dee8] bg-white px-2 text-[12px] text-[#102372] outline-none focus:border-[#ff6600]"
+        aria-label="Etiqueta"
+        data-prueba="etiqueta-vehiculos"
+        @change="$emit('update:etiqueta', $event.target.value)"
+      >
+        <option value="all">Todas las etiquetas</option>
+        <option v-for="t in etiquetas" :key="t.id" :value="String(t.id)">{{ t.nombre }} ({{ t.cuenta }})</option>
+      </select>
+      <select
         v-model="mostrar"
         class="h-9 rounded-lg border border-[#d8dee8] bg-white px-2 text-[12px] text-[#102372] outline-none focus:border-[#ff6600]"
         aria-label="Mostrar"
@@ -114,10 +125,13 @@ const props = defineProps({
   grupo: { type: String, default: "all" },
   /** [{ id, nombre, cuenta }] */
   grupos: { type: Array, default: () => [] },
+  /** Las etiquetas de activos de la empresa: [{ id, nombre, cuenta }] (28-12-2026). */
+  etiqueta: { type: String, default: "all" },
+  etiquetas: { type: Array, default: () => [] },
   /** Un informe de un solo vehiculo: elegir otro reemplaza. */
   unSolo: { type: Boolean, default: false },
 })
-const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "visibles"])
+const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "update:etiqueta", "visibles"])
 
 const mostrar = ref("todos")
 const casillaTodos = ref(null)

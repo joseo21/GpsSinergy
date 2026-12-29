@@ -74,6 +74,7 @@ export function useFleetAssetTagModal({ props, emit }) {
   }
 
   const replaceSelection = (callback) => {
+    seleccionQuitada.value = null
     const nextSelectedIds = new Set(selectedIds.value)
 
     callback(nextSelectedIds)
@@ -98,7 +99,11 @@ export function useFleetAssetTagModal({ props, emit }) {
     })
   }
 
+  // DESHACER «Quitar selección» (28-12-2026, tags-4): la seleccion que habia
+  // se guarda hasta que se toca otra cosa o se deshace.
+  const seleccionQuitada = shallowRef(null)
   const clearSelection = () => {
+    seleccionQuitada.value = new Set(selectedIds.value)
     selectedIds.value = new Set()
 
     if (filter.value === "selected") {
@@ -106,6 +111,12 @@ export function useFleetAssetTagModal({ props, emit }) {
     }
 
     page.value = 1
+  }
+
+  const undoClearSelection = () => {
+    if (!seleccionQuitada.value) return
+    selectedIds.value = seleccionQuitada.value
+    seleccionQuitada.value = null
   }
 
   const toggleCurrentPageSelection = () => {
@@ -140,6 +151,7 @@ export function useFleetAssetTagModal({ props, emit }) {
     debouncedSearch.value = ""
     filter.value = "all"
     page.value = 1
+    seleccionQuitada.value = null
 
     selectedIds.value = new Set(props.selectedAssetIds.map(String))
   }
@@ -249,6 +261,8 @@ export function useFleetAssetTagModal({ props, emit }) {
     setFilter,
     toggleAsset,
     clearSelection,
+    undoClearSelection,
+    seleccionQuitada,
     toggleCurrentPageSelection,
     previousPage,
     nextPage,

@@ -51,7 +51,9 @@
           :start-date="selectedStartDate"
           :status-options="statusOptions"
           @clear-filters="clearFilters"
+          :exportando-excel="exportandoExcel"
           @export="exportAuditCsv"
+          @export-excel="exportAuditExcel"
           @update:end-date="selectedEndDate = $event"
           @update:search-term="searchTerm = $event"
           @update:selected-action="selectedAction = $event"
@@ -236,6 +238,7 @@
 </template>
 
 <script setup>
+import { exportarAuditoriaExcel } from "../services/auditoria/auditoriaExcel.js"
 import { finDelDiaDeChile, inicioDelDiaDeChile } from "../utils/diaDeChile.js"
 import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from "vue"
 import { useRoute } from "vue-router"
@@ -781,24 +784,35 @@ const escapeCsvValue = (value) => {
   return `"${String(value ?? "").replace(/"/g, '""')}"`
 }
 
+// Las filas de la exportacion: las MISMAS en el CSV y en el Excel.
+const filasDeExportacion = () => filteredRecords.value.map((record) => [
+  formatDateTime(record.timestamp),
+  record.actorName,
+  getRecordCompanyName(record),
+  getModuleLabel(record.module),
+  getActionLabel(record.action),
+  record.entityName,
+  getStatusLabel(record.status),
+  record.description,
+])
+const filtrosDeExportacion = () => [
+  selectedStartDate.value && `Desde ${selectedStartDate.value}`,
+  selectedEndDate.value && `Hasta ${selectedEndDate.value}`,
+  selectedModule.value && `Módulo ${getModuleLabel(selectedModule.value)}`,
+  selectedAction.value && `Acción ${getActionLabel(selectedAction.value)}`,
+  selectedUser.value && `Usuario ${personasVistas.value.get(selectedUser.value) || selectedUser.value}`,
+  debouncedSearchTerm.value && `Búsqueda «${debouncedSearchTerm.value}»`,
+]
+  .filter(Boolean)
+  .join(" · ")
+
 const exportAuditCsv = () => {
   if (!canExportAudit.value || !filteredRecords.value.length || typeof window === "undefined") {
     return
   }
 
   const header = ["Fecha", "Usuario", "Empresa", "Modulo", "Accion", "Entidad", "Estado", "Detalle"]
-
-  const rows = filteredRecords.value.map((record) => [
-    formatDateTime(record.timestamp),
-    record.actorName,
-    getRecordCompanyName(record),
-    getModuleLabel(record.module),
-    getActionLabel(record.action),
-    record.entityName,
-    getStatusLabel(record.status),
-    record.description,
-  ])
-
+  const rows = filasDeExportacion()
   const csvContent = [header, ...rows].map((row) => row.map(escapeCsvValue).join(";")).join("\n")
 
   const blob = new Blob([csvContent], {
@@ -811,17 +825,28 @@ const exportAuditCsv = () => {
     modulo: "auditoria",
     formato: "csv",
     filas: rows.length,
-    filtros: [
-      selectedStartDate.value && `Desde ${selectedStartDate.value}`,
-      selectedEndDate.value && `Hasta ${selectedEndDate.value}`,
-      selectedModule.value && `Módulo ${getModuleLabel(selectedModule.value)}`,
-      selectedAction.value && `Acción ${getActionLabel(selectedAction.value)}`,
-      selectedUser.value && `Usuario ${personasVistas.value.get(selectedUser.value) || selectedUser.value}`,
-      debouncedSearchTerm.value && `Búsqueda «${debouncedSearchTerm.value}»`,
-    ]
-      .filter(Boolean)
-      .join(" · "),
+    filtros: filtrosDeExportacion(),
   })
+}
+
+const exportandoExcel = ref(false)
+const exportAuditExcel = async () => {
+  if (!canExportAudit.value || !filteredRecords.value.length || exportandoExcel.value) return
+  exportandoExcel.value = true
+  try {
+    const filas = filasDeExportacion()
+    const filtros = filtrosDeExportacion()
+    await exportarAuditoriaExcel({
+      filas,
+      filtros,
+      empresa: currentCompanyId.value ? getRecordCompanyName(filteredRecords.value[0]) : "Todas las empresas",
+      desde: selectedStartDate.value,
+      hasta: selectedEndDate.value,
+    })
+    anotarExportacion({ companyId: currentCompanyId.value, modulo: "auditoria", formato: "xlsx", filas: filas.length, filtros })
+  } finally {
+    exportandoExcel.value = false
+  }
 }
 
 watch(

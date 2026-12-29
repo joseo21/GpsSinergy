@@ -25,7 +25,7 @@
         data-prueba="buscar-vehiculo"
         @input="$emit('update:busqueda', $event.target.value)"
       />
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <select
           v-if="grupos.length"
           :value="grupo"
@@ -35,6 +35,17 @@
           @change="$emit('update:grupo', $event.target.value)"
         >
           <option v-for="g in grupos" :key="g.id" :value="String(g.id)">{{ g.nombre }} ({{ g.cuenta }})</option>
+        </select>
+        <select
+          v-if="etiquetas.length"
+          :value="etiqueta"
+          class="h-11 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-2 text-[14px] text-[#102372]"
+          aria-label="Etiqueta"
+          data-prueba="etiqueta-vehiculos"
+          @change="$emit('update:etiqueta', $event.target.value)"
+        >
+          <option value="all">Todas las etiquetas</option>
+          <option v-for="t in etiquetas" :key="t.id" :value="String(t.id)">{{ t.nombre }} ({{ t.cuenta }})</option>
         </select>
         <button
           v-if="!unSolo"
@@ -102,9 +113,12 @@ const props = defineProps({
   busqueda: { type: String, default: "" },
   grupo: { type: String, default: "all" },
   grupos: { type: Array, default: () => [] },
+  /** Las etiquetas de activos de la empresa: [{ id, nombre, cuenta }] (28-12-2026). */
+  etiqueta: { type: String, default: "all" },
+  etiquetas: { type: Array, default: () => [] },
   unSolo: { type: Boolean, default: false },
 })
-const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "cerrar", "visibles"])
+const emit = defineEmits(["update:seleccion", "update:busqueda", "update:grupo", "update:etiqueta", "cerrar", "visibles"])
 
 // Las filas en pantalla, para pedir solo sus direcciones.
 const caja = ref(null)

@@ -181,24 +181,35 @@
       <!-- EXPORTAR. Unico cambio sobre su archivo (18-11-2026): sin el permiso
            `audit-view:export` NO SE MUESTRA, en vez de quedar deshabilitado sin
            decir por que (regla de la plataforma). -->
-      <button
-        v-if="canExport"
-        type="button"
-        class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-5 text-[12px] font-black text-white shadow-[0_8px_18px_rgba(255,102,0,0.2)] transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:opacity-40"
-        :disabled="!hasRecords"
-        @click="emit('export')"
-      >
-        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2"
-            d="M12 3v12m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2"
-          />
-        </svg>
-
-        Exportar
-      </button>
+      <!-- EXCEL ADEMAS DEL CSV (28-12-2026, funcion autorizada «g»). -->
+      <div v-if="canExport" class="flex shrink-0 gap-2">
+        <button
+          type="button"
+          class="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#ff6600] px-5 text-[12px] font-black text-white shadow-[0_8px_18px_rgba(255,102,0,0.2)] transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:opacity-40"
+          :disabled="!hasRecords || exportandoExcel"
+          data-prueba="auditoria-exportar-excel"
+          @click="emit('export-excel')"
+        >
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 3v12m0 0l-4-4m4 4l4-4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2"
+            />
+          </svg>
+          {{ exportandoExcel ? "Armando…" : "Exportar Excel" }}
+        </button>
+        <button
+          type="button"
+          class="inline-flex h-12 shrink-0 items-center justify-center rounded-lg border border-[#d8dee8] bg-white px-4 text-[12px] font-black text-[#102372] transition hover:border-[#ff6600] hover:text-[#ff6600] disabled:cursor-not-allowed disabled:opacity-40"
+          :disabled="!hasRecords"
+          data-prueba="auditoria-exportar-csv"
+          @click="emit('export')"
+        >
+          CSV
+        </button>
+      </div>
     </div>
   </section>
 </template>
@@ -216,6 +227,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  exportandoExcel: { type: Boolean, default: false },
   getActionLabel: {
     type: Function,
     required: true,
@@ -281,6 +293,7 @@ const props = defineProps({
 const emit = defineEmits([
   "clear-filters",
   "export",
+  "export-excel",
   "update:end-date",
   "update:search-term",
   "update:selected-action",

@@ -198,6 +198,16 @@
                   CSV
                   <span class="text-[9px] text-slate-400">datos</span>
                 </button>
+
+                <button
+                  type="button"
+                  class="flex h-9 w-full cursor-pointer items-center justify-between border-t border-[#edf1f5] px-3 text-left text-[10px] font-black text-[#102372] transition hover:bg-[#fff7ed] hover:text-[#FF6600]"
+                  data-prueba="exportar-kml"
+                  @click="exportItinerary('kml')"
+                >
+                  KML
+                  <span class="text-[9px] text-slate-400">ruta</span>
+                </button>
               </div>
             </div>
 
@@ -496,10 +506,46 @@
           </p>
         </div>
 
-        <ItineraryTable
+        <!-- EL FILTRO POR HORA (28-12-2026, funcion autorizada «d»): deja los
+             eventos de la tabla entre dos horas de Chile, en cada dia del periodo. -->
+        <div
           v-if="routeResult.rows.length"
+          class="flex flex-wrap items-end gap-x-3 gap-y-1 rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-sm"
+          data-prueba="filtro-hora"
+        >
+          <span class="w-full text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Filtrar por hora</span>
+          <label class="flex min-w-[120px] flex-col text-[10px] font-bold text-slate-500">
+            Desde
+            <CampoHora v-model="horaDesde" opcional etiqueta="Desde" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
+          </label>
+          <label class="flex min-w-[120px] flex-col text-[10px] font-bold text-slate-500">
+            Hasta
+            <CampoHora v-model="horaHasta" opcional etiqueta="Hasta" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
+          </label>
+          <button
+            v-if="horaDesde || horaHasta"
+            type="button"
+            class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600] hover:text-[#ff6600]"
+            data-prueba="limpiar-hora"
+            @click="horaDesde = ''; horaHasta = ''"
+          >
+            Quitar
+          </button>
+          <span class="min-w-0 flex-1 basis-full text-[10px] font-semibold text-slate-500" data-prueba="resumen-hora">{{ resumenDelHorario }}</span>
+        </div>
+
+        <p
+          v-if="routeResult.rows.length && !filasDelHorario.length"
+          class="rounded-xl border border-[#d8dee8] bg-white px-3 py-6 text-center text-[11px] font-semibold text-slate-500"
+          data-prueba="sin-eventos-hora"
+        >
+          Ningún evento entre esas horas en el período.
+        </p>
+
+        <ItineraryTable
+          v-if="filasDelHorario.length"
           ref="itineraryTableRef"
-          :rows="routeResult.rows"
+          :rows="filasDelHorario"
           :route="routeResult"
           :selected-point-id="selectedPointId"
           :alertas="alertasVisibles"
@@ -569,6 +615,11 @@
 
 <script setup>
 import CampoFecha from "../../ui/CampoFecha.vue"
+import CampoHora from "../../ui/CampoHora.vue"
+import { rutaEnKml, tramosParaKml } from "../../../utils/activos/rutaEnKml.js"
+import { descargarArchivo } from "../../../utils/descargarArchivo.js"
+import { nombreDeDescarga } from "../../../utils/reports/nombreDeDescarga.js"
+import { filtrarPorHora, horarioActivo } from "../../../utils/activos/filtroPorHora.js"
 import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
@@ -826,6 +877,21 @@ const {
   activo: computed(() => activePanelView.value === "resumen-dia" && Boolean(routeResult.value)),
 })
 
+// El filtro por hora de la tabla de eventos (vacio = sin filtro).
+const horaDesde = ref("")
+const horaHasta = ref("")
+const filasDelHorario = computed(() => filtrarPorHora(routeResult.value?.rows || [], horaDesde.value, horaHasta.value))
+const resumenDelHorario = computed(() => {
+  const total = routeResult.value?.rows?.length || 0
+  if (!horarioActivo(horaDesde.value, horaHasta.value)) {
+    return horaDesde.value || horaHasta.value
+      ? "Elige las dos horas (distintas) para filtrar."
+      : `Sin filtro: ${total.toLocaleString("es-CL")} eventos.`
+  }
+  const cruza = horaDesde.value > horaHasta.value ? " (cruza la medianoche)" : ""
+  return `${filasDelHorario.value.length.toLocaleString("es-CL")} de ${total.toLocaleString("es-CL")} eventos entre las ${horaDesde.value} y las ${horaHasta.value}${cruza}, cada día del período.`
+})
+
 const lastHandledContextRequestId = ref("")
 // La alerta que hay que dejar MARCADA cuando lleguen las del recorrido.
 const alertaPendienteId = ref("")
@@ -1050,6 +1116,13 @@ const accionesSecundarias = computed(() => [
     detail: "datos",
     disabled: !canExportItinerary.value,
     run: () => exportItinerary("csv"),
+  },
+  {
+    id: "kml",
+    label: "Exportar KML",
+    detail: "ruta",
+    disabled: !canExportItinerary.value,
+    run: () => exportItinerary("kml"),
   },
   {
     id: "limpiar",
@@ -1313,10 +1386,32 @@ const exportItineraryCsv = async () => {
   })
 }
 
+// LA RUTA EN KML (28-12-2026, funcion autorizada «i»): todos los puntos del
+// recorrido, sin el filtro por hora de la tabla.
+const exportItineraryKml = () => {
+  const resultado = routeResult.value
+  if (!resultado?.rows?.length) return
+  const activos = resultado.assets?.length ? resultado.assets : [resultado.asset].filter(Boolean)
+  const nombres = new Map(activos.map((a) => [String(a.id), a.patente || a.displayName || a.nombrePantalla || a.name || a.vehiculo || ""]))
+  const nombreDe = (id) => nombres.get(String(id)) || nombres.get(String(resultado.asset?.id)) || "Vehículo"
+  const tramos = tramosParaKml(resultado.rows.map((r) => ({ ...r, assetId: r.assetId || resultado.asset?.id })), nombreDe)
+  const nombre = activos.length === 1 ? nombreDe(activos[0].id) : `${activos.length} vehículos`
+  const kml = rutaEnKml({ titulo: `Recorrido · ${nombre} · ${fromDate.value} a ${toDate.value}`, tramos })
+  descargarArchivo(
+    new Blob([kml], { type: "application/vnd.google-earth.kml+xml" }),
+    nombreDeDescarga({ informe: "Recorrido", empresa: nombre, desde: fromDate.value, hasta: toDate.value, extension: "kml" }),
+  )
+}
+
 const exportItinerary = async (format) => {
   if (!canExportItinerary.value) return
 
   showExportMenu.value = false
+
+  if (format === "kml") {
+    exportItineraryKml()
+    return
+  }
 
   if (format === "csv") {
     await exportItineraryCsv()

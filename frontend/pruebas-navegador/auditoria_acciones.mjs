@@ -134,7 +134,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     await p.waitForTimeout(300)
 
     // Exportar avisa qué se exportó.
-    const exportar = p.getByRole("button", { name: "Exportar", exact: true })
+    const exportar = p.getByRole("button", { name: "CSV", exact: true })
     if (await exportar.isVisible()) {
       await Promise.all([p.waitForEvent("download", { timeout: 10000 }), exportar.click({ timeout: 10000 })])
         .catch(async (e) => {

@@ -14,12 +14,20 @@
     :class="`aviso-${aviso.tipo}`"
   >
     <span>{{ aviso.texto }}</span>
+    <button v-if="aviso.accion" type="button" data-prueba="aviso-deshacer" @click="hacerAccion">{{ aviso.accion.texto }}</button>
     <button type="button" aria-label="Cerrar aviso" @click="cerrarAviso">Cerrar</button>
   </div>
 </template>
 
 <script setup>
 import { avisoFlotante as aviso, cerrarAviso } from "../../composables/ui/avisoFlotante.js"
+
+// La accion del aviso («Deshacer»): se cierra y corre una sola vez.
+const hacerAccion = () => {
+  const accion = aviso.value?.accion
+  cerrarAviso()
+  accion?.alHacer?.()
+}
 </script>
 
 <style scoped>
