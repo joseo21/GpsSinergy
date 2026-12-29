@@ -21,7 +21,8 @@ import { mkdirSync, readFileSync } from "node:fs"
 import { firefox } from "playwright"
 import { leerXlsx } from "./leerXlsx.mjs"
 // El periodo de la Bandeja es UN control desde el 29-12-2026 (alerts-0): se abre su panel.
-const abrirFecha = async (pg) => { if (!(await pg.locator("[data-prueba='bandeja-fecha-panel']").isVisible())) await pg.locator("[data-prueba='bandeja-fecha-boton']").click() }
+// Tolerante: contra una version anterior (sin el control) usa los campos de siempre.
+const abrirFecha = async (pg) => { const b = pg.locator("[data-prueba='bandeja-fecha-boton']"); if (await b.count() && !(await pg.locator("[data-prueba='bandeja-fecha-panel']").isVisible())) await b.click() }
 
 
 const BASE = process.env.BASE_URL || "https://gps.sinergychile.cl"
