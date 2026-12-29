@@ -249,7 +249,10 @@ const normalizeTelemetryUpdate = (update = {}, resolvedId = "") => {
 
   if (!id) return null
 
-  const timestamp = getTelemetryTimestamp(update)
+  // SIN HORA NO SE INVENTA (29-12-2026): un equipo que nunca reporto llega en
+  // /api/live con `ts` nulo, y con la hora de AHORA como respaldo la tabla
+  // decia «hace instantes» junto a «Nunca reportó».
+  const timestamp = getTelemetryTimestamp(update, null)
   const speedValue = parseNumberFromLabel(
     update.speed ?? update.velocidad_kmh ?? update.velocidad ?? 0,
     null,
@@ -327,7 +330,8 @@ const normalizeTelemetryUpdate = (update = {}, resolvedId = "") => {
 }
 
 const mergeTelemetryIntoActivo = (activo = {}, update = {}) => {
-  const timestamp = getTelemetryTimestamp(update)
+  // Sin hora en la actualizacion queda la que tenia (o ninguna): nunca «ahora».
+  const timestamp = getTelemetryTimestamp(update, null) ?? activo.timestamp ?? activo.lastReport ?? null
 
   const speedValue = parseNumberFromLabel(
     update.speed ??

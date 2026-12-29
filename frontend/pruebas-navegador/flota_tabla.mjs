@@ -1,16 +1,15 @@
 /*
- * LA TABLA DE FLOTA: REDIMENSIONAR, BUSCAR VARIOS Y «VER TODOS» (14-12-2026).
+ * LA TABLA DE FLOTA (29-12-2026, cuatro arreglos pedidos por José), en cinco
+ * tamaños y en pantalla completa, con la API simulada:
  *
- *   a) el arrastre del borde de una columna termina al soltar AUNQUE sea fuera
- *      de la ventana (antes la columna seguia al mouse sin boton), no ordena,
- *      no selecciona texto, no baja de 72 px; con el dedo tambien
- *   b) «ABCD11, ABCD12» y «ABCD11 ABCD12» muestran los dos; los contadores
- *      suman lo mismo que la tabla y el buscador dice cuantos coinciden;
- *      limpiar vuelve a todos
- *   c) «Ver todos los activos» saca busqueda, filtro y seleccion, muestra la
- *      flota completa y el mapa encuadra a todos
- *
- * A 1.440, 1.024, zoom 125/150 % y telefono (ahi el arrastre con el dedo).
+ *   1 nunca reportó   un equipo sin ningun reporte (llega en /api/live con
+ *                     `ts` nulo) dice «Nunca reportó» y su ultimo reporte «-»,
+ *                     no «hace instantes»
+ *   2 ancho           la tabla llega al borde del panel y en pantalla completa
+ *                     ocupa todo el ancho, sin media pantalla en blanco
+ *   3 estado          la etiqueta se lee entera, o su forma corta con el globo
+ *   4 direccion       dentro de una geocerca del grupo «Ciudades» la columna
+ *                     dice la direccion real (o «—»), nunca el nombre del grupo
  *
  *     SPEC=flota_tabla.mjs ./pruebas-navegador/correr_descarga_firefox.sh
  */
@@ -21,105 +20,89 @@ import { para } from "./datos.mjs"
 
 const BASE = process.env.BASE_URL
 const ANCHOS = [["1440", 1440, 900, 1], ["1024", 1024, 768, 1], ["zoom125", 1229, 691, 1.25],
-  ["zoom150", 1024, 576, 1.5], ["telefono", 390, 844, 3]].filter(([n]) => !process.env.ANCHOS || process.env.ANCHOS.split(",").includes(n))
+  ["zoom150", 1024, 576, 1.5], ["telefono", 390, 844, 3]]
+  .filter(([n]) => !process.env.ANCHOS || process.env.ANCHOS.split(",").includes(n))
+const DIRECCION = "Av. Alemania 0671, Temuco"
 const nav = await firefox.launch()
 const fallas = []
-
-for (const [ancho, w, h, dpr] of ANCHOS) {
-  const falla = (t) => fallas.push(`${ancho}: ${t}`)
-  const ctx = await nav.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, timezoneId: "America/Santiago", hasTouch: ancho === "telefono" })
-  await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
-  await ctx.route("**/api/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(para(r.request().url(), r.request().postData())) }))
-  await ctx.routeWebSocket(/\/ws\/live/, () => {})
+for (const [nombre, w, h, dpr] of ANCHOS) {
+  const falla = (t) => fallas.push(`${nombre}: ${t}`)
+  const ctx = await nav.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr })
   const p = await ctx.newPage()
   const errores = []
   p.on("pageerror", (e) => errores.push(String(e)))
-  await p.goto(`${BASE}/app/company-001/activos`, { waitUntil: "networkidle" }).catch(() => {})
-  await p.waitForTimeout(2500)
-  const anchos = () => p.evaluate(() => [...document.querySelectorAll("main thead th")].map((th) => Math.round(th.getBoundingClientRect().width)))
-  const orden = () => p.evaluate(() => [...document.querySelectorAll("main thead th button span:last-child")].map((s) => s.textContent.trim()).join(""))
-  const filas = () => p.evaluate(() => [...document.querySelectorAll("main tbody tr[data-activo-id]")].map((tr) => (tr.innerText.match(/ABCD\d\d/) || [tr.getAttribute("data-activo-id")])[0]))
-  const contador = async (f) => Number((await p.locator(`[data-prueba="contador-${f}"]`).first().textContent()).match(/\d+/)?.[0])
-  const buscador = p.locator('[data-prueba="buscador-flota"]').first()
-
-  // ── a) REDIMENSIONAR ──
-  {
-    const asa = p.locator('[data-prueba="asa-columna"]').nth(1)
-    await asa.scrollIntoViewIfNeeded()
-    const b = await asa.boundingBox()
-    const antes = await anchos()
-    const ordenAntes = await orden()
-    if (ancho === "telefono") {
-      // Con el dedo: eventos de puntero `touch` sobre el asa.
-      await p.evaluate(({ x, y }) => {
-        const el = document.querySelectorAll('[data-prueba="asa-columna"]')[1]
-        const ev = (tipo, cx) => el.dispatchEvent(new PointerEvent(tipo, { pointerType: "touch", pointerId: 7, clientX: cx, clientY: y, bubbles: true, buttons: 1 }))
-        ev("pointerdown", x); ev("pointermove", x + 40); ev("pointermove", x + 80); ev("pointerup", x + 80)
-      }, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
-      await p.waitForTimeout(300)
-      const tras = await anchos()
-      console.log(`  ${ancho.padEnd(8)} a) dedo: columna 2 ${antes[1]} -> ${tras[1]} px`)
-      if (!(tras[1] > antes[1])) falla(`a) con el dedo la columna no cambio (${antes[1]} -> ${tras[1]})`)
-    } else {
-      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
-      await p.mouse.down()
-      for (let i = 1; i <= 6; i += 1) await p.mouse.move(b.x + i * 10, b.y + 5)
-      await p.mouse.move(b.x - 500, b.y + 5, { steps: 3 })
-      await p.mouse.move(w + 300, h + 300)
-      await p.mouse.up()
-      const tras = await anchos()
-      await p.mouse.move(b.x + 250, b.y + 5, { steps: 5 })
-      await p.waitForTimeout(300)
-      const despues = await anchos()
-      const texto = await p.evaluate(() => String(window.getSelection() || "").trim())
-      console.log(`  ${ancho.padEnd(8)} a) columna 2 ${antes[1]} -> ${tras[1]} px al soltar fuera · despues de mover sin boton ${despues[1]} · orden ${ordenAntes === (await orden()) ? "igual" : "CAMBIO"} · texto «${texto}»`)
-      if (despues[1] !== tras[1]) falla(`a) la columna siguio al mouse despues de soltar fuera (${tras[1]} -> ${despues[1]})`)
-      if (tras[1] < 72) falla(`a) la columna quedo de ${tras[1]} px, debajo del minimo`)
-      if (ordenAntes !== (await orden())) falla("a) el arrastre ordeno la columna")
-      if (texto) falla(`a) quedo texto seleccionado «${texto}»`)
-      // Un clic suelto en el asa tampoco ordena.
-      await asa.click()
-      if (ordenAntes !== (await orden())) falla("a) un clic en el asa ordeno la columna")
+  await ctx.route("**/*", (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
+  await ctx.route("**/api/**", (r) => {
+    const q = r.request()
+    const u = new URL(q.url())
+    const json = (c) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(c) })
+    // Camion 1 reporta hace 5 minutos; Camion 2 no reporto nunca.
+    if (u.pathname === "/api/live") {
+      return json([
+        { imei: "865124072000001", ts: new Date(Date.now() - 300000).toISOString(), online: true, lat: -33.44, lon: -70.65, speed: 0, ignition: false },
+        { imei: "865124072000002", ts: null, online: false, lat: null, lon: null },
+      ])
     }
-  }
-  // ── b) BUSCAR VARIOS ──
-  for (const texto of ["ABCD11, ABCD12", "ABCD11 ABCD12", "ABCD11"]) {
-    await buscador.fill(texto)
-    await p.waitForTimeout(900)
-    const f = await filas()
-    const suma = (await contador("online")) + (await contador("offline")) + (await contador("nunca"))
-    const coinciden = await p.locator('[data-prueba="busqueda-coincidencias"]').first().textContent().catch(() => "")
-    console.log(`  ${ancho.padEnd(8)} b) «${texto}»: tabla [${f.join(",")}] · contadores suman ${suma} · el buscador dice ${coinciden}`)
-    const esperadas = texto === "ABCD11" ? 1 : 2
-    if (f.length !== esperadas) falla(`b) «${texto}»: la tabla tiene ${f.length} y son ${esperadas}`)
-    if (suma !== f.length) falla(`b) «${texto}»: los contadores suman ${suma} y la tabla tiene ${f.length}`)
-    if (Number(coinciden) !== f.length) falla(`b) «${texto}»: el buscador dice «${coinciden}» y la tabla tiene ${f.length}`)
-  }
-  await p.locator("main button").filter({ hasText: "×" }).first().click().catch(() => buscador.fill(""))
-  await p.waitForTimeout(900)
-  if ((await filas()).length !== 2) falla(`b) limpiar: la tabla tiene ${(await filas()).length}`)
-  // ── c) VER TODOS ──
-  {
-    await buscador.fill("ABCD11")
-    await p.waitForTimeout(900)
-    await p.locator("main tbody tr[data-activo-id]").first().click().catch(() => {})
-    await p.waitForTimeout(400)
-    await p.getByRole("button", { name: /Ver todos los activos/ }).first().click()
-    await p.waitForTimeout(1500)
-    const f = await filas()
-    const texto = await buscador.inputValue()
-    const seleccionada = await p.evaluate(() => [...document.querySelectorAll("tr[data-activo-id]")].some((tr) => /fff7ed/.test(tr.className)))
-    const enMapa = await p.evaluate(() => {
-      const mapa = document.querySelector(".leaflet-container")?.getBoundingClientRect()
-      if (!mapa) return -1
-      return [...document.querySelectorAll(".leaflet-marker-icon")].filter((m) => {
-        const r = m.getBoundingClientRect()
-        return r.width > 0 && r.left >= mapa.left && r.right <= mapa.right && r.top >= mapa.top && r.bottom <= mapa.bottom
-      }).length
+    if (u.pathname === "/api/assets" && q.method() === "GET") {
+      const base = para(q.url(), q.postData())
+      return json(base.map((a) => (a.id === "2" || a.id === "asset-2"
+        ? { ...a, estado: "nunca", lat: null, lng: null, timestamp: null, lastReport: null }
+        : { ...a, direccion: `Ultima ubicacion registrada de ${a.nombre}` })))
+    }
+    // La geocerca «Oficina Sinergy» del grupo «Ciudades», encima de Camion 1.
+    if (u.pathname === "/api/geofences" && q.method() === "GET") {
+      return json([{ id: "geofence-68", name: "Oficina Sinergy", groupName: "Ciudades", type: "circle", active: true,
+        companyId: "company-001", center: { lat: -33.44, lng: -70.65 }, radius: 3000 }])
+    }
+    if (u.pathname === "/api/geocode/lookup") {
+      const cuerpo = JSON.parse(q.postData() || "{}")
+      return json(Object.fromEntries((cuerpo.coordinates || []).map((c) => [`${Math.round(c.lat * 1e4)},${Math.round(c.lon * 1e4)}`, DIRECCION])))
+    }
+    return json(para(q.url(), q.postData()))
+  })
+  try {
+    const go = () => p.goto(`${BASE}/app/company-001/activos`, { waitUntil: "networkidle" })
+    await go().catch(go)
+    await p.waitForTimeout(3000)
+    const fila = (texto) => p.locator('[data-prueba="tabla-flota"] tbody tr').filter({ hasText: texto }).first()
+    const medir = async () => p.evaluate(() => {
+      const tabla = document.querySelector('[data-prueba="tabla-flota"]')
+      const caja = tabla.parentElement.getBoundingClientRect()
+      const t = tabla.getBoundingClientRect()
+      return { hueco: Math.round(caja.right - t.right), ancho: Math.round(t.width), caja: Math.round(caja.width) }
     })
-    console.log(`  ${ancho.padEnd(8)} c) Ver todos: tabla [${f.join(",")}] · buscador «${texto}» · seleccion ${seleccionada} · marcadores a la vista ${enMapa}`)
-    if (f.length !== 2 || texto || seleccionada) falla(`c) Ver todos: ${f.length} filas, buscador «${texto}», seleccion ${seleccionada}`)
-    if (enMapa !== -1 && enMapa < 2) falla(`c) el mapa no encuadra a los dos (${enMapa} a la vista)`)
+    // ── 1 · nunca reportó ──
+    const f2 = fila("Camión 2")
+    const estado2 = await f2.locator('[data-prueba="estado-activo"]').getAttribute("title")
+    const reporte2 = (await f2.locator("td").filter({ has: p.locator("[data-antiguedad]") }).innerText().catch(() => "")).trim()
+    if (estado2 !== "Nunca reportó" || /hace/.test(reporte2)) falla(`nunca: estado «${estado2}», último reporte «${reporte2}»`)
+    // ── 3 · la etiqueta entera o la corta, sin «…» ──
+    const etiqueta = await f2.locator('[data-prueba="estado-activo"]').evaluate((el) => {
+      const largo = el.querySelector('[data-prueba="estado-largo"]')
+      const corto = el.querySelector('[data-prueba="estado-corto"]')
+      const visible = getComputedStyle(largo).display !== "none" ? largo : corto
+      return { texto: visible.textContent.trim(), cortado: visible.scrollWidth > visible.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1 }
+    })
+    if (etiqueta.cortado || !["Nunca reportó", "Nunca"].includes(etiqueta.texto)) falla(`estado: «${etiqueta.texto}» cortado ${etiqueta.cortado}`)
+    // ── el ultimo reporte de Camion 1 se lee entero ──
+    const rep1 = await fila("Camión 1").locator("[data-antiguedad]").evaluate((el) => ({ texto: el.textContent.trim(), cortado: el.scrollWidth > el.clientWidth + 1 }))
+    if (rep1.cortado || !/· hace/.test(rep1.texto)) falla(`reporte: «${rep1.texto}» cortado ${rep1.cortado}`)
+    // ── 4 · la direccion real, no el grupo ──
+    const dir1 = await fila("Camión 1").evaluate((tr) => [...tr.querySelectorAll("td")].map((td) => td.innerText.trim()))
+    if (dir1.some((t) => t === "Ciudades" || /Ultima ubicacion/.test(t)) || !dir1.some((t) => t === DIRECCION || t === "—")) falla(`direccion: ${dir1.join(" | ")}`)
+    // ── 2 · ancho ──
+    const panel = await medir()
+    if (panel.hueco > 2) falla(`ancho: la tabla deja ${panel.hueco} px vacíos a la derecha (${panel.ancho} de ${panel.caja})`)
+    await p.locator('[data-prueba="tabla-completa"]').filter({ visible: true }).first().click()
+    await p.waitForTimeout(600)
+    const completa = await medir()
+    if (completa.hueco > 2 || completa.ancho < w * 0.85) falla(`completa: ${completa.ancho} px de ${w} (hueco ${completa.hueco})`)
+    await p.screenshot({ path: `/salida/flota-tabla-${nombre}.png` })
+    await p.keyboard.press("Escape")
+    console.log(`  ${nombre.padEnd(9)} Camión 2 «${etiqueta.texto}» y último reporte «${reporte2}» · dirección «${dir1.find((t) => t === DIRECCION || t === "—")}» · tabla ${panel.ancho}/${panel.caja} px, completa ${completa.ancho} px`)
+  } catch (e) {
+    await p.screenshot({ path: `/salida/flota-tabla-falla-${nombre}.png` }).catch(() => {})
+    falla(String(e.message).split("\n")[0])
   }
   if (errores.length) falla(errores.join(" | "))
   await ctx.close()

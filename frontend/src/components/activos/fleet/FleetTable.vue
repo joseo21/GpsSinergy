@@ -121,20 +121,29 @@
               ]"
               :title="cell.title"
             >
+              <!-- LA ETIQUETA ENTERA O SU FORMA CORTA (29-12-2026): con la columna
+                   angosta dice «Nunca», nunca «Nunca …»; el globo trae la completa. -->
               <template v-if="cell.column.key === 'estado'">
+                <div class="@container w-full min-w-0">
                 <span
                   class="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-black"
                   :class="statusChipClass(row.activo.estado)"
+                  :title="statusLabel(row.activo.estado)"
+                  data-prueba="estado-activo"
                 >
                   <span
                     class="h-1.5 w-1.5 shrink-0 rounded-full"
                     :class="statusDotClass(row.activo.estado)"
                   ></span>
 
-                  <span class="truncate">
+                  <span class="hidden whitespace-nowrap @[104px]:inline" data-prueba="estado-largo">
                     {{ statusLabel(row.activo.estado) }}
                   </span>
+                  <span class="whitespace-nowrap @[104px]:hidden" data-prueba="estado-corto">
+                    {{ statusLabelCorto(row.activo.estado) }}
+                  </span>
                 </span>
+                </div>
               </template>
 
               <!--
@@ -324,6 +333,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { usePulsacionLarga } from "../../../composables/ui/usePulsacionLarga.js"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
 import { withGeofenceLocationAddress } from "../../../utils/activos/geofenceMembershipUtils.js"
+import { lugarVisible } from "../../../utils/activos/lugarDeVehiculo.js"
 import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
 import {
   formatLastReportTitle,
@@ -377,7 +387,6 @@ const props = defineProps({
 
 const emit = defineEmits([
   "abrir-columnas",
-  "congelar-anchos",
   "select",
   "toggle-sort",
   "open-context-menu",
@@ -452,19 +461,19 @@ const paginatedActivos = computed(() => {
   return props.activos.slice(start, end)
 })
 
+/*
+ * LA COLUMNA DIRECCION ES LA DIRECCION (29-12-2026, pedido de José): la del
+ * geocodificador, o «—», igual que «Lugar» en Informes. Hasta esa fecha, con
+ * «Usar geocerca como dirección» encendido, un vehiculo dentro de una geocerca
+ * agrupada mostraba el nombre del GRUPO («Ciudades», el grupo de «Oficina
+ * Sinergy»), que no es un lugar. La geocerca sigue viajando como dato del
+ * activo (`geofenceName`), sin reemplazar la direccion.
+ */
 const paginatedActivosWithGeofenceLocations = computed(() => {
-  if (
-    !shouldResolveAddresses.value ||
-    !props.geofences.length ||
-    !props.useGeofenceLocationAddress
-  ) {
-    return paginatedActivos.value
-  }
+  if (!shouldResolveAddresses.value || !props.geofences.length) return paginatedActivos.value
 
   return paginatedActivos.value.map((activo) => {
-    return withGeofenceLocationAddress(activo, props.geofences, {
-      replaceAddress: true,
-    })
+    return withGeofenceLocationAddress(activo, props.geofences, { replaceAddress: false })
   })
 })
 
@@ -488,6 +497,9 @@ const statusLabel = (estado) => {
 
   return labels[estado] || "Sin estado"
 }
+
+// La forma corta, para la columna angosta (el globo trae la completa).
+const statusLabelCorto = (estado) => ({ nunca: "Nunca", offline: "Offline", stopped: "Detenido" })[estado] || (estado ? statusLabel(estado) : "Sin est.")
 
 const statusDotClass = (estado) => {
   const classes = {
@@ -524,6 +536,10 @@ const statusChipClass = (estado) => {
 const resolveCellValue = (activo, column) => {
   if (column.key === "estado") {
     return statusLabel(activo.estado)
+  }
+
+  if (column.key === "lastPosition") {
+    return lugarVisible(props.getCellValue(activo, column))
   }
 
   // «28-12-2026 14:05 · hace 5 min» (29-12-2026, tanda 10).
@@ -689,16 +705,6 @@ const startColumnResize = (event, column) => {
   const asa = event.currentTarget
   const headerCell = asa.closest("th")
 
-  // Las demas columnas quedan con el ancho que se ve: asi cambia solo esta.
-  const fila = headerCell?.parentElement
-  if (fila) {
-    const anchos = {}
-    ;[...fila.children].forEach((th, i) => {
-      const key = props.visibleColumns[i]?.key
-      if (key) anchos[key] = Math.round(th.getBoundingClientRect().width)
-    })
-    emit("congelar-anchos", anchos)
-  }
 
   resizeState = {
     columnKey: column.key,

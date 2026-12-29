@@ -77,10 +77,14 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     await p.mouse.up()
     await p.waitForTimeout(1200)
     despues = await anchos()
-    const cambiaron = despues.map((a, i) => (Math.abs(a - antes[i]) > 2 ? i : -1)).filter((i) => i >= 0)
+    // Cambia la arrastrada (2.ª) y la que se queda con el sobrante (Dirección);
+    // ninguna otra (29-12-2026: la tabla llena el ancho).
+    const titulos = await p.evaluate(() => [...document.querySelectorAll('[data-prueba="tabla-flota"] thead th')].map((th) => th.innerText.trim().toLowerCase()))
+    const cambiaron = despues.map((a, i) => (Math.abs(a - antes[i]) > 2 && !/direcci/.test(titulos[i]) ? i : -1)).filter((i) => i >= 0)
     if (cambiaron.length !== 1 || cambiaron[0] !== 1 || despues[1] - antes[1] < 40) falla(`ancho: antes ${antes.join(",")} · después ${despues.join(",")}`)
-    guardado = preferencias["flota-anchos-columnas"]
-    if (!guardado || Object.keys(guardado).length < 2) falla(`persona: no se guardó (${JSON.stringify(guardado)})`)
+    guardado = preferencias["flota-anchos-columnas-v2"]
+    // Solo la arrastrada: las demas siguen libres para estirarse.
+    if (!guardado || Object.keys(guardado).length !== 1) falla(`persona: guarda ${JSON.stringify(guardado)}`)
     // ── persona: vuelve al recargar ──
     const desde = escrituras.length
     await ir("activos")

@@ -19,11 +19,13 @@ export const FLEET_TELEMETRY_COLUMNS = [
    */
   ...DEVICE_TELEMETRY_COLUMNS,
 
-  { key: "estado", label: "Estado", width: "92px", locked: true },
-  { key: "vehiculo", label: "Activo", width: "160px", locked: true },
+  // 120 px: «Nunca reportó» entra entero (29-12-2026).
+  { key: "estado", label: "Estado", width: "120px", locked: true },
+  // Activo y Direccion se quedan con el espacio que sobra (29-12-2026).
+  { key: "vehiculo", label: "Activo", width: "160px", locked: true, grow: true, minWidth: "160px" },
   { key: "velocidad", label: "Vel.", width: "82px", align: "right" },
   { key: "lastPosition", label: "Direccion", width: "240px", grow: true, minWidth: "180px" },
-  { key: "datosUlt", label: "Ult. reporte", width: "175px" },
+  { key: "datosUlt", label: "Ult. reporte", width: "205px" },
   { key: "canSummary", label: "Resumen CAN", width: "175px", defaultVisible: false },
   { key: "coordinates", label: "Coord.", width: "145px", defaultVisible: false },
   { key: "gpsFix", label: "Fix GPS", width: "90px", defaultVisible: false },

@@ -116,28 +116,29 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     })
   })
 
+  /*
+   * LA TABLA LLENA EL ANCHO (29-12-2026, pedido de José): los anchos que la
+   * persona fijo arrastrando se respetan, y el sobrante se lo quedan las
+   * columnas SIN ancho fijado: primero Activo y Direccion (`grow`); si las dos
+   * tienen ancho fijado, las demas sin fijar. Si todas estan fijadas, la tabla
+   * mide la suma (lo eligio la persona).
+   */
   const visibleColumns = computed(() => {
     const selected = new Set(visibleColumnKeys.value)
+    const visibles = orderedColumns.value.filter((column) => column.locked || selected.has(column.key))
+    const sinFijar = (column) => !columnWidthsByKey.value[column.key]
+    const crecenPrimero = visibles.filter((column) => column.grow && sinFijar(column))
+    const crecen = new Set((crecenPrimero.length ? crecenPrimero : visibles.filter(sinFijar)).map((column) => column.key))
 
-    return orderedColumns.value
-      .filter((column) => {
-        return column.locked || selected.has(column.key)
-      })
-      .map((column) => {
-        const anchoElegido = columnWidthsByKey.value[column.key]
+    return visibles.map((column) => {
+      const anchoElegido = columnWidthsByKey.value[column.key]
 
-        return {
-          ...column,
-          width: `${anchoElegido || parseColumnWidth(column.width)}px`,
-          /*
-           * Arrastrar el borde de una columna gana sobre el reparto
-           * automatico: si la que crece se queda en `auto`, el arrastre no
-           * mueve nada y el borde parece roto. Quien puso un ancho a mano
-           * pidio ese ancho.
-           */
-          grow: column.grow && !anchoElegido,
-        }
-      })
+      return {
+        ...column,
+        width: `${anchoElegido || parseColumnWidth(column.width)}px`,
+        grow: crecen.has(column.key),
+      }
+    })
   })
 
   const firstVisibleColumnKey = computed(() => {

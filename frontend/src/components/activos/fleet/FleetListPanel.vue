@@ -73,7 +73,6 @@
       @select="handleRowClick"
       @toggle-sort="handleToggleSort"
       @resize-column="handleSetColumnWidth"
-      @congelar-anchos="handleFreezeWidths"
       @abrir-columnas="abrirColumnasEn"
       @move-column="handleMoveColumn"
       @open-context-menu="handleTableContextMenu"
@@ -442,7 +441,6 @@ const {
   getColumnPreferences,
   applyColumnPreferences,
   setColumnWidth,
-  setColumnWidths,
   moveColumn,
 } = useFleetColumns({
   columns: fleetColumns,
@@ -627,9 +625,6 @@ const handleSetColumnWidth = (columnKey, width) => {
   emitAnchosDePersona()
 }
 
-const handleFreezeWidths = (anchos) => {
-  setColumnWidths(anchos)
-}
 
 const handleMoveColumn = (sourceColumnKey, targetColumnKey) => {
   moveColumn(sourceColumnKey, targetColumnKey)

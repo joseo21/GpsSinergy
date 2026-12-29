@@ -601,7 +601,9 @@ const activosDibujadosEnMapa = computed(() =>
 
 // LOS ANCHOS DE COLUMNA DE LA PERSONA (29-12-2026, fleet-0): se recuerdan en
 // `/api/me/preferences` sin tener que guardar la vista, y solo al arrastrar.
-const CLAVE_ANCHOS = "flota-anchos-columnas"
+// `-v2` (29-12-2026): la primera version guardaba TODOS los anchos al primer
+// arrastre (los congelaba) y con eso la tabla ya no se estiraba.
+const CLAVE_ANCHOS = "flota-anchos-columnas-v2"
 const anchosDePersona = ref({})
 asegurarPreferencias().then(() => {
   const guardados = leerPreferencia(CLAVE_ANCHOS)
