@@ -44,8 +44,9 @@ await p.locator('[data-prueba^="vehiculo-"]').filter({ hasText: /HWFY29/ }).firs
 await p.locator('[data-prueba="abrir-vehiculos"]').click()
 await p.waitForTimeout(300)
 
-const kpi = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-prueba^='kpi-'] article")]
-  .map((a) => a.innerText.split("\n").map((x) => x.trim()).filter(Boolean)).map(([r, v]) => [r.toLowerCase(), v])))
+// La franja delgada (29-12-2026): valor y rotulo en una linea, se leen por atributo.
+const kpi = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-prueba='kpi-itinerario']")]
+  .map((a) => [a.dataset.rotulo.toLowerCase(), a.dataset.valor])))
 const minutos = (t) => { const h = /(\d+)\s*h/.exec(t || ""); const m = /(\d+)\s*min/.exec(t || ""); return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0) }
 const filas = []
 const anotar = async (etapa) => {
