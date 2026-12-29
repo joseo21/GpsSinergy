@@ -29,6 +29,19 @@
         />
       </label>
 
+      <!-- EL TIPO DE ALERTA (28-12-2026, funcion autorizada). -->
+      <label v-if="typeOptions.length" class="alarm-filter-field">
+        <span>Tipo</span>
+        <select
+          :value="selectedType"
+          data-prueba="filtro-tipo-alerta"
+          @change="$emit('update:selected-type', $event.target.value)"
+        >
+          <option value="all">Todos</option>
+          <option v-for="option in typeOptions" :key="option.id" :value="option.id">{{ option.label }}</option>
+        </select>
+      </label>
+
       <label v-if="!hideStatus" class="alarm-filter-field">
         <span>Estado</span>
         <select
@@ -129,6 +142,8 @@ defineProps({
     type: String,
     default: "",
   },
+  typeOptions: { type: Array, default: () => [] },
+  selectedType: { type: String, default: "all" },
   selectedStatus: {
     type: String,
     default: "all",
@@ -163,6 +178,7 @@ defineProps({
 })
 
 defineEmits([
+  "update:selected-type",
   "update:search-term",
   "update:selected-status",
   "update:selected-company-id",

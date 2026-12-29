@@ -98,6 +98,8 @@
           hide-status
           hide-company
           :search-term="searchTerm"
+          :type-options="TIPOS_DE_ALERTA"
+          :selected-type="tipoFiltro"
           :selected-status="selectedStatus"
           :selected-company-id="selectedCompanyId"
           :selected-date-range="selectedDateRange"
@@ -112,6 +114,7 @@
           :exporting="exportando"
           :can-export="inboxEpisodeCount > 0 && !errorDeFecha"
           @update:search-term="searchTerm = $event"
+          @update:selected-type="tipoFiltro = $event"
           @update:selected-status="selectedStatus = $event"
           @update:selected-company-id="selectedCompanyId = $event"
           @update:selected-date-range="elegirAtajo"
@@ -252,6 +255,7 @@
 </template>
 
 <script setup>
+import { TIPOS_DE_ALERTA } from "../utils/alertas/tiposDeAlerta.js"
 import { claveDePersona } from "../services/storage/claveDePersona.js"
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue"
 import { RouterLink, useRoute, useRouter } from "vue-router"
@@ -349,7 +353,10 @@ const canAttendFilter = computed(() => ["unattended", "in-progress"].includes(in
  * atraso siguen al filtro de fecha, busqueda y vehiculo; «Últimas 24 h» y «Más
  * antigua» son de la bandeja entera. El resumen compartido con la campana no
  * se toca: el filtrado se pide aparte. */
-const hayFiltro = computed(() => Boolean(fechaDesde.value || fechaHasta.value || debouncedSearchTerm.value.trim() || equipoFiltrado.value))
+// El tipo de alerta (28-12-2026): uno del catalogo, o «all».
+const tipoFiltro = ref("all")
+const tipoDelFiltro = computed(() => (tipoFiltro.value && tipoFiltro.value !== "all" ? tipoFiltro.value : undefined))
+const hayFiltro = computed(() => Boolean(fechaDesde.value || fechaHasta.value || debouncedSearchTerm.value.trim() || equipoFiltrado.value || tipoDelFiltro.value))
 const conFiltro = ref(null)
 const inboxSummary = computed(() => {
   const f = hayFiltro.value && conFiltro.value ? conFiltro.value : null
@@ -368,6 +375,7 @@ const cargarResumenConFiltro = async () => {
     const r = await traerResumenConFiltro(companyId.value, {
       buscar: debouncedSearchTerm.value.trim() || undefined, equipo: equipoFiltrado.value || undefined,
       fechaDesde: fechaDesde.value || undefined, fechaHasta: fechaHasta.value || undefined,
+      tipo: tipoDelFiltro.value,
     })
     if (este === pedidoDeResumen) conFiltro.value = r?.conFiltro || null
   } catch {
@@ -415,6 +423,7 @@ const escribirFecha = (cual, valor) => {
 }
 const debouncedSearchTerm = useDebouncedValue(searchTerm, 250)
 const clearFilters = () => {
+  tipoFiltro.value = "all"
   searchTerm.value = ""
   elegirAtajo("all")
 }
@@ -427,6 +436,7 @@ const filtro = computed(() => ({
   fechaDesde: fechaDesde.value || undefined,
   fechaHasta: fechaHasta.value || undefined,
   equipo: equipoFiltrado.value || undefined,
+  tipo: tipoDelFiltro.value,
 }))
 
 // ── LAS PAGINAS: su paginador, pidiendo cada pagina al servidor ───────
@@ -526,7 +536,7 @@ const visibleRows = computed(() =>
 )
 const pagedRows = visibleRows
 
-watch([inboxTab, debouncedSearchTerm, fechaDesde, fechaHasta, equipoFiltrado], () => {
+watch([inboxTab, debouncedSearchTerm, fechaDesde, fechaHasta, equipoFiltrado, tipoFiltro], () => {
   cargarResumenConFiltro()
   if (errorDeFecha.value) return
   cancelAttention()
@@ -685,6 +695,7 @@ const handleAttention = async ({ action, note } = {}) => {
         fechaDesde: filtro.value.fechaDesde,
         fechaHasta: filtro.value.fechaHasta,
         equipo: filtro.value.equipo,
+        tipo: filtro.value.tipo,
         accion: action,
         nota: note,
       })
@@ -821,9 +832,10 @@ onUnmounted(() => {
   background: transparent;
   box-shadow: none;
 }
-/* Buscar · Fecha · Desde · Hasta · Limpiar · Exportar (16-12-2026). */
+/* Buscar · Tipo · Fecha · Desde · Hasta · Limpiar · Exportar (16-12-2026; el
+   Tipo desde el 28-12-2026). */
 .inbox-header-filters :deep(> div) {
-  grid-template-columns: minmax(0, 1fr) 140px 172px 172px 96px 136px;
+  grid-template-columns: minmax(0, 1fr) 170px 130px 150px 150px 88px 128px;
   gap: 10px;
 }
 .inbox-header-filters :deep(input[type="search"]),
@@ -1003,7 +1015,7 @@ onUnmounted(() => {
     width: 100%;
   }
   .inbox-header-filters :deep(> div) {
-    grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 767px) {
@@ -1053,9 +1065,8 @@ onUnmounted(() => {
   .inbox-header-filters :deep(> div > label:first-child) {
     grid-column: 1 / -1;
   }
-  .inbox-header-filters :deep(> div > button[data-prueba="bandeja-exportar"]) {
-    grid-column: 1 / -1;
-  }
+  /* Con el Tipo (28-12-2026) Limpiar y Exportar comparten la ultima fila: asi
+     la cabecera sigue con las mismas cuatro filas que antes. */
 }
 .inbox-none-active {
   min-width: 0;
