@@ -119,7 +119,8 @@
           type="button"
           class="absolute inset-0 cursor-default bg-slate-950/30"
           aria-label="Cerrar detalle de usuario"
-          @click="closeUserDrawer"
+          data-prueba="usuario-fondo"
+          @click="closeUserDrawer({ fuera: true })"
         ></button>
 
         <!-- PANEL -->
@@ -144,7 +145,8 @@
               type="button"
               class="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#d8dee8] bg-white text-[20px] font-light leading-none text-slate-400 transition hover:border-[#102372] hover:text-[#102372]"
               aria-label="Cerrar"
-              @click="closeUserDrawer"
+              data-prueba="usuario-cerrar"
+              @click="closeUserDrawer()"
             >
               ×
             </button>
@@ -257,6 +259,7 @@ import { useRoute, useRouter } from "vue-router"
 
 import UserAccessDetail from "../components/users/UserAccessDetail.vue"
 import QuitarAccesoModal from "../components/users/QuitarAccesoModal.vue"
+import { preguntarDescartar } from "../directives/descarteDeCambios.js"
 import { rolPorDefecto } from "../utils/usuarios/rolesDeEmpresa.js"
 import UserFiltersBar from "../components/users/UserFiltersBar.vue"
 import UserListPanel from "../components/usuarios/UserListPanel.vue"
@@ -524,7 +527,19 @@ const openUserDrawer = () => {
   showUserDrawer.value = true
 }
 
-const closeUserDrawer = () => {
+/*
+ * LA MISMA REGLA QUE LOS CUADROS (v-cuadro, 29-12-2026, pendiente 827d1c75):
+ * con permisos sin guardar, un clic afuera o Escape NO cierran, y la X
+ * pregunta «¿Descartar los cambios?». Hasta esa fecha un clic en el fondo
+ * cerraba el detalle y los ajustes de permisos se perdian sin aviso.
+ */
+const cambiosSinGuardar = computed(() => (dirtyAccessIds.value || []).length > 0)
+const closeUserDrawer = async ({ fuera = false } = {}) => {
+  if (cambiosSinGuardar.value) {
+    if (fuera) return
+    if (!(await preguntarDescartar())) return
+    await discardAccessChanges()
+  }
   showUserDrawer.value = false
 }
 
@@ -562,7 +577,7 @@ watch(
 
 const handleDrawerKeydown = (event) => {
   if (event.key === "Escape" && showUserDrawer.value && !showEditorModal.value) {
-    closeUserDrawer()
+    closeUserDrawer({ fuera: true })
   }
 }
 
