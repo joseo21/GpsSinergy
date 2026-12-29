@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { finDelDiaDeChile, inicioDelDiaDeChile } from "./diaDeChile.js"
+import { diaDeChileDeMarca, finDelDiaDeChile, inicioDelDiaDeChile } from "./diaDeChile.js"
 
 const iso = (d) => d && d.toISOString()
 
@@ -32,4 +32,16 @@ test("el dia de un instante y sumar dias", async () => {
   assert.equal(diaDeChile(new Date("2026-12-21T03:00:00Z")), "2026-12-21")
   assert.equal(sumarDias("2026-12-31", 1), "2027-01-01")
   assert.equal(sumarDias("2026-03-01", -1), "2026-02-28")
+})
+
+test("el dia de Chile de una marca con zona no es el de UTC (29-12-2026)", () => {
+  // 22:30 del 27 en Chile (verano, UTC-3) es 01:30 del 28 en UTC
+  assert.equal(diaDeChileDeMarca("2026-12-28T01:30:00Z"), "2026-12-27")
+  assert.equal(diaDeChileDeMarca("2026-12-28T01:30:00.000+00:00"), "2026-12-27")
+  assert.equal(diaDeChileDeMarca("2026-12-28T04:00:00Z"), "2026-12-28")
+  // Sin zona ya es hora de Chile
+  assert.equal(diaDeChileDeMarca("2026-12-27"), "2026-12-27")
+  assert.equal(diaDeChileDeMarca("2026-12-27 22:30"), "2026-12-27")
+  assert.equal(diaDeChileDeMarca(""), "")
+  assert.equal(diaDeChileDeMarca("basura"), "")
 })

@@ -1,4 +1,4 @@
-import { diaDeChile } from "../../../utils/diaDeChile.js"
+import { diaDeChile, diaDeChileDeMarca } from "../../../utils/diaDeChile.js"
 import { ref, unref } from "vue"
 import { formatearNumero } from "../../../utils/numeros/numeroChileno.js"
 import { parseNumberFromLabel } from "../../../utils/numberUtils.js"
@@ -127,8 +127,9 @@ const getDateOnlyFromTimestamp = (value) => {
 
   const rawText = String(value).trim()
 
+  // Con zona es un instante: su dia de CHILE, no los diez primeros caracteres.
   if (/^\d{4}-\d{2}-\d{2}/.test(rawText)) {
-    return rawText.slice(0, 10)
+    return diaDeChileDeMarca(rawText)
   }
 
   const localMatch = rawText.match(/^(\d{2})-(\d{2})-(\d{4})/)

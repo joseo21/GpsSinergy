@@ -62,3 +62,20 @@ export const sumarDias = (dia, n) => {
   const ms = Date.parse(`${String(dia).slice(0, 10)}T12:00:00Z`)
   return Number.isNaN(ms) ? "" : new Date(ms + n * 86400000).toISOString().slice(0, 10)
 }
+
+/*
+ * EL DIA DE CHILE DE UNA MARCA DE TIEMPO (29-12-2026). Una marca con zona
+ * («2026-12-28T01:30:00Z», «...+00:00») NO se corta en los diez primeros
+ * caracteres: eso da el dia de UTC, y un reporte de las 22:30 del 27 caia
+ * el 28. El itinerario perdia asi las ultimas tres horas del periodo (3,4 km
+ * contra Resumen diario en el 863719067362203, 21 al 27-12-2026). Sin zona
+ * («2026-12-27» o «2026-12-27 22:30») ya es hora de Chile y se corta.
+ */
+export const diaDeChileDeMarca = (valor) => {
+  const texto = String(valor ?? "").trim()
+  if (!texto) return ""
+  const conZona = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/i.test(texto)
+  if (/^\d{4}-\d{2}-\d{2}/.test(texto) && !conZona) return texto.slice(0, 10)
+  const fecha = new Date(texto)
+  return Number.isNaN(fecha.getTime()) ? "" : diaDeChile(fecha)
+}
