@@ -1,4 +1,5 @@
 import { START_LOCATION, createRouter, createWebHistory } from "vue-router"
+import { tituloDePestana } from "../utils/tituloDePestana.js"
 import { RED_OCUPADA_MS, redLibre } from "../utils/red/redLibre.js"
 import { recordarEmpresa, ultimaEmpresaElegida } from "../composables/empresa/empresaElegida.js"
 import { versionServidaEsOtra } from "../services/app/staleBuildReload.js"
@@ -898,6 +899,11 @@ router.beforeEach(async (to, from) => {
   }
 
   return true
+})
+
+// El titulo de la pestaña con el nombre de la pantalla (29-12-2026).
+router.afterEach((to) => {
+  if (typeof document !== "undefined") document.title = tituloDePestana(to.name)
 })
 
 export default router
