@@ -431,12 +431,53 @@
                   <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Fecha de alta</p>
                   <p class="mt-1 text-[11px] font-semibold text-[#172033]">La registra la plataforma al crear el activo.</p>
                 </div>
+                <!-- CON O SIN CAN (tanda 10, 29-12-2026): sin CAN el GPS empieza a contar
+                     desde cero al instalarse, asi que se declara lo que marcaba el tablero. -->
                 <div class="rounded-xl border border-[#d8dee8] bg-white p-3" data-prueba="activo-lecturas">
-                  <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Odómetro y horómetro</p>
-                  <p class="mt-1 text-[11px] font-semibold leading-relaxed text-[#172033]">
-                    Salen del equipo GPS (del tablero, si el vehículo tiene CAN) desde su primer reporte: no se escriben
-                    a mano. Las mantenciones por kilometraje u horas usan esa misma lectura.
+                  <p class="mb-2 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Odómetro y horómetro</p>
+                  <label class="flex cursor-pointer items-start gap-2.5" data-prueba="activo-tiene-can">
+                    <input v-model="form.tieneCan" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[#FF6600]" />
+                    <span class="text-[11px] font-black text-[#102372]">El vehículo tiene CAN (lee odómetro y horas del tablero)</span>
+                  </label>
+                  <p v-if="form.tieneCan" class="mt-2 text-[11px] font-semibold leading-relaxed text-[#172033]" data-prueba="activo-texto-can">
+                    El odómetro y las horas de motor salen del tablero desde el primer reporte: no hay que escribirlos.
                   </p>
+                  <div v-else class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label class="block min-w-0">
+                      <span class="text-[11px] font-semibold text-[#172033]">Odómetro al instalar (km) <span class="text-[#FF6600]">*</span></span>
+                      <CampoNumero
+                        v-model.number="form.odometroInicial"
+                        :decimales="1"
+                        min="0"
+                        max="5000000"
+                        placeholder="Ej: 78.540"
+                        data-prueba="activo-odometro-inicial"
+                        class="mt-1 h-10 w-full rounded-lg border border-[#cbd5e1] px-3 text-[12px] font-semibold text-[#172033]"
+                        :class="campoConError === 'odometroInicial' ? 'border-red-400 ring-2 ring-red-400/20' : ''"
+                      />
+                      <span v-if="campoConError === 'odometroInicial'" class="mt-1 block text-[10px] font-bold text-red-600" data-prueba="activo-odometro-error">
+                        {{ errorDeGuardado }}
+                      </span>
+                    </label>
+                    <label class="block min-w-0">
+                      <span class="text-[11px] font-semibold text-[#172033]">Horómetro al instalar (h) <span class="font-normal text-slate-500">· opcional</span></span>
+                      <CampoNumero
+                        v-model.number="form.horometroInicial"
+                        :decimales="1"
+                        min="0"
+                        max="1000000"
+                        placeholder="Ej: 1.234,5"
+                        data-prueba="activo-horometro-inicial"
+                        class="mt-1 h-10 w-full rounded-lg border border-[#cbd5e1] px-3 text-[12px] font-semibold text-[#172033]"
+                      />
+                    </label>
+                    <p class="text-[10px] font-semibold leading-relaxed text-slate-500 sm:col-span-2">
+                      Lo que marca el tablero el día de la instalación. Desde ahí la plataforma suma la distancia GPS
+                      recorrida (y las horas con el motor encendido): eso usan la Flota, los informes y las mantenciones
+                      por kilometraje u horas. Después de creado no se edita: se corrige con una lectura declarada en
+                      Mantenciones.
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -487,6 +528,7 @@
 
 <script setup>
 import { useFleetCreateForm } from "../../../composables/activos/fleet/useFleetCreateForm.js"
+import CampoNumero from "../../ui/CampoNumero.vue"
 
 const props = defineProps({
   modelValue: {

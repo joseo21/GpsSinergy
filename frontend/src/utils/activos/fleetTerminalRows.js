@@ -228,6 +228,7 @@ const orderTelemetryDetails = (details = []) => {
 const ROTULO_DE_ODOMETRO = {
   can: "Odometro (tablero)",
   equipo: "Odometro (equipo)",
+  inicial: "Odometro (al instalar + GPS)",
 }
 
 const etiquetaDeDetalle = (column, payload) => {

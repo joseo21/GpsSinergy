@@ -41,6 +41,8 @@ export const cuerpoDeEdicionDeActivo = (form = {}, original = {}) => {
   for (const marca of ["noMideMotor", "ralentiOperativo"]) {
     if (Boolean(form[marca]) !== Boolean(original[marca])) cuerpo[marca] = Boolean(form[marca])
   }
+  // Si tiene CAN (0076). La lectura al instalar no viaja: no se edita.
+  if (typeof form.tieneCan === "boolean" && form.tieneCan !== original.tieneCan) cuerpo.tieneCan = form.tieneCan
   if (numeroOVacio(form.capacidadEstanqueL) !== numeroOVacio(original.capacidadEstanqueL))
     cuerpo.capacidadEstanqueL = numeroOVacio(form.capacidadEstanqueL)
   if (JSON.stringify(ids(form.assetTagIds)) !== JSON.stringify(ids(original.assetTagIds)))
@@ -56,6 +58,7 @@ export const campoDelError = (mensaje = "") => {
   const m = String(mensaje).toLowerCase()
   if (m.includes("imei")) return "imei"
   if (m.includes("patente")) return "patente"
+  if (m.includes("odómetro al instalar") || m.includes("odometro al instalar")) return "odometroInicial"
   if (m.includes("capacidad") || m.includes("estanque")) return "capacidadEstanqueL"
   if (m.includes("nombre")) return "displayName"
   return ""

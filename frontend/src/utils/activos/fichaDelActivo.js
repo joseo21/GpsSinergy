@@ -32,10 +32,13 @@ export const avisosDeFicha = ({ nombre, patente, id = null, empresa = "", activo
 }
 
 /** Lo primero que falta para guardar, con el paso donde esta: o null. */
-export const primerFaltante = (form = {}, { pideModelo = false } = {}) => {
+export const primerFaltante = (form = {}, { pideModelo = false, pasoAlta = null } = {}) => {
   if (!String(form.displayName ?? "").trim()) return { campo: "displayName", paso: 0, mensaje: "Falta el nombre del activo." }
   if (pideModelo && !String(form.trackerModel ?? "").trim()) return { campo: "trackerModel", paso: 2, mensaje: "Falta elegir el modelo del GPS." }
   if (!String(form.imei ?? "").trim()) return { campo: "imei", paso: 2, mensaje: "Falta el IMEI del dispositivo." }
+  // Sin CAN, el odometro al instalar es obligatorio (tanda 10, 29-12-2026).
+  if (pasoAlta !== null && form.tieneCan === false && (form.odometroInicial === "" || form.odometroInicial == null))
+    return { campo: "odometroInicial", paso: pasoAlta, mensaje: "Falta el odómetro al instalar: sin CAN es obligatorio." }
   return null
 }
 
@@ -43,4 +46,17 @@ export const primerFaltante = (form = {}, { pideModelo = false } = {}) => {
 export const fechaDeAlta = (valor) => {
   const t = String(valor ?? "").slice(0, 10)
   return /^\d{4}-\d{2}-\d{2}$/.test(t) ? formatearDia(t) : "—"
+}
+
+/*
+ * EL AVISO DE CAN (tanda 10, 29-12-2026): el equipo dice otra cosa que la
+ * ficha. Se avisa con un boton para marcarlo; nunca se cambia solo. Si la
+ * persona ya lo cambio en el formulario, el aviso se va.
+ */
+export const textoDeAvisoCan = (aviso, tieneCan) => {
+  if (aviso === "manda_can" && tieneCan === false)
+    return { texto: "El equipo manda odómetro CAN: ¿marcar que tiene CAN?", boton: "Marcar que tiene CAN", marcar: true }
+  if (aviso === "no_manda_can" && tieneCan === true)
+    return { texto: "El equipo no manda odómetro CAN: ¿marcar que no tiene CAN?", boton: "Marcar sin CAN", marcar: false }
+  return null
 }

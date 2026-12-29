@@ -64,6 +64,13 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
       editados.set(edicion[1], { ...cuerpo, vehiculo: nombre, nombre, name: nombre, nombrePantalla: nombre })
       return json({ ...base, ...editados.get(edicion[1]) })
     }
+    // El primer activo: declarado sin CAN, con su lectura al instalar, y el
+    // equipo mandando CAN (tanda 10): la ficha tiene que avisar.
+    if (u.pathname === "/api/assets" && q.method() === "GET") {
+      return json(conEditados(para(q.url(), q.postData())).map((a, i) => (i === 0
+        ? { tieneCan: false, odometroInicialKm: 150000, horometroInicialH: null, lecturasInicialesDesde: "2026-12-01T13:00:00Z", avisoCan: "manda_can", ...a }
+        : a)))
+    }
     return json(conEditados(para(q.url(), q.postData())))
   })
   const ir = async (ruta) => {
@@ -131,12 +138,23 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     if (!/^(\d{2}-\d{2}-\d{4}|—)$/.test(alta)) falla(`Editar: la fecha de alta dice «${alta}»`)
     if (!(await p.locator("[data-prueba='activo-lecturas']").isVisible())) falla("Editar: el paso Alta no explica de donde salen las lecturas")
     if (await p.locator("form input[data-campo-fecha]").count()) falla("Editar: siguen los campos de fechas que no se guardan")
+    // Tanda 10: la lectura al instalar se muestra (no se edita) y el aviso de CAN marca la casilla.
+    const lectura = await p.locator("[data-prueba='activo-lectura-inicial']").innerText().catch(() => "")
+    if (!/150\.000 km/.test(lectura) || !/01-12-2026/.test(lectura)) falla(`Editar: la lectura al instalar dice «${lectura}»`)
+    if (await p.locator("[data-prueba='activo-odometro-inicial']").count()) falla("Editar: el odómetro al instalar se puede escribir")
+    const aviso = p.locator("[data-prueba='activo-aviso-can']")
+    if (!(await aviso.isVisible())) falla("Editar: no avisa que el equipo manda CAN")
+    else {
+      await aviso.locator("button").click(); await p.waitForTimeout(200)
+      if (!(await p.locator("[data-prueba='activo-tiene-can'] input").isChecked())) falla("Editar: el aviso no marcó la casilla")
+      if (await aviso.isVisible()) falla("Editar: el aviso sigue después de marcar")
+    }
     // «Guardar cambios» en todos los pasos: se guarda desde aca, sin llegar al final.
     await p.locator("[data-prueba='activo-guardar']").click(); await p.waitForTimeout(1200)
     const patch = escrituras.find((x) => x.metodo === "PATCH")
     const cuerpo = patch && JSON.parse(patch.cuerpo)
     if (!cuerpo || cuerpo.vehiculo !== "Camión norte" || cuerpo.assetType !== "bus" || cuerpo.capacidadEstanqueL !== 400
-        || cuerpo.notas !== "Rampla de frío" || cuerpo.patente !== "ZZ 99" || "name" in cuerpo || JSON.stringify(cuerpo).includes('"-"'))
+        || cuerpo.notas !== "Rampla de frío" || cuerpo.patente !== "ZZ 99" || cuerpo.tieneCan !== true || "odometroInicialKm" in cuerpo || "name" in cuerpo || JSON.stringify(cuerpo).includes('"-"'))
       falla(`Editar: el PATCH lleva ${patch?.cuerpo}`)
     if (await p.locator("[data-prueba='activo-guardar']").count()) falla("Editar: guardado, el formulario sigue abierto")
     if (!/Camión norte/.test(await p.locator("main").innerText())) falla("Editar: la tabla no muestra el nombre nuevo")
@@ -191,6 +209,8 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     await modelo.selectOption(valor)
     await p.locator("[data-prueba='activo-imei']").fill("865124072000099")
     await alFinal()
+    // Sin CAN el odómetro al instalar es obligatorio (tanda 10)
+    await p.locator("[data-prueba='activo-odometro-inicial']").fill("78.540")
     await p.locator("[data-prueba='activo-crear']").click(); await p.waitForTimeout(1000)
     const aviso = p.locator("[data-prueba='activo-error']")
     if (!(await aviso.isVisible())) falla("Crear rechazado: el formulario se cerró o no hay aviso")

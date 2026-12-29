@@ -165,6 +165,10 @@ export const createEmptyFleetCreateForm = () => ({
   dailyHourmeter: "",
   totalHourmeter: "",
   odometer: "",
+  // Tanda 10 (29-12-2026, 0076): sin CAN se declara lo que marcaba el tablero.
+  tieneCan: false,
+  odometroInicial: "",
+  horometroInicial: "",
 
   /*
    * Las dos marcas de medicion. Deciden si el vehiculo entra en las horas
@@ -295,6 +299,12 @@ export const createFleetEditFormFromActivo = (
     noMideMotor: Boolean(activo.noMideMotor),
     ralentiOperativo: Boolean(activo.ralentiOperativo),
     capacidadEstanqueL: activo.capacidadEstanqueL ?? "",
+    // Tanda 10 (0076). La lectura al instalar viaja para MOSTRARLA: no se edita.
+    tieneCan: typeof activo.tieneCan === "boolean" ? activo.tieneCan : null,
+    odometroInicialKm: activo.odometroInicialKm ?? null,
+    horometroInicialH: activo.horometroInicialH ?? null,
+    lecturasInicialesDesde: activo.lecturasInicialesDesde ?? null,
+    avisoCan: activo.avisoCan ?? null,
   }
 }
 
@@ -463,6 +473,12 @@ export const buildFleetCreatePayload = ({
     totalHourmeter: toFleetNumberOrEmpty(form.totalHourmeter),
 
     odometer: toFleetNumberOrEmpty(form.odometer),
+
+    // Con CAN no se declara nada; sin CAN, el odometro (obligatorio) y el
+    // horometro (opcional) al instalar. Los numeros ya vienen de CampoNumero.
+    tieneCan: Boolean(form.tieneCan),
+    odometroInicialKm: form.tieneCan || form.odometroInicial === "" ? null : Number(form.odometroInicial),
+    horometroInicialH: form.tieneCan || form.horometroInicial === "" ? null : Number(form.horometroInicial),
 
     connectionStatus: "pending",
   }

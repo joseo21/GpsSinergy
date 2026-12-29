@@ -576,10 +576,41 @@
                     <p class="mt-1 text-[10px] font-semibold text-slate-500">La registra la plataforma al crear el activo; no se edita.</p>
                   </div>
                   <div class="rounded-xl border border-[#d8dee8] bg-white p-3" data-prueba="activo-lecturas">
-                    <p class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Odómetro y horómetro</p>
-                    <p class="mt-1 text-[11px] font-semibold leading-relaxed text-[#172033]">
-                      Salen del equipo GPS (del tablero, si el vehículo tiene CAN) y se actualizan solos: aquí no se
-                      escriben. Las mantenciones por kilometraje u horas usan esa misma lectura.
+                    <p class="mb-2 text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Odómetro y horómetro</p>
+                    <!-- El equipo dice otra cosa que la ficha: se AVISA, no se cambia solo (tanda 10). -->
+                    <div
+                      v-if="avisoDeCan"
+                      class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900"
+                      data-prueba="activo-aviso-can"
+                    >
+                      <span class="min-w-0 flex-1">{{ avisoDeCan.texto }}</span>
+                      <button
+                        type="button"
+                        class="h-8 shrink-0 cursor-pointer rounded-lg border border-amber-400 bg-white px-3 text-[11px] font-black text-amber-900 hover:border-[#FF6600] hover:text-[#FF6600]"
+                        @click="form.tieneCan = avisoDeCan.marcar"
+                      >{{ avisoDeCan.boton }}</button>
+                    </div>
+                    <label class="flex cursor-pointer items-start gap-2.5" data-prueba="activo-tiene-can">
+                      <input v-model="form.tieneCan" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[#FF6600]" />
+                      <span class="text-[11px] font-black text-[#102372]">El vehículo tiene CAN (lee odómetro y horas del tablero)</span>
+                    </label>
+                    <p v-if="form.tieneCan" class="mt-2 text-[11px] font-semibold leading-relaxed text-[#172033]">
+                      El odómetro y las horas de motor salen del tablero (CAN) y se actualizan solos.
+                    </p>
+                    <div v-else class="mt-2 text-[11px] font-semibold leading-relaxed text-[#172033]" data-prueba="activo-lectura-inicial">
+                      <p v-if="form.odometroInicialKm != null">
+                        Al instalar marcaba <b>{{ formatearNumero(form.odometroInicialKm, { decimales: 1 }) }} km</b><template
+                          v-if="form.horometroInicialH != null"> y <b>{{ formatearNumero(form.horometroInicialH, { decimales: 1 }) }} h</b></template><template
+                          v-if="form.lecturasInicialesDesde"> ({{ formatearFecha(form.lecturasInicialesDesde) }})</template>.
+                        Desde ahí se suma la distancia GPS recorrida y las horas con el motor encendido.
+                      </p>
+                      <p v-else>
+                        Sin lectura al instalar: el odómetro es el que cuenta el equipo GPS.
+                      </p>
+                    </div>
+                    <p class="mt-2 text-[10px] font-semibold leading-relaxed text-slate-500">
+                      El odómetro no se edita aquí: para corregirlo se usa una lectura declarada en Mantenciones, con fecha
+                      y registro en Auditoría.
                     </p>
                     <a
                       v-if="activo?.companyId"
@@ -638,10 +669,13 @@
 
 <script setup>
 import CampoNumero from "../../ui/CampoNumero.vue"
+import { textoDeAvisoCan } from "../../../utils/activos/fichaDelActivo.js"
+import { formatearFecha } from "../../../utils/formatoHora.js"
+import { formatearNumero } from "../../../utils/numeros/numeroChileno.js"
 import FleetSensorsFieldset from "./FleetSensorsFieldset.vue"
 import { useFleetEditForm } from "../../../composables/activos/fleet/useFleetEditForm.js"
 import SvgIcon from "../../icons/SvgIcon.vue"
-import { onBeforeUnmount, ref } from "vue"
+import { computed, onBeforeUnmount, ref } from "vue"
 
 // Copiar el IMEI: el aviso dura tres segundos.
 const campoImei = ref(null)
@@ -717,6 +751,9 @@ const {
   avisos,
   fechaDeAltaTexto,
 } = useFleetEditForm({ props, emit })
+
+// El equipo manda CAN y la ficha dice que no (o al reves): se avisa (tanda 10).
+const avisoDeCan = computed(() => textoDeAvisoCan(form.value?.avisoCan, form.value?.tieneCan))
 
 const isAssetTagSelected = (tagId) => {
   const selectedTagIds = Array.isArray(form.value.assetTagIds) ? form.value.assetTagIds : []

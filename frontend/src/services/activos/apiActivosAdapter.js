@@ -136,6 +136,10 @@ export const createApiActivosAdapter = () => {
         color: activo.color,
         sim: activo.sim,
         notas: activo.descripcion || activo.notas,
+        // Tanda 10 (0076): si tiene CAN y, si no, lo que marcaba al instalar.
+        tieneCan: typeof activo.tieneCan === "boolean" ? activo.tieneCan : null,
+        odometroInicialKm: activo.odometroInicialKm ?? null,
+        horometroInicialH: activo.horometroInicialH ?? null,
         tenantId: Number(String(companyId || "company-001").replace(/\D/g, "")) || 1,
       }),
     })

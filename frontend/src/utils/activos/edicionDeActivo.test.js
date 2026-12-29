@@ -49,3 +49,12 @@ test("el error de la API va a su campo", () => {
   assert.equal(campoDelError("IMEI inválido: deben ser 15 a 17 dígitos"), "imei")
   assert.equal(campoDelError("Falta el permiso assets-manage:edit"), "")
 })
+
+test("tiene CAN viaja solo si cambió, y la lectura al instalar nunca (tanda 10)", () => {
+  const original = { displayName: "A", tieneCan: false, odometroInicialKm: 150000 }
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...original }, original), {})
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ ...original, tieneCan: true, odometroInicialKm: 1 }, original), { tieneCan: true })
+  // Sin declarar no se manda nada
+  assert.deepEqual(cuerpoDeEdicionDeActivo({ displayName: "A", tieneCan: null }, { displayName: "A", tieneCan: null }), {})
+  assert.equal(campoDelError("Sin CAN, el odómetro al instalar es obligatorio"), "odometroInicial")
+})

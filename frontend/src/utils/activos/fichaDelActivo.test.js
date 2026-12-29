@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 
-import { avisosDeFicha, fechaDeAlta, normalizarPatente, primerFaltante } from "./fichaDelActivo.js"
+import { avisosDeFicha, fechaDeAlta, normalizarPatente, primerFaltante, textoDeAvisoCan } from "./fichaDelActivo.js"
 
 const flota = [
   { id: "asset-1", vehiculo: "Camión 1", patente: "ABCD12", companyId: "company-001" },
@@ -36,4 +36,20 @@ test("lo que falta para guardar dice a que paso ir", () => {
 test("la fecha de alta en dd-mm-aaaa", () => {
   assert.equal(fechaDeAlta("2026-09-04"), "04-09-2026")
   assert.equal(fechaDeAlta("-"), "—")
+})
+
+test("sin CAN el odómetro al instalar es obligatorio y abre el paso Alta (tanda 10)", () => {
+  const base = { displayName: "Camión 9", trackerModel: "x", imei: "865124070000009" }
+  assert.deepEqual(primerFaltante({ ...base, tieneCan: false, odometroInicial: "" }, { pasoAlta: 3 })?.campo, "odometroInicial")
+  assert.equal(primerFaltante({ ...base, tieneCan: false, odometroInicial: 0 }, { pasoAlta: 3 }), null)
+  assert.equal(primerFaltante({ ...base, tieneCan: true, odometroInicial: "" }, { pasoAlta: 3 }), null)
+  // La edicion no pide la lectura al instalar
+  assert.equal(primerFaltante({ ...base, tieneCan: false, odometroInicial: "" }), null)
+})
+
+test("el aviso de CAN solo cuando la ficha y el equipo no coinciden", () => {
+  assert.equal(textoDeAvisoCan("manda_can", false)?.marcar, true)
+  assert.equal(textoDeAvisoCan("manda_can", true), null)
+  assert.equal(textoDeAvisoCan("no_manda_can", true)?.marcar, false)
+  assert.equal(textoDeAvisoCan(null, false), null)
 })

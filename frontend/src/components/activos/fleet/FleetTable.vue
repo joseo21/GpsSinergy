@@ -603,6 +603,7 @@ const resolveLastReportTitle = (activo, value) => {
 const ROTULO_DE_ODOMETRO = {
   can: "Kilometraje del tablero (CAN)",
   equipo: "Odometro del equipo",
+  inicial: "Lectura al instalar + distancia GPS",
 }
 
 const resolveCellTitle = (activo, column, value) => {

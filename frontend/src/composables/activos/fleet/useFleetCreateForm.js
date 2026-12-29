@@ -214,6 +214,18 @@ export function useFleetCreateForm({ props, emit }) {
     },
   )
 
+  // El aviso de un campo se va cuando se corrige ese campo (o se marca CAN).
+  watch(
+    () => [form.value[campoConError.value], form.value.tieneCan],
+    ([valor, tieneCan]) => {
+      if (campoConError.value !== "odometroInicial") return
+      if (tieneCan || (valor !== "" && valor != null)) {
+        campoConError.value = ""
+        errorDeGuardado.value = ""
+      }
+    },
+  )
+
   watch(
     () => form.value.trackerModel,
     (trackerModel) => {
@@ -288,7 +300,7 @@ export function useFleetCreateForm({ props, emit }) {
   // abre el paso donde esta.
   const submitForm = () => {
     if (guardando.value) return
-    const falta = primerFaltante(form.value, { pideModelo: true })
+    const falta = primerFaltante(form.value, { pideModelo: true, pasoAlta: steps.findIndex((p) => p.key === "alta") })
     if (falta) {
       errorDeGuardado.value = falta.mensaje
       campoConError.value = falta.campo

@@ -251,6 +251,13 @@ export function useActivosCrud({
 
       imei: form.imei || fallbackActivo.imei || "-",
 
+      // La patente y las lecturas al instalar (tanda 10, 29-12-2026). Sin esto
+      // el alta no las mandaba a la API: la patente escrita se perdia.
+      patente: form.patente ?? fallbackActivo.patente ?? "",
+      tieneCan: typeof form.tieneCan === "boolean" ? form.tieneCan : fallbackActivo.tieneCan,
+      odometroInicialKm: form.odometroInicialKm ?? null,
+      horometroInicialH: form.horometroInicialH ?? null,
+
       protocol: form.protocol || fallbackActivo.protocol || "tcp",
 
       descripcion: form.description || form.descripcion || fallbackActivo.descripcion || "-",
