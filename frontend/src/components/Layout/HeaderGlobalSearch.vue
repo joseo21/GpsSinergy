@@ -385,7 +385,12 @@ const abrir = async () => {
     consulta: globalSearchQuery.value,
     empresaActual: String(props.activeCompanyId || ""),
   })
-  if (!path) return
+  // Varios sin elegir (search-0, 29-12-2026): se muestran en el panel, con el
+  // texto como esta, sin cambiar de modulo ni elegir el primero.
+  if (!path) {
+    if (displayedGlobalSearchResults.value.length) emit("open")
+    return
+  }
   emit("close")
   recordarSiEsOtraEmpresa(path)
   router.push(path)

@@ -3,8 +3,11 @@
  *
  *   un resultado RESALTADO (mouse o flechas)  ese
  *   uno solo                                  ese
- *   varios, ninguno resaltado                 la BUSQUEDA: la pantalla del tipo
- *                                             filtrada por el texto
+ *   varios, ninguno resaltado                 NADA: se despliega el panel con
+ *                                             los resultados (29-12-2026,
+ *                                             search-0; hasta esa fecha iba a
+ *                                             la pantalla del tipo filtrada,
+ *                                             y Enter cambiaba de modulo)
  *   ninguno                                   nada («Abrir» deshabilitado)
  *
  * Hasta esa fecha «Abrir» y Enter abrian SIEMPRE el primero de la lista:
@@ -38,8 +41,9 @@ export const queAbrir = ({ resultados = [], resaltado = -1, tipoFiltro = "all", 
   if (!resultados.length) return ""
   if (resaltado >= 0 && resaltado < resultados.length) return resultados[resaltado].path || ""
   if (resultados.length === 1) return resultados[0].path || ""
-  const tipo = tipoFiltro && tipoFiltro !== "all" ? tipoFiltro : resultados[0].type
-  return destinoDeLaBusqueda({ tipo, consulta, empresaActual, resultados })
+  // Varios sin resaltar: quien llama despliega el panel; no se cambia de modulo.
+  void tipoFiltro; void consulta; void empresaActual
+  return ""
 }
 
 /** El siguiente resaltado con las flechas: da la vuelta en los extremos. */

@@ -84,17 +84,20 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     if (d !== "/app/company-001/activos?activoId=2" || f?.id !== "2") falla(`ABCD12 Enter: ${d} · ${JSON.stringify(f)}`)
     return `${d} · fila ${f?.id}`
   })
-  await caso("ABCD1 (varios) · Abrir", async () => {
+  // VARIOS SIN ELEGIR (29-12-2026, search-0): Enter despliega el panel con los
+  // resultados, conserva el texto y NO cambia de modulo ni elige el primero.
+  await caso("ABCD1 (varios) · Enter", async () => {
     await desdeInformes("ABCD1"); await p.waitForTimeout(400)
-    const n = await resultados().count()
-    await abrir().click()
+    await caja().press("Escape"); await p.waitForTimeout(300)
+    await caja().press("Enter")
     const d = await destino()
-    const buscador = await p.locator("main input[placeholder*='Buscar activo']").first().inputValue().catch(() => "")
-    const filas = await p.locator("tr[data-activo-id]").count()
-    if (d !== "/app/company-001/activos?buscar=ABCD1") falla(`ABCD1 Abrir fue a ${d}`)
-    if (buscador !== "ABCD1") falla(`ABCD1 Abrir: el buscador de Flota dice «${buscador}»`)
-    if (filas !== 2) falla(`ABCD1 Abrir: la tabla tiene ${filas} filas`)
-    return `${n} resultados -> ${d} · buscador «${buscador}» · ${filas} filas`
+    const panel = await p.locator('[data-prueba="buscador-global-panel"]').isVisible()
+    const n = await resultados().count()
+    const texto = await caja().inputValue()
+    if (d !== "/app/company-001/informes") falla(`ABCD1 Enter cambió de pantalla: ${d}`)
+    if (!panel || n < 2) falla(`ABCD1 Enter: panel ${panel}, ${n} resultados`)
+    if (texto !== "ABCD1") falla(`ABCD1 Enter: el texto quedó «${texto}»`)
+    return `se queda en ${d} · panel con ${n} resultados · texto «${texto}»`
   })
   await caso("ABCD1 · clic en el segundo", async () => {
     await desdeInformes("ABCD1"); await p.waitForTimeout(400)
@@ -117,7 +120,7 @@ for (const [ancho, w, h, dpr] of ANCHOS) {
     const n = await resultados().count()
     await abrir().click()
     const d = await destino()
-    const esperado = n === 1 ? /informes\?ejecutar=/ : /informes\?buscar=Kilometraje$/
+    const esperado = n === 1 ? /informes\?ejecutar=/ : /^\/app\/company-001\/informes$/
     if (!esperado.test(d)) falla(`Kilometraje Abrir (${n} resultados) fue a ${d}`)
     return `${n} resultados -> ${d}`
   })
