@@ -65,6 +65,42 @@
         </span>
       </button>
 
+      <!-- QUE MOSTRAR EN EL MAPA (30-12-2026): las alertas sobre los vehiculos y
+           la patente, encendidas por defecto y recordadas en la cuenta. -->
+      <button
+        type="button"
+        :title="mostrarAlertas ? 'Ocultar alertas' : 'Mostrar alertas'"
+        :aria-pressed="mostrarAlertas"
+        data-prueba="mapa-alternar-alertas"
+        class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[13px] font-black transition"
+        :class="mostrarAlertas ? 'bg-[#eef3ff] text-[#102372] hover:bg-[#dbe6ff]' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
+        @click.stop="$emit('toggle-alertas')"
+      >
+        🔔
+        <span
+          class="pointer-events-none absolute left-[46px] top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[#102372] px-2 py-1 text-[10px] font-black text-white shadow-lg group-hover:block"
+        >
+          {{ mostrarAlertas ? "Ocultar alertas" : "Mostrar alertas" }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        :title="mostrarPatentes ? 'Ocultar patentes' : 'Mostrar patentes'"
+        :aria-pressed="mostrarPatentes"
+        data-prueba="mapa-alternar-patentes"
+        class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[13px] font-black transition"
+        :class="mostrarPatentes ? 'bg-[#eef3ff] text-[#102372] hover:bg-[#dbe6ff]' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
+        @click.stop="$emit('toggle-patentes')"
+      >
+        AB
+        <span
+          class="pointer-events-none absolute left-[46px] top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[#102372] px-2 py-1 text-[10px] font-black text-white shadow-lg group-hover:block"
+        >
+          {{ mostrarPatentes ? "Ocultar patentes" : "Mostrar patentes" }}
+        </span>
+      </button>
+
       <button
         type="button"
         :title="isFullscreen ? 'Salir pantalla completa' : 'Pantalla completa'"
@@ -411,6 +447,8 @@ import { ref } from "vue"
 import SvgIcon from "../../../components/icons/SvgIcon.vue"
 
 defineProps({
+  mostrarAlertas: { type: Boolean, default: true },
+  mostrarPatentes: { type: Boolean, default: true },
   showKpis: {
     type: Boolean,
     default: true,
@@ -466,6 +504,8 @@ defineProps({
 })
 
 const emit = defineEmits([
+  "toggle-alertas",
+  "toggle-patentes",
   "toggle-kpis",
   "toggle-fullscreen",
   "create-circle",

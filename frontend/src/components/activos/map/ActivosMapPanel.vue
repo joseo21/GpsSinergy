@@ -70,6 +70,10 @@
       :can-view-geofences="canViewGeofences"
       :can-edit-geofences="canEditGeofences"
       :can-create-geofences="canCreateGeofences"
+      :mostrar-alertas="mostrarAlertasEnMapa"
+      :mostrar-patentes="mostrarPatentesEnMapa"
+      @toggle-alertas="alternarAlertasEnMapa"
+      @toggle-patentes="alternarPatentesEnMapa"
       @toggle-kpis="toggleKpis"
       @toggle-fullscreen="toggleFullscreen"
       @create-circle="handleCreateCircle"
@@ -197,6 +201,15 @@
 </template>
 
 <script setup>
+import {
+  alternarAlertasEnMapa,
+  alternarPatentesEnMapa,
+  cargarPreferenciasDelMapa,
+  mostrarAlertasEnMapa,
+  mostrarPatentesEnMapa,
+} from "../../../composables/activos/map/preferenciasDelMapa.js"
+const SIN_ALERTAS = new Map()
+cargarPreferenciasDelMapa()
 import ActivosEnElMapa from "./ActivosEnElMapa.vue"
 import { idDesnudo } from "../../../utils/ids.js"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -483,8 +496,9 @@ const mapProps = {
   get itineraryAlertas() {
     return props.itineraryAlertas
   },
+  // Con «Alertas» apagado en el mapa (preferencia de la persona), sin marcas.
   get alertasPorEquipo() {
-    return props.alertasPorEquipo
+    return mostrarAlertasEnMapa.value ? props.alertasPorEquipo : SIN_ALERTAS
   },
   get itineraryAlertaElegidaId() {
     return props.itineraryAlertaElegidaId
