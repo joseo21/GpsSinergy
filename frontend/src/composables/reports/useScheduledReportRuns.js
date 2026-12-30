@@ -133,7 +133,7 @@ export function useScheduledReportRuns() {
         // La proxima ejecucion se adelanta recien despues de guardar: si
         // la corrida fallo, la programacion sigue vencida y se reintenta.
         await guardarProgramacion(
-          { ...programacion, nextRunAt: proximaEjecucion(programacion).toISOString() },
+          { ...programacion, nextRunAt: proximaEjecucion(programacion)?.toISOString() ?? null },
           programacion.companyId || companyId,
         )
 

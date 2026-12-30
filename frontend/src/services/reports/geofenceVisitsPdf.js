@@ -193,6 +193,12 @@ const tablaDeGeocercas = ({ doc, autoTable, model, cursor, cabecera, completa })
     ? ["Geocerca", "Tipo", "Visitas", "Vehículos", "Siguen abiertas", "Tiempo en el período",
        "Mediana", "Más larga", "Días calculados / sin datos"]
     : ["Geocerca", "Tipo", "Visitas", "Vehículos", "Siguen abiertas", "Tiempo en el período"]
+  // La cuenta y QUIENES (asset-reports-7): hasta 4 nombres y «+N».
+  const vehiculosDe = (g) => {
+    const q = g.quienes || []
+    if (!q.length) return n0(g.vehiculos)
+    return `${n0(g.vehiculos)}: ${q.slice(0, 4).join(", ")}${q.length > 4 ? ` +${q.length - 4}` : ""}`
+  }
   autoTable(doc, {
     ...estilosDeTabla(6.8),
     startY: cursor,
@@ -200,7 +206,7 @@ const tablaDeGeocercas = ({ doc, autoTable, model, cursor, cabecera, completa })
     head: [head],
     body: model.porGeocerca.map((g) => {
       const base = [g.nombre + (g.activa ? "" : " (desactivada)"),
-                    g.ruta ? "ruta" : "área", n0(g.visitas), n0(g.vehiculos),
+                    g.ruta ? "ruta" : "área", n0(g.visitas), vehiculosDe(g),
                     n0(g.abiertas), duracion(g.segundos)]
       return completa
         ? [...base, g.medianaS === null ? "—" : tiempoDeVisita(g.medianaS),
@@ -208,7 +214,7 @@ const tablaDeGeocercas = ({ doc, autoTable, model, cursor, cabecera, completa })
            `${n0(g.dias?.calculado || 0)} / ${n0(g.dias?.sinDatos || 0)}`]
         : base
     }),
-    columnStyles: Object.fromEntries([2, 3, 4, 5, 6, 7, 8].map((i) => [i, { halign: "right" }])),
+    columnStyles: Object.fromEntries([2, 4, 5, 6, 7, 8].map((i) => [i, { halign: "right" }])),
     didDrawPage: cabecera,
   })
   return doc.lastAutoTable.finalY

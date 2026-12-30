@@ -1,6 +1,7 @@
 <template>
   <div class="relative shrink-0">
     <button
+      ref="boton"
       type="button"
       class="flex h-[36px] w-[36px] cursor-pointer items-center justify-center rounded-lg border bg-[#f8fafc] text-[#102372] transition hover:bg-white hover:text-[#FF6600]"
       :class="isOpen ? 'border-[#FF6600] bg-[#fff7ed] text-[#FF6600]' : 'border-[#d8dee8]'"
@@ -22,12 +23,12 @@
     <!-- ABRIR DONDE SE HIZO CLIC (29-12-2026): con `posicion` (clic derecho en el
          encabezado, o mantener presionado en el telefono) el panel va al `body`,
          fijo junto al punto y dentro de la pantalla; sin ella, bajo el boton. -->
-    <Teleport to="body" :disabled="!posicion">
+    <Teleport to="body" :disabled="!posicionUsada">
     <div
       v-if="isOpen"
       ref="panel"
       class="z-50 flex w-[270px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-2xl"
-      :class="posicion ? 'fixed' : ['absolute right-0', haciaArriba ? 'bottom-[42px]' : 'top-[42px]']"
+      :class="posicionUsada ? 'fixed' : ['absolute right-0', haciaArriba ? 'bottom-[42px]' : 'top-[42px]']"
       :style="[estiloFijo, altoMaximo ? { maxHeight: `${altoMaximo}px` } : null]"
       data-prueba="panel-columnas"
       @click.stop
@@ -47,6 +48,17 @@
           </div>
 
           <div class="flex shrink-0 items-center gap-1">
+            <button
+              v-if="puedeSeleccionarTodas"
+              type="button"
+              class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-black text-[#102372] transition hover:bg-white hover:text-[#FF6600] disabled:cursor-default disabled:text-slate-300"
+              title="Muestra todas las columnas"
+              data-prueba="columnas-todas"
+              :disabled="visibleColumns.length >= configurableColumns.length"
+              @click="$emit('select-all')"
+            >
+              Seleccionar todas
+            </button>
             <button
               type="button"
               class="cursor-pointer rounded-md px-2 py-1 text-[10px] font-black text-[#102372] transition hover:bg-white hover:text-[#FF6600]"
@@ -145,6 +157,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 
 const props = defineProps({
+  // «Seleccionar todas» (30-12-2026, Itinerarios).
+  puedeSeleccionarTodas: { type: Boolean, default: false },
   isOpen: {
     type: Boolean,
     default: false,
@@ -184,7 +198,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(["toggle", "reset", "tidy", "update-search", "toggle-column"])
+const emit = defineEmits(["toggle", "reset", "tidy", "update-search", "toggle-column", "select-all"])
 
 /*
  * NUNCA CORTADO POR EL BORDE (29-12-2026, Itinerarios 3.5): se mide al abrir.
@@ -198,28 +212,45 @@ const panel = ref(null)
 const haciaArriba = ref(false)
 const altoMaximo = ref(0)
 const yFija = ref(0)
+/*
+ * DESDE EL BOTON TAMBIEN VA FIJO Y AL `body` (30-12-2026): en Itinerarios el
+ * boton queda cerca del borde izquierdo del panel y el menu, alineado a su
+ * derecha, se cortaba contra el borde del contenedor y casi no se veia. Ahora
+ * se ubica junto al boton y siempre dentro de la pantalla, igual que con el
+ * clic derecho.
+ */
+const posicionDelBoton = ref(null)
+const posicionUsada = computed(() => props.posicion || posicionDelBoton.value)
 const estiloFijo = computed(() => {
-  if (!props.posicion || typeof window === "undefined") return {}
-  const x = Math.min(Math.max(MARGEN, props.posicion.x), window.innerWidth - Math.min(ANCHO, window.innerWidth - 16) - MARGEN)
+  const posicion = posicionUsada.value
+  if (!posicion || typeof window === "undefined") return {}
+  const x = Math.min(Math.max(MARGEN, posicion.x), window.innerWidth - Math.min(ANCHO, window.innerWidth - 16) - MARGEN)
   return { left: `${x}px`, top: `${yFija.value}px`, zIndex: "var(--capa-menu-contextual)" }
 })
+const boton = ref(null)
 const acomodar = async () => {
   altoMaximo.value = 0
   haciaArriba.value = false
-  yFija.value = props.posicion ? props.posicion.y : 0
+  posicionDelBoton.value = null
+  if (!props.posicion && boton.value && typeof window !== "undefined") {
+    const r = boton.value.getBoundingClientRect()
+    posicionDelBoton.value = { x: r.right - ANCHO, y: r.bottom + 6, arriba: r.top - 6 }
+  }
+  const posicion = posicionUsada.value
+  yFija.value = posicion ? posicion.y : 0
   await nextTick()
   const el = panel.value
   if (!el || typeof window === "undefined") return
   const alto = el.scrollHeight
-  const ancla = props.posicion
-    ? { top: props.posicion.y, bottom: props.posicion.y }
+  const ancla = posicion
+    ? { top: posicion.arriba ?? posicion.y, bottom: posicion.y }
     : (() => { const r = el.parentElement.getBoundingClientRect(); return { top: r.top, bottom: r.bottom + 6 } })()
   const abajo = window.innerHeight - ancla.bottom - MARGEN
   const arriba = ancla.top - MARGEN
   const subir = alto > abajo && arriba > abajo
   const lugar = subir ? arriba : abajo
   if (alto > lugar) altoMaximo.value = Math.max(160, lugar)
-  if (props.posicion) yFija.value = subir ? Math.max(MARGEN, ancla.top - Math.min(alto, lugar)) : ancla.bottom
+  if (posicion) yFija.value = subir ? Math.max(MARGEN, ancla.top - Math.min(alto, lugar)) : ancla.bottom
   else haciaArriba.value = subir
 }
 

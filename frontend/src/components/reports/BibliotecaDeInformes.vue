@@ -497,6 +497,8 @@
       :companies="companyRecords"
       :geofences="geofences"
       :company-id="currentCompanyId"
+      :puede-segundo-plano="Boolean(acciones.programar)"
+      @en-segundo-plano="(d) => { isExecutionModalOpen = false; openSchedulesModal(executionTemplate, { frequency: 'once', fromDate: d.desde, toDate: d.hasta }) }"
     />
     <ReportTemplateModal
       v-if="isReportModalOpen"
@@ -524,6 +526,7 @@
       :groups="[]"
       :company-id="currentCompanyId"
       :selected-template="scheduleTemplate"
+      :inicial="inicialDeProgramar"
       :assets="reportAssets"
     />
   </section>
@@ -901,7 +904,9 @@ const openCreateModal = () => {
 
 const scheduleTemplate = ref(null)
 /* «Programados» abre la lista; «Programar» de un informe, con ese elegido. */
-const openSchedulesModal = (template = null) => {
+const inicialDeProgramar = ref(null)
+const openSchedulesModal = (template = null, inicial = null) => {
+  inicialDeProgramar.value = inicial
   scheduleTemplate.value = template?.id ? template : null
   isSchedulesModalOpen.value = true
 }

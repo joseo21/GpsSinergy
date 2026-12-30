@@ -262,15 +262,44 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     columnOrderKeys.value = nextOrder
   }
 
+  /*
+   * CAMBIAN LAS COLUMNAS DISPONIBLES (30-12-2026, pendiente 454738e8): en
+   * Itinerarios dependen de las señales de cada vehiculo, y hasta esa fecha se
+   * volvia a las predeterminadas en cada cambio de vehiculo. Ahora se conserva
+   * lo elegido (lo que sigue existiendo), y una columna NUEVA entra con su
+   * visibilidad por defecto. La primera vez, las predeterminadas.
+   */
+  let clavesAnteriores = null
   watch(
     columnsSignature,
     () => {
-      resetColumns()
+      const claves = safeColumns.value.map((column) => column.key)
+      if (!clavesAnteriores) {
+        resetColumns()
+      } else {
+        const nuevas = new Set(claves.filter((key) => !clavesAnteriores.includes(key)))
+        const fijas = safeColumns.value.filter((column) => column.locked).map((column) => column.key)
+        visibleColumnKeys.value = Array.from(new Set([
+          ...fijas,
+          ...visibleColumnKeys.value.filter((key) => claves.includes(key)),
+          ...defaultColumnKeys.value.filter((key) => nuevas.has(key)),
+        ]))
+        columnOrderKeys.value = [
+          ...columnOrderKeys.value.filter((key) => claves.includes(key)),
+          ...claves.filter((key) => !columnOrderKeys.value.includes(key)),
+        ]
+      }
+      clavesAnteriores = claves
     },
     {
       immediate: true,
     },
   )
+
+  /** «Seleccionar todas» (30-12-2026): todas las columnas de la tabla a la vista. */
+  const selectAllColumns = () => {
+    visibleColumnKeys.value = safeColumns.value.map((column) => column.key)
+  }
 
   return {
     columnSearch,
@@ -284,6 +313,7 @@ export function useFleetColumns({ columns, normalizeText = defaultNormalizeText 
     firstVisibleColumnKey,
     resetColumns,
     tidyColumns,
+    selectAllColumns,
     getColumnPreferences,
     applyColumnPreferences,
     setColumnWidth,

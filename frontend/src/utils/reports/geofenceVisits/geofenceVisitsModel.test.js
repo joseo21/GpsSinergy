@@ -173,3 +173,16 @@ test("los días seguidos se juntan en un rango", () => {
                "el 01-10 y del 03-10 al 05-10")
   assert.equal(rangosDeDias(["2026-09-30", "2026-10-01"]), "del 30-09 al 01-10")
 })
+
+test("cada geocerca dice QUIENES la visitaron (30-12-2026, asset-reports-7)", () => {
+  const m = buildGeofenceVisitsModel({
+    ...PERIODO, geocercas: [BODEGA, RUTA], vehiculos: VEHICULOS,
+    cruces: [cruce("2", "7", "entrada", "2026-10-26T12:00:00Z"), cruce("2", "7", "salida", "2026-10-26T13:00:00Z"),
+             cruce("1", "7", "entrada", "2026-10-26T14:00:00Z"), cruce("1", "7", "salida", "2026-10-26T15:00:00Z"),
+             cruce("1", "7", "entrada", "2026-10-26T16:00:00Z"), cruce("1", "7", "salida", "2026-10-26T17:00:00Z")],
+  })
+  const bodega = m.porGeocerca.find((g) => g.geofenceId === "7")
+  assert.deepEqual(bodega.quienes, ["AAAA11", "BBBB22"])
+  assert.equal(bodega.vehiculos, 2)
+  assert.deepEqual(m.porGeocerca.find((g) => g.geofenceId === "8").quienes, [])
+})

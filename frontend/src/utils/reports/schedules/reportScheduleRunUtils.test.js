@@ -133,3 +133,8 @@ test("una agendada para mas adelante no corre", () => {
     ["vieja"],
   )
 })
+
+test("«una vez» con fechas fijas: sin proxima y el periodo pedido (en segundo plano, 30-12-2026)", () => {
+  assert.equal(proximaEjecucion({ frequency: "once", time: "00:00" }), null)
+  assert.deepEqual(rangoDelReporte({ rangeType: "fixed", fromDate: "2026-11-01", toDate: "2026-11-30" }), { desde: "2026-11-01", hasta: "2026-11-30" })
+})

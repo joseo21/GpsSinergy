@@ -31,3 +31,16 @@ test("el calendario empieza el lunes", () => {
   assert.deepEqual(s[0].slice(0, 2), [null, "2026-12-01"])
   assert.equal(s.flat().filter(Boolean).length, 31)
 })
+
+test("los guiones se ponen solos al escribir (30-12-2026)", async () => {
+  const { conGuionesAlEscribir: g } = await import("./fechaChilena.js")
+  assert.equal(g("1"), "1")
+  assert.equal(g("17"), "17-")
+  assert.equal(g("171"), "17-1")
+  assert.equal(g("1712"), "17-12-")
+  assert.equal(g("17122026"), "17-12-2026")
+  assert.equal(g("17-12-2026"), "17-12-2026")
+  assert.equal(g("2026-12-17"), "2026-12-17", "pegada en ISO queda igual")
+  assert.equal(g("17/12/2026"), "17/12/2026", "con barras queda igual")
+  assert.equal(g(""), "")
+})

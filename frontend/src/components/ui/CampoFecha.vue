@@ -21,7 +21,7 @@
     :title="error || undefined"
     :style="error ? { ...ICONO, ...CON_ERROR } : ICONO"
     data-campo-fecha
-    @input="alEscribir($event.target.value)"
+    @input="alEscribir($event.target.value, $event)"
     @change="alConfirmar"
     @blur="alConfirmar"
     @click="abrir"
@@ -32,7 +32,7 @@
 <script setup>
 import { ref, watch } from "vue"
 
-import { isoAChileno, leerFechaChilena } from "../../utils/fechaChilena.js"
+import { conGuionesAlEscribir, isoAChileno, leerFechaChilena } from "../../utils/fechaChilena.js"
 import { abrirCalendario, calendarioAbierto, cerrarCalendario } from "./calendarioFlotante.js"
 
 const props = defineProps({
@@ -79,7 +79,10 @@ const fijar = (iso) => {
  * no ofrece esos dias y cada pantalla valida su periodo («Hasta no puede ser
  * anterior a Desde»).
  */
-const alEscribir = (valor) => {
+const alEscribir = (valor, evento) => {
+  // Al tipear (no al borrar ni pegar), los guiones se ponen solos.
+  if (evento?.inputType === "insertText") valor = conGuionesAlEscribir(valor)
+  if (evento?.target && evento.target.value !== valor) evento.target.value = valor
   texto.value = valor
   const r = leerFechaChilena(valor)
   error.value = r.completo ? r.error : ""

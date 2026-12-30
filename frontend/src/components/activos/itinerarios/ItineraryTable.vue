@@ -116,6 +116,8 @@
           title="Columnas de itinerario"
           button-title="Configurar columnas de itinerario"
           @toggle="posicionColumnas = null; showColumns = !showColumns"
+          puede-seleccionar-todas
+          @select-all="selectAllColumns"
           @reset="resetColumns"
           @tidy="tidyColumns"
           @update-search="columnSearch = $event"
@@ -664,6 +666,7 @@ const {
   visibleColumns,
   resetColumns,
   tidyColumns,
+  selectAllColumns,
   setColumnWidth,
   moveColumn,
 } = useFleetColumns({

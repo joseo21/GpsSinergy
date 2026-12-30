@@ -396,6 +396,15 @@
               class="h-10 rounded-lg border border-[#d8dee8] bg-white px-5 text-[13px] font-semibold text-[#102372] transition hover:border-[#102372]"
               data-cerrar-cuadro @click="closeModal"
             >Cancelar</button>
+            <!-- INFORMES LARGOS (30-12-2026): un mes o mas se puede encargar en segundo plano. -->
+            <button
+              v-if="ofreceSegundoPlano"
+              type="button"
+              class="h-10 rounded-lg border border-[#102372] bg-white px-4 text-[13px] font-bold text-[#102372] transition hover:bg-[#eef3ff]"
+              title="Lo arma el servidor y queda en «Generados»; te avisamos cuando esté listo"
+              data-prueba="segundo-plano"
+              @click="emit('en-segundo-plano', { desde: dateFrom, hasta: dateTo })"
+            >En segundo plano</button>
             <button
               type="button"
               class="h-10 rounded-lg bg-[#ff6600] px-6 text-[13px] font-bold text-white transition hover:bg-[#e65c00] disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -736,6 +745,15 @@
             class="col-span-1 h-12 rounded-lg border border-[#d8dee8] bg-white text-[14px] font-semibold text-[#102372]"
             data-cerrar-cuadro @click="closeModal"
           >Cancelar</button>
+          <!-- INFORMES LARGOS (30-12-2026): un mes o mas se puede encargar en segundo plano. -->
+          <button
+            v-if="ofreceSegundoPlano"
+            type="button"
+            class="h-10 rounded-lg border border-[#102372] bg-white px-4 text-[13px] font-bold text-[#102372] transition hover:bg-[#eef3ff]"
+            title="Lo arma el servidor y queda en «Generados»; te avisamos cuando esté listo"
+            data-prueba="segundo-plano"
+            @click="emit('en-segundo-plano', { desde: dateFrom, hasta: dateTo })"
+          >En segundo plano</button>
           <button
             type="button"
             class="col-span-2 h-12 rounded-lg bg-[#ff6600] px-2 text-[14px] font-bold text-white disabled:bg-slate-300"
@@ -1692,6 +1710,8 @@ const ReportCharts = defineAsyncComponent(
 )
 
 const props = defineProps({
+  // Si la persona puede encargar informes en segundo plano (el permiso de programar).
+  puedeSegundoPlano: { type: Boolean, default: false },
   modelValue: {
     type: Boolean,
     default: false,
@@ -1723,7 +1743,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(["update:modelValue"])
+const emit = defineEmits(["update:modelValue", "en-segundo-plano"])
 const { recordAudit } = useAuditTrail()
 
 const reportChartsRef = ref(null)
@@ -2175,6 +2195,11 @@ const resumenDeOpciones = computed(() => {
  * ninguna marcada y «Generar» quedaba deshabilitado sin decir por que. */
 const faltaRegla = computed(() =>
   esEventosDeReglas.value && Boolean(opcionesDeEventos.value?.reglas?.length) && !reglasElegidas.value.length)
+
+const ofreceSegundoPlano = computed(() => {
+  if (!props.puedeSegundoPlano || !dateFrom.value || !dateTo.value) return false
+  return (Date.parse(dateTo.value) - Date.parse(dateFrom.value)) / 86400000 + 1 >= 28
+})
 
 const generar = async () => {
   if (!canExecuteReport.value || isExecutingReport.value) return

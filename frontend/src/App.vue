@@ -46,6 +46,7 @@ import { catalogosSonDe, marcarCatalogosDe } from "./services/reports/empresasAC
 import { preloadPrivateRouteViews } from "./router"
 import { asegurarPreferencias, leerPreferencia } from "./services/preferences/apiPreferencesAdapter.js"
 import { aplicarFuente } from "./services/fuentes/aplicarFuente.js"
+import { retomarEncargos } from "./services/reports/informesEnSegundoPlano.js"
 import { CLAVE_FUENTE } from "./utils/fuentes.js"
 
 const route = useRoute()
@@ -169,6 +170,8 @@ watch(isAuthenticated, async (si) => {
   if (!si) return
   await asegurarPreferencias()
   aplicarFuente(leerPreferencia(CLAVE_FUENTE))
+  // Informes encargados en segundo plano antes de recargar: se sigue mirando.
+  retomarEncargos()
 }, { immediate: true })
 
 watch(cuentaSuspendida, (suspension) => {

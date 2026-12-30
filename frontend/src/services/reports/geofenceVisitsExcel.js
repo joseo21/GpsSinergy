@@ -91,14 +91,16 @@ const hojaGeocercas = (libro, report) => {
   let fila = encabezado(hoja, 5, ["Geocerca", "Tipo", "Visitas", "Vehículos", "Siguen abiertas",
                                   "Tiempo en el período (s)", "Mediana (s)", "Más larga (s)",
                                   "Días del nocturno", "Días calculados", "Días sin datos",
-                                  "Forma actual desde", "Días con la forma anterior"])
+                                  "Forma actual desde", "Días con la forma anterior",
+                                  "Vehículos que la visitaron"])
   for (const g of m.porGeocerca) {
     hoja.getRow(fila).values = [g.nombre, g.ruta ? "ruta" : "área", g.visitas, g.vehiculos,
                                 g.abiertas, g.segundos, g.medianaS, g.maximaS,
                                 g.dias?.nocturno ?? null, g.dias?.calculado ?? null,
                                 g.dias?.sinDatos ?? null,
                                 g.formaActualDesde ? String(g.formaActualDesde).slice(0, 16).replace("T", " ") : "",
-                                (g.diasConFormaAnterior || []).join(", ")]
+                                (g.diasConFormaAnterior || []).join(", "),
+                                (g.quienes || []).join(", ")]
     fila += 1
   }
   fila += 1

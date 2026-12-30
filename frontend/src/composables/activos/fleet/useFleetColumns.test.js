@@ -75,3 +75,19 @@ test("arrastrar el borde de la columna que crece gana sobre el reparto", () => {
   assert.equal(despues.grow, false)
   assert.equal(despues.width, "300px")
 })
+
+test("al cambiar las columnas disponibles se conserva lo elegido y lo nuevo entra por defecto (30-12-2026)", async () => {
+  const { ref, nextTick } = await import("vue")
+  const cols = ref([
+    { key: "a", label: "A", defaultVisible: true },
+    { key: "b", label: "B", defaultVisible: false },
+    { key: "c", label: "C", defaultVisible: true },
+  ])
+  const t = useFleetColumns({ columns: cols })
+  t.visibleColumnKeys.value = ["a", "b"] // la persona elige A y B (saca C)
+  cols.value = [...cols.value, { key: "d", label: "D", defaultVisible: true }, { key: "e", label: "E", defaultVisible: false }]
+  await nextTick()
+  assert.deepEqual([...t.visibleColumnKeys.value].sort(), ["a", "b", "d"])
+  t.selectAllColumns()
+  assert.deepEqual([...t.visibleColumnKeys.value].sort(), ["a", "b", "c", "d", "e"])
+})

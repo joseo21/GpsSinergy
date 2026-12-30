@@ -186,6 +186,7 @@
     v-if="isFormOpen"
     v-model="isFormOpen"
     :schedule="editingSchedule"
+    :inicial="editingSchedule ? null : inicial"
     :template="selectedTemplateForForm"
     :templates="templates"
     :groups="groups"
@@ -197,6 +198,8 @@
 </template>
 
 <script setup>
+import { encargarInforme } from "../../services/reports/informesEnSegundoPlano.js"
+import { avisar } from "../../composables/ui/avisoFlotante.js"
 import { proximaEjecucion } from "../../utils/reports/schedules/reportScheduleRunUtils.js"
 import { computed, defineAsyncComponent, onMounted, ref, watch } from "vue"
 
@@ -246,6 +249,7 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  inicial: { type: Object, default: null },
   selectedTemplate: {
     type: Object,
     default: null,
@@ -355,6 +359,26 @@ function openEditForm(schedule) {
 }
 
 async function saveSchedule(payload) {
+  // «UNA VEZ, AHORA (EN SEGUNDO PLANO)» (30-12-2026): no es una programacion,
+  // es un encargo al generador. Queda en «Generados» y se avisa al terminar.
+  if (payload.frequency === "once") {
+    try {
+      await encargarInforme({
+        companyId: payload.companyId || props.companyId,
+        templateId: payload.templateId,
+        nombre: payload.name || payload.templateName || "Informe",
+        desde: payload.fromDate,
+        hasta: payload.toDate,
+        assetIds: payload.assetIds || [],
+        parametros: payload.parametros || {},
+      })
+      avisar("Lo estamos generando en segundo plano. Te avisamos cuando esté listo; quedará en «Generados».", { tipo: "exito", ms: 12000, prueba: "aviso-encargado" })
+      isFormOpen.value = false
+    } catch (e) {
+      avisar(`No se pudo encargar el informe: ${e?.message || e}`, { tipo: "error", ms: 15000 })
+    }
+    return
+  }
   const isEditing = Boolean(editingScheduleId.value)
   const nextSchedule = createVisualSchedule({
     ...payload,
@@ -376,7 +400,7 @@ async function saveSchedule(payload) {
   const mismoCalendario = original && CALENDARIO.every((k) => String(original[k] ?? "") === String(nextSchedule[k] ?? ""))
   const nextRunAt = mismoCalendario && original.nextRunAt
     ? original.nextRunAt
-    : proximaEjecucion(nextSchedule).toISOString()
+    : proximaEjecucion(nextSchedule)?.toISOString() ?? null
 
   // El id se conserva al editar para que el servidor actualice la misma
   // fila en vez de crear una nueva.

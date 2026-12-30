@@ -195,6 +195,9 @@ export const buildGeofenceVisitsModel = ({
       diasConFormaAnterior: g.diasConFormaAnterior || [],
       visitas: deAca.length,
       vehiculos: new Set(deAca.map((v) => v.equipoId)).size,
+      // QUIENES (30-12-2026, asset-reports-7): la patente, o el nombre si no tiene.
+      quienes: [...new Set(deAca.map((v) => String(v.vehiculo || "").trim()).filter(Boolean))]
+        .sort((x, y) => x.localeCompare(y, "es", { numeric: true })),
       abiertas: deAca.filter((v) => v.abiertaAlCierre).length,
       sinPareja: deAca.filter((v) => v.sinPareja).length,
       pasadas: esRuta(g) ? 0 : conDuracion.filter((s) => s < PASADA_HASTA_S).length,

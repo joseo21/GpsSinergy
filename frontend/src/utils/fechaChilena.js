@@ -61,3 +61,22 @@ export const mesSiguiente = ({ anio, mes }, paso) => {
   const n = anio * 12 + (mes - 1) + paso
   return { anio: Math.floor(n / 12), mes: (n % 12) + 1 }
 }
+
+/*
+ * LOS GUIONES SE PONEN SOLOS AL ESCRIBIR (30-12-2026, pendiente 549f1416):
+ * «17» -> «17-», «1712» -> «17-12-», «17122026» -> «17-12-2026». Solo para lo que
+ * se TIPEA con numeros (y guiones ya puestos): una fecha pegada como
+ * «2026-12-17» o «17/12/2026» queda como vino y la lee `leerFechaChilena`.
+ */
+export const conGuionesAlEscribir = (valor) => {
+  const texto = String(valor ?? "")
+  if (!/^[\d-]*$/.test(texto) || /^\d{4}-/.test(texto)) return texto
+  const d = texto.replace(/-/g, "").slice(0, 8)
+  if (!d) return texto
+  let out = d.slice(0, 2)
+  if (d.length >= 2) out += "-"
+  if (d.length > 2) out += d.slice(2, 4)
+  if (d.length >= 4) out += "-"
+  if (d.length > 4) out += d.slice(4, 8)
+  return out
+}

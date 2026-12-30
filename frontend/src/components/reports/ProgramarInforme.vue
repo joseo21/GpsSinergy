@@ -42,7 +42,19 @@
           <aside class="min-h-0 space-y-3 overflow-y-auto border-r border-[#e3e8f0] bg-[#f6f8fb] px-5 py-4" data-prueba="columna-periodo">
             <h3 class="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Periodo</h3>
             <div class="grid gap-3">
-              <label class="block">
+              <!-- UNA VEZ (en segundo plano, 30-12-2026): fechas fijas en vez del rango. -->
+              <div v-if="draft.frequency === 'once'" class="grid grid-cols-2 gap-2" data-prueba="una-vez-fechas">
+                <label class="block min-w-0">
+                  <span class="text-[10px] font-black uppercase text-slate-400">Desde</span>
+                  <CampoFecha v-model="draft.fromDate" :max="hoyDeChile" class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372]" />
+                </label>
+                <label class="block min-w-0">
+                  <span class="text-[10px] font-black uppercase text-slate-400">Hasta</span>
+                  <CampoFecha v-model="draft.toDate" :max="hoyDeChile" class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372]" />
+                </label>
+                <p v-if="errorDeFechas" class="col-span-2 text-[11px] font-bold text-rose-700" role="alert">{{ errorDeFechas }}</p>
+              </div>
+              <label v-else class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Rango</span>
                 <select
                   v-model="draft.rangeType"
@@ -98,7 +110,7 @@
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 >
                   <option
-                    v-for="frequency in REPORT_SCHEDULE_FREQUENCIES"
+                    v-for="frequency in FRECUENCIAS"
                     :key="frequency.id"
                     :value="frequency.id"
                   >
@@ -107,7 +119,7 @@
                 </select>
               </label>
 
-              <label class="block">
+              <label v-if="draft.frequency !== 'once'" class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Hora</span>
                 <CampoHora v-model="draft.time" />
               </label>
@@ -144,7 +156,7 @@
                 class="rounded-lg bg-[#f6f8fb] px-3 py-2 ring-1 ring-inset ring-slate-200/70"
               >
                 <p class="text-[10px] font-black uppercase text-slate-400">Ejecucion</p>
-                <p class="mt-1 text-[12px] font-black text-[#102372]">Todos los dias</p>
+                <p class="mt-1 text-[12px] font-black text-[#102372]">{{ draft.frequency === "once" ? "Ahora, en segundo plano: queda en «Generados» en unos minutos" : "Todos los dias" }}</p>
               </div>
             </div>
 
@@ -416,6 +428,7 @@
             -->
             <div class="rounded-lg bg-[#f6f8fb] px-3 py-2.5 ring-1 ring-inset ring-slate-200/70">
               <CorreoDeObjeto
+                v-if="draft.frequency !== 'once'"
                 ref="correoDeLaProgramacion"
                 objeto="programacion"
                 :objeto-id="schedule?.id || ''"
@@ -552,7 +565,19 @@
             </div>
 
             <div class="grid gap-3">
-              <label class="block">
+              <!-- UNA VEZ (en segundo plano, 30-12-2026): fechas fijas en vez del rango. -->
+              <div v-if="draft.frequency === 'once'" class="grid grid-cols-2 gap-2" data-prueba="una-vez-fechas">
+                <label class="block min-w-0">
+                  <span class="text-[10px] font-black uppercase text-slate-400">Desde</span>
+                  <CampoFecha v-model="draft.fromDate" :max="hoyDeChile" class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372]" />
+                </label>
+                <label class="block min-w-0">
+                  <span class="text-[10px] font-black uppercase text-slate-400">Hasta</span>
+                  <CampoFecha v-model="draft.toDate" :max="hoyDeChile" class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372]" />
+                </label>
+                <p v-if="errorDeFechas" class="col-span-2 text-[11px] font-bold text-rose-700" role="alert">{{ errorDeFechas }}</p>
+              </div>
+              <label v-else class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Rango</span>
                 <select
                   v-model="draft.rangeType"
@@ -887,7 +912,7 @@
                   class="mt-1 h-9 w-full rounded-lg border border-[#d8dee8] bg-white px-3 text-[12px] font-bold text-[#102372] outline-none focus:border-[#ff6600] focus:ring-2 focus:ring-[#ff6600]/10"
                 >
                   <option
-                    v-for="frequency in REPORT_SCHEDULE_FREQUENCIES"
+                    v-for="frequency in FRECUENCIAS"
                     :key="frequency.id"
                     :value="frequency.id"
                   >
@@ -896,7 +921,7 @@
                 </select>
               </label>
 
-              <label class="block">
+              <label v-if="draft.frequency !== 'once'" class="block">
                 <span class="text-[10px] font-black uppercase text-slate-400">Hora</span>
                 <CampoHora v-model="draft.time" />
               </label>
@@ -933,7 +958,7 @@
                 class="rounded-lg bg-[#f6f8fb] px-3 py-2 ring-1 ring-inset ring-slate-200/70"
               >
                 <p class="text-[10px] font-black uppercase text-slate-400">Ejecucion</p>
-                <p class="mt-1 text-[12px] font-black text-[#102372]">Todos los dias</p>
+                <p class="mt-1 text-[12px] font-black text-[#102372]">{{ draft.frequency === "once" ? "Ahora, en segundo plano: queda en «Generados» en unos minutos" : "Todos los dias" }}</p>
               </div>
             </div>
 
@@ -946,6 +971,7 @@
             -->
             <div class="rounded-lg bg-[#f6f8fb] px-3 py-2.5 ring-1 ring-inset ring-slate-200/70">
               <CorreoDeObjeto
+                v-if="draft.frequency !== 'once'"
                 ref="correoDeLaProgramacion"
                 objeto="programacion"
                 :objeto-id="schedule?.id || ''"
@@ -1008,7 +1034,7 @@
               :disabled="!canSave"
               @click="saveDraft"
             >
-              Guardar
+              {{ draft.frequency === "once" ? "Generar en segundo plano" : "Guardar" }}
             </button>
           </div>
         </footer>
@@ -1020,6 +1046,9 @@
 <script setup>
 import ElegirGeocercas from "./ejecutar/ElegirGeocercas.vue"
 import CampoHora from "../ui/CampoHora.vue"
+import CampoFecha from "../ui/CampoFecha.vue"
+import { diaDeChile } from "../../utils/diaDeChile.js"
+import { formatearDia } from "../../utils/formatoHora.js"
 import { useGruposDelInforme } from "../../composables/reports/useGruposDelInforme.js"
 import CampoNumero from "../ui/CampoNumero.vue"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
@@ -1047,6 +1076,8 @@ import {
 } from "../../utils/reports/schedules/reportScheduleUtils.js"
 
 const props = defineProps({
+  // Lo que viene precargado desde «Ejecutar» (30-12-2026): «Una vez» con sus fechas.
+  inicial: { type: Object, default: null },
   modelValue: {
     type: Boolean,
     default: false,
@@ -1099,8 +1130,23 @@ const selectedTemplate = computed(() => {
   )
 })
 
+// «UNA VEZ, AHORA (EN SEGUNDO PLANO)» (30-12-2026): un informe largo lo arma
+// el generador de los programados y queda en «Generados».
+const FRECUENCIAS = [...REPORT_SCHEDULE_FREQUENCIES, { id: "once", label: "Una vez, ahora (en segundo plano)" }]
+const hoyDeChile = diaDeChile()
+const errorDeFechas = computed(() => {
+  if (draft.value.frequency !== "once") return ""
+  const { fromDate: d, toDate: h } = draft.value
+  if (!d || !h) return "Elegí Desde y Hasta."
+  if (d > h) return "«Desde» va antes que «Hasta»."
+  if (h > hoyDeChile) return "El periodo no puede terminar después de hoy."
+  if ((Date.parse(h) - Date.parse(d)) / 86400000 + 1 > 400) return "El periodo puede tener hasta 400 días."
+  return ""
+})
+
 const canSave = computed(() => {
-  if (correoDeLaProgramacion.value?.motivo) return false
+  if (draft.value.frequency === "once" && errorDeFechas.value) return false
+  if (draft.value.frequency !== "once" && correoDeLaProgramacion.value?.motivo) return false
   // Un informe de eventos sin reglas no es «todas»: no es nada.
   if (pideReglasDeEvento.value && !(draft.value.parametros?.reglas || []).length) return false
   return Boolean(String(draft.value.name || "").trim() && draft.value.templateId)
@@ -1149,7 +1195,10 @@ function createDraft() {
     time: "08:00",
     weekday: 1,
     monthDay: 1,
-    rangeType: "previous-day",
+rangeType: "previous-day",
+    // «Una vez» (en segundo plano): el mes pasado completo, como punto de partida.
+    fromDate: diaDeChile(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1, 12)),
+    toDate: diaDeChile(new Date(new Date().getFullYear(), new Date().getMonth(), 0, 12)),
     format: "pdf",
     active: true,
     /*
@@ -1187,6 +1236,14 @@ function hydrateDraft() {
     },
   }
   presentacionElegida.value = Boolean(source.parametros?.presentacion)
+  if (!props.schedule && props.inicial) {
+    draft.value = {
+      ...draft.value,
+      ...props.inicial,
+      parametros: { ...draft.value.parametros, ...(props.inicial.parametros || {}) },
+      name: props.inicial.frequency === "once" ? `${templateName || "Informe"} (${formatearDia(props.inicial.fromDate)} a ${formatearDia(props.inicial.toDate)})` : draft.value.name,
+    }
+  }
 
 }
 
@@ -1436,6 +1493,7 @@ function saveDraft() {
 
   emit("save", {
     ...draft.value,
+    ...(draft.value.frequency === "once" ? { rangeType: "fixed", time: "00:00" } : {}),
     templateName: selectedTemplate.value?.name || draft.value.templateName,
     // El correo se guarda DESPUES de la programacion, que es la que le
     // da el id. Quien guarda llama a esta funcion con el id que volvio.

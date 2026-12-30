@@ -13,9 +13,12 @@
   -->
   <div
     data-prueba="geocerca-formulario"
+    data-arrastrable
+    :style="arrastre.estilo.value"
     class="absolute left-3 right-3 top-3 z-[530] max-h-[calc(100%-24px)] max-w-[360px] overflow-y-auto rounded-xl border border-[#d8dee8] bg-white px-3 py-2 shadow-lg sm:left-[68px] sm:right-auto max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:z-[545] max-sm:max-h-[60%] max-sm:max-w-none max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:pb-[max(8px,env(safe-area-inset-bottom))] acostado:inset-x-auto acostado:left-auto acostado:right-0 acostado:top-auto acostado:bottom-0 acostado:z-[545] acostado:max-h-[60%] acostado:w-[340px] acostado:overflow-y-auto acostado:rounded-b-none acostado:rounded-tr-none"
   >
-    <div class="flex items-start justify-between gap-2">
+    <!-- SE MUEVE DESDE AQUI (30-12-2026, geofences-3): arrastrar el titulo. -->
+    <div class="flex items-start justify-between gap-2 sm:cursor-move" data-prueba="geocerca-mover" title="Arrastrar para mover" @pointerdown="arrastre.alBajar">
       <div class="min-w-0">
         <p class="text-[11px] font-black text-[#102372]">
           {{ helperTitle }}
@@ -380,6 +383,8 @@
 </template>
 
 <script setup>
+import { useArrastrable } from "../../../composables/ui/useArrastrable.js"
+const arrastre = useArrastrable()
 import CampoNumero from "../../ui/CampoNumero.vue"
 import { computed, ref, watch } from "vue"
 

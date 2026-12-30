@@ -40,6 +40,10 @@ export const proximaEjecucion = (programacion = {}, desde = new Date()) => {
   const hora = partirHora(programacion.time)
   const frecuencia = String(programacion.frequency || "daily")
 
+  // «UNA VEZ» (informes en segundo plano, 30-12-2026): despues de correr no
+  // hay proxima, y la API la apaga.
+  if (frecuencia === "once") return null
+
   if (frecuencia === "weekly") {
     const objetivo = Number.isFinite(Number(programacion.weekday))
       ? Number(programacion.weekday)
@@ -94,6 +98,11 @@ export const rangoDelReporte = (programacion = {}, ahora = new Date()) => {
 
   const hasta = new Date(ahora)
   const desde = new Date(ahora)
+
+  // FECHAS FIJAS (informes en segundo plano): las que se pidieron.
+  if (programacion.rangeType === "fixed" && programacion.fromDate && programacion.toDate) {
+    return { desde: String(programacion.fromDate).slice(0, 10), hasta: String(programacion.toDate).slice(0, 10) }
+  }
 
   switch (String(programacion.rangeType || "previous-day")) {
     case "last-7-days":

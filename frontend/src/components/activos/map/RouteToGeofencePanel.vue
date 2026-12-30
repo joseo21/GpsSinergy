@@ -5,11 +5,13 @@
   desde `useRouteToGeofence`. Aca no se calcula distancia ni se consulta nada.
 -->
 <template>
-  <div class="pointer-events-none absolute bottom-3 right-3 top-3 z-[560] flex w-[292px] flex-col">
+  <div class="pointer-events-none absolute bottom-3 right-3 top-3 z-[560] flex w-[292px] flex-col" data-arrastrable :style="arrastre.estilo.value">
     <div
       class="pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-xl border border-white/70 bg-white/97 shadow-xl backdrop-blur-md"
+      data-prueba="ruta-panel"
     >
-      <header class="flex items-start justify-between gap-2 border-b border-[#e6ebf3] px-3 py-2">
+      <!-- SE MUEVE Y SE MINIMIZA (30-12-2026, geofences-4). -->
+      <header class="flex items-start justify-between gap-2 border-b border-[#e6ebf3] px-3 py-2 sm:cursor-move" title="Arrastrar para mover" data-prueba="ruta-mover" @pointerdown="arrastre.alBajar">
         <div class="min-w-0">
           <p class="text-[9px] font-black uppercase tracking-[0.12em] text-slate-400">
             Cómo llegar a una geocerca
@@ -22,12 +24,23 @@
         <button
           type="button"
           class="h-6 w-6 shrink-0 rounded-md border border-[#d8dee8] text-[12px] font-black leading-none text-slate-500 transition hover:border-[#ff6600] hover:text-[#ff6600]"
+          :title="minimizado ? 'Mostrar' : 'Minimizar'"
+          :aria-expanded="!minimizado"
+          data-prueba="ruta-minimizar"
+          @click="minimizado = !minimizado"
+        >
+          {{ minimizado ? "▢" : "–" }}
+        </button>
+        <button
+          type="button"
+          class="h-6 w-6 shrink-0 rounded-md border border-[#d8dee8] text-[12px] font-black leading-none text-slate-500 transition hover:border-[#ff6600] hover:text-[#ff6600]"
           title="Cerrar"
           @click="emit('cerrar')"
         >
           ×
         </button>
       </header>
+      <div v-show="!minimizado" class="flex min-h-0 flex-col" data-prueba="ruta-cuerpo">
 
       <!--
         El error va ARRIBA de la lista y no en lugar de ella: si falla una
@@ -104,11 +117,16 @@
       >
         Ordenadas por distancia en línea recta al vehículo.
       </p>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { ref as refMin } from "vue"
+import { useArrastrable } from "../../../composables/ui/useArrastrable.js"
+const arrastre = useArrastrable()
+const minimizado = refMin(false)
 import { computed } from "vue"
 
 const props = defineProps({
