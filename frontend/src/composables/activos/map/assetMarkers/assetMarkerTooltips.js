@@ -1,4 +1,5 @@
 import { patenteDeVehiculo } from "../../../../utils/activos/nombreDeVehiculo.js"
+import { globoCerrado } from "../globoDelMapa.js"
 import { estaOffline } from "../../../../utils/activos/velocidadVigente.js"
 import { normalizeSignatureValue } from "../../../../utils/mapSignatureUtils.js"
 import {
@@ -289,17 +290,21 @@ export function createAssetMarkerTooltipController({
     return Boolean(key) && !shouldRetryAddressResolve(key)
   }
 
-  const bindActivoTooltip = (marker, activo, { permanent = false } = {}) => {
+  const bindActivoTooltip = (marker, activo, { permanent: pedidoPermanente = false } = {}) => {
+    // Con el globo cerrado (clic en el mapa o Esc) el elegido deja de mostrarlo
+    // fijo; al pasar el cursor se ve igual (30-12-2026, 24e25951).
+    const permanent = pedidoPermanente && !globoCerrado.value
     const content = getActivoTooltipContent(activo, getGeofences(), {
       useGeofenceLocationAddress: getUseGeofenceLocationAddress(),
       direccionFallo: direccionYaFallo(activo),
     })
     const currentTooltip = marker.getTooltip?.()
 
-    if (currentTooltip) {
+    if (currentTooltip && Boolean(currentTooltip.options?.permanent) === permanent) {
       currentTooltip.setContent(content)
       return
     }
+    if (currentTooltip) marker.unbindTooltip()
 
     marker.bindTooltip(content, {
       permanent,

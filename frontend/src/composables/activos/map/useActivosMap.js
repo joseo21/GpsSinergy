@@ -10,6 +10,7 @@ import { createMovementTrailController } from "./useMapMovementTrails.js"
 import { createAssetAlertBadges } from "./assetAlertBadges.js"
 import { createAssetMarkerController } from "./useMapAssetMarkers.js"
 import { versionDeIconos } from "./assetMarkers/iconosPintados.js"
+import { abrirGlobo, cerrarGlobo, globoCerrado } from "./globoDelMapa.js"
 import { createPlannedRouteMapEditorController } from "./useMapPlannedRouteEditor.js"
 import { usePlannedRouteMapEditor } from "../routes/usePlannedRouteMapEditor.js"
 
@@ -558,6 +559,12 @@ export function useActivosMap({ props, emit, mapRef }) {
 
     map.on("click", geofenceMap.handleMapClick)
     map.on("click", plannedRouteMapEditor.handleMapClick)
+    // UN CLIC EN EL FONDO DEL MAPA CIERRA EL GLOBO del elegido (24e25951).
+    map.on("click", () => {
+      if (drawMode.value || globoCerrado.value) return
+      cerrarGlobo()
+      scheduleActivoMarkerSync()
+    })
     map.on("mousemove", geofenceMap.handleMapMouseMove)
     map.on("dblclick", geofenceMap.handleMapDoubleClick)
     map.on("zoomend", handleMapZoomEnd)
@@ -591,7 +598,17 @@ export function useActivosMap({ props, emit, mapRef }) {
     seguirElTamano()
   })
 
+  // Esc cierra el globo (si no se esta escribiendo ni hay un cuadro abierto).
+  const alEscDelGlobo = (e) => {
+    if (e.key !== "Escape" || globoCerrado.value) return
+    if (e.target?.closest?.("input, textarea, select, [role='dialog'], dialog")) return
+    cerrarGlobo()
+    scheduleActivoMarkerSync()
+  }
+  if (typeof document !== "undefined") document.addEventListener("keydown", alEscDelGlobo)
+
   onBeforeUnmount(() => {
+    if (typeof document !== "undefined") document.removeEventListener("keydown", alEscDelGlobo)
     window.removeEventListener("resize", handleResize)
     observadorDeTamano?.disconnect()
     if (cuadroPendiente) cancelAnimationFrame(cuadroPendiente)
@@ -675,6 +692,8 @@ export function useActivosMap({ props, emit, mapRef }) {
   watch(
     () => props.selectedId,
     (selectedId, previousSelectedId) => {
+      // Elegir otro vehiculo vuelve a abrir su globo.
+      abrirGlobo()
       if (isBackgroundPaused()) return
 
       const hasSelectedActivo = Boolean(normalizeId(selectedId))
