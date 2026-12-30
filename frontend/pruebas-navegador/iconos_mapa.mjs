@@ -50,6 +50,12 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
         if (caja) await p.screenshot({ path: `/salida/iconos-mapa-${nombre}.png`, clip: { x: Math.max(0, caja.x - 30), y: Math.max(0, caja.y - 30), width: caja.width + 60, height: caja.height + 60 } }).catch(() => {})
       }
       if (encendido && m.pintados !== 1) falla(`${m.pintados} pintados de ${m.total} (esperaba 1)`)
+      const tabla = await p.evaluate(() => {
+        const imgs = [...document.querySelectorAll('img[data-prueba="flota-icono"]')]
+        return { total: imgs.length, pintados: imgs.filter((i) => i.src.startsWith("data:image")).length }
+      })
+      if (encendido && (!tabla.total || tabla.pintados !== 1)) falla(`la tabla: ${JSON.stringify(tabla)}`)
+      if (!encendido && tabla.total) falla(`apagado la tabla muestra ${tabla.total} íconos`)
       if (!encendido && m.pintados) falla(`apagado hay ${m.pintados} pintados`)
       console.log(`  ${nombre.padEnd(9)} ${encendido ? "encendido" : "apagado  "} ${m.total} vehículos, ${m.pintados} pintado(s)${pintadoId ? ` (${pintadoId})` : ""}`)
     } catch (e) {

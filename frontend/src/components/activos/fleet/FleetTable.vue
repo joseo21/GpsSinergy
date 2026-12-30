@@ -186,7 +186,13 @@
               </template>
 
               <template v-else-if="cell.column.key === 'vehiculo'">
-                <span class="block truncate font-black text-[#102372]">
+                <!-- CON ICONOS PERSONALIZADOS (30-12-2026, a864202d): el mismo dibujo
+                     y color que en el mapa, delante del nombre. -->
+                <span v-if="iconosPersonalizados" class="flex min-w-0 items-center gap-1.5">
+                  <img :src="iconoDeFila(row.activo)" alt="" class="h-4 w-5 shrink-0 object-contain" data-prueba="flota-icono" />
+                  <span class="block truncate font-black text-[#102372]">{{ cell.value }}</span>
+                </span>
+                <span v-else class="block truncate font-black text-[#102372]">
                   {{ cell.value }}
                 </span>
               </template>
@@ -338,6 +344,10 @@
 </template>
 
 <script setup>
+import { getAssetImageMarkerVariant } from "../../../composables/activos/map/assetMarkers/assetMarkerIcons.js"
+import { iconosPersonalizados, versionDeIconos } from "../../../composables/activos/map/assetMarkers/iconosPintados.js"
+// `versionDeIconos` se lee para que la fila se repinte cuando el color queda listo.
+const iconoDeFila = (activo) => (versionDeIconos.value, getAssetImageMarkerVariant(activo)?.url || "")
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { usePulsacionLarga } from "../../../composables/ui/usePulsacionLarga.js"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
