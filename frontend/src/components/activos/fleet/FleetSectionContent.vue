@@ -24,6 +24,7 @@
   >
     <ItineraryPanel
       :activos="itineraryActivos"
+      :use-geofence-location-address="useGeofenceLocationAddress"
       :context-request="itineraryContextRequest"
       class="h-full min-h-0 rounded-none border-0 shadow-none"
       @route-selected="emit('route-selected', $event)"

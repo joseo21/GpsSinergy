@@ -99,7 +99,13 @@
             </td>
             <td class="px-3 py-2 text-slate-600 max-lg:hidden">{{ f.grupo }}</td>
             <td class="whitespace-nowrap px-3 py-2 text-slate-600">{{ f.ultimo }}</td>
-            <td class="max-w-[280px] truncate px-3 py-2 text-slate-600 max-xl:hidden" :title="f.lugar" data-prueba="lugar-vehiculo">{{ f.lugar }}</td>
+            <td class="max-w-[280px] px-3 py-2 text-slate-600 max-xl:hidden" :title="f.geocerca ? `${f.geocerca} · ${f.lugar}` : f.lugar" data-prueba="lugar-vehiculo">
+              <template v-if="f.geocerca">
+                <span class="block truncate font-semibold text-[#172033]" data-prueba="lugar-geocerca">{{ f.geocerca }}</span>
+                <span class="block truncate text-[11px] text-slate-400">{{ f.lugar }}</span>
+              </template>
+              <span v-else class="block truncate">{{ f.lugar }}</span>
+            </td>
           </tr>
           <tr v-if="!visibles.length">
             <td colspan="5" class="px-3 py-8 text-center text-[12px] font-semibold text-slate-500">

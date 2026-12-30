@@ -120,6 +120,8 @@
             </div>
           </article>
           <template v-if="isPlatformAdmin">
+          <!-- Lecturas al instalar de los vehiculos sin CAN, por planilla (30-12-2026). -->
+          <LecturasInicialesImport v-if="route.params.empresaId" :company-id="String(route.params.empresaId)" />
           <section class="advanced-introduction" aria-labelledby="advanced-parameters-title">
             <div>
               <h2 id="advanced-parameters-title">Parámetros de funcionamiento</h2>
@@ -375,6 +377,7 @@
 </template>
 
 <script setup>
+import LecturasInicialesImport from "../../components/configuracion/LecturasInicialesImport.vue"
 import CampoNumero from "../../components/ui/CampoNumero.vue"
 /*
  * AJUSTES AVANZADOS: SU PANTALLA SOBRE NUESTRA API (vista previa,

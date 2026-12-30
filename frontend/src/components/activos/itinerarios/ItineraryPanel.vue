@@ -609,6 +609,7 @@
           :selected-point-id="selectedPointId"
           :alertas="alertasVisibles"
           :alerta-elegida-id="alertaElegidaId"
+          :geocercas="useGeofenceLocationAddress ? geofences : []"
           @select-point="selectPoint"
           @select-alerta="elegirAlerta"
         />
@@ -777,6 +778,9 @@ const selectedPlannedRouteId = ref("")
 const routePlanAssetId = ref("")
 
 const props = defineProps({
+  // «Usar geocerca como dirección» de Flota (30-12-2026): la tabla del
+  // recorrido muestra la geocerca y debajo la direccion real.
+  useGeofenceLocationAddress: { type: Boolean, default: true },
   // La tabla en pantalla completa (la decide Flota, 29-12-2026).
   tablaCompleta: { type: Boolean, default: false },
   activos: {

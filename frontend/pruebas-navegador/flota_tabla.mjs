@@ -89,7 +89,8 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     if (rep1.cortado || !/· hace/.test(rep1.texto)) falla(`reporte: «${rep1.texto}» cortado ${rep1.cortado}`)
     // ── 4 · la direccion real, no el grupo ──
     const dir1 = await fila("Camión 1").evaluate((tr) => [...tr.querySelectorAll("td")].map((td) => td.innerText.trim()))
-    if (dir1.some((t) => t === "Ciudades" || /Ultima ubicacion/.test(t)) || !dir1.some((t) => t === DIRECCION || t === "—")) falla(`direccion: ${dir1.join(" | ")}`)
+    // Con «Usar geocerca como dirección» (encendido por defecto): «Oficina Sinergy» arriba y la direccion debajo (30-12-2026).
+    if (dir1.some((t) => /Ciudades|Ultima ubicacion/.test(t)) || !dir1.some((t) => t === `Oficina Sinergy\n${DIRECCION}`)) falla(`direccion: ${dir1.join(" | ")}`)
     // ── 2 · ancho ──
     const panel = await medir()
     if (panel.hueco > 2) falla(`ancho: la tabla deja ${panel.hueco} px vacíos a la derecha (${panel.ancho} de ${panel.caja})`)
@@ -99,7 +100,7 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     if (completa.hueco > 2 || completa.ancho < w * 0.85) falla(`completa: ${completa.ancho} px de ${w} (hueco ${completa.hueco})`)
     await p.screenshot({ path: `/salida/flota-tabla-${nombre}.png` })
     await p.keyboard.press("Escape")
-    console.log(`  ${nombre.padEnd(9)} Camión 2 «${etiqueta.texto}» y último reporte «${reporte2}» · dirección «${dir1.find((t) => t === DIRECCION || t === "—")}» · tabla ${panel.ancho}/${panel.caja} px, completa ${completa.ancho} px`)
+    console.log(`  ${nombre.padEnd(9)} Camión 2 «${etiqueta.texto}» y último reporte «${reporte2}» · dirección «${(dir1.find((t) => t.includes(DIRECCION)) || "").replace("\n", " / ")}» · tabla ${panel.ancho}/${panel.caja} px, completa ${completa.ancho} px`)
   } catch (e) {
     await p.screenshot({ path: `/salida/flota-tabla-falla-${nombre}.png` }).catch(() => {})
     falla(String(e.message).split("\n")[0])

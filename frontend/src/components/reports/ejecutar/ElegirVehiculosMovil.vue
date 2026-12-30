@@ -81,7 +81,7 @@
         />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[14px] font-bold text-[#102372]">{{ f.titulo }}</span>
-          <span class="block truncate text-[12px] text-slate-500" data-prueba="lugar-vehiculo">{{ [f.lugar, f.ultimo].filter(Boolean).join(" · ") }}</span>
+          <span class="block truncate text-[12px] text-slate-500" data-prueba="lugar-vehiculo">{{ [f.geocerca, f.lugar, f.ultimo].filter(Boolean).join(" · ") }}</span>
         </span>
       </li>
       <li v-if="!filas.length" class="px-4 py-8 text-center text-[13px] text-slate-500">No hay vehículos que coincidan.</li>

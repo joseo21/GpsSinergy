@@ -164,6 +164,15 @@
                 </span>
               </template>
 
+              <!-- «USAR GEOCERCA COMO DIRECCIÓN» (30-12-2026): dentro de una geocerca,
+                   su nombre y debajo, en gris, la dirección real. -->
+              <template v-else-if="cell.column.key === 'lastPosition' && useGeofenceLocationAddress && row.activo.geofenceName">
+                <span class="block truncate text-[11px] font-semibold leading-tight text-[#172033]" data-prueba="flota-geocerca">
+                  {{ row.activo.geofenceName }}
+                </span>
+                <span class="block truncate text-[10px] leading-tight text-slate-400">{{ cell.value }}</span>
+              </template>
+
               <!-- El color de la antigüedad, como en el terminal: ámbar desde
                    una hora, rojo desde un día. -->
               <template v-else-if="cell.column.key === 'datosUlt'">
@@ -462,12 +471,12 @@ const paginatedActivos = computed(() => {
 })
 
 /*
- * LA COLUMNA DIRECCION ES LA DIRECCION (29-12-2026, pedido de José): la del
- * geocodificador, o «—», igual que «Lugar» en Informes. Hasta esa fecha, con
- * «Usar geocerca como dirección» encendido, un vehiculo dentro de una geocerca
- * agrupada mostraba el nombre del GRUPO («Ciudades», el grupo de «Oficina
- * Sinergy»), que no es un lugar. La geocerca sigue viajando como dato del
- * activo (`geofenceName`), sin reemplazar la direccion.
+ * LA COLUMNA DIRECCION ES LA DIRECCION (29-12-2026): la del geocodificador,
+ * o «—». Hasta esa fecha, con «Usar geocerca como dirección», un vehiculo
+ * dentro de una geocerca agrupada mostraba el nombre del GRUPO («Ciudades»,
+ * el grupo de «Oficina Sinergy») EN LUGAR de la direccion. Desde el
+ * 30-12-2026 (José) ese interruptor muestra el nombre de la GEOCERCA arriba
+ * y la direccion debajo, en gris (`geofenceName`, plantilla de la celda).
  */
 const paginatedActivosWithGeofenceLocations = computed(() => {
   if (!shouldResolveAddresses.value || !props.geofences.length) return paginatedActivos.value

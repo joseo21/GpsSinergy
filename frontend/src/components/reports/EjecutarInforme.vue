@@ -1617,6 +1617,8 @@ import TablaDeVehiculos from "./ejecutar/TablaDeVehiculos.vue"
 import { vehiculoEnUnaLinea } from "../../utils/activos/nombreDeVehiculo.js"
 import { formatearFechaHoraCorta } from "../../utils/formatoHora.js"
 import { lugarVisible } from "../../utils/activos/lugarDeVehiculo.js"
+import { usarGeocercaComoDireccion } from "../../services/storage/geocercaComoDireccion.js"
+import { getGeofenceLocationLabelForAsset } from "../../utils/activos/geofenceMembershipUtils.js"
 import {
   ATAJOS,
   atajoDelPeriodo,
@@ -2043,8 +2045,13 @@ const filasAGeocodificar = computed(() => {
 })
 const { rowsWithResolvedAddresses: lugaresVisibles } = useReverseGeocodedRows(filasAGeocodificar)
 const lugarPorId = computed(() => new Map(lugaresVisibles.value.map((r) => [r.id, r.address])))
+// Con «Usar geocerca como dirección» (la eleccion de Flota): la geocerca arriba
+// y la direccion debajo, en gris (30-12-2026).
+const conGeocerca = usarGeocercaComoDireccion()
 const filasDeVehiculos = computed(() =>
   filteredAssets.value.map((a) => ({
+    geocerca: conGeocerca && geofencesRef.value?.length && filasAGeocodificar.value.some((f) => f.id === String(a.id))
+      ? getGeofenceLocationLabelForAsset(a, geofencesRef.value) : "",
     id: String(a.id),
     titulo: vehiculoEnUnaLinea(a),
     grupo: getAssetGroupLabel(a),

@@ -5,7 +5,7 @@ import { readJsonStorage, writeJsonStorage } from "../../../services/storage/bro
 import { normalizeMapViewState } from "../../../utils/activos/mapViewStateUtils.js"
 import { normalizeId } from "../../../utils/idUtils.js"
 
-const GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY = "sinergy-geofence-location-address-enabled"
+import { GEOFENCE_LOCATION_ADDRESS_STORAGE_KEY } from "../../../services/storage/geocercaComoDireccion.js"
 const ACTIVOS_WORKSPACE_MODULE = "activos"
 const ALLOWED_SIDEBAR_SECTIONS = ["activos", "reportes", "itinerarios", "geocercas"]
 

@@ -88,6 +88,7 @@ const ACCIONES = {
   "activos/crear": { titulo: "Ruta esperada creada" },
   "activos/borrar": { titulo: "Ruta esperada eliminada", sensible: true },
   "activos/activo_crear": { titulo: "Activo creado" },
+  "activos/lectura_inicial_importar": { titulo: "Lectura inicial cargada por planilla" },
   "activos/activo_editar": { titulo: "Activo editado" },
   "activos/activo_eliminar": { titulo: "Activo dado de baja", sensible: true },
   "activos/sensores_guardar": { titulo: "Sensores del vehículo cambiados" },

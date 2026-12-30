@@ -4,6 +4,7 @@ import { normalizeSignatureValue } from "../../../../utils/mapSignatureUtils.js"
 import {
   getGeofenceLocationLabelForAsset,
   getRouteProgressLabelForAsset,
+  lugarConGeocerca,
 } from "../../../../utils/activos/geofenceMembershipUtils.js"
 import {
   formatPendingAddress,
@@ -91,19 +92,7 @@ const getActivoAddressLabel = (
   geofences = [],
   { useGeofenceLocationAddress = true, direccionFallo = false } = {},
 ) => {
-  // Sobre una ruta interesa mas por donde va que el nombre a secas.
-  if (useGeofenceLocationAddress) {
-    const routeProgressLabel = getRouteProgressLabelForAsset(activo, geofences)
-
-    if (routeProgressLabel) return routeProgressLabel
-  }
-
-  const geofenceLocationLabel = getGeofenceLocationLabelForAsset(activo, geofences, {
-    enabled: useGeofenceLocationAddress,
-  })
-
-  if (geofenceLocationLabel) return geofenceLocationLabel
-
+  void geofences; void useGeofenceLocationAddress
   const existingAddress =
     activo.resolvedAddress ||
     activo.address ||
@@ -134,7 +123,7 @@ const escapeTooltipHtml = (value) => {
     .replaceAll("'", "&#039;")
 }
 
-const getActivoTooltipContent = (
+export const getActivoTooltipContent = (
   activo,
   geofences = [],
   { useGeofenceLocationAddress = true, direccionFallo = false } = {},
@@ -150,12 +139,19 @@ const getActivoTooltipContent = (
       : getActivoSpeedLabel(activo),
   )
   const lastReport = escapeTooltipHtml(getActivoLastReportLabel(activo))
-  const address = escapeTooltipHtml(
-    getActivoAddressLabel(activo, geofences, {
-      useGeofenceLocationAddress,
-      direccionFallo,
-    }),
+  // Dentro de una geocerca (con «Usar geocerca como dirección»): su nombre,
+  // o por donde va en una ruta, y debajo en gris la direccion real.
+  const geocerca = useGeofenceLocationAddress
+    ? getRouteProgressLabelForAsset(activo, geofences) ||
+      getGeofenceLocationLabelForAsset(activo, geofences, { enabled: true })
+    : ""
+  const lugar = lugarConGeocerca(
+    getActivoAddressLabel(activo, geofences, { useGeofenceLocationAddress, direccionFallo }),
+    geocerca,
   )
+  const address = lugar.secundaria
+    ? `${escapeTooltipHtml(lugar.principal)}<br><span class="opacity-60">${escapeTooltipHtml(lugar.secundaria)}</span>`
+    : escapeTooltipHtml(lugar.principal)
   const lat = escapeTooltipHtml(getActivoCoordinateLabel(activo.lat))
   const lng = escapeTooltipHtml(getActivoCoordinateLabel(activo.lng))
 

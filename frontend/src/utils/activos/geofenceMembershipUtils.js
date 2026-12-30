@@ -153,10 +153,26 @@ export const getGeofenceGroupName = (geofence = {}) => {
   ).trim()
 }
 
+/*
+ * EL NOMBRE DE LA GEOCERCA, NO EL DEL GRUPO (30-12-2026, José). Hasta esa
+ * fecha se preferia el grupo, y un vehiculo en «Oficina Sinergy» aparecia en
+ * «Ciudades» -- su grupo --, que no es un lugar. El grupo queda de respaldo
+ * para una geocerca sin nombre.
+ */
 export const getGeofenceLocationLabel = (geofence = {}) => {
   const sourceGeofence = geofence || {}
 
-  return getGeofenceGroupName(sourceGeofence) || String(sourceGeofence.name || "").trim()
+  return String(sourceGeofence.name || "").trim() || getGeofenceGroupName(sourceGeofence)
+}
+
+/*
+ * «USAR GEOCERCA COMO DIRECCION» (30-12-2026): dentro de una geocerca, su
+ * nombre y DEBAJO, en gris, la direccion real; fuera, solo la direccion. La
+ * misma regla en la tabla de Flota, el mapa, Itinerarios e Informes.
+ */
+export const lugarConGeocerca = (direccion, geocerca = "") => {
+  const nombre = String(geocerca || "").trim()
+  return nombre ? { principal: nombre, secundaria: direccion } : { principal: direccion, secundaria: "" }
 }
 
 export const getContainingGeofence = (asset = {}, geofences = []) => {

@@ -228,7 +228,15 @@
                   {{ cell.column.label }}
                 </dt>
 
-                <dd class="mt-0.5 truncate text-[11px] font-bold text-slate-700" :title="cell.value">
+                <dd
+                  v-if="cell.column.key === 'address' && geocercaDeFila(tarjeta.source)"
+                  class="mt-0.5 min-w-0 text-[11px] font-bold text-slate-700"
+                  :title="`${geocercaDeFila(tarjeta.source)} · ${cell.value}`"
+                >
+                  <span class="block truncate" data-prueba="itinerario-geocerca">{{ geocercaDeFila(tarjeta.source) }}</span>
+                  <span class="block truncate text-[10px] text-slate-400">{{ cell.value }}</span>
+                </dd>
+                <dd v-else class="mt-0.5 truncate text-[11px] font-bold text-slate-700" :title="cell.value">
                   {{ cell.value }}
                 </dd>
               </div>
@@ -410,13 +418,24 @@
               </template>
 
               <template v-else-if="column.key === 'address'">
-                <p class="line-clamp-1 font-semibold text-slate-600">
-                  {{ row.address || "Sin direccion" }}
-                </p>
+                <!-- Dentro de una geocerca: su nombre, y la direccion debajo en gris. -->
+                <template v-if="geocercaDeFila(row)">
+                  <p class="line-clamp-1 font-semibold text-slate-700" data-prueba="itinerario-geocerca">
+                    {{ geocercaDeFila(row) }}
+                  </p>
+                  <p class="mt-0.5 truncate text-[10px] font-bold text-slate-400">
+                    {{ row.address || "Sin direccion" }} · {{ row.event || "Reporte GPS" }}
+                  </p>
+                </template>
+                <template v-else>
+                  <p class="line-clamp-1 font-semibold text-slate-600">
+                    {{ row.address || "Sin direccion" }}
+                  </p>
 
-                <p class="mt-0.5 truncate text-[10px] font-bold text-slate-400">
-                  {{ row.event || "Reporte GPS" }}
-                </p>
+                  <p class="mt-0.5 truncate text-[10px] font-bold text-slate-400">
+                    {{ row.event || "Reporte GPS" }}
+                  </p>
+                </template>
               </template>
 
               <template v-else-if="column.key === 'accumulatedDistanceKm'">
@@ -450,6 +469,7 @@
 import { usePulsacionLarga } from "../../../composables/ui/usePulsacionLarga.js"
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useReverseGeocodedRows } from "../../../composables/location/useReverseGeocodedRows.js"
+import { getGeofenceLocationLabelForAsset } from "../../../utils/activos/geofenceMembershipUtils.js"
 import { detalleEnPalabras } from "../../../utils/alertas/alertaTextos.js"
 import { columnWidthStyle, minimumTableWidth } from "../../../utils/activos/tableColumnWidths.js"
 import ColumnVisibilityMenu from "../../ui/ColumnVisibilityMenu.vue"
@@ -472,6 +492,8 @@ import {
 } from "../../../services/activos/apiIoDefinitionsService.js"
 
 const props = defineProps({
+  /* Con «Usar geocerca como dirección»: las geocercas de la empresa (30-12-2026). */
+  geocercas: { type: Array, default: () => [] },
   // Los botones de la barra (29-12-2026).
   cantidadGraficos: { type: Number, default: 0 },
   // Con la division del panel la tabla llena el alto que le queda.
@@ -501,6 +523,10 @@ const props = defineProps({
     default: "",
   },
 })
+
+// La geocerca de un punto del recorrido (solo las filas de la pagina a la vista).
+const geocercaDeFila = (row) =>
+  props.geocercas.length ? getGeofenceLocationLabelForAsset({ lat: row.lat, lng: row.lng ?? row.lon }, props.geocercas) : ""
 
 defineEmits(["select-point", "select-alerta", "graficos", "pantalla-completa"])
 
