@@ -40,6 +40,7 @@
           :can-manage-assets="canManageAssets"
           :can-create-assets="canCreateAssets"
           :can-view-itineraries="canViewItineraries"
+          :can-view-geofences="canViewGeofences"
           :can-view-maintenance="canViewMaintenance"
           :has-active-daily-summary="hasActiveDailySummary"
           :can-edit-geofences="canEditGeofences"
@@ -61,7 +62,7 @@
           @clear-route="handleClearItineraryRouteState"
           @alertas-itinerario="handleItineraryAlertas"
           @open-add-activo="openAddActivoModal"
-          @device-action="handleDeviceAction"
+          @device-action="manejarAccionDeActivo"
           @geofence-selected="handleSidebarGeofenceSelected"
           @geofence-edit="handleSidebarGeofenceEdit"
           @geofence-history="abrirHistorialDeGeocerca"
@@ -151,7 +152,7 @@
             :has-active-daily-summary="hasActiveDailySummary"
             @map-view-change="setMapViewState"
             @alcance-change="setTelemetryAlcance"
-            @device-action="handleDeviceAction"
+            @device-action="manejarAccionDeActivo"
           />
         </div>
       </div>
@@ -938,6 +939,16 @@ const {
   selectedId,
   setSidebarSection,
 })
+
+// «Cómo llegar» desde la TABLA (30-12-2026, 9ed4cf8d): la ruta se dibuja en el
+// mapa de al lado. Lo demas, como siempre.
+const manejarAccionDeActivo = (payload) => {
+  if (payload?.action === "route-to-geofence" && mapPanelRef.value?.abrirRutaAGeocerca) {
+    mapPanelRef.value.abrirRutaAGeocerca(payload.activo)
+    return
+  }
+  handleDeviceAction(payload)
+}
 
 telemetrySync = useActivosTelemetrySync({
   telemetryActivos,

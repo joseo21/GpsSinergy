@@ -12,6 +12,17 @@
  * a un solo contexto sin querer.
  */
 
+// «CÓMO LLEGAR» TAMBIEN DESDE LA TABLA (30-12-2026, pendiente 9ed4cf8d): la
+// ruta se dibuja en el mapa de Flota, al lado. Hasta esa fecha era solo del mapa
+// («desde una fila no habria donde dibujarla»).
+const RUTA_A_GEOCERCA = {
+  key: "route-to-geofence",
+  label: "Cómo llegar a una geocerca",
+  icon: "route",
+  requiresGeofenceView: true,
+  separator: true,
+}
+
 const ACCIONES_COMUNES = [
   {
     key: "edit-device",
@@ -104,6 +115,7 @@ const ACCIONES_COMUNES = [
     icon: "maintenance",
     requiresMaintenanceView: true,
   },
+  RUTA_A_GEOCERCA,
   {
     key: "delete-device",
     label: "Eliminar activo",
@@ -123,15 +135,7 @@ const ACCIONES_COMUNES = [
  * para tener sentido: desde una fila de tabla no habria donde mostrar la
  * ruta.
  */
-const ACCIONES_SOLO_MAPA = [
-  {
-    key: "route-to-geofence",
-    label: "Cómo llegar a una geocerca",
-    icon: "route",
-    requiresGeofenceView: true,
-    separator: true,
-  },
-]
+const ACCIONES_SOLO_MAPA = []
 
 export const CONTEXTOS = ["panel", "mapa"]
 

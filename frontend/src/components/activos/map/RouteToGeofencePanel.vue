@@ -82,9 +82,21 @@
         Calculando la ruta por calles…
       </p>
 
+      <!-- BUSCAR (30-12-2026, 9ed4cf8d): con muchas geocercas la lista no se recorre a ojo. -->
+      <label v-if="geocercas.length > 6" class="block border-b border-[#e6ebf3] px-3 py-2">
+        <span class="sr-only">Buscar geocerca</span>
+        <input
+          v-model="busqueda"
+          type="search"
+          placeholder="Buscar geocerca…"
+          data-prueba="ruta-buscar"
+          class="h-8 w-full rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[11px] font-semibold text-[#172033] outline-none focus:border-[#ff6600]"
+        />
+      </label>
       <div v-if="geocercas.length" class="min-h-0 flex-1 overflow-y-auto py-1">
+        <p v-if="!visibles.length" class="px-3 py-2 text-[10px] font-semibold text-slate-500">Ninguna geocerca se llama así.</p>
         <button
-          v-for="fila in geocercas"
+          v-for="fila in visibles"
           :key="fila.id"
           type="button"
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left transition hover:bg-[#eef3ff]"
@@ -95,13 +107,14 @@
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[11px] font-bold text-[#172033]">
               {{ fila.nombre }}
+              <span v-if="fila.id === geocercas[0]?.id" class="ml-1 rounded bg-emerald-50 px-1 py-px text-[8px] font-black uppercase tracking-[0.06em] text-emerald-700" data-prueba="ruta-mas-cercana">Más cercana</span>
             </span>
             <span v-if="fila.grupo" class="block truncate text-[9px] font-semibold text-slate-400">
               {{ fila.grupo }}
             </span>
           </span>
 
-          <span v-if="fila.distancia" class="shrink-0 text-[10px] font-black text-slate-500">
+          <span v-if="fila.distancia" class="shrink-0 rounded-md bg-[#f1f5f9] px-1.5 py-0.5 text-[10px] font-black text-[#102372]">
             {{ fila.distancia }}
           </span>
         </button>
@@ -157,6 +170,14 @@ const props = defineProps({
 })
 
 const emit = defineEmits(["cerrar", "elegir"])
+
+const busqueda = refMin("")
+const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+const visibles = computed(() => {
+  const q = sinTildes(busqueda.value).trim()
+  if (!q) return props.geocercas
+  return props.geocercas.filter((f) => sinTildes(`${f.nombre} ${f.grupo || ""}`).includes(q))
+})
 
 const nombreDelActivo = computed(() => {
   const activo = props.activo || {}

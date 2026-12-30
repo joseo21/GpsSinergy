@@ -857,6 +857,7 @@ const encuadrarTodos = () => {
 }
 
 defineExpose({
+  abrirRutaAGeocerca,
   applyTelemetryBatch: applyTelemetryBatchFromOutside,
   encuadrarTodos,
   editGeofenceSelection,

@@ -69,6 +69,11 @@ test("toda accion tiene clave y etiqueta, y las claves no se repiten", () => {
   }
 })
 
+test("«Cómo llegar» esta en el mapa Y en la tabla (30-12-2026, 9ed4cf8d)", () => {
+  assert.ok(claves("panel").includes("route-to-geofence"))
+  assert.ok(claves("mapa").includes("route-to-geofence"))
+})
+
 test("la accion del mapa exige permiso de geocercas", () => {
   const ruta = accionesDelMenu({ contexto: "mapa" }).find((a) => a.key === "route-to-geofence")
 

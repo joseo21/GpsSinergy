@@ -119,6 +119,7 @@
       :can-manage-assets="canManageAssets"
       :can-view-itineraries="canViewItineraries"
       :can-view-maintenance="canViewMaintenance"
+      :can-view-geofences="canViewGeofences"
       :has-active-daily-summary="hasActiveDailySummary"
       @close="closeDeviceContextMenu"
       @action="handleDeviceAction"
@@ -227,6 +228,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  canViewGeofences: { type: Boolean, default: false },
   canViewItineraries: {
     type: Boolean,
     default: false,
