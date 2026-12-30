@@ -3,6 +3,7 @@ import { computed } from "vue"
 import { useDebouncedValue } from "../ui/useDebouncedValue.js"
 import { normalizeText } from "../../utils/maintenance/maintenanceFormatUtils.js"
 import { getOrderStatusLabel } from "../../utils/maintenance/maintenanceUiUtils.js"
+import { entraEnMantenciones } from "./useMaintenanceCompanyScope.js"
 
 export function useMaintenanceOverviewFilters({
   maintenancePlanOrderStates,
@@ -37,7 +38,10 @@ export function useMaintenanceOverviewFilters({
   const filteredMaintenanceItems = computed(() => {
     const query = normalizeText(debouncedSearchTerm.value)
 
+    // La lista no muestra los que nunca reportaron, salvo con un plan u OT.
+    const conPlan = new Set(manualMaintenancePlans.value.map((plan) => String(plan.vehicleId ?? "")))
     return maintenanceItems.value.filter((item) => {
+      if (!entraEnMantenciones({ id: item.id, estado: item.neverReported ? "nunca" : item.estado }, conPlan)) return false
       if (selectedStatus.value !== "all" && !matchesStatus(item, selectedStatus.value)) return false
       if (selectedType.value !== "all" && item.type !== selectedType.value) return false
       if (selectedWorkshop.value !== "all" && item.workshop !== selectedWorkshop.value) {

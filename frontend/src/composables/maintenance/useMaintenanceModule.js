@@ -235,12 +235,6 @@ export const useMaintenanceModule = ({ assets, companies, route, canAccessFuncti
       assets,
       companies,
       route,
-      // Los vehiculos con un plan o una OT guardados no se esconden aunque
-      // nunca hayan reportado.
-      conRegistros: computed(() => new Set([
-        ...manualMaintenancePlans.value.map((plan) => String(plan.vehicleId ?? "")),
-        ...extraWorkOrders.value.map((orden) => String(orden.vehicleId ?? "")),
-      ].filter(Boolean))),
     })
 
   // QUIEN PUEDE ESCRIBIR, de la tabla UNICA de acciones (01-12-2026): el

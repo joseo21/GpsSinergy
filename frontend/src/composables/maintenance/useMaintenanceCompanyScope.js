@@ -1,8 +1,9 @@
 import { computed } from "vue"
 
 /*
- * LOS QUE NUNCA REPORTARON NO ENTRAN (29-12-2026, pendiente 0f4a2f56): ni en
- * la lista ni en el selector de planes nuevos. «asupero» (empresa Batman)
+ * LOS QUE NUNCA REPORTARON NO ENTRAN EN LA LISTA (29-12-2026, pendiente
+ * 0f4a2f56). El 30-12-2026 José revirtio la parte del SELECTOR: ahi siguen
+ * apareciendo al final, como decidio la tanda 6 (`utils/maintenance/nuncaReporto.js`). «asupero» (empresa Batman)
  * aparecia en Mantenciones estando «Nunca reportó» y en Sin reporte: sin
  * ningun reporte no tiene lectura con que medir un plan. Los que reportaron
  * alguna vez siguen, aunque esten offline. Y uno que ya TIENE un plan o una
@@ -29,12 +30,14 @@ export function useMaintenanceCompanyScope({ assets, companies, route, conRegist
     return currentCompany.value?.name || "Todas las empresas"
   })
 
+  // Todos, incluidos los que nunca reportaron: el selector de planes los
+  // ofrece al final como decidio la tanda 6 (30-12-2026, decision de José).
+  // La LISTA los esconde aparte (`useMaintenanceOverviewFilters`).
+  void conRegistros
   const scopedAssets = computed(() => {
-    const conDatos = conRegistros.value
-    const visibles = assets.value.filter((asset) => entraEnMantenciones(asset, conDatos))
-    if (!routeCompanyId.value) return visibles
+    if (!routeCompanyId.value) return assets.value
 
-    return visibles.filter((asset) => {
+    return assets.value.filter((asset) => {
       return String(asset.companyId) === routeCompanyId.value
     })
   })
