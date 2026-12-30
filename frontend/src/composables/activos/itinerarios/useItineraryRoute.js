@@ -7,7 +7,7 @@ import {
   precargarHistorial,
 } from "../../../services/activos/apiHistoryService.js"
 import { obtenerViajes, precargarViajes } from "../../../services/activos/apiViajesService.js"
-import { dentroDelHorario, recortarViajes, ventanasDelPeriodo } from "../../../utils/activos/ventanaHoraria.js"
+import { dentroDeVentanas, recortarViajes, ventanasDelPeriodo } from "../../../utils/activos/ventanaHoraria.js"
 
 const padTimePart = (value, size = 2) => {
   return String(value).padStart(size, "0")
@@ -495,7 +495,7 @@ export function useItineraryRoute({
           toDate: toDate.value,
         })
       })
-      .filter((point) => dentroDelHorario(point.timestamp, horas().horaDesde, horas().horaHasta))
+      .filter((point) => dentroDeVentanas(point.timestamp, ventanasDelPeriodo({ desde: fromDate.value, hasta: toDate.value, ...horas() })))
   }
 
   const getRoutePointsForAsset = (asset) => {

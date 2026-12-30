@@ -372,30 +372,8 @@
           />
         </div>
 
-        <!-- LA HORA, SEGUNDA FILA DEL PERIODO (30-12-2026, pendiente 77601450):
-             cada dia del periodo, de «Desde» a «Hasta» (hora de Chile; si Desde es
-             mayor, cruza la medianoche). Vacio = el dia completo. Vale para el
-             mapa, la tabla, los KPI, los graficos y las exportaciones. -->
-        <div class="flex flex-wrap items-end gap-2" data-prueba="filtro-hora">
-          <label class="flex min-w-[110px] flex-1 flex-col text-[10px] font-bold text-slate-500">
-            Hora desde
-            <CampoHora v-model="horaDesde" opcional etiqueta="Desde" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
-          </label>
-          <label class="flex min-w-[110px] flex-1 flex-col text-[10px] font-bold text-slate-500">
-            Hora hasta
-            <CampoHora v-model="horaHasta" opcional etiqueta="Hasta" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
-          </label>
-          <button
-            v-if="horaDesde || horaHasta"
-            type="button"
-            class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600] hover:text-[#ff6600]"
-            data-prueba="limpiar-hora"
-            @click="horaDesde = ''; horaHasta = ''"
-          >
-            Día completo
-          </button>
-          <span class="min-w-0 basis-full text-[10px] font-semibold text-slate-500" data-prueba="resumen-hora">{{ resumenDelHorario }}</span>
-        </div>
+        <!-- LA FECHA Y HORA del itinerario es el boton con calendario de la barra
+             de «Eventos del recorrido» (30-12-2026, pendiente be43e51b). -->
 
         <div
           v-if="formError"
@@ -555,13 +533,14 @@
           @update:chart-count="(n) => (cantidadGraficos = n)"
         />
 
-        <p
-          v-if="routeResult.rows.length && !filasDelHorario.length"
-          class="rounded-xl border border-[#d8dee8] bg-white px-3 py-6 text-center text-[11px] font-semibold text-slate-500"
+        <div
+          v-if="!filasDelHorario.length && hayFiltroDeHora(horaDesde, horaHasta)"
+          class="flex flex-col items-center gap-2 rounded-xl border border-[#d8dee8] bg-white px-3 py-6 text-center text-[11px] font-semibold text-slate-500"
           data-prueba="sin-eventos-hora"
         >
-          Ningún evento entre esas horas en el período.
-        </p>
+          Ningún evento entre esa fecha y hora.
+          <FiltroFechaHora v-bind="propsDelFiltro" @aplicar="aplicarFechaHora" @atajo="handleDateRangeSelection" />
+        </div>
         </div>
 
         <!-- LA DIVISION: el mismo estilo que la barra naranja entre el panel y el
@@ -600,7 +579,11 @@
           :geocercas="useGeofenceLocationAddress ? geofences : []"
           @select-point="selectPoint"
           @select-alerta="elegirAlerta"
-        />
+        >
+          <template #barra>
+            <FiltroFechaHora v-bind="propsDelFiltro" @aplicar="aplicarFechaHora" @atajo="handleDateRangeSelection" />
+          </template>
+        </ItineraryTable>
       </div>
 
       <ItineraryDaySummary
@@ -694,11 +677,11 @@
 <script setup>
 import { asegurarPreferencias, guardarPreferencia, leerPreferencia } from "../../../services/preferences/apiPreferencesAdapter.js"
 import CampoFecha from "../../ui/CampoFecha.vue"
-import CampoHora from "../../ui/CampoHora.vue"
 import { rutaEnKml, tramosParaKml } from "../../../utils/activos/rutaEnKml.js"
 import { descargarArchivo } from "../../../utils/descargarArchivo.js"
 import { nombreDeDescarga } from "../../../utils/reports/nombreDeDescarga.js"
-import { filtrarPorHora, horarioActivo } from "../../../utils/activos/filtroPorHora.js"
+import { hayFiltroDeHora } from "../../../utils/activos/ventanaHoraria.js"
+import FiltroFechaHora from "./FiltroFechaHora.vue"
 import { avisarPedido } from "../../../utils/red/pedidoCortado.js"
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute } from "vue-router"
@@ -1085,19 +1068,25 @@ const {
   activo: computed(() => activePanelView.value === "resumen-dia" && Boolean(routeResult.value)),
 })
 
-const filasDelHorario = computed(() => filtrarPorHora(routeResult.value?.rows || [], horaDesde.value, horaHasta.value))
-const resumenCortoDelHorario = computed(() =>
-  horarioActivo(horaDesde.value, horaHasta.value) ? `${horaDesde.value} a ${horaHasta.value} · ${filasDelHorario.value.length.toLocaleString("es-CL")} eventos` : "Sin filtro")
-const resumenDelHorario = computed(() => {
-  if (!horarioActivo(horaDesde.value, horaHasta.value)) {
-    return horaDesde.value || horaHasta.value
-      ? "Elige las dos horas (distintas); mientras, el día completo."
-      : "El día completo."
+// Los puntos ya vienen recortados a la fecha y hora (useItineraryRoute).
+const filasDelHorario = computed(() => routeResult.value?.rows || [])
+const propsDelFiltro = computed(() => ({
+  desde: fromDate.value,
+  hasta: toDate.value,
+  horaDesde: horaDesde.value,
+  horaHasta: horaHasta.value,
+  rango: dateRange.value,
+}))
+const aplicarFechaHora = ({ desde, hasta, horaDesde: hd, horaHasta: hh }) => {
+  if (desde !== fromDate.value || hasta !== toDate.value) {
+    dateRange.value = "custom"
+    fromDate.value = desde
+    toDate.value = hasta
   }
-  const cruza = horaDesde.value > horaHasta.value ? " (cruza la medianoche)" : ""
-  const eventos = routeResult.value ? ` · ${(routeResult.value.rows?.length || 0).toLocaleString("es-CL")} eventos` : ""
-  return `Cada día del período, de ${horaDesde.value} a ${horaHasta.value}${cruza}: mapa, tabla, KPI, gráficos y exportaciones${eventos}.`
-})
+  const conFiltro = hayFiltroDeHora(hd, hh)
+  horaDesde.value = conFiltro ? hd : ""
+  horaHasta.value = conFiltro ? hh : ""
+}
 // Cambiar la hora rehace el itinerario con lo ya cargado (no vuelve a pedir nada).
 watch([horaDesde, horaHasta], () => {
   if (routeResult.value) rebuildRouteResult()

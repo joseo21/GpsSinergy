@@ -117,28 +117,31 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     await visible('[data-prueba="abrir-vehiculos"]').click()
     await p.getByRole("button", { name: /^Buscar/ }).filter({ visible: true }).first().click()
     await p.waitForTimeout(2500)
-    // LA HORA ES DEL PERIODO DESDE EL 30-12-2026 (77601450): cada dia, de
-    // «Desde» a «Hasta», y vale para todo el itinerario (tabla incluida).
-    const filtro = visible('[data-prueba="filtro-hora"]')
-    await filtro.scrollIntoViewIfNeeded()
+    // LA FECHA Y HORA ES UN BOTON CON CALENDARIO desde el 30-12-2026 (be43e51b):
+    // del dia «Desde» a su hora al dia «Hasta» a su hora, para todo el itinerario.
+    const boton = visible('[data-prueba="boton-fecha-hora"]')
+    await boton.scrollIntoViewIfNeeded()
     const gps = async () => Number(((await p.getByText(/de [\d.]+ GPS/).filter({ visible: true }).first().innerText().catch(() => "")).match(/de ([\d.]+) GPS/) || [])[1]?.replace(/\./g, "") ?? -1)
     const kpis = async () => (await p.getByText(/movimiento/i).filter({ visible: true }).first().locator("xpath=ancestor::*[contains(., 'km')][1]").innerText().catch(() => "")).replace(/\s+/g, " ")
     const kpiAntes = await kpis()
     const total = await gps()
-    const sin = await filtro.locator('[data-prueba="resumen-hora"]').innerText()
-    const horas = filtro.locator('[data-prueba="hora"]')
+    const sin = (await boton.innerText()).trim()
+    await boton.click()
+    const panelFH = visible('[data-prueba="panel-fecha-hora"]')
+    const horas = panelFH.locator('[data-prueba="hora"]')
     // El recorrido simulado va de 09:00 a 09:39:30 (un punto cada 30 s).
     await horas.nth(0).selectOption("09")
     await horas.nth(1).selectOption("09")
-    await filtro.locator('[data-prueba="minutos"]').nth(1).selectOption("20")
+    await panelFH.locator('[data-prueba="minutos"]').nth(1).selectOption("20")
+    await panelFH.locator('[data-prueba="fh-aplicar"]').click()
     await p.waitForTimeout(800)
-    const con = await filtro.locator('[data-prueba="resumen-hora"]').innerText()
+    const con = (await visible('[data-prueba="boton-fecha-hora"]').innerText()).trim()
+    const punto = await p.locator('[data-prueba="fecha-hora-punto"]').filter({ visible: true }).count()
     const n = await gps()
-    const enResumen = Number((con.match(/([\d.]+) eventos/) || [])[1]?.replace(/\./g, "") ?? -2)
     const kpiDespues = await kpis()
     if (!kpiAntes || kpiAntes === kpiDespues) falla(`los KPI no cambian con la hora: «${kpiAntes}» → «${kpiDespues}»`)
-    if (sin !== "El día completo." || !/^Cada día del período, de 09:00 a 09:20/.test(con) || !(n > 0 && n < total) || enResumen !== n)
-      falla(`hora: «${sin}» -> «${con}» · la tabla pasó de ${total} a ${n} GPS`)
+    if (sin !== "Todo el período" || !/09:00–09:20$/.test(con) || !punto || !(n > 0 && n < total))
+      falla(`hora: «${sin}» -> «${con}» (punto ${punto}) · la tabla pasó de ${total} a ${n} GPS`)
     await p.screenshot({ path: `/salida/ff-hora-${nombre}.png` })
     // KML: por «Exportar» o, si el panel es angosto, por «Más».
     const exportar = p.getByRole("button", { name: /^Exportar/ }).filter({ visible: true })
@@ -148,7 +151,7 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     const [bajada] = await Promise.all([p.waitForEvent("download", { timeout: 10000 }), opcion.click()])
     const kml = readFileSync(await bajada.path(), "utf8")
     if (!/\.kml$/.test(bajada.suggestedFilename()) || !/<kml xmlns/.test(kml) || !/<LineString>/.test(kml) || !/Inicio · /.test(kml)) falla(`kml: ${bajada.suggestedFilename()} · ${kml.slice(0, 120)}`)
-    console.log(`  ${nombre.padEnd(9)} hora: «${con.split(",")[0]}» · KML ${bajada.suggestedFilename()} (${(kml.match(/,0/g) || []).length} coordenadas)`)
+    console.log(`  ${nombre.padEnd(9)} hora: «${con}» ${n}/${total} GPS · KML ${bajada.suggestedFilename()} (${(kml.match(/,0/g) || []).length} coordenadas)`)
   } catch (e) { falla(`itinerario: ${String(e.message).split("\n")[0]}`) }
 
   // ── f · Mantenciones: solo con planes ──

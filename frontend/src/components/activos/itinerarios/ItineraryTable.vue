@@ -72,6 +72,9 @@
           Orden
         </button>
 
+        <!-- La fecha y hora del itinerario (30-12-2026, be43e51b). -->
+        <slot name="barra" />
+
         <!-- GRÁFICOS Y PANTALLA COMPLETA EN LA BARRA (29-12-2026, Itinerarios). -->
         <button
           type="button"

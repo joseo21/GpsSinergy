@@ -1,16 +1,13 @@
 /*
- * LA HORA DEL ITINERARIO, PARA TODO (30-12-2026, pendiente 77601450).
- *
- * El mismo criterio que el filtro por hora de la tabla (28-12-2026,
- * `filtroPorHora.js`): la hora de CHILE entre «Desde» (incluida) y «Hasta»
- * (excluida), CADA DIA del periodo; si «Desde» es mayor que «Hasta» el horario
- * cruza la medianoche. Sin las dos horas, el dia completo. Lo que cambia es que
- * ahora vale para TODO el itinerario: los puntos (mapa, tabla, KPI, graficos y
- * exportaciones) y los viajes y detenciones, que se recortan a cada ventana
- * --uno que empieza antes o termina despues queda marcado `viene`/`sigue`--.
+ * LA FECHA Y HORA DEL ITINERARIO, PARA TODO (30-12-2026, pendientes 77601450 y
+ * be43e51b). El periodo va del dia «Desde» a su hora hasta el dia «Hasta» a su
+ * hora (ese minuto incluido), en hora de CHILE; 00:00 a 23:59 es el periodo
+ * completo. Vale para TODO el itinerario: los puntos (mapa, tabla, KPI,
+ * graficos y exportaciones) y los viajes y detenciones, que se recortan a la
+ * ventana --uno que empieza antes o termina despues queda marcado
+ * `viene`/`sigue`--.
  */
-import { inicioDelDiaDeChile, sumarDias } from "../diaDeChile.js"
-import { dentroDelHorario, horarioActivo } from "./filtroPorHora.js"
+import { inicioDelDiaDeChile } from "../diaDeChile.js"
 import { TIPO_DETENCION, TIPO_VIAJE } from "./viajesDelServidor.js"
 
 const minutosDe = (hhmm) => {
@@ -18,23 +15,40 @@ const minutosDe = (hhmm) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null
 }
 
-export { dentroDelHorario, horarioActivo }
+export const HORA_DESDE_DEFECTO = "00:00"
+export const HORA_HASTA_DEFECTO = "23:59"
 
-/** Las ventanas [inicio, fin) de cada dia del periodo (ms), o null sin horario. */
+/** ¿Las horas recortan algo? (00:00 a 23:59, o vacias, es el periodo completo) */
+export const hayFiltroDeHora = (horaDesde, horaHasta) => {
+  const a = minutosDe(horaDesde || HORA_DESDE_DEFECTO), b = minutosDe(horaHasta || HORA_HASTA_DEFECTO)
+  return a !== null && b !== null && !(a === 0 && b === 1439)
+}
+
+/*
+ * DESDE EL 30-12-2026 (pendiente be43e51b) LA VENTANA ES CONTINUA: del dia
+ * «Desde» a su hora hasta el dia «Hasta» a su hora (ese minuto incluido). Asi
+ * lo pide el filtro de fecha y hora del itinerario. Devuelve una lista de una
+ * ventana (o null sin filtro) para que `recortarViajes` no cambie.
+ */
 export const ventanasDelPeriodo = ({ desde, hasta, horaDesde, horaHasta } = {}) => {
-  if (!horarioActivo(horaDesde, horaHasta) || !desde || !hasta) return null
-  const a = minutosDe(horaDesde), b = minutosDe(horaHasta)
-  const ventanas = []
-  // Si cruza la medianoche, la del dia anterior al primero tambien muerde el periodo.
-  let dia = a > b ? sumarDias(desde, -1) : String(desde).slice(0, 10)
-  for (let i = 0; i < 400 && dia <= String(hasta).slice(0, 10); i += 1, dia = sumarDias(dia, 1)) {
-    const base = inicioDelDiaDeChile(dia)
-    if (!base) break
-    const inicio = base.getTime() + a * 60000
-    const fin = a < b ? base.getTime() + b * 60000 : inicioDelDiaDeChile(sumarDias(dia, 1)).getTime() + b * 60000
-    ventanas.push({ inicio, fin })
-  }
-  return ventanas
+  if (!desde || !hasta || !hayFiltroDeHora(horaDesde, horaHasta)) return null
+  const a = minutosDe(horaDesde || HORA_DESDE_DEFECTO), b = minutosDe(horaHasta || HORA_HASTA_DEFECTO)
+  const d = inicioDelDiaDeChile(desde), h = inicioDelDiaDeChile(hasta)
+  if (!d || !h) return null
+  return [{ inicio: d.getTime() + a * 60000, fin: h.getTime() + (b + 1) * 60000 }]
+}
+
+/** Si el instante cae en alguna ventana (sin ventanas: siempre). */
+export const dentroDeVentanas = (instante, ventanas) => {
+  if (!ventanas) return true
+  const t = instante instanceof Date ? instante.getTime() : Date.parse(instante || "")
+  return !Number.isNaN(t) && ventanas.some((v) => t >= v.inicio && t < v.fin)
+}
+
+/** «Desde» va antes que «Hasta». */
+export const errorDeVentana = (args) => {
+  const v = ventanasDelPeriodo(args)
+  return v && v[0].fin <= v[0].inicio ? "La fecha y hora «Hasta» tiene que ser posterior a «Desde»." : ""
 }
 
 const ms = (v) => {
