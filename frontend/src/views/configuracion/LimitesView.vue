@@ -642,12 +642,13 @@ input:disabled {
 .limits-input-group input { width: 100%; max-width: 280px; min-width: 0; height: 38px; box-sizing: border-box; border: 1px solid #cfd8e6; border-radius: 6px; color: #102372; background: white; padding: 6px 12px; font-size: 17px; font-weight: 700; }
 .limits-input-group > span { flex-shrink: 0; font-size: 13px; }
 .limits-workspace { padding: 16px; }
-.limits-editor-layout { grid-template-columns: minmax(350px, 34.5%) minmax(0, 1fr); gap: 16px; }
+/* Mas angosto (30-12-2026, limits-0): era minmax(350px, 34.5%). */
+.limits-editor-layout { grid-template-columns: minmax(300px, 28%) minmax(0, 1fr); gap: 16px; }
 .limits-list-heading, .limits-type-option { grid-template-columns: minmax(0, 1fr) 20% 19% 12px; }
 .limits-type-list { padding: 8px; }
 .limits-list-heading { min-height: 36px; padding: 4px 14px; }
 .limits-type-option { min-height: 78px; padding: 12px 14px; }
-.limits-type-name img { width: 84px; height: 60px; }
+.limits-type-name img { width: 64px; height: 46px; }
 .limits-type-name { gap: 16px; }
 .limits-detail { padding: 24px 18px; }
 .limits-detail-heading { min-height: 56px; margin: 0 0 16px; }

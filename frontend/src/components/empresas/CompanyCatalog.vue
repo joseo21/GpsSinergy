@@ -16,7 +16,10 @@
         </p>
       </div>
 
+      <!-- En la TABLA se ordena desde el encabezado (companies-3, 30-12-2026);
+           el selector queda para la vista de tarjetas, que no tiene encabezado. -->
       <div class="flex flex-wrap items-center gap-2">
+        <template v-if="viewMode !== 'table'">
         <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-400">
           Ordenar por
         </span>
@@ -57,6 +60,7 @@
             />
           </svg>
         </button>
+        </template>
 
         <div class="flex overflow-hidden rounded-lg border border-[#d8dee8]">
           <button
@@ -131,8 +135,11 @@
           <tr class="border-b border-[#edf1f5] bg-[#f8fafc]">
             <th
               class="px-4 py-3.5 text-left text-[10px] font-black uppercase tracking-[0.08em] text-slate-400"
+              :aria-sort="ariaSort('name')"
             >
-              Empresa
+              <button type="button" class="inline-flex items-center gap-1 uppercase tracking-[0.08em] hover:text-[#102372]" data-prueba="empresas-orden-name" @click="ordenarPor('name')">
+                Empresa<span aria-hidden="true" class="text-[#ff6600]">{{ flechaDe('name') }}</span>
+              </button>
             </th>
 
             <th
@@ -149,20 +156,29 @@
 
             <th
               class="px-4 py-3.5 text-left text-[10px] font-black uppercase tracking-[0.08em] text-slate-400"
+              :aria-sort="ariaSort('status')"
             >
-              Estado
+              <button type="button" class="inline-flex items-center gap-1 uppercase tracking-[0.08em] hover:text-[#102372]" data-prueba="empresas-orden-status" @click="ordenarPor('status')">
+                Estado<span aria-hidden="true" class="text-[#ff6600]">{{ flechaDe('status') }}</span>
+              </button>
             </th>
 
             <th
               class="px-4 py-3.5 text-center text-[10px] font-black uppercase tracking-[0.08em] text-slate-400"
+              :aria-sort="ariaSort('assets')"
             >
-              Activos
+              <button type="button" class="inline-flex items-center gap-1 uppercase tracking-[0.08em] hover:text-[#102372]" data-prueba="empresas-orden-assets" @click="ordenarPor('assets')">
+                Activos<span aria-hidden="true" class="text-[#ff6600]">{{ flechaDe('assets') }}</span>
+              </button>
             </th>
 
             <th
               class="px-4 py-3.5 text-center text-[10px] font-black uppercase tracking-[0.08em] text-slate-400"
+              :aria-sort="ariaSort('users')"
             >
-              Usuarios
+              <button type="button" class="inline-flex items-center gap-1 uppercase tracking-[0.08em] hover:text-[#102372]" data-prueba="empresas-orden-users" @click="ordenarPor('users')">
+                Usuarios<span aria-hidden="true" class="text-[#ff6600]">{{ flechaDe('users') }}</span>
+              </button>
             </th>
 
             <!-- Sin «Reportes base» (decision del usuario, 18-11-2026): en su diseño es una lista informativa sin nada que configurar, y aca no hay ese dato por empresa. Lo que no funciona no aparece. -->
@@ -510,7 +526,7 @@ const props = defineProps({
   },
 })
 
-defineEmits([
+const emit = defineEmits([
   "create-company",
   "configure-company",
   "enter-company",
@@ -523,6 +539,18 @@ defineEmits([
   "next-page",
   "go-to-page",
 ])
+
+// ORDENAR DESDE EL ENCABEZADO (30-12-2026, companies-3): la misma columna da
+// vuelta el orden; otra empieza ascendente.
+const ordenarPor = (clave) => {
+  if (props.sortKey === clave) emit("update:sort-direction", props.sortDirection === "asc" ? "desc" : "asc")
+  else {
+    emit("update:sort-key", clave)
+    emit("update:sort-direction", "asc")
+  }
+}
+const flechaDe = (clave) => (props.sortKey === clave ? (props.sortDirection === "asc" ? "▲" : "▼") : "")
+const ariaSort = (clave) => (props.sortKey === clave ? (props.sortDirection === "asc" ? "ascending" : "descending") : "none")
 
 const locationLabel = (company) => {
   return [company.city, company.region].filter(Boolean).join(", ") || "Sin ubicación"

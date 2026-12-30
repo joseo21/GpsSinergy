@@ -727,10 +727,8 @@ const tabs = [
     id: "accesses",
     label: "Accesos",
   },
-  {
-    id: "audit",
-    label: "Auditoría",
-  },
+  // Sin «Auditoría» (users-4, 30-12-2026): esta en Administracion -> Auditoria,
+  // filtrable por persona. Para volver, agregar { id: "audit", label: "Auditoría" }.
 ]
 
 const activeTab = ref("summary")

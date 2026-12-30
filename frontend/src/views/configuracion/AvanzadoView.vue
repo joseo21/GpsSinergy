@@ -207,12 +207,14 @@
                         {{ draft[field.id] === "" ? "" : field.unit }}</span
                       >
                     </p>
+                    <!-- SIEMPRE A LA VISTA (30-12-2026, advanced-3): el valor de fábrica
+                         junto al de cada parámetro, también cuando es el vigente. -->
                     <p
-                      v-if="!isFactoryValue(field)"
                       :id="field.id + '-factory'"
                       class="advanced-factory-hint"
+                      data-prueba="avanzado-fabrica"
                     >
-                      De fábrica: {{ fabrica[field.id] }} {{ field.unit }}
+                      De fábrica: {{ numeroDeFabrica(fabrica[field.id]) }} {{ field.unit }}{{ isFactoryValue(field) ? " (vigente)" : "" }}
                     </p>
                     <p v-if="errors[field.id]" :id="field.id + '-error'" class="advanced-error">
                       {{ errors[field.id] }}
@@ -224,7 +226,8 @@
                   class="advanced-reset-group"
                   :disabled="!editable || !ready || groupStates[group.id].factory"
                   :title="
-                    'Restablecer ' + groupPresentation[group.id].title + ' a valores de fábrica'
+                    'Restablecer ' + groupPresentation[group.id].title + ' a valores de fábrica: ' +
+                    group.fields.map((f) => `${numeroDeFabrica(fabrica[f.id])} ${f.unit}`).join(' · ')
                   "
                   :aria-label="
                     'Restablecer ' + groupPresentation[group.id].title + ' a valores de fábrica'
@@ -377,6 +380,9 @@
 </template>
 
 <script setup>
+// El valor de fabrica en formato chileno, con los decimales que tiene.
+const numeroDeFabrica = (n) =>
+  n === null || n === undefined || n === "" ? "—" : formatearNumero(Number(n), { decimales: (String(n).split(".")[1] || "").length })
 import LecturasInicialesImport from "../../components/configuracion/LecturasInicialesImport.vue"
 import CampoNumero from "../../components/ui/CampoNumero.vue"
 /*

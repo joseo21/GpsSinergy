@@ -95,7 +95,8 @@
                 </span>
               </label>
 
-              <label class="grid gap-1">
+              <!-- Al CREAR no se elige (companies-4, 30-12-2026): toda empresa nace activa. -->
+              <label v-if="mode === 'edit'" class="grid gap-1" data-prueba="empresa-estado">
                 <span class="text-[9px] font-black uppercase text-[#FF6600]">
                   Estado operativo
                 </span>

@@ -90,7 +90,7 @@
         class="border-b border-[#edf1f5] last:border-b-0"
       >
         <div
-          class="usuarios-fila grid h-11 grid-cols-[minmax(270px,1.35fr)_minmax(145px,0.7fr)_minmax(220px,1fr)_minmax(135px,0.65fr)_minmax(170px,0.8fr)_130px_100px] items-center gap-4 border-b border-[#edf1f5] bg-[#fafbfc] px-5"
+          class="usuarios-fila grid h-11 grid-cols-[minmax(270px,1.35fr)_minmax(145px,0.7fr)_minmax(220px,1fr)_minmax(135px,0.65fr)_minmax(170px,0.8fr)_130px_140px] items-center gap-4 border-b border-[#edf1f5] bg-[#fafbfc] px-5"
         >
           <span class="table-header">Usuario</span>
           <span class="table-header col-rol">Rol</span>
@@ -104,7 +104,7 @@
         <div
           v-for="row in userRows"
           :key="row.key"
-          class="usuarios-fila group relative grid min-h-[72px] grid-cols-[minmax(270px,1.35fr)_minmax(145px,0.7fr)_minmax(220px,1fr)_minmax(135px,0.65fr)_minmax(170px,0.8fr)_130px_100px] items-center gap-4 border-b border-[#edf1f5] px-5 text-left transition last:border-b-0 hover:bg-[#fafbfc]"
+          class="usuarios-fila group relative grid min-h-[72px] grid-cols-[minmax(270px,1.35fr)_minmax(145px,0.7fr)_minmax(220px,1fr)_minmax(135px,0.65fr)_minmax(170px,0.8fr)_130px_140px] items-center gap-4 border-b border-[#edf1f5] px-5 text-left transition last:border-b-0 hover:bg-[#fafbfc]"
           :class="isSelectedUser(row.user.id) ? 'bg-[#f7f9ff]' : 'bg-white'"
           :data-prueba="`usuario-${row.user.id}`"
         >
@@ -198,12 +198,13 @@
             </button>
             <button
               type="button"
-              class="grid h-9 w-9 cursor-pointer place-items-center rounded-md border border-[#d8dee8] bg-white text-[#102372] transition hover:bg-[#eef3ff]"
-              aria-label="Ver detalle"
-              title="Ver detalle"
+              class="grid h-9 cursor-pointer place-items-center rounded-md border border-[#d8dee8] bg-white text-[#102372] transition hover:bg-[#eef3ff]"
+              title="Ver detalles del usuario"
+              data-prueba="usuario-ver-detalles"
               @click="$emit('select-user', row.user.id)"
             >
-              <span class="text-lg font-black leading-none">⋮</span>
+              <!-- «Ver detalles» en vez de «⋮» (users-6, 30-12-2026). -->
+              <span class="whitespace-nowrap px-2 text-[11px] font-black">Ver detalles</span>
             </button>
           </span>
         </div>
@@ -298,7 +299,7 @@
               @click="$emit('select-user', row.user.id)"
             >
               <SvgIcon name="eye" class="h-4 w-4" />
-              Ver detalle
+              Ver detalles
             </button>
             <button
               v-if="canEditUsers && (!row.user.isPlatformAdmin || canEditPlatformAdmins)"
@@ -699,9 +700,10 @@ const getStatusClass = (status) => {
 /*
  * LA CAPA RESPONSIVA (la regla de las pantallas copiadas): sin barra
  * horizontal y con Acciones siempre a la vista. Decide el ancho de la
- * LISTA, no el de la pantalla. Su grilla completa pide 1.306 px (los pisos
- * de las siete columnas, los huecos y el relleno), asi que por debajo de
- * 1.320 Accesos y Ultimo acceso pasan a la celda del usuario, y por debajo
+ * LISTA, no el de la pantalla. Su grilla completa pide 1.346 px (los pisos
+ * de las siete columnas, los huecos y el relleno; «Ver detalles» desde el
+ * 30-12-2026), asi que por debajo de
+ * 1.360 Accesos y Ultimo acceso pasan a la celda del usuario, y por debajo
  * de 860 tambien Rol y Empresa. Va sin capa, asi que gana sobre las utilidades de Tailwind.
  */
 .usuarios-lista {
@@ -713,9 +715,9 @@ const getStatusClass = (status) => {
   display: none;
 }
 
-@container lista-usuarios (max-width: 1319px) {
+@container lista-usuarios (max-width: 1359px) {
   .usuarios-fila {
-    grid-template-columns: minmax(220px, 1.4fr) minmax(120px, 0.7fr) minmax(150px, 1fr) 110px 92px;
+    grid-template-columns: minmax(220px, 1.4fr) minmax(120px, 0.7fr) minmax(150px, 1fr) 110px 132px;
     gap: 12px;
   }
 
@@ -731,7 +733,7 @@ const getStatusClass = (status) => {
 
 @container lista-usuarios (max-width: 859px) {
   .usuarios-fila {
-    grid-template-columns: minmax(0, 1fr) 104px 92px;
+    grid-template-columns: minmax(0, 1fr) 104px 132px;
   }
 
   .usuarios-fila > .col-rol,

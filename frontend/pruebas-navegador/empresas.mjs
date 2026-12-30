@@ -100,8 +100,8 @@ console.log("  la lista: las tres empresas de la API, con los activos y usuarios
 await p.getByRole("button", { name: /Nueva empresa/ }).first().click()
 const editor = p.locator(".company-editor-dialog")
 await editor.waitFor({ timeout: 5000 })
-assert.ok(await editor.locator("select").first().isDisabled(), "el estado apagado: nace activa")
-assert.match(await editor.innerText(), /nace activa/, "y dice por qué")
+// companies-4 (30-12-2026): al crear no se muestra «Estado operativo»; toda empresa nace activa.
+assert.equal(await editor.locator('[data-prueba="empresa-estado"]').count(), 0, "al crear no se elige el estado")
 // REGION Y COMUNA SE ELIGEN (28-12-2026, companies-1): la comuna espera a la region.
 assert.ok(await editor.locator('[data-prueba="empresa-comuna"]').isDisabled(), "sin region, la comuna esta apagada")
 await editor.locator('[data-prueba="empresa-region"]').selectOption("Atacama")

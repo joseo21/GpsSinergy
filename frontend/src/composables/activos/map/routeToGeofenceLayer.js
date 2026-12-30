@@ -10,7 +10,10 @@
 
 import L from "leaflet"
 
-const COLOR = "#ff6600"
+// VIOLETA Y PUNTEADO (30-12-2026, geofences-5): el naranja era el del
+// recorrido del itinerario y el de la marca, y las dos lineas se confundian.
+// Para volver: "#ff6600" y sin `dashArray` en la linea principal.
+const COLOR = "#7c3aed"
 const COLOR_HALO = "#ffffff"
 
 export const crearDibujanteDeRuta = (leafletMap) => {
@@ -36,7 +39,7 @@ export const crearDibujanteDeRuta = (leafletMap) => {
       // El halo blanco debajo: la linea naranja sola se pierde sobre el
       // satelital y sobre las calles amarillas del mapa estandar.
       L.polyline(linea, { color: COLOR_HALO, weight: 8, opacity: 0.9 }),
-      L.polyline(linea, { color: COLOR, weight: 4, opacity: 0.95 }),
+      L.polyline(linea, { color: COLOR, weight: 4, opacity: 0.95, dashArray: "10 6" }),
       L.circleMarker([ruta.destino.lat, ruta.destino.lng], {
         radius: 7,
         color: COLOR_HALO,
