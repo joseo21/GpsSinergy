@@ -15,8 +15,13 @@ import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
 
 const BASE = "/api/variables-calculadas"
 
-/** Las definiciones, los equipos, los modelos y los nombres reservados. */
-export const traerVariables = () => pedirAutenticado(BASE)
+/**
+ * Las definiciones, los equipos, los modelos y los nombres reservados.
+ * CON LA EMPRESA (30-12-2026, pendiente e979de0a): sin ella la API contestaba
+ * la flota de otra empresa. La lista de vehiculos es la de `companyId`.
+ */
+export const traerVariables = (companyId) =>
+  pedirAutenticado(companyId ? `${BASE}?companyId=${encodeURIComponent(companyId)}` : BASE)
 
 /**
  * La fórmula corrida sobre las ÚLTIMAS LECTURAS REALES de un equipo,

@@ -206,8 +206,14 @@
       </div>
     </Teleport>
 
+    <!-- ENCIMA DEL DETALLE (30-12-2026, pendiente 0c12e6cf): el detalle va al
+         `body` en la capa 4100, asi que el editor tambien va al `body` y en
+         4200 (`capa`): se ve entero, su fondo tapa el detalle y al cerrarlo
+         queda el detalle del mismo usuario. -->
+    <Teleport to="body">
     <UserEditorModal
       v-if="showEditorModal"
+      :capa="4200"
       :model-value="showEditorModal"
       :mode="editorMode"
       :draft-user="draftUser"
@@ -223,6 +229,7 @@
       @close="closeEditorModal"
       @save="handleSaveUserFromModal"
     />
+    </Teleport>
 
     <QuitarAccesoModal
       :abierto="Boolean(accesoAQuitar)"

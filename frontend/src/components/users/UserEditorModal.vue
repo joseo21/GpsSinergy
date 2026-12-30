@@ -1,7 +1,8 @@
 <template>
   <div
     v-if="modelValue"
-    class="fixed inset-0 z-[2100] flex items-end justify-center bg-slate-950/45 p-2 sm:items-center"
+    class="fixed inset-0 flex items-end justify-center bg-slate-950/45 p-2 sm:items-center"
+    :style="{ zIndex: capa }"
     v-cuadro="{ cerrar, conCambios: () => borradorTocado(props.draftUser, inicial) }"
   >
     <section
@@ -185,6 +186,8 @@ import {
 } from "../../utils/users/borradorDeUsuario.js"
 
 const props = defineProps({
+  // La capa: 2100 por defecto; 4200 cuando se abre encima del detalle (franja de dialogos, style.css).
+  capa: { type: Number, default: 2100 },
   modelValue: { type: Boolean, default: false },
   mode: { type: String, default: "create" },
   draftUser: { type: Object, required: true },

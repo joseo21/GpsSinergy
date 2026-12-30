@@ -800,6 +800,16 @@
               <span class="text-[10px] font-semibold text-slate-500">
                 de {{ visibles.length }} en la lista
               </span>
+              <!-- LOS QUE NO ESTAN EN ESTA LISTA (pendiente e979de0a): una variable
+                   alcanza equipos de cualquier empresa; se nombran, no son un numero. -->
+              <span
+                v-if="elegidosFuera.length"
+                class="text-[10px] font-bold text-amber-700"
+                data-prueba="variables-elegidos-fuera"
+                :title="elegidosFuera.map((e) => `${e.nombre} (${e.empresa})`).join('\n')"
+              >
+                · {{ elegidosFuera.length }} de {{ empresasFuera }}: {{ elegidosFuera.slice(0, 3).map((e) => e.nombre).join(", ") }}{{ elegidosFuera.length > 3 ? "…" : "" }}
+              </span>
               <button
                 type="button"
                 class="ml-auto h-7 cursor-pointer rounded-lg bg-[#102372] px-2.5 text-[9px] font-black text-white disabled:cursor-not-allowed disabled:bg-slate-300"
@@ -1333,6 +1343,8 @@ import {
   traerVariables,
   traerVersiones,
 } from "../../../services/activos/variablesCalculadasService.js"
+import { useRoute } from "vue-router"
+import { empresaActiva } from "../../../services/reports/empresaActiva.js"
 
 /*
  * `shallowRef` no hace falta acá: son unas pocas definiciones y el editor
@@ -1730,9 +1742,22 @@ const entradasDe = (f) =>
     .map(([k, v]) => `${k}=${v === null ? "—" : v}`)
     .join("  ") || "—"
 
+// Los elegidos que no estan en la lista de esta empresa, con su nombre y empresa.
+const elegidosFuera = computed(() => {
+  const enLista = new Set((catalogo.value?.equipos || []).map((e) => String(e.deviceId)))
+  const datos = catalogo.value?.equiposElegidos || {}
+  return (editando.value?.alcance === "equipos" ? editando.value.equipos : [])
+    .filter((id) => !enLista.has(String(id)))
+    .map((id) => ({ id, nombre: datos[String(id)]?.nombre || `equipo ${id}`, empresa: datos[String(id)]?.empresa || "otra empresa" }))
+})
+const empresasFuera = computed(() => {
+  const nombres = [...new Set(elegidosFuera.value.map((e) => e.empresa))]
+  return nombres.length === 1 ? nombres[0] : `${nombres.length} empresas`
+})
+
 const cargar = async () => {
   try {
-    const r = await traerVariables()
+    const r = await traerVariables(empresaActiva())
     variables.value = r.variables || []
     catalogo.value = r
   } catch (error) {
@@ -2096,6 +2121,9 @@ const verVersiones = async (v) => {
 }
 
 onMounted(cargar)
+// Otra empresa en la direccion: otra flota (pendiente e979de0a).
+const rutaActual = useRoute()
+watch(() => rutaActual?.params?.empresaId, (nueva, vieja) => { if (nueva && nueva !== vieja) cargar() })
 </script>
 
 <style scoped>

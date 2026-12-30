@@ -73,7 +73,7 @@
                 />
               </label>
 
-              <label class="grid gap-1">
+              <label class="grid content-start gap-1">
                 <span class="text-[9px] font-black uppercase text-[#FF6600]">RUT</span>
                 <input
                   :disabled="!!bloqueados.rut"
@@ -90,13 +90,15 @@
                   :class="erroresDeCampo.rut ? '!border-rose-400' : ''"
                   @input="updateField('rut', $event.target.value, $event.target)"
                 />
-                <span v-if="erroresDeCampo.rut" data-prueba="empresa-rut-error" role="alert" class="text-[11px] font-bold text-rose-700">
-                  {{ erroresDeCampo.rut }}
+                <!-- EL LUGAR DEL MENSAJE ESTA RESERVADO (30-12-2026, pendiente 85cb8203):
+                     aparecer o desaparecer no mueve ningun control. -->
+                <span class="min-h-[30px] text-[11px] font-bold leading-[15px] text-rose-700" aria-live="polite">
+                  <span v-if="erroresDeCampo.rut" data-prueba="empresa-rut-error" role="alert">{{ erroresDeCampo.rut }}</span>
                 </span>
               </label>
 
               <!-- Al CREAR no se elige (companies-4, 30-12-2026): toda empresa nace activa. -->
-              <label v-if="mode === 'edit'" class="grid gap-1" data-prueba="empresa-estado">
+              <label v-if="mode === 'edit'" class="grid content-start gap-1" data-prueba="empresa-estado">
                 <span class="text-[9px] font-black uppercase text-[#FF6600]">
                   Estado operativo
                 </span>
