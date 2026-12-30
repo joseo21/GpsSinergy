@@ -44,6 +44,9 @@ import { recargarGeocercas } from "./services/activos/apiGeofencesAdapter.js"
 import { recargarReportes } from "./services/reports/apiReportsAdapter.js"
 import { catalogosSonDe, marcarCatalogosDe } from "./services/reports/empresasACargar.js"
 import { preloadPrivateRouteViews } from "./router"
+import { asegurarPreferencias, leerPreferencia } from "./services/preferences/apiPreferencesAdapter.js"
+import { aplicarFuente } from "./services/fuentes/aplicarFuente.js"
+import { CLAVE_FUENTE } from "./utils/fuentes.js"
 
 const route = useRoute()
 const router = useRouter()
@@ -159,6 +162,14 @@ watch(isAuthenticated, (ahora, antes) => {
   borrarDatosDeSesion()
   window.location.replace(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
 }, { flush: "post" })
+
+// LA FUENTE DE LA PERSONA (30-12-2026, funcion b4b7252a): al entrar se lee
+// su preferencia del servidor y se aplica en toda la plataforma.
+watch(isAuthenticated, async (si) => {
+  if (!si) return
+  await asegurarPreferencias()
+  aplicarFuente(leerPreferencia(CLAVE_FUENTE))
+}, { immediate: true })
 
 watch(cuentaSuspendida, (suspension) => {
   if (suspension && !isPublicRoute.value) router.replace({ name: "Login" })

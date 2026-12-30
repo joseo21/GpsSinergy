@@ -159,26 +159,11 @@ const stats = computed(() => [
     filter: "nunca",
   },
   /*
-   * VA AL FINAL Y NO ENTRE LOS ESTADOS.
-   *
-   * Online, Ruta, Detenido, Espera y Offline son EL ESTADO del equipo y
-   * son excluyentes: suman la flota. «Alertas» no es un estado -- un
-   * vehiculo con alerta esta ademas en ruta o detenido -- asi que
-   * metido entre ellos haria que los cinco dejaran de sumar.
-   *
-   * Y cuenta solo PENDIENTES: una cerrada ya se atendio, y contarla
-   * dejaria el numero clavado para siempre. Las historicas tampoco
-   * entran, que es lo que hace que un pase retroactivo sobre 94 dias no
-   * deje este contador en 102.
+   * SIN EL CONTADOR «ALERTAS» (30-12-2026, pendiente map-1): las alertas se
+   * ven en la marca sobre el icono de cada vehiculo, con su resumen, y en la
+   * Bandeja. Para volver, el elemento con `filter: "alertas"` y
+   * `value: props.vehiculosConAlertas` (git: 30-12-2026).
    */
-  {
-    label: "Vehículos con alertas pendientes",
-    shortLabel: "Alertas",
-    value: props.vehiculosConAlertas,
-    dot: "bg-[#b91c1c]",
-    valueClass: "text-[#b91c1c]",
-    filter: "alertas",
-  },
 ])
 </script>
 

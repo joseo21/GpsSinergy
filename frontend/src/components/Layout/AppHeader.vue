@@ -204,62 +204,17 @@
             Es la UNICA que carga el resumen: el contador del menu lee el
             mismo estado de modulo.
           -->
-          <RouterLink
+          <!-- DESDE EL 30-12-2026 ABRE UN PANEL (funcion a454695b): ver
+               CampanaDeNotificaciones.vue. -->
+          <CampanaDeNotificaciones
             v-if="rutaDeAlertas"
-            :to="rutaDeAlertas"
-            data-prueba="campana-alertas"
-            class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-white acostado:h-10 acostado:w-10 compacta:h-10 compacta:w-10 transition-all duration-200 hover:border-white/20 hover:bg-white/[0.08]"
-            :aria-label="
-              alertasPendientes
-                ? `Alertas: ${alertasPendientes} sin atender`
-                : 'Alertas: ninguna sin atender'
-            "
-            :title="tituloDeLaCampana"
-          >
-            <svg
-              width="19"
-              height="19"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-
-            <!--
-              El punto rojo NO reemplaza al numero: dice CUANTAS, porque
-              «hay alertas» y «hay once alertas» se atienden distinto.
-              Arriba de 99 se recorta, que es cuando el numero exacto ya
-              no cambia ninguna decision.
-            -->
-            <span
-              v-if="alertasPendientes"
-              data-prueba="campana-contador"
-              class="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[9px] font-black leading-none text-white shadow-sm"
-              :class="alertasCriticas ? 'bg-[#dc2626]' : 'bg-[#ff6600]'"
-            >
-              {{ alertasPendientes > 99 ? "99+" : alertasPendientes }}
-            </span>
-
-            <!--
-              EL PUNTO AMBAR: hay alertas que se supieron TARDE. Es una
-              marca y no un segundo número: en un botón de 48 px dos
-              contadores no se leen, y lo que cambia la decisión es que
-              exista, no cuántas. El cuántas está en el title y en la
-              tira de la bandeja.
-            -->
-            <span
-              v-if="alertasTarde"
-              data-prueba="campana-atraso"
-              class="absolute -bottom-0.5 -right-0.5 h-[9px] w-[9px] rounded-full
-                     border border-[#102372] bg-[#f59e0b] shadow-sm"
-            />
-          </RouterLink>
+            :ruta-de-alertas="rutaDeAlertas"
+            :empresa-id="rutaDeAlertas.split('/')[2] || ''"
+            :pendientes="alertasPendientes"
+            :criticas="alertasCriticas"
+            :tarde="alertasTarde"
+            :titulo="tituloDeLaCampana"
+          />
 
           <div v-if="currentUser" class="relative z-40 shrink-0">
             <button
@@ -339,6 +294,22 @@
                       <span class="text-[11px] text-gray-300 group-hover:text-white/90">
                         Qué te llega y darte de baja
                       </span>
+                    </div>
+                  </button>
+
+                  <!-- PREFERENCIAS (30-12-2026, funcion b4b7252a): la fuente. -->
+                  <button
+                    class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white transition-all duration-200 hover:bg-white/10"
+                    type="button"
+                    data-prueba="abrir-preferencias"
+                    @click="abrirPreferencias"
+                  >
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 transition-colors duration-200 group-hover:bg-white/15">
+                      <span class="text-[13px] font-black" aria-hidden="true">Aa</span>
+                    </div>
+                    <div class="flex flex-col items-start leading-tight">
+                      <span class="font-medium">Preferencias</span>
+                      <span class="text-[11px] text-gray-300 group-hover:text-white/90">La fuente de la plataforma</span>
                     </div>
                   </button>
 
@@ -426,6 +397,7 @@
     </header>
 
     <MisAvisosCorreoModal v-model="misAvisosAbierto" />
+    <PreferenciasModal v-model="preferenciasAbiertas" />
     <ConfirmDialog
       v-model="mostrarAvisoDeCambios"
       variant="warning"
@@ -443,6 +415,7 @@
 </template>
 
 <script setup>
+import CampanaDeNotificaciones from "./CampanaDeNotificaciones.vue"
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { avisar } from "../../composables/ui/avisoFlotante.js"
 import { useRoute, useRouter } from "vue-router"
@@ -474,6 +447,7 @@ import HeaderGlobalSearch from "./HeaderGlobalSearch.vue"
 import WorkspaceSelector from "./WorkspaceSelector.vue"
 import ConfirmDialog from "../ui/ConfirmDialog.vue"
 import MisAvisosCorreoModal from "../correo/MisAvisosCorreoModal.vue"
+import PreferenciasModal from "./PreferenciasModal.vue"
 import SvgIcon from "../icons/SvgIcon.vue"
 import { rotuloDeContexto, tituloDelModulo } from "../../utils/layout/ubicacionActual.js"
 import { empresaElegidaDe, mismaPantallaEnOtraEmpresa } from "../../composables/empresa/empresaElegida.js"
@@ -494,6 +468,11 @@ const misAvisosAbierto = ref(false)
 const abrirMisAvisos = () => {
   showDropdown.value = false
   misAvisosAbierto.value = true
+}
+const preferenciasAbiertas = ref(false)
+const abrirPreferencias = () => {
+  showDropdown.value = false
+  preferenciasAbiertas.value = true
 }
 watch(
   () => route.query.avisos,

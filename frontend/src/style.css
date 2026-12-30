@@ -88,3 +88,23 @@
     cursor: pointer;
   }
 }
+
+/*
+ * UNA SOLA FUENTE EN TODA LA PLATAFORMA (30-12-2026, funcion b4b7252a): la de
+ * `--fuente-plataforma`, que cada persona elige en «Preferencias» entre cinco
+ * (`utils/fuentes.js`). Por defecto Segoe UI (la del sistema). Los campos y
+ * botones heredan (Tailwind les pone `font: inherit`).
+ */
+:root {
+  --fuente-plataforma: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+@layer base {
+  html,
+  :host {
+    font-family: var(--fuente-plataforma);
+  }
+}
+/* La clase `font-sans` de Tailwind (y su fuente por defecto) son la misma. */
+@theme inline {
+  --font-sans: var(--fuente-plataforma);
+}

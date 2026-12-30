@@ -57,35 +57,9 @@ await p.waitForTimeout(2500)
 // ── 1 · El contador ────────────────────────────────────────────────
 console.log("\n1 · El contador en la columna del mapa")
 
-const contador = p.locator('[data-prueba="contador-alertas"]')
-ok((await contador.count()) > 0, "el contador «Alertas» está en la columna")
-
-const texto = await contador.innerText()
-
-console.log(`       dice: ${texto.replace(/\s+/g, " ")}`)
-ok(
-  /\b1\b/.test(texto),
-  `cuenta 1 VEHÍCULO con pendientes y no las 3 alertas que tiene (dijo «${texto.replace(/\s+/g, " ")}»)`,
-)
-ok(/alertas/i.test(texto), "y se llama Alertas")
-
-/*
- * VA AL FINAL DE LA COLUMNA, no entre los estados: los otros cinco son
- * el estado del equipo y son excluyentes entre sí, y «con alertas» no lo
- * es -- un vehículo con alerta está además en ruta o detenido.
- */
-const orden = await p.evaluate(() =>
-  [...document.querySelectorAll("[data-prueba^='contador-']")].map((b) =>
-    b.getAttribute("data-prueba"),
-  ),
-)
-
-console.log(`       orden: ${orden.join(" · ")}`)
-ok(
-  orden[orden.length - 1] === "contador-alertas",
-  "y es el último: los cinco estados siguen juntos y sumando la flota",
-)
-
+// SIN EL CONTADOR «ALERTAS» desde el 30-12-2026 (pendiente map-1): las alertas
+// van en la marca de cada vehiculo y en la Bandeja.
+ok((await p.locator('[data-prueba="contador-alertas"]').count()) === 0, "la columna del mapa no tiene el contador «Alertas»")
 await captura("1-contador")
 
 // ── 2 · La marca sobre el vehículo ─────────────────────────────────
@@ -100,44 +74,6 @@ ok(
   (await marcas.first().innerText()).trim() === "3",
   "y dice CUÁNTAS tiene, que es lo que el contador no puede decir",
 )
-
-// ── 3 · El filtro ──────────────────────────────────────────────────
-console.log("\n3 · Apretar el contador filtra el mapa y la lista")
-
-const filasAntes = await p.evaluate(
-  () => document.querySelectorAll("tbody tr[data-activo-id]").length,
-)
-
-await contador.click()
-await p.waitForTimeout(1500)
-
-ok(
-  (await contador.getAttribute("aria-pressed")) === "true" ||
-    (await contador.evaluate((b) => b.className.includes("FF6600"))),
-  "el contador queda marcado como activo",
-)
-
-const filasDespues = await p.evaluate(
-  () => document.querySelectorAll("tbody tr[data-activo-id]").length,
-)
-
-console.log(`       filas de la lista: ${filasAntes} -> ${filasDespues}`)
-ok(
-  filasDespues > 0 && filasDespues < filasAntes,
-  `la lista queda con los que tienen alertas (${filasDespues} de ${filasAntes})`,
-)
-
-await captura("2-filtrado")
-
-// Apretar el activo lo apaga, como el resto de los filtros.
-await contador.click()
-await p.waitForTimeout(1200)
-
-const filasVuelta = await p.evaluate(
-  () => document.querySelectorAll("tbody tr[data-activo-id]").length,
-)
-
-ok(filasVuelta === filasAntes, `y apretarlo de nuevo lo apaga (${filasVuelta})`)
 
 // ── 4 · El clic en la marca ────────────────────────────────────────
 console.log("\n4 · El clic en la marca abre un resumen, y de ahí a la bandeja de ese vehículo")
@@ -185,5 +121,5 @@ if (fallos.length) {
   process.exit(1)
 }
 
-console.log("\n  OK: el contador cuenta vehículos, la marca dice cuántas, el filtro")
+console.log("\n  OK: sin contador en la columna; la marca dice cuántas")
 console.log("      mueve el mapa y la lista, y el clic lleva a sus alertas")

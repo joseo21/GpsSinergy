@@ -98,7 +98,7 @@ for (const [nombre, ancho, alto, forma] of [
   if (ancho < 1280) {
     assert.ok(g.mapa.a - g.mapa.y >= 300, `${nombre}: el mapa mide al menos 300 px de alto`)
   }
-  assert.equal(g.contadores.length, 7, `${nombre}: estan los siete contadores (con «Nunca», 11-12-2026)`)
+  assert.equal(g.contadores.length, 6, `${nombre}: estan los seis contadores (con «Nunca» y sin «Alertas», 30-12-2026)`)
   g.contadores.forEach((c, i) => {
     assert.ok(!cruza(c, g.herramientas), `${nombre}: el contador ${i + 1} tapa el boton de herramientas`)
     assert.ok(!cruza(c, g.zoom), `${nombre}: el contador ${i + 1} tapa el zoom`)

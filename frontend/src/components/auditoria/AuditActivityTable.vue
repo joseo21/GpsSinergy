@@ -2,6 +2,28 @@
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
     <!-- REGISTROS -->
     <div v-if="filteredCount" class="min-h-0 flex-1 overflow-auto bg-white">
+      <!-- EL ENCABEZADO (30-12-2026, audit-2): «Hora» ordena. -->
+      <div
+        class="sticky top-0 z-[1] grid grid-cols-[20px_76px_minmax(0,1fr)_24px] items-center gap-3 border-b border-[#e5eaf1] bg-[#f8fafc] px-5 py-2 text-[10px] font-black uppercase tracking-[0.08em] text-slate-400 lg:grid-cols-[20px_82px_minmax(260px,1fr)_170px_115px_110px_24px]"
+        data-prueba="auditoria-encabezado"
+      >
+        <span></span>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 text-left uppercase tracking-[0.08em] hover:text-[#102372]"
+          :aria-sort="orden === 'asc' ? 'ascending' : 'descending'"
+          :title="orden === 'asc' ? 'Lo más antiguo primero: apretar para ver lo más reciente' : 'Lo más reciente primero: apretar para ver lo más antiguo'"
+          data-prueba="auditoria-orden-hora"
+          @click="emit('cambiar-orden')"
+        >
+          Hora <span class="text-[#ff6600]" aria-hidden="true">{{ orden === "asc" ? "▲" : "▼" }}</span>
+        </button>
+        <span>Evento</span>
+        <span class="hidden lg:block">Responsable</span>
+        <span class="hidden lg:block">Módulo</span>
+        <span class="hidden lg:block">Estado</span>
+        <span></span>
+      </div>
       <section
         v-for="group in groupedRecords"
         :key="group.dateKey"
@@ -238,6 +260,7 @@
 import { ref, watch } from "vue"
 
 const props = defineProps({
+  orden: { type: String, default: "desc" },
   filteredCount: {
     type: Number,
     default: 0,
@@ -304,7 +327,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(["clear-filters", "next-page", "previous-page", "select-record"])
+const emit = defineEmits(["clear-filters", "next-page", "previous-page", "select-record", "cambiar-orden"])
 
 const expandedGroups = ref(new Set())
 

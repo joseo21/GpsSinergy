@@ -158,22 +158,8 @@
               </select>
             </label>
 
-            <!-- ESTADO -->
-            <label>
-              <span class="filter-label"> Estado </span>
-
-              <select
-                :value="selectedStatus"
-                class="filter-select"
-                @change="emit('update:selected-status', $event.target.value)"
-              >
-                <option value="">Todos los estados</option>
-
-                <option v-for="status in statusOptions" :key="status" :value="status">
-                  {{ getStatusLabel(status) }}
-                </option>
-              </select>
-            </label>
+            <!-- Sin «Estado» (30-12-2026, audit-2): casi todo es «correcto» y el
+                 filtro no separaba nada. -->
           </div>
         </div>
       </div>

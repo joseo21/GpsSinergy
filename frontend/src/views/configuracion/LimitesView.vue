@@ -103,6 +103,13 @@
                     data-prueba="limite-campo"
                     @update:model-value="escribir"
                   /><span>{{ unidad }}</span>
+                  <!-- JUNTO AL CAMPO (30-12-2026, limits-1): lo guardado y lo de la
+                       plataforma, para comparar sin bajar la vista. -->
+                  <span class="limits-references" data-prueba="limite-referencias">
+                    <span>{{ pestana === "velocidad" ? "Límite guardado" : "Consumo guardado" }} <b>{{ actual.guardado ?? actual.valorEfectivo ?? "—" }} {{ unidad }}</b></span>
+                    <span v-if="pestana === 'velocidad'">Valor de la plataforma <b>{{ actual.fabrica ?? "—" }} {{ unidad }}</b></span>
+                    <span v-else>Origen <b>{{ actual.propio ? "la empresa" : "la plataforma" }}</b></span>
+                  </span>
                 </div>
                 <p v-if="errorDelCampo" class="limits-field-error" role="alert">{{ errorDelCampo }}</p>
                 <p v-if="!acciones.limitesEditar" class="limits-field-note">Para cambiarlo hace falta poder editar la flota.</p>
@@ -114,7 +121,12 @@
             -->
             <section v-if="pestana === 'velocidad' && bandas" class="limits-threshold-preview" aria-label="Vista previa del umbral" data-prueba="limite-bandas">
               <header><h3>Vista previa del umbral</h3><span>Exceso sobre {{ bandas.limite }} km/h</span></header>
-              <div class="limits-threshold-track" aria-hidden="true"><span></span><span></span><span></span></div>
+              <!-- CADA GRAVEDAD CON SU NOMBRE Y SU RANGO (30-12-2026, limits-2). -->
+              <div class="limits-threshold-track" aria-hidden="true">
+                <span>Leve · {{ bandas.limite }}–{{ bandas.moderado - 1 }}</span>
+                <span>Moderado · {{ bandas.moderado }}–{{ bandas.grave - 1 }}</span>
+                <span>Grave · {{ bandas.grave }}+</span>
+              </div>
               <div class="limits-threshold-examples">
                 <div><strong>{{ bandas.limite }} <small>km/h</small></strong><span>Leve: lo pasa</span></div>
                 <div><strong>{{ bandas.moderado }} <small>km/h</small></strong><span>Moderado</span></div>
@@ -122,19 +134,8 @@
               </div>
               <p><SvgIcon name="detail-info" />El exceso termina cuando la velocidad baja de {{ bandas.cierra }} km/h. Una regla de alerta puede usar su propio límite; este es el que usa el informe cuando no se escribe otro al pedirlo.</p>
             </section>
-            <dl class="limits-detail-summary limits-original-summary">
-              <div><SvgIcon name="vehiculos" /><dt>Total de vehículos</dt><dd>{{ cuantos[actual.tipo] || 0 }}</dd></div>
-              <div>
-                <SvgIcon name="limits-save" /><dt>{{ pestana === "velocidad" ? "Límite guardado" : "Consumo guardado" }}</dt>
-                <dd>{{ actual.guardado ?? actual.valorEfectivo ?? "—" }} {{ unidad }}</dd>
-              </div>
-              <div v-if="pestana === 'velocidad'">
-                <SvgIcon name="limits-reset" /><dt>Valor de la plataforma</dt><dd>{{ actual.fabrica ?? "—" }} {{ unidad }}</dd>
-              </div>
-              <div v-else>
-                <SvgIcon name="limits-reset" /><dt>Origen</dt><dd>{{ actual.propio ? "La empresa" : "La plataforma" }}</dd>
-              </div>
-            </dl>
+            <!-- Sin la caja de resumen (30-12-2026, limits-3): repetia los vehiculos
+                 (estan en el titulo) y lo guardado y la plataforma (junto al campo). -->
             <div class="limits-type-explanation">
               <SvgIcon name="detail-info" />
               <div>
@@ -677,10 +678,14 @@ input:disabled {
 .limits-threshold-preview header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .limits-threshold-preview h3 { margin: 0; font-size: 15px; }
 .limits-threshold-preview header > span { color: #526585; font-size: 12px; }
-.limits-threshold-track { display: grid; grid-template-columns: repeat(3, 1fr); height: 8px; gap: 3px; border-radius: 4px; overflow: hidden; }
-.limits-threshold-track span:nth-child(1) { background: #20966b; }
-.limits-threshold-track span:nth-child(2) { background: #e4aa23; }
-.limits-threshold-track span:nth-child(3) { background: #ff6600; }
+.limits-threshold-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; border-radius: 6px; overflow: hidden; }
+.limits-threshold-track span { display: flex; align-items: center; justify-content: center; min-height: 26px; padding: 2px 6px; font-size: 11px; font-weight: 800; text-align: center; line-height: 1.2; }
+.limits-threshold-track span:nth-child(1) { background: #fef3c7; color: #854d0e; border-bottom: 4px solid #e4aa23; }
+.limits-threshold-track span:nth-child(2) { background: #ffedd5; color: #9a3412; border-bottom: 4px solid #ff6600; }
+.limits-threshold-track span:nth-child(3) { background: #fee2e2; color: #991b1b; border-bottom: 4px solid #dc2626; }
+.limits-input-group { flex-wrap: wrap; }
+.limits-references { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #526585; }
+.limits-references b { color: #102372; font-weight: 800; }
 .limits-threshold-examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
 .limits-threshold-examples > div { display: flex; flex-direction: column; gap: 8px; }
 .limits-threshold-examples strong { font-size: 18px; }

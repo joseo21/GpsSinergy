@@ -13,12 +13,6 @@
         }}</span>
       </div>
       <div class="tags-toolbar-actions">
-        <label class="tags-search tags-global-search" title="Filtra etiquetas y sus activos asignados"><span class="tags-search-scope">General</span><SvgIcon name="search" /><input
-            v-model="globalSearch"
-            type="search"
-            aria-label="Buscar etiqueta o activo"
-            placeholder="Buscar etiqueta o activo..."
-        /></label>
         <button v-if="canManage" type="button" class="tags-primary" data-prueba="etiqueta-nueva" @click="openEditor()">
           <SvgIcon name="plus" />Nueva etiqueta
         </button>
@@ -31,11 +25,14 @@
           <h1>
             Etiquetas <span>{{ tags.length }}</span>
           </h1>
-          <label class="tags-search" title="Filtra solo el listado de etiquetas"><SvgIcon name="search" /><input
-              v-model="tagSearch"
+          <!-- UNA SOLA BUSQUEDA (30-12-2026, tags-5): habia una «General» arriba y
+               otra que solo filtraba nombres de etiqueta. Queda la general, aca:
+               etiqueta, patente, nombre o IMEI de un activo asignado. -->
+          <label class="tags-search" title="Busca por etiqueta o por los activos asignados (patente, nombre o IMEI)"><SvgIcon name="search" /><input
+              v-model="globalSearch"
               type="search"
-              aria-label="Buscar etiquetas"
-              placeholder="Filtrar esta lista..."
+              aria-label="Buscar etiqueta o activo"
+              placeholder="Etiqueta, patente o IMEI..."
           /></label>
         </header>
         <div class="tags-list-items">

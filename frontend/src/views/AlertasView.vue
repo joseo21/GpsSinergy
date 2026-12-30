@@ -339,7 +339,9 @@ const inboxTabs = [
   // Las historicas solo aca: no piden atencion y no se atienden.
   { id: "historical", label: "Historicas", estado: "", historicas: true },
 ]
-const inboxTab = ref("unattended")
+// DESDE UNA NOTIFICACION DE LA CAMPANA (30-12-2026): `?pestana=` elige la
+// pestaña del estado de la alerta y `?grupo=` (vehiculo|regla|dia) la abre.
+const inboxTab = ref(inboxTabs.some((t) => t.id === route.query.pestana) ? String(route.query.pestana) : "unattended")
 const tabActual = computed(() => inboxTabs.find((t) => t.id === inboxTab.value) || inboxTabs[0])
 // Atendidas ya estan cerradas y las historicas no se atienden: ahi no hay
 // casillas ni botones de atender (un boton que no haria nada no aparece).
@@ -600,6 +602,17 @@ const selectAlarm = (id) => {
   selectedAlarmId.value = id
   cargarMiembros(visibleRows.value.find((row) => row.id === id))
 }
+// El grupo pedido por la direccion se abre UNA vez, cuando llega su fila.
+let grupoPedido = String(route.query.grupo || "")
+watch(() => route.query.grupo, (g) => { grupoPedido = String(g || "") })
+watch(() => route.query.pestana, (p) => { if (inboxTabs.some((t) => t.id === p)) inboxTab.value = String(p) })
+watch(visibleRows, (filas) => {
+  if (!grupoPedido) return
+  const fila = filas.find((row) => row.groupKey === grupoPedido)
+  if (!fila) return
+  grupoPedido = ""
+  selectAlarm(fila.id)
+})
 const clearSelectedAlarm = () => {
   cancelAttention()
   selectedAlarmId.value = ""

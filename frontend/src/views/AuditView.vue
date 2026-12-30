@@ -172,6 +172,8 @@
               :get-status-dot-class="getStatusDotClass"
               :get-status-label="getStatusLabel"
               :grouped-records="visibleGroupedRecords"
+              :orden="ordenDeAuditoria"
+              @cambiar-orden="ordenDeAuditoria = ordenDeAuditoria === 'desc' ? 'asc' : 'desc'; currentPage = 1"
               :has-active-filters="hasActiveFilters"
               :page="currentPage"
               :page-count="auditPageCount"
@@ -472,7 +474,14 @@ const hasActiveFilters = computed(() => {
 
 // Todo lo filtrado MENOS la categoria: la base de las cuentas de arriba.
 const registrosSinCategoria = computed(() => filtrarRegistros({ conCategoria: false }))
-const filteredRecords = computed(() => filtrarRegistros({ conCategoria: true }))
+// EL ORDEN SE ELIGE EN EL ENCABEZADO (30-12-2026, audit-2): «Hora», lo mas
+// nuevo primero o lo mas viejo primero.
+const ordenDeAuditoria = ref("desc")
+const filteredRecords = computed(() => {
+  const lista = filtrarRegistros({ conCategoria: true })
+  const t = (r) => new Date(r.timestamp).getTime() || 0
+  return [...lista].sort((a, b) => (ordenDeAuditoria.value === "asc" ? t(a) - t(b) : t(b) - t(a)))
+})
 
 function filtrarRegistros({ conCategoria }) {
   const query = debouncedSearchTerm.value.trim().toLowerCase()
