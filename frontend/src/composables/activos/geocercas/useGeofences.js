@@ -467,10 +467,12 @@ export function useGeofences({ companyId = "general" } = {}) {
 
     if (!targetGroup) return null
 
-    const previousKey = normalizeGroupNameKey(targetGroup.name)
     const nextKey = normalizeGroupNameKey(nextName)
 
-    if (previousKey === nextKey) return targetGroup
+    // Sin cambios solo si el texto es IDENTICO: «prueba» -> «PRUEBA» es un
+    // cambio y se guarda (30-12-2026, 1df70d77). Sin distinguir mayusculas se
+    // compara contra los OTROS grupos, para no tener dos que se lean igual.
+    if (String(targetGroup.name || "").trim() === nextName) return targetGroup
 
     // Dos grupos con el mismo nombre no se distinguirian en el panel.
     const duplicado = geofenceGroups.value.some((group) => {

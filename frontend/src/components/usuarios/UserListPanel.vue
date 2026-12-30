@@ -146,13 +146,8 @@
           <span class="col-empresa flex min-w-0 items-center gap-2 text-[12px] text-[#263f76]">
             <SvgIcon name="empresas" class="h-5 w-5 shrink-0 text-[#102372]" />
             <span class="min-w-0">
-              <strong class="block truncate font-black">{{ getCompanySummaryLabel(row) }}</strong>
-              <small
-                v-if="row.companyId === 'all'"
-                class="mt-0.5 block truncate text-[10px] text-slate-400"
-              >
-                {{ getCompanySummaryLabel(row) }}
-              </small>
+              <!-- Una sola vez (users-5, 30-12-2026): debajo se repetia el mismo texto. -->
+              <strong class="block truncate font-black" data-prueba="usuario-empresa-resumen">{{ getCompanySummaryLabel(row) }}</strong>
             </span>
           </span>
 

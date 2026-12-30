@@ -1,7 +1,7 @@
 import { avisarPedido } from "../../utils/red/pedidoCortado.js"
 import { computed, ref } from "vue"
 
-import { pedirAutenticado } from "../auth/apiAuthAdapter.js"
+import { pedirAutenticado, usuarioActual } from "../auth/apiAuthAdapter.js"
 import { createApiAccessAdapter } from "../access/apiAccessAdapter.js"
 import { alcanceDesdeScopeType, normalizarAccesos } from "../access/accessScopeMapping.js"
 import { idDesnudo } from "../../utils/ids.js"
@@ -125,7 +125,25 @@ const aplicar = (lista) => {
   accesses.value = lista.flatMap((usuario) => normalizarAccesos(usuario.accesses))
 }
 
+/*
+ * SOLO QUIEN PUEDE VER USUARIOS LOS PIDE (30-12-2026, pendiente
+ * informes-403): la plataforma, o un acceso activo con `users-view`. Antes la
+ * sesion los pedia para todos y un Visualizador recibia 403 cuatro veces al
+ * abrir Informes. Sin el permiso la lista queda vacia, igual que con el 403.
+ */
+export const puedeVerUsuarios = (u = usuarioActual()) => {
+  if (!u) return false
+  if (u.isPlatformAdmin) return true
+  return (u.accesses || []).some((a) =>
+    String(a?.status || "active") === "active" &&
+    (a.functions || []).some((f) => f?.functionId === "users-view" && f.enabled && f.permissions?.view))
+}
+
 export const recargarUsuarios = async () => {
+  if (!puedeVerUsuarios()) {
+    aplicar([])
+    return
+  }
   cargando.value = true
   error.value = null
   try {

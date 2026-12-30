@@ -1499,8 +1499,14 @@ const newGeofenceGroupNameKey = computed(() => {
   return getGeofenceGroupNameKey(newGeofenceGroupName.value)
 })
 
+// «SIN GRUPO» ES LA CATEGORIA AUTOMATICA (30-12-2026, edb074e5): un grupo con
+// ese nombre se leeria igual que las geocercas sin clasificar.
+const NOMBRE_RESERVADO = "sin grupo"
+const esReservado = (clave) => String(clave || "").trim().toLowerCase() === NOMBRE_RESERVADO
+
 const hasDuplicateGeofenceGroupName = computed(() => {
   if (!newGeofenceGroupNameKey.value) return false
+  if (esReservado(newGeofenceGroupNameKey.value)) return true
 
   return visibleGeofenceGroups.value.some((group) => {
     return (
@@ -1514,6 +1520,7 @@ const geofenceGroupFormMessage = computed(() => {
     return ""
   }
 
+  if (esReservado(newGeofenceGroupNameKey.value)) return "«Sin grupo» es la categoría automática: elige otro nombre."
   if (hasDuplicateGeofenceGroupName.value) {
     return "Ya existe un grupo con ese nombre."
   }
@@ -1568,6 +1575,7 @@ const editingGeofenceGroupNameKey = computed(() => {
 
 const hasDuplicateEditingGeofenceGroupName = computed(() => {
   if (!editingGeofenceGroupNameKey.value) return false
+  if (esReservado(editingGeofenceGroupNameKey.value)) return true
 
   return visibleGeofenceGroups.value.some((group) => {
     return (
@@ -1584,13 +1592,15 @@ const canSaveGeofenceGroupRename = computed(() => {
     return false
   }
 
+  // Un cambio solo de mayusculas tambien es un cambio (1df70d77, 30-12-2026).
   return (
-    editingGeofenceGroupNameKey.value !== getGeofenceGroupNameKey(editingGeofenceGroup.value.name)
+    getGeofenceGroupName(editingGeofenceGroupName.value) !== String(editingGeofenceGroup.value.name || "").trim()
   )
 })
 
 const geofenceGroupRenameMessage = computed(() => {
   if (!editingGeofenceGroupNameKey.value) return ""
+  if (esReservado(editingGeofenceGroupNameKey.value)) return "«Sin grupo» es la categoría automática: elige otro nombre."
   if (hasDuplicateEditingGeofenceGroupName.value) return "Ya existe un grupo con ese nombre."
 
   return ""
