@@ -20,6 +20,7 @@
       <span>{{ activo === null ? "Cargando…" : activo ? "Encendido" : "Apagado" }}</span>
     </label>
     <p v-if="error" role="alert" class="iconos-error">{{ error }}</p>
+    <IconosAVarios v-if="activo" :company-id="companyId" />
   </article>
 </template>
 
@@ -27,6 +28,7 @@
 import { ref, watch } from "vue"
 
 import { fijarInterruptorDeIconos } from "../../composables/activos/map/assetMarkers/iconosPintados.js"
+import IconosAVarios from "./IconosAVarios.vue"
 import { pedirAutenticado } from "../../services/auth/apiAuthAdapter.js"
 
 const props = defineProps({ companyId: { type: String, required: true } })
