@@ -106,6 +106,7 @@ const ACCIONES = {
   "configuracion/ajustes_avanzados": { titulo: "Ajustes avanzados cambiados", sensible: true },
   // Ajustes avanzados -> «Considerar sin reporte después de» (11-12-2026).
   "configuracion/umbral_sin_reporte": { titulo: "Umbral de sin reporte cambiado" },
+  "configuracion/iconos_personalizados": { titulo: "Íconos y colores personalizados encendidos o apagados" },
 
   "conductores/crear": { titulo: "Conductor dado de alta" },
   "conductores/editar": { titulo: "Datos del conductor editados" },

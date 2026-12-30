@@ -209,7 +209,9 @@ export function useActivosCrud({
         fallbackActivo.mapIcon,
     )
 
+    // El icono propio va primero (30-12-2026, funcion a864202d).
     const mapIcon =
+      form.iconoPropio ||
       form.mapIcon ||
       form.markerIcon ||
       form.iconType ||
@@ -228,6 +230,7 @@ export function useActivosCrud({
       mapIcon,
       markerIcon: mapIcon,
       iconType: mapIcon,
+      colorIcono: form.colorIcono || fallbackActivo.colorIcono || null,
 
       sucursalId: form.sucursalId || fallbackActivo.sucursalId || null,
 

@@ -122,6 +122,7 @@
           <template v-if="isPlatformAdmin">
           <!-- Lecturas al instalar de los vehiculos sin CAN, por planilla (30-12-2026). -->
           <LecturasInicialesImport v-if="route.params.empresaId" :company-id="String(route.params.empresaId)" />
+          <IconosPersonalizadosInterruptor v-if="route.params.empresaId" :company-id="String(route.params.empresaId)" />
           <section class="advanced-introduction" aria-labelledby="advanced-parameters-title">
             <div>
               <h2 id="advanced-parameters-title">Parámetros de funcionamiento</h2>
@@ -384,6 +385,7 @@
 const numeroDeFabrica = (n) =>
   n === null || n === undefined || n === "" ? "—" : formatearNumero(Number(n), { decimales: (String(n).split(".")[1] || "").length })
 import LecturasInicialesImport from "../../components/configuracion/LecturasInicialesImport.vue"
+import IconosPersonalizadosInterruptor from "../../components/configuracion/IconosPersonalizadosInterruptor.vue"
 import CampoNumero from "../../components/ui/CampoNumero.vue"
 /*
  * AJUSTES AVANZADOS: SU PANTALLA SOBRE NUESTRA API (vista previa,

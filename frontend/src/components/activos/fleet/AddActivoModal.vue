@@ -219,6 +219,14 @@
                   </div>
                 </div>
 
+                <!-- Icono y color propios (30-12-2026, funcion a864202d): solo con el interruptor de la empresa. -->
+                <IconoYColorDelActivo
+                  v-if="iconosPersonalizados"
+                  :asset-type="form.assetType"
+                  v-model:icono-propio="form.iconoPropio"
+                  v-model:color-icono="form.colorIcono"
+                />
+
                 <label class="flex flex-col gap-1 sm:col-span-2">
                   <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">
                     Descripción
@@ -527,6 +535,8 @@
 </template>
 
 <script setup>
+import IconoYColorDelActivo from "./IconoYColorDelActivo.vue"
+import { iconosPersonalizados } from "../../../composables/activos/map/assetMarkers/iconosPintados.js"
 import { useFleetCreateForm } from "../../../composables/activos/fleet/useFleetCreateForm.js"
 import CampoNumero from "../../ui/CampoNumero.vue"
 

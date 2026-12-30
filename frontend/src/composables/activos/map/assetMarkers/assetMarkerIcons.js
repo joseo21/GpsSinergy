@@ -7,8 +7,9 @@ import vehicleBlueTruckIconUrl from "../../../../assets/map/vehicle-blue-truck.p
 import vehicleBlueVanIconUrl from "../../../../assets/map/vehicle-blue-van.png"
 import vehicleYellowMachineryIconUrl from "../../../../assets/map/vehicle-yellow-machinery.png"
 import { getAssetTypeMapIcon } from "../../../../utils/activos/assetTypeOptions.js"
+import { iconosPersonalizados, urlPintada } from "./iconosPintados.js"
 
-const ASSET_IMAGE_MARKER_ICONS = {
+export const ASSET_IMAGE_MARKER_ICONS = {
   "vehicle-3d": vehicleBlueCarIconUrl,
   "vehicle-car": vehicleBlueCarIconUrl,
   "vehicle-pickup": vehicleBluePickupIconUrl,
@@ -101,11 +102,11 @@ export const getAssetMarkerPlateLabel = (activo) => {
 }
 
 export const getAssetImageMarkerKey = (activo) => {
-  const iconKey =
-    activo?.mapIcon ||
-    activo?.markerIcon ||
-    activo?.iconType ||
-    getAssetTypeMapIcon(activo?.assetType || activo?.tipoActivo)
+  // SIN EL INTERRUPTOR DE LA EMPRESA, EL ICONO ES EL DE SU TIPO (30-12-2026,
+  // funcion a864202d): lo que el vehiculo tenga guardado no se dibuja.
+  const iconKey = iconosPersonalizados.value
+    ? activo?.mapIcon || activo?.markerIcon || activo?.iconType || getAssetTypeMapIcon(activo?.assetType || activo?.tipoActivo)
+    : getAssetTypeMapIcon(activo?.assetType || activo?.tipoActivo)
 
   if (ASSET_IMAGE_MARKER_ICONS[iconKey]) return iconKey
 
@@ -124,10 +125,14 @@ export const getAssetImageMarkerVariant = (activo) => {
 
   if (!imageMarkerUrl) return null
 
+  // La carroceria pintada, si la empresa lo tiene encendido y el vehiculo un color.
+  const color = iconosPersonalizados.value ? activo?.colorIcono : null
+  const pintada = color ? urlPintada(imageMarkerKey, imageMarkerUrl, color) : null
+
   return {
     key: imageMarkerKey,
-    url: imageMarkerUrl,
-    signature: `${imageMarkerKey}:rect-div:${imageMarkerUrl}`,
+    url: pintada || imageMarkerUrl,
+    signature: `${imageMarkerKey}:rect-div:${imageMarkerUrl}:${pintada ? color : ""}`,
   }
 }
 

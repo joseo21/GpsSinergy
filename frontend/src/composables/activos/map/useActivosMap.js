@@ -9,6 +9,7 @@ import { createItineraryMapController } from "./useMapItinerary.js"
 import { createMovementTrailController } from "./useMapMovementTrails.js"
 import { createAssetAlertBadges } from "./assetAlertBadges.js"
 import { createAssetMarkerController } from "./useMapAssetMarkers.js"
+import { versionDeIconos } from "./assetMarkers/iconosPintados.js"
 import { createPlannedRouteMapEditorController } from "./useMapPlannedRouteEditor.js"
 import { usePlannedRouteMapEditor } from "../routes/usePlannedRouteMapEditor.js"
 
@@ -728,6 +729,10 @@ export function useActivosMap({ props, emit, mapRef }) {
    * a que el vehiculo se mueva para que la capa se repinte, y un
    * vehiculo detenido con su alerta ya cerrada se quedaria marcado.
    */
+  // UN ICONO PINTADO QUEDO LISTO, o cambio el interruptor de la empresa: se
+  // vuelven a dibujar los marcadores (30-12-2026, funcion a864202d).
+  watch(versionDeIconos, () => scheduleActivoMarkerSync())
+
   watch(
     () => props.alertasPorEquipo,
     () => {

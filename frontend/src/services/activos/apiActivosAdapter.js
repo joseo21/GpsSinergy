@@ -126,6 +126,8 @@ export const createApiActivosAdapter = () => {
         modelo: activo.trackerModel || activo.modelo,
         assetType: activo.assetType || activo.tipoActivo,
         mapIcon: activo.mapIcon || activo.markerIcon,
+        // El color de la carroceria (30-12-2026, funcion a864202d), solo si se eligio.
+        ...(activo.colorIcono ? { colorIcono: activo.colorIcono } : {}),
         conductor: activo.conductor,
         ciudad: activo.ciudad,
         sucursalId: activo.sucursalId,

@@ -208,6 +208,7 @@
 </template>
 
 <script setup>
+import { cargarInterruptorDeIconos } from "../composables/activos/map/assetMarkers/iconosPintados.js"
 import { claveDeActivosEnMapa, normalizarEleccion, seVe, SIN_ELECCION } from "../utils/activos/activosEnElMapa.js"
 import { asegurarPreferencias, guardarPreferencia, leerPreferencia } from "../services/preferences/apiPreferencesAdapter.js"
 import { avisarPedido } from "../utils/red/pedidoCortado.js"
@@ -301,6 +302,8 @@ const {
 } = useActivosService()
 
 const activeCompanyId = computed(() => String(route.params.empresaId || ""))
+// El interruptor de iconos y colores de la empresa (30-12-2026, funcion a864202d).
+watch(activeCompanyId, (empresa) => { if (empresa) cargarInterruptorDeIconos(empresa) }, { immediate: true })
 
 // La flota es la de la empresa de la direccion: si la pantalla se reusa para
 // otra empresa (o se llega desde Empresas), se vuelve a pedir.

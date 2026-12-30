@@ -127,6 +127,9 @@ export const createEmptyFleetEditForm = () => ({
   assetType: DEFAULT_ASSET_TYPE,
   assetTypeLabel: getAssetTypeLabel(DEFAULT_ASSET_TYPE),
   mapIcon: getAssetTypeMapIcon(DEFAULT_ASSET_TYPE),
+  // Icono y color propios (30-12-2026, funcion a864202d): vacios = los del tipo.
+  iconoPropio: "",
+  colorIcono: "",
   sucursalId: "",
   assetTagIds: [],
   trackerModel: "",
@@ -150,6 +153,9 @@ export const createEmptyFleetCreateForm = () => ({
   assetType: DEFAULT_ASSET_TYPE,
   assetTypeLabel: getAssetTypeLabel(DEFAULT_ASSET_TYPE),
   mapIcon: getAssetTypeMapIcon(DEFAULT_ASSET_TYPE),
+  // Icono y color propios (30-12-2026, funcion a864202d): vacios = los del tipo.
+  iconoPropio: "",
+  colorIcono: "",
   sucursalId: "",
   assetTagIds: [],
   trackerModel: "",
@@ -245,6 +251,8 @@ export const createFleetEditFormFromActivo = (
     assetType: assetTypeOption.value,
     assetTypeLabel: activo.assetTypeLabel || activo.tipoActivoLabel || assetTypeOption.label,
     mapIcon: activo.mapIcon || activo.markerIcon || activo.iconType || assetTypeOption.mapIcon,
+    iconoPropio: activo.mapIcon && activo.mapIcon !== assetTypeOption.mapIcon ? activo.mapIcon : "",
+    colorIcono: activo.colorIcono || "",
 
     sucursalId: activo.sucursalId || "",
 
@@ -329,9 +337,10 @@ export const buildFleetEditPayload = ({
     tipoActivo: assetTypeOption.value,
     tipoActivoLabel: assetTypeOption.label,
 
-    mapIcon: assetTypeOption.mapIcon,
-    markerIcon: assetTypeOption.mapIcon,
-    iconType: assetTypeOption.mapIcon,
+    mapIcon: form.iconoPropio || assetTypeOption.mapIcon,
+    markerIcon: form.iconoPropio || assetTypeOption.mapIcon,
+    iconType: form.iconoPropio || assetTypeOption.mapIcon,
+    colorIcono: form.colorIcono || null,
 
     operationalProfileId: operationalProfile.id,
     operationalProfileLabel: operationalProfile.label,
@@ -428,9 +437,10 @@ export const buildFleetCreatePayload = ({
     tipoActivo: assetTypeOption.value,
     tipoActivoLabel: assetTypeOption.label,
 
-    mapIcon: assetTypeOption.mapIcon,
-    markerIcon: assetTypeOption.mapIcon,
-    iconType: assetTypeOption.mapIcon,
+    mapIcon: form.iconoPropio || assetTypeOption.mapIcon,
+    markerIcon: form.iconoPropio || assetTypeOption.mapIcon,
+    iconType: form.iconoPropio || assetTypeOption.mapIcon,
+    colorIcono: form.colorIcono || null,
 
     operationalProfileId: operationalProfile.id,
     operationalProfileLabel: operationalProfile.label,

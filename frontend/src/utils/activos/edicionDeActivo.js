@@ -1,3 +1,4 @@
+import { getAssetTypeMapIcon } from "./assetTypeOptions.js"
 /*
  * LO QUE «GUARDAR CAMBIOS» DE UN ACTIVO MANDA A LA API (17-12-2026).
  *
@@ -33,6 +34,9 @@ export const cuerpoDeEdicionDeActivo = (form = {}, original = {}) => {
     cuerpo.assetType = form.assetType
     if (form.mapIcon) cuerpo.mapIcon = form.mapIcon
   }
+  // ICONO Y COLOR PROPIOS (30-12-2026, funcion a864202d). Vacio = el del tipo.
+  if (texto(form.iconoPropio) !== texto(original.iconoPropio)) cuerpo.mapIcon = texto(form.iconoPropio) || getAssetTypeMapIcon(form.assetType || original.assetType)
+  if (texto(form.colorIcono).toLowerCase() !== texto(original.colorIcono).toLowerCase()) cuerpo.colorIcono = texto(form.colorIcono).toLowerCase() || null
   if (texto(form.trackerModel) && form.trackerModel !== "-" && form.trackerModel !== original.trackerModel)
     cuerpo.modelo = form.trackerModel
   if (texto(form.imei) !== texto(original.imei)) cuerpo.imei = texto(form.imei)
