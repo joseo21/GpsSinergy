@@ -7,6 +7,7 @@ import {
   precargarHistorial,
 } from "../../../services/activos/apiHistoryService.js"
 import { obtenerViajes, precargarViajes } from "../../../services/activos/apiViajesService.js"
+import { dentroDelHorario, recortarViajes, ventanasDelPeriodo } from "../../../utils/activos/ventanaHoraria.js"
 
 const padTimePart = (value, size = 2) => {
   return String(value).padStart(size, "0")
@@ -289,7 +290,15 @@ export function useItineraryRoute({
   allowFallbackPoints = true,
   filterItineraryPoints,
   buildItineraryResult,
+  // La hora del periodo (30-12-2026, 77601450): cada dia, de «Desde» a «Hasta».
+  horaDesde = null,
+  horaHasta = null,
 }) {
+  const horas = () => ({ horaDesde: unref(horaDesde) || "", horaHasta: unref(horaHasta) || "" })
+  const viajesDe = (asset) => recortarViajes(
+    obtenerViajes(asset, fromDate.value, toDate.value),
+    ventanasDelPeriodo({ desde: fromDate.value, hasta: toDate.value, ...horas() }),
+  )
   const routeResult = ref(null)
   const selectedPointId = ref(null)
 
@@ -415,6 +424,8 @@ export function useItineraryRoute({
     return [
       fromDate.value,
       toDate.value,
+      horas().horaDesde,
+      horas().horaHasta,
       ...assets.map((asset) => {
         return normalizeAssetId(asset)
       }),
@@ -484,6 +495,7 @@ export function useItineraryRoute({
           toDate: toDate.value,
         })
       })
+      .filter((point) => dentroDelHorario(point.timestamp, horas().horaDesde, horas().horaHasta))
   }
 
   const getRoutePointsForAsset = (asset) => {
@@ -523,7 +535,7 @@ export function useItineraryRoute({
       return buildItineraryResult({
         asset,
         points,
-        viajes: obtenerViajes(asset, fromDate.value, toDate.value),
+        viajes: viajesDe(asset),
       })
     })
 
@@ -723,6 +735,7 @@ export function useItineraryRoute({
 
     handleGenerateRoute,
     handleRefreshRoute,
+    rebuildRouteResult,
     handleSelectPoint,
     handleClearRoute,
   }

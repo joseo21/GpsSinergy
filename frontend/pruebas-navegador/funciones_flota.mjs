@@ -117,22 +117,28 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     await visible('[data-prueba="abrir-vehiculos"]').click()
     await p.getByRole("button", { name: /^Buscar/ }).filter({ visible: true }).first().click()
     await p.waitForTimeout(2500)
+    // LA HORA ES DEL PERIODO DESDE EL 30-12-2026 (77601450): cada dia, de
+    // «Desde» a «Hasta», y vale para todo el itinerario (tabla incluida).
     const filtro = visible('[data-prueba="filtro-hora"]')
     await filtro.scrollIntoViewIfNeeded()
+    const gps = async () => Number(((await p.getByText(/de [\d.]+ GPS/).filter({ visible: true }).first().innerText().catch(() => "")).match(/de ([\d.]+) GPS/) || [])[1]?.replace(/\./g, "") ?? -1)
+    const kpis = async () => (await p.getByText(/movimiento/i).filter({ visible: true }).first().locator("xpath=ancestor::*[contains(., 'km')][1]").innerText().catch(() => "")).replace(/\s+/g, " ")
+    const kpiAntes = await kpis()
+    const total = await gps()
     const sin = await filtro.locator('[data-prueba="resumen-hora"]').innerText()
-    const total = Number(sin.match(/[\d.]+/)[0].replace(/\./g, ""))
     const horas = filtro.locator('[data-prueba="hora"]')
     // El recorrido simulado va de 09:00 a 09:39:30 (un punto cada 30 s).
     await horas.nth(0).selectOption("09")
     await horas.nth(1).selectOption("09")
     await filtro.locator('[data-prueba="minutos"]').nth(1).selectOption("20")
-    await p.waitForTimeout(500)
+    await p.waitForTimeout(800)
     const con = await filtro.locator('[data-prueba="resumen-hora"]').innerText()
-    const m = con.match(/^([\d.]+) de ([\d.]+) eventos entre las 09:00 y las 09:20/)
-    const n = m ? Number(m[1].replace(/\./g, "")) : -1
-    const filasTabla = await p.locator('[data-prueba="filtro-hora"] ~ section, [data-prueba="filtro-hora"] ~ * ').filter({ hasText: "Eventos del recorrido" }).first().innerText().catch(() => "")
-    const deTabla = (filasTabla.match(/de ([\d.]+) GPS/) || [])[1]
-    if (!m || Number(m[2].replace(/\./g, "")) !== total || !(n > 0 && n < total) || (deTabla && Number(deTabla.replace(/\./g, "")) !== n)) falla(`hora: «${sin}» -> «${con}» · la tabla dice ${deTabla}`)
+    const n = await gps()
+    const enResumen = Number((con.match(/([\d.]+) eventos/) || [])[1]?.replace(/\./g, "") ?? -2)
+    const kpiDespues = await kpis()
+    if (!kpiAntes || kpiAntes === kpiDespues) falla(`los KPI no cambian con la hora: «${kpiAntes}» → «${kpiDespues}»`)
+    if (sin !== "El día completo." || !/^Cada día del período, de 09:00 a 09:20/.test(con) || !(n > 0 && n < total) || enResumen !== n)
+      falla(`hora: «${sin}» -> «${con}» · la tabla pasó de ${total} a ${n} GPS`)
     await p.screenshot({ path: `/salida/ff-hora-${nombre}.png` })
     // KML: por «Exportar» o, si el panel es angosto, por «Más».
     const exportar = p.getByRole("button", { name: /^Exportar/ }).filter({ visible: true })

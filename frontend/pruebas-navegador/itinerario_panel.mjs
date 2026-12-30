@@ -91,10 +91,9 @@ for (const [nombre, w, h, dpr] of ANCHOS) {
     const plegado = !(await grafico.locator("canvas").isVisible())
     if (cuenta !== "1/4" || enPanel !== 1 || !sobreTabla || !plegado) falla(`graficos: «${cuenta}», ${enPanel} en el panel, sobre la tabla ${sobreTabla}, plegado ${plegado}`)
 
-    // ── plegar el filtro por hora ──
-    await visible('[data-prueba="titulo-filtro-hora"]').click(); await p.waitForTimeout(300)
-    const resumenHora = await visible('[data-prueba="resumen-hora-plegado"]').innerText().catch(() => "")
-    if (resumenHora !== "Sin filtro") falla(`plegar: «${resumenHora}»`)
+    // ── la hora es la segunda fila del periodo (30-12-2026) ──
+    const resumenHora = await visible('[data-prueba="filtro-hora"] [data-prueba="resumen-hora"]').innerText().catch(() => "")
+    if (resumenHora !== "El día completo.") falla(`la hora del periodo: «${resumenHora}»`)
 
     // ── division ──
     const division = p.locator('[data-prueba="division-itinerario"]').filter({ visible: true })

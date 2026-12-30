@@ -372,6 +372,31 @@
           />
         </div>
 
+        <!-- LA HORA, SEGUNDA FILA DEL PERIODO (30-12-2026, pendiente 77601450):
+             cada dia del periodo, de «Desde» a «Hasta» (hora de Chile; si Desde es
+             mayor, cruza la medianoche). Vacio = el dia completo. Vale para el
+             mapa, la tabla, los KPI, los graficos y las exportaciones. -->
+        <div class="flex flex-wrap items-end gap-2" data-prueba="filtro-hora">
+          <label class="flex min-w-[110px] flex-1 flex-col text-[10px] font-bold text-slate-500">
+            Hora desde
+            <CampoHora v-model="horaDesde" opcional etiqueta="Desde" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
+          </label>
+          <label class="flex min-w-[110px] flex-1 flex-col text-[10px] font-bold text-slate-500">
+            Hora hasta
+            <CampoHora v-model="horaHasta" opcional etiqueta="Hasta" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
+          </label>
+          <button
+            v-if="horaDesde || horaHasta"
+            type="button"
+            class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600] hover:text-[#ff6600]"
+            data-prueba="limpiar-hora"
+            @click="horaDesde = ''; horaHasta = ''"
+          >
+            Día completo
+          </button>
+          <span class="min-w-0 basis-full text-[10px] font-semibold text-slate-500" data-prueba="resumen-hora">{{ resumenDelHorario }}</span>
+        </div>
+
         <div
           v-if="formError"
           class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-bold text-red-700"
@@ -516,45 +541,8 @@
           </p>
         </div>
 
-        <!-- EL FILTRO POR HORA (28-12-2026, funcion autorizada «d»): deja los
-             eventos de la tabla entre dos horas de Chile, en cada dia del periodo.
-             Se pliega con un clic en su titulo (29-12-2026). -->
-        <div
-          v-if="routeResult.rows.length"
-          class="rounded-xl border border-[#d8dee8] bg-white shadow-sm"
-          data-prueba="filtro-hora"
-        >
-          <button
-            type="button"
-            class="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
-            :aria-expanded="!panelPrefs.horaPlegado"
-            data-prueba="titulo-filtro-hora"
-            @click="cambiarPrefs({ horaPlegado: !panelPrefs.horaPlegado })"
-          >
-            <span class="text-[10px] font-black uppercase tracking-[0.08em] text-slate-500">Filtrar por hora</span>
-            <span v-if="panelPrefs.horaPlegado" class="truncate text-[11px] font-bold text-[#102372]" data-prueba="resumen-hora-plegado">{{ resumenCortoDelHorario }}</span>
-          </button>
-          <div v-show="!panelPrefs.horaPlegado" class="flex flex-wrap items-end gap-x-3 gap-y-1 border-t border-[#eef1f6] px-3 pb-2 pt-1">
-          <label class="flex min-w-[120px] flex-col text-[10px] font-bold text-slate-500">
-            Desde
-            <CampoHora v-model="horaDesde" opcional etiqueta="Desde" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
-          </label>
-          <label class="flex min-w-[120px] flex-col text-[10px] font-bold text-slate-500">
-            Hasta
-            <CampoHora v-model="horaHasta" opcional etiqueta="Hasta" clase-campo="h-8 min-w-0 flex-1 rounded-lg border border-[#d8dee8] bg-white px-1.5 text-[11px] font-bold text-[#102372] outline-none focus:border-[#ff6600]" />
-          </label>
-          <button
-            v-if="horaDesde || horaHasta"
-            type="button"
-            class="h-8 rounded-lg border border-[#d8dee8] bg-white px-2.5 text-[10px] font-black text-[#102372] hover:border-[#ff6600] hover:text-[#ff6600]"
-            data-prueba="limpiar-hora"
-            @click="horaDesde = ''; horaHasta = ''"
-          >
-            Quitar
-          </button>
-          <span class="min-w-0 flex-1 basis-full text-[10px] font-semibold text-slate-500" data-prueba="resumen-hora">{{ resumenDelHorario }}</span>
-          </div>
-        </div>
+        <!-- EL FILTRO POR HORA paso a la segunda fila del PERIODO (30-12-2026,
+             pendiente 77601450) y ahora vale para todo el itinerario. -->
 
         <!-- LOS GRAFICOS AGREGADOS, sobre la tabla y plegables; se agregan con el
              boton «Gráficos» de la barra de la tabla (29-12-2026). -->
@@ -1051,6 +1039,10 @@ const {
   normalizeText,
 })
 
+// La hora del periodo (vacio = el dia completo): ver la segunda fila del periodo.
+const horaDesde = ref("")
+const horaHasta = ref("")
+
 const {
   routeResult,
   selectedPointId,
@@ -1058,9 +1050,12 @@ const {
 
   handleGenerateRoute,
   handleRefreshRoute,
+  rebuildRouteResult,
   handleSelectPoint,
   handleClearRoute,
 } = useItineraryRoute({
+  horaDesde,
+  horaHasta,
   emit,
   latestDate,
   selectedAssetIds,
@@ -1090,21 +1085,22 @@ const {
   activo: computed(() => activePanelView.value === "resumen-dia" && Boolean(routeResult.value)),
 })
 
-// El filtro por hora de la tabla de eventos (vacio = sin filtro).
-const horaDesde = ref("")
-const horaHasta = ref("")
 const filasDelHorario = computed(() => filtrarPorHora(routeResult.value?.rows || [], horaDesde.value, horaHasta.value))
 const resumenCortoDelHorario = computed(() =>
   horarioActivo(horaDesde.value, horaHasta.value) ? `${horaDesde.value} a ${horaHasta.value} · ${filasDelHorario.value.length.toLocaleString("es-CL")} eventos` : "Sin filtro")
 const resumenDelHorario = computed(() => {
-  const total = routeResult.value?.rows?.length || 0
   if (!horarioActivo(horaDesde.value, horaHasta.value)) {
     return horaDesde.value || horaHasta.value
-      ? "Elige las dos horas (distintas) para filtrar."
-      : `Sin filtro: ${total.toLocaleString("es-CL")} eventos.`
+      ? "Elige las dos horas (distintas); mientras, el día completo."
+      : "El día completo."
   }
   const cruza = horaDesde.value > horaHasta.value ? " (cruza la medianoche)" : ""
-  return `${filasDelHorario.value.length.toLocaleString("es-CL")} de ${total.toLocaleString("es-CL")} eventos entre las ${horaDesde.value} y las ${horaHasta.value}${cruza}, cada día del período.`
+  const eventos = routeResult.value ? ` · ${(routeResult.value.rows?.length || 0).toLocaleString("es-CL")} eventos` : ""
+  return `Cada día del período, de ${horaDesde.value} a ${horaHasta.value}${cruza}: mapa, tabla, KPI, gráficos y exportaciones${eventos}.`
+})
+// Cambiar la hora rehace el itinerario con lo ya cargado (no vuelve a pedir nada).
+watch([horaDesde, horaHasta], () => {
+  if (routeResult.value) rebuildRouteResult()
 })
 
 const lastHandledContextRequestId = ref("")
