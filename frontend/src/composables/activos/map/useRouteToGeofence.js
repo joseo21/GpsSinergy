@@ -53,6 +53,8 @@ export function useRouteToGeofence({ dibujante, getGeofences }) {
       id: fila.geocerca.id,
       nombre: fila.geocerca.name || "Geocerca sin nombre",
       grupo: fila.geocerca.groupName || "",
+      tipo: fila.geocerca.type || "",
+      metros: Number.isFinite(fila.metros) ? fila.metros : null,
       distancia: Number.isFinite(fila.metros) ? formatearDistancia(fila.metros) : "",
     }))
   })
@@ -87,7 +89,11 @@ export function useRouteToGeofence({ dibujante, getGeofences }) {
     error.value = ""
     calculando.value = false
     limpiarDibujo()
+    dibujante?.resaltar?.(null)
   }
+
+  const centrarRuta = () => dibujante?.centrar?.()
+  const resaltarGeocerca = (geocerca) => dibujante?.resaltar?.(geocerca || null)
 
   const elegirGeocerca = async (geocerca) => {
     if (!geocerca) return
@@ -145,5 +151,7 @@ export function useRouteToGeofence({ dibujante, getGeofences }) {
     abrir,
     cerrar,
     elegirGeocerca,
+    centrarRuta,
+    resaltarGeocerca,
   }
 }

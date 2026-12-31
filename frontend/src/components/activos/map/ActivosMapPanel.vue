@@ -176,6 +176,8 @@
       :resumen="resumenDeLaRuta"
       @cerrar="cerrarRutaAGeocerca"
       @elegir="elegirGeocercaDeRuta"
+      @centrar="centrarRuta"
+      @resaltar="resaltarGeocerca"
     />
 
     <!--
@@ -593,6 +595,8 @@ const {
   abrir: abrirRutaAGeocerca,
   cerrar: cerrarRutaAGeocerca,
   elegirGeocerca: elegirGeocercaDeRuta,
+  centrarRuta,
+  resaltarGeocerca,
 } = useRouteToGeofence({
   dibujante: crearDibujanteDeRuta(leafletMap),
   getGeofences: () => props.geofences || [],

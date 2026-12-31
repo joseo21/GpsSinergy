@@ -16,14 +16,46 @@ import L from "leaflet"
 const COLOR = "#7c3aed"
 const COLOR_HALO = "#ffffff"
 
+const puntos = (lista) => (Array.isArray(lista) ? lista : [])
+  .filter((p) => Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lng)))
+  .map((p) => [Number(p.lat), Number(p.lng)])
+
 export const crearDibujanteDeRuta = (leafletMap) => {
   let capa = null
+  let limitesDeRuta = null
+  let resalte = null
 
   const limpiar = () => {
+    limitesDeRuta = null
     if (!capa) return
 
     capa.remove()
     capa = null
+  }
+
+  // CENTRAR LA RUTA (30-12-2026, e5493fc2): el boton del destino.
+  const centrar = () => {
+    const mapa = leafletMap?.value
+    if (mapa && limitesDeRuta) mapa.fitBounds(limitesDeRuta, { animate: true })
+  }
+
+  // RESALTAR LA GEOCERCA al pasar el cursor por su fila: un contorno violeta
+  // encima, sin tocar la capa de geocercas.
+  const resaltar = (geocerca) => {
+    const mapa = leafletMap?.value
+    resalte?.remove()
+    resalte = null
+    if (!mapa || !geocerca) return
+    // En SVG propio (el mapa dibuja en canvas): queda encima y se puede encontrar.
+    const estilo = { color: COLOR, weight: 4, opacity: 1, fillOpacity: 0.12, fillColor: COLOR, interactive: false, renderer: L.svg(), className: "ruta-resalte" }
+    if (geocerca.type === "circle" && Number.isFinite(Number(geocerca.center?.lat))) {
+      resalte = L.circle([Number(geocerca.center.lat), Number(geocerca.center.lng)], { ...estilo, radius: Number(geocerca.radius) || 10 })
+    } else if (geocerca.type === "polygon" && puntos(geocerca.coordinates).length >= 3) {
+      resalte = L.polygon(puntos(geocerca.coordinates), estilo)
+    } else if (geocerca.type === "route" && puntos(geocerca.coordinates).length >= 2) {
+      resalte = L.polyline(puntos(geocerca.coordinates), { ...estilo, weight: 6 })
+    }
+    resalte?.addTo(mapa)
   }
 
   const dibujar = (ruta) => {
@@ -67,8 +99,9 @@ export const crearDibujanteDeRuta = (leafletMap) => {
     }
 
     capa.addTo(mapa)
-    mapa.fitBounds(L.latLngBounds(linea).pad(0.18), { animate: true })
+    limitesDeRuta = L.latLngBounds(linea).pad(0.18)
+    mapa.fitBounds(limitesDeRuta, { animate: true })
   }
 
-  return { dibujar, limpiar }
+  return { dibujar, limpiar, centrar, resaltar }
 }
