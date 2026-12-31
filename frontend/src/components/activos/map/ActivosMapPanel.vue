@@ -158,6 +158,13 @@
       :can-remove-last-edit-point="canRemoveLastEditPoint"
       :error-de-edicion="errorDeEdicionGeocerca"
       :guardando="guardandoGeocerca"
+      :puntos-del-borrador="drawMode === 'polygon' ? draftPolygonPoints : drawMode === 'route' ? draftRoutePoints : []"
+      :centro-del-borrador="draftCircleCenter"
+      :radio-del-borrador="draftCircleRadius"
+      @radio-borrador="setDraftCircleRadius"
+      @terminar-borrador="terminarBorrador"
+      @deshacer-punto="drawMode === 'polygon' ? undoPolygonPoint() : undoRoutePoint()"
+      @cancelar-borrador="handleCancel"
       @update-draft-field="handleDraftGeofenceField"
       @update-editing-meta="handleEditingGeofenceMeta"
       @update-edit-add-point="handleUpdateEditAddPoint"
@@ -541,6 +548,11 @@ const {
 
   finishPolygon,
   finishRoute,
+  finishCircleDraft,
+  setDraftCircleRadius,
+  redrawDraft,
+  draftCircleCenter,
+  draftCircleRadius,
 
   undoPolygonPoint,
   undoRoutePoint,
@@ -601,6 +613,16 @@ const {
   dibujante: crearDibujanteDeRuta(leafletMap),
   getGeofences: () => props.geofences || [],
 })
+
+// La vista previa de una geocerca nueva sigue al color y al relleno.
+watch(() => [draftGeofenceOptions.value.color, draftGeofenceOptions.value.opacity], () => redrawDraft?.())
+
+// «Guardar geocerca» del panel de una geocerca nueva (30-12-2026, 547d2092).
+const terminarBorrador = () => {
+  if (drawMode.value === "polygon") finishPolygon()
+  else if (drawMode.value === "route") finishRoute()
+  else if (drawMode.value === "circle") finishCircleDraft()
+}
 
 const mapController = {
   drawMode,

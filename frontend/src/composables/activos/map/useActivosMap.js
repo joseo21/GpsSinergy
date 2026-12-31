@@ -153,6 +153,10 @@ export function useActivosMap({ props, emit, mapRef }) {
   const draftPolygonPoints = ref([])
   const draftRoutePoints = ref([])
   const draftCircleCenter = ref(null)
+  // EL RADIO DE UN CIRCULO NUEVO (30-12-2026, 547d2092): sigue al mouse hasta
+  // que se escribe en el panel; desde ahi queda fijo.
+  const draftCircleRadius = ref(0)
+  const draftCircleRadiusFixed = ref(false)
   const editingDraft = ref(null)
   // Lo que la API respondio al guardar la edicion (tanda 5): el panel sigue
   // abierto y lo muestra junto al campo.
@@ -417,6 +421,8 @@ export function useActivosMap({ props, emit, mapRef }) {
       draftPolygonPoints,
       draftRoutePoints,
       draftCircleCenter,
+      draftCircleRadius,
+      draftCircleRadiusFixed,
       editingDraft,
       editAddPoint,
       errorDeEdicionGeocerca,
@@ -835,6 +841,11 @@ export function useActivosMap({ props, emit, mapRef }) {
     startRouteDraw: geofenceMap.startRouteDraw,
 
     finishPolygon: geofenceMap.finishPolygon,
+    finishCircleDraft: geofenceMap.finishCircleDraft,
+    redrawDraft: geofenceMap.redrawDraft,
+    setDraftCircleRadius: geofenceMap.setDraftCircleRadius,
+    draftCircleCenter,
+    draftCircleRadius,
     finishRoute: geofenceMap.finishRoute,
 
     undoPolygonPoint: geofenceMap.undoPolygonPoint,

@@ -59,6 +59,12 @@ const getGeofenceMapColor = (geofence = {}, fallback = DEFAULT_GEOFENCE_COLOR) =
   return getGeofenceColor(geofence, fallback)
 }
 
+// EL RELLENO DE CADA GEOCERCA (0078, 31-12-2026): el elegido, o el de siempre.
+const rellenoDe = (g, porDefecto) => {
+  const o = Number(g?.opacity)
+  return Number.isFinite(o) && o > 0 ? o : porDefecto
+}
+
 const getShapeStyle = (geofence = {}) => {
   const color = getGeofenceMapColor(geofence, geofenceStyle.color)
 
@@ -66,7 +72,7 @@ const getShapeStyle = (geofence = {}) => {
     ...geofenceStyle,
     color,
     fillColor: color,
-    fillOpacity: DEFAULT_FILL_OPACITY,
+    fillOpacity: rellenoDe(geofence, DEFAULT_FILL_OPACITY),
   }
 }
 
@@ -87,7 +93,7 @@ const getDraftShapeStyle = (props) => {
     ...draftStyle,
     color,
     fillColor: color,
-    fillOpacity: DEFAULT_DRAFT_FILL_OPACITY,
+    fillOpacity: rellenoDe(options, DEFAULT_DRAFT_FILL_OPACITY),
   }
 }
 
@@ -108,7 +114,7 @@ const getEditShapeStyle = (geofence = {}) => {
     ...editStyle,
     color,
     fillColor: color,
-    fillOpacity: DEFAULT_EDIT_FILL_OPACITY,
+    fillOpacity: rellenoDe(geofence, DEFAULT_EDIT_FILL_OPACITY),
   }
 }
 

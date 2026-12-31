@@ -14,7 +14,7 @@ const createVertexIcon = (active = false) => {
 }
 
 export function createGeofenceDrawingController({ props, layers, state, onFinishPolygon }) {
-  const { draftPolygonPoints, draftRoutePoints, draftCircleCenter } = state
+  const { draftPolygonPoints, draftRoutePoints, draftCircleCenter, draftCircleRadius = { value: 0 } } = state
 
   const clearDraftLayers = () => {
     layers.draftLayer?.clearLayers()
@@ -101,7 +101,7 @@ export function createGeofenceDrawingController({ props, layers, state, onFinish
     layers.draftLayer.clearLayers()
 
     const center = draftCircleCenter.value
-    const radius = edge ? center.distanceTo(edge) : 1
+    const radius = edge ? center.distanceTo(edge) : draftCircleRadius.value || 1
 
     L.circle(center, {
       ...getDraftShapeStyle(props),

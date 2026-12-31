@@ -15,6 +15,8 @@ export function useMapPanelGeofenceState({ props, emit }) {
     groupName: "",
     color: DEFAULT_GEOFENCE_COLOR,
     toleranceMeters: TOLERANCIA_RUTA_POR_DEFECTO,
+    opacity: null,
+    description: "",
   })
 
   const geofenceItems = computed(() => {
@@ -75,6 +77,8 @@ export function useMapPanelGeofenceState({ props, emit }) {
       color: normalizeGeofenceColor(draftGeofenceForm.value.color),
       // Solo la usa una ruta; para los otros tipos viaja y se ignora.
       toleranceMeters: draftGeofenceForm.value.toleranceMeters,
+      opacity: draftGeofenceForm.value.opacity,
+      description: draftGeofenceForm.value.description,
     }
   })
 

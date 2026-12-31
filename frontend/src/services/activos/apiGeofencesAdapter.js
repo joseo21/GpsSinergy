@@ -124,6 +124,9 @@ const cuerpoDeGeocerca = (geocerca = {}, companyId) => {
         : {}),
     assetIds: Array.isArray(geocerca.assetIds) ? geocerca.assetIds : [],
     companyId,
+    // El relleno y la descripcion (0078, 31-12-2026, 547d2092).
+    ...(geocerca.type !== "route" && geocerca.opacity != null ? { opacity: Number(geocerca.opacity) } : {}),
+    ...(geocerca.description ? { description: String(geocerca.description) } : {}),
   }
 
   if (geocerca.type === "circle") {

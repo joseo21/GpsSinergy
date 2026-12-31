@@ -8,10 +8,14 @@ const getDraftGeofenceOptions = (props, type) => {
   const fallbackName = getFallbackGeofenceName(props.geofences || [], type)
   const color = getGeofenceMapColor(options, geofenceStyle.color)
 
+  const opacidad = Number(options.opacity)
   return {
     name: String(options.name || fallbackName).trim() || fallbackName,
     groupName: String(options.groupName || "").trim(),
     color,
+    // El relleno y la descripcion (0078, 31-12-2026, 547d2092).
+    ...(type !== "route" && Number.isFinite(opacidad) && opacidad > 0 ? { opacity: opacidad } : {}),
+    ...(String(options.description || "").trim() ? { description: String(options.description).trim() } : {}),
   }
 }
 
@@ -24,6 +28,8 @@ export const createPolygonGeofence = ({ props, points }) => {
     groupName: options.groupName,
     type: "polygon",
     color: options.color,
+    ...(options.opacity ? { opacity: options.opacity } : {}),
+    ...(options.description ? { description: options.description } : {}),
     coordinates: points.map((point) => normalizePoint(point)),
     createdAt: new Date().toISOString(),
   }
@@ -50,6 +56,8 @@ export const createRouteGeofence = ({ props, points, marcados = null }) => {
     groupName: options.groupName,
     type: "route",
     color: options.color,
+    ...(options.opacity ? { opacity: options.opacity } : {}),
+    ...(options.description ? { description: options.description } : {}),
     toleranceMeters:
       Number.isFinite(tolerancia) && tolerancia > 0
         ? Math.round(tolerancia)
@@ -75,6 +83,8 @@ export const createCircleGeofence = ({ props, center, edge }) => {
     groupName: options.groupName,
     type: "circle",
     color: options.color,
+    ...(options.opacity ? { opacity: options.opacity } : {}),
+    ...(options.description ? { description: options.description } : {}),
     center: normalizePoint(center),
     radius,
     createdAt: new Date().toISOString(),

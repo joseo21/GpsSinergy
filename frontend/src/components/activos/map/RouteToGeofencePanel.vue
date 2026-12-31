@@ -13,7 +13,7 @@
   una hoja abajo.
 -->
 <template>
-  <div class="ruta-envoltura pointer-events-none" data-arrastrable :style="arrastre.estilo.value">
+  <div ref="raiz" class="ruta-envoltura pointer-events-none" data-arrastrable :style="arrastre.estilo.value">
     <div class="ruta-caja pointer-events-auto" data-prueba="ruta-panel">
       <header class="ruta-cabecera sm:cursor-move" title="Arrastrar para mover" data-prueba="ruta-mover" @pointerdown="arrastre.alBajar">
         <div class="min-w-0 flex-1">
@@ -128,7 +128,8 @@ const props = defineProps({
 
 const emit = defineEmits(["cerrar", "elegir", "centrar", "resaltar"])
 
-const arrastre = useArrastrable()
+const raiz = ref(null)
+const arrastre = useArrastrable({ clave: "como-llegar", elemento: raiz })
 const minimizado = ref(false)
 const busqueda = ref("")
 const grupo = ref("")

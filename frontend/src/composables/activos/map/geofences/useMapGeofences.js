@@ -14,6 +14,7 @@ import {
 } from "./geofenceCreation.js"
 import { calculateOsrmRoute } from "../../../../services/routing/osrmRouteService.js"
 import { focusGeofenceOnMap } from "./geofenceFocus.js"
+import { bordeAlNorte } from "../../../../utils/geocercas/medidasDeGeocerca.js"
 
 /**
  * El trazado por calles usa el servidor publico de demostracion de OSRM
@@ -31,6 +32,8 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     draftPolygonPoints,
     draftRoutePoints,
     draftCircleCenter,
+    draftCircleRadius = { value: 0 },
+    draftCircleRadiusFixed = { value: false },
     editingDraft,
     editAddPoint,
     errorDeEdicionGeocerca = { value: null },
@@ -102,6 +105,7 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
       draftPolygonPoints,
       draftRoutePoints,
       draftCircleCenter,
+      draftCircleRadius,
     },
     onFinishPolygon: () => finishPolygon(),
   })
@@ -127,6 +131,8 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     draftPolygonPoints.value = []
     draftRoutePoints.value = []
     draftCircleCenter.value = null
+    draftCircleRadius.value = 0
+    draftCircleRadiusFixed.value = false
     drawing.clearDraftLayers()
   }
 
@@ -315,6 +321,27 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     cancelDraw()
   }
 
+  // VISTA PREVIA REAL: cambiar el color o el relleno redibuja lo marcado.
+  const redrawDraft = () => {
+    if (drawMode.value === "polygon") drawing.redrawDraftPolygon()
+    else if (drawMode.value === "route") drawing.redrawDraftRoute()
+    else if (drawMode.value === "circle" && draftCircleCenter.value) drawing.redrawDraftCircle()
+  }
+
+  const setDraftCircleRadius = (metros) => {
+    const m = Number(metros)
+    if (!Number.isFinite(m) || m <= 0) return
+    draftCircleRadiusFixed.value = true
+    draftCircleRadius.value = Math.round(m)
+    drawing.redrawDraftCircle()
+  }
+
+  // «Guardar geocerca» del panel con el centro marcado y el radio puesto.
+  const finishCircleDraft = () => {
+    if (!draftCircleCenter.value || !(draftCircleRadius.value > 0)) return
+    finishCircle(draftCircleCenter.value, bordeAlNorte(draftCircleCenter.value, draftCircleRadius.value))
+  }
+
   const finishCircle = (center, edge) => {
     const geofence = createCircleGeofence({
       props,
@@ -430,13 +457,19 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
         return
       }
 
-      finishCircle(draftCircleCenter.value, event.latlng)
+      // Con el radio escrito en el panel, el segundo clic guarda ESE radio.
+      finishCircle(
+        draftCircleCenter.value,
+        draftCircleRadiusFixed.value ? bordeAlNorte(draftCircleCenter.value, draftCircleRadius.value) : event.latlng,
+      )
     }
   }
 
   const handleMapMouseMove = (event) => {
     if (drawMode.value !== "circle" || !draftCircleCenter.value || !layers.draftLayer) return
+    if (draftCircleRadiusFixed.value) return
 
+    draftCircleRadius.value = Math.round(draftCircleCenter.value.distanceTo(event.latlng))
     drawing.redrawDraftCircle(event.latlng)
   }
 
@@ -497,6 +530,9 @@ export function createGeofenceMapController({ props, emit, getMap, layers, state
     removeLastEditPoint: editing.removeLastEditPoint,
     deleteGeofence,
     updateEditingGeofenceMeta: editing.updateEditingGeofenceMeta,
+    finishCircleDraft,
+    setDraftCircleRadius,
+    redrawDraft,
 
     handleMapClick,
     handleMapMouseMove,
