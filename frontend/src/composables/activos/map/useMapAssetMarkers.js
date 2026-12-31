@@ -605,7 +605,17 @@ export function createAssetMarkerController({
     })
   }
 
+  // Los vehiculos que hoy estan en el mapa como marcador suelto (para las etiquetas).
+  const marcadoresVisibles = () => {
+    const lista = []
+    markerCache.forEach((c, id) => {
+      if (c.isVisible && layers.markerLayer?.hasLayer(c.marker)) lista.push({ id, marker: c.marker, activo: latestActivosById.get(id) || c.activo })
+    })
+    return lista
+  }
+
   return {
+    marcadoresVisibles,
     selectedActivo,
     syncActivoMarkers,
     applyActivoTelemetryBatch,

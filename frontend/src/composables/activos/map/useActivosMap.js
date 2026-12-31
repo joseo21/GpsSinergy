@@ -11,6 +11,8 @@ import { createAssetAlertBadges } from "./assetAlertBadges.js"
 import { createAssetMarkerController } from "./useMapAssetMarkers.js"
 import { versionDeIconos } from "./assetMarkers/iconosPintados.js"
 import { abrirGlobo, cerrarGlobo, globoCerrado } from "./globoDelMapa.js"
+import { crearCapaDeEtiquetas } from "./capaDeEtiquetas.js"
+import { etiquetasDelMapa } from "./preferenciasDelMapa.js"
 import { createPlannedRouteMapEditorController } from "./useMapPlannedRouteEditor.js"
 import { usePlannedRouteMapEditor } from "../routes/usePlannedRouteMapEditor.js"
 
@@ -177,6 +179,7 @@ export function useActivosMap({ props, emit, mapRef }) {
     // Las marcas de alertas pendientes sobre los vehiculos. Capa propia:
     // ver el comentario de `assetAlertBadges.js`.
     alertBadgeLayer: null,
+    etiquetasLayer: null,
     draftLayer: null,
     editLayer: null,
     plannedRouteEditLayer: null,
@@ -229,7 +232,12 @@ export function useActivosMap({ props, emit, mapRef }) {
     if (!layers.alertBadgeLayer) return
 
     alertBadges.dibujar(props.activos, props.alertasPorEquipo)
+    redibujarEtiquetas()
   }
+
+  // LAS ETIQUETAS van despues de los marcadores y de las marcas: las esquivan.
+  let capaDeEtiquetas = null
+  const redibujarEtiquetas = () => capaDeEtiquetas?.dibujar()
 
   const getActivoLatLng = posicionDeActivo
 
@@ -495,6 +503,7 @@ export function useActivosMap({ props, emit, mapRef }) {
 
     scheduleActivoMarkerRefresh()
     itineraryMap.renderItineraryRoute()
+    requestAnimationFrame(redibujarEtiquetas)
   }
 
   const handleMapMoveEnd = () => {
@@ -505,6 +514,7 @@ export function useActivosMap({ props, emit, mapRef }) {
 
     scheduleActivoMarkerRefresh()
     itineraryMap.renderItineraryRoute()
+    requestAnimationFrame(redibujarEtiquetas)
   }
 
   const handleMapMoveStart = () => {
@@ -551,6 +561,14 @@ export function useActivosMap({ props, emit, mapRef }) {
     layers.geofenceLayer = L.featureGroup().addTo(map)
     layers.itineraryLayer = L.featureGroup().addTo(map)
     layers.alertBadgeLayer = L.layerGroup().addTo(map)
+    layers.etiquetasLayer = L.layerGroup().addTo(map)
+    capaDeEtiquetas = crearCapaDeEtiquetas({
+      layers,
+      getMap: () => map,
+      marcadoresVisibles: () => assetMarkers.marcadoresVisibles(),
+      getSelectedId: () => normalizeId(props.selectedId),
+      getPreferencia: () => etiquetasDelMapa.value,
+    })
     layers.draftLayer = L.featureGroup().addTo(map)
     layers.editLayer = L.featureGroup().addTo(map)
     layers.plannedRouteEditLayer = L.featureGroup().addTo(map)
@@ -751,6 +769,7 @@ export function useActivosMap({ props, emit, mapRef }) {
   // UN ICONO PINTADO QUEDO LISTO, o cambio el interruptor de la empresa: se
   // vuelven a dibujar los marcadores (30-12-2026, funcion a864202d).
   watch(versionDeIconos, () => scheduleActivoMarkerSync())
+  watch(etiquetasDelMapa, () => redibujarEtiquetas(), { deep: true })
 
   watch(
     () => props.alertasPorEquipo,

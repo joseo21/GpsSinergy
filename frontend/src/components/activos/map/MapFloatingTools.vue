@@ -84,22 +84,8 @@
         </span>
       </button>
 
-      <button
-        type="button"
-        :title="mostrarPatentes ? 'Ocultar patentes' : 'Mostrar patentes'"
-        :aria-pressed="mostrarPatentes"
-        data-prueba="mapa-alternar-patentes"
-        class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[13px] font-black transition"
-        :class="mostrarPatentes ? 'bg-[#eef3ff] text-[#102372] hover:bg-[#dbe6ff]' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'"
-        @click.stop="$emit('toggle-patentes')"
-      >
-        AB
-        <span
-          class="pointer-events-none absolute left-[46px] top-1/2 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-[#102372] px-2 py-1 text-[10px] font-black text-white shadow-lg group-hover:block"
-        >
-          {{ mostrarPatentes ? "Ocultar patentes" : "Mostrar patentes" }}
-        </span>
-      </button>
+      <!-- La patente dentro del icono paso a las ETIQUETAS (23cb9fbb). -->
+      <EtiquetasDelMapaBoton />
 
       <button
         type="button"
@@ -443,6 +429,7 @@
 </template>
 
 <script setup>
+import EtiquetasDelMapaBoton from "./EtiquetasDelMapaBoton.vue"
 import { ref } from "vue"
 import SvgIcon from "../../../components/icons/SvgIcon.vue"
 

@@ -8,7 +8,6 @@ import vehicleBlueVanIconUrl from "../../../../assets/map/vehicle-blue-van.png"
 import vehicleYellowMachineryIconUrl from "../../../../assets/map/vehicle-yellow-machinery.png"
 import { getAssetTypeMapIcon } from "../../../../utils/activos/assetTypeOptions.js"
 import { iconosPersonalizados, urlPintada } from "./iconosPintados.js"
-import { mostrarPatentesEnMapa } from "../preferenciasDelMapa.js"
 
 export const ASSET_IMAGE_MARKER_ICONS = {
   "vehicle-3d": vehicleBlueCarIconUrl,
@@ -97,11 +96,10 @@ const escapeMarkerHtml = (value) => {
 export const getAssetMarkerStatusClass = markerClass
 
 export const getAssetMarkerPlateLabel = (activo) => {
-  // «Patentes» apagado en el mapa (preferencia de la persona, 30-12-2026).
-  if (!mostrarPatentesEnMapa.value) return ""
-  return String(
-    activo?.patente || activo?.patent || activo?.licensePlate || activo?.plate || "",
-  ).trim()
+  // DESDE EL 30-12-2026 (23cb9fbb) la patente va en la ETIQUETA del vehiculo
+  // (capaDeEtiquetas.js), que ademas no se encima; dentro del icono, nada.
+  void activo
+  return ""
 }
 
 export const getAssetImageMarkerKey = (activo) => {
